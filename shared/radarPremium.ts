@@ -58,7 +58,25 @@ type SegmentShape = {
   requiresNameMatch: boolean;
   keywords: readonly PremiumKeywordId[];
   fantasiaOnly?: readonly PremiumKeywordId[];
+  /** Só aceita pela atividade PRINCIPAL, mesmo com `--incluir-secundario` (fábricas: como atividade
+   * secundária aparece em restaurante, mercado, padaria... que não são o público). */
+  somentePrincipal?: boolean;
 };
+
+/** CNAE principal que nunca entra no Premium, por nenhum caminho: farmácias e drogarias (4771-7:
+ * 4771701 sem manipulação, 4771702 com manipulação, 4771703 homeopáticos). Entravam pela atividade
+ * secundária 4729699 com "natural" no nome. */
+export const PREMIUM_CNAES_PRINCIPAIS_EXCLUIDOS: readonly string[] = ['4771701', '4771702', '4771703'];
+
+/**
+ * Regra de atividade do importador. Padrão: só a atividade PRINCIPAL da empresa conta. Com
+ * `incluirSecundario` (`--incluir-secundario`), a secundária também conta, menos nos segmentos
+ * `somentePrincipal` (conservas, temperos). Sem filtro (linha já importada), vale qualquer CNAE da lista.
+ */
+export interface FiltroAtividadePremium {
+  cnaePrincipal: string;
+  incluirSecundario: boolean;
+}
 
 export const PREMIUM_SEGMENTS = [
   {
@@ -124,6 +142,7 @@ export const PREMIUM_SEGMENTS = [
     cnaes: ['1095300'],
     requiresNameMatch: false,
     keywords: [],
+    somentePrincipal: true,
   },
   {
     key: 'conservas',
@@ -134,6 +153,7 @@ export const PREMIUM_SEGMENTS = [
     cnaes: ['1031700', '1032501', '1032599'],
     requiresNameMatch: false,
     keywords: [],
+    somentePrincipal: true,
   },
   // ---- Público ampliado (dono, 2026-11-28) -------------------------------------------------
   {
@@ -262,21 +282,33 @@ function segmentNameMatches(
   return premiumKeywordsIn(nomeFantasia, seg.keywords).length > 0 || premiumKeywordsIn(razaoSocial, nasDuas).length > 0;
 }
 
-/** Segmentos Premium que o estabelecimento casa: CNAE (principal ou secundário) do segmento
- * E, se o segmento exigir, palavra-chave no nome fantasia ou na razão social. `only` restringe
- * a esses segmentos (o importador passa a seleção); sem ele vale o catálogo inteiro. */
+/** CNAEs de `cnaes` que sustentam o segmento, pela regra de atividade (ver FiltroAtividadePremium). */
+function cnaesQueQualificam(seg: SegmentShape, cnaes: readonly string[], filtro?: FiltroAtividadePremium): string[] {
+  const doSegmento = cnaes.filter((c) => seg.cnaes.includes(c));
+  if (!filtro) return doSegmento;
+  if (PREMIUM_CNAES_PRINCIPAIS_EXCLUIDOS.includes(filtro.cnaePrincipal)) return [];
+  if (!filtro.incluirSecundario || seg.somentePrincipal) return doSegmento.filter((c) => c === filtro.cnaePrincipal);
+  return doSegmento;
+}
+
+/** Segmentos Premium que o estabelecimento casa: CNAE do segmento pela regra de atividade (`filtro`:
+ * no importador, só a principal por padrão) E, se o segmento exigir, palavra-chave no nome fantasia
+ * ou na razão social. `only` restringe a esses segmentos (o importador passa a seleção); sem ele vale
+ * o catálogo inteiro. Sem `filtro` (linha já importada e filtrada) vale qualquer CNAE de `cnaes`. */
 export function premiumSegmentsFor(
   cnaes: readonly string[],
   nomeFantasia: string | null | undefined,
   razaoSocial: string | null | undefined,
   only?: readonly PremiumSegmentKey[],
+  filtro?: FiltroAtividadePremium,
 ): PremiumSegmentKey[] {
   const out: PremiumSegmentKey[] = [];
-  for (const seg of PREMIUM_SEGMENTS) {
-    if (only && !only.includes(seg.key)) continue;
-    if (!seg.cnaes.some((c) => cnaes.includes(c))) continue;
+  for (const seg of PREMIUM_SEGMENTS as readonly SegmentShape[]) {
+    const key = seg.key as PremiumSegmentKey;
+    if (only && !only.includes(key)) continue;
+    if (cnaesQueQualificam(seg, cnaes, filtro).length === 0) continue;
     if (seg.requiresNameMatch && !segmentNameMatches(seg, nomeFantasia, razaoSocial)) continue;
-    out.push(seg.key);
+    out.push(key);
   }
   return out;
 }
@@ -288,11 +320,14 @@ export function premiumCnaesAlvo(
   nomeFantasia: string | null | undefined,
   razaoSocial: string | null | undefined,
   only?: readonly PremiumSegmentKey[],
+  filtro?: FiltroAtividadePremium,
 ): string[] {
-  const casados = premiumSegmentsFor(cnaes, nomeFantasia, razaoSocial, only) as string[];
+  const casados = premiumSegmentsFor(cnaes, nomeFantasia, razaoSocial, only, filtro) as string[];
+  // Só os CNAEs que de fato qualificaram (ex.: sem `--incluir-secundario`, só a principal): o que
+  // fica em cnaes_alvo, recalculado depois sem filtro, dá os mesmos segmentos.
   const matched = new Set(
-    PREMIUM_SEGMENTS.filter((s) => casados.includes(s.key)).flatMap(
-      (s) => [...s.cnaes] as string[],
+    (PREMIUM_SEGMENTS as readonly SegmentShape[]).filter((s) => casados.includes(s.key)).flatMap(
+      (s) => cnaesQueQualificam(s, cnaes, filtro),
     ),
   );
   const seen = new Set<string>();

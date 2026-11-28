@@ -347063,6 +347063,7 @@ var PREMIUM_KEYWORDS = {
   churrasco: "churrasc|churrasco|churrascos|churrascaria|churrascarias|parrilla|parrillada|grill|steak|steakhouse|steak house|espetinho|espetinhos|costelaria"
 };
 var VETO = /(?:^| )(?:academia|academias|gym|musculacao|pilates|crossfit|fisioterapia)(?: |$)/;
+var PREMIUM_CNAES_PRINCIPAIS_EXCLUIDOS = ["4771701", "4771702", "4771703"];
 var PREMIUM_SEGMENTS = [
   {
     key: "loja_natural",
@@ -347126,7 +347127,8 @@ var PREMIUM_SEGMENTS = [
     // 1095300 = FABRICAÇÃO DE ESPECIARIAS, MOLHOS, TEMPEROS E CONDIMENTOS
     cnaes: ["1095300"],
     requiresNameMatch: false,
-    keywords: []
+    keywords: [],
+    somentePrincipal: true
   },
   {
     key: "conservas",
@@ -347136,7 +347138,8 @@ var PREMIUM_SEGMENTS = [
     // 1032599 = FABRICAÇÃO DE CONSERVAS DE LEGUMES E OUTROS VEGETAIS, EXCETO PALMITO
     cnaes: ["1031700", "1032501", "1032599"],
     requiresNameMatch: false,
-    keywords: []
+    keywords: [],
+    somentePrincipal: true
   },
   // ---- Público ampliado (dono, 2026-11-28) -------------------------------------------------
   {
@@ -347236,13 +347239,21 @@ function segmentNameMatches(seg, nomeFantasia, razaoSocial) {
   const nasDuas = seg.keywords.filter((k3) => !fantasiaOnly.includes(k3));
   return premiumKeywordsIn(nomeFantasia, seg.keywords).length > 0 || premiumKeywordsIn(razaoSocial, nasDuas).length > 0;
 }
-function premiumSegmentsFor(cnaes, nomeFantasia, razaoSocial, only) {
+function cnaesQueQualificam(seg, cnaes, filtro) {
+  const doSegmento = cnaes.filter((c4) => seg.cnaes.includes(c4));
+  if (!filtro) return doSegmento;
+  if (PREMIUM_CNAES_PRINCIPAIS_EXCLUIDOS.includes(filtro.cnaePrincipal)) return [];
+  if (!filtro.incluirSecundario || seg.somentePrincipal) return doSegmento.filter((c4) => c4 === filtro.cnaePrincipal);
+  return doSegmento;
+}
+function premiumSegmentsFor(cnaes, nomeFantasia, razaoSocial, only, filtro) {
   const out = [];
   for (const seg of PREMIUM_SEGMENTS) {
-    if (only && !only.includes(seg.key)) continue;
-    if (!seg.cnaes.some((c4) => cnaes.includes(c4))) continue;
+    const key = seg.key;
+    if (only && !only.includes(key)) continue;
+    if (cnaesQueQualificam(seg, cnaes, filtro).length === 0) continue;
     if (seg.requiresNameMatch && !segmentNameMatches(seg, nomeFantasia, razaoSocial)) continue;
-    out.push(seg.key);
+    out.push(key);
   }
   return out;
 }
