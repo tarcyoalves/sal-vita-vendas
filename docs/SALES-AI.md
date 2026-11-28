@@ -55,7 +55,8 @@ Variável ausente na Vercel = a rota daquele escopo responde 503 (fechada).
 
 ## Antes do primeiro envio real (ordem)
 
-1. Radar com o perfil Premium importado e enriquecido (`scripts/radar/README.md`).
+1. Radar com o perfil Premium importado no banco da Loja (`ORDERS_DATABASE_URL`, tabela `radar_establishments`;
+   sem enriquecimento: só o contato que a Receita publica; `scripts/radar/README.md`).
 2. Caixa de e-mail própria com SPF, DKIM e DMARC; termos do provedor lidos; registro no painel
    (provedor, link, data, responsável, conclusão) e `politicaAprovada`.
 3. Remetente completo (nome, razão social, CNPJ, endereço, site, link do Mercado Livre) e domínio do canal.

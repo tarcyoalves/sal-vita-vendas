@@ -1,7 +1,7 @@
 # Sal Vita Sales AI na VPS — instalação do executor e auditoria
 
-Esta pasta tem o que roda **na VPS do dono**, por fora da Vercel, ao lado do robô do Radar
-(`scripts/radar/enricher/`) e do robô do SMBI:
+Esta pasta tem o que roda **na VPS do dono**, por fora da Vercel, ao lado do importador do Radar
+Premium (`scripts/radar/import-receita.ts --perfil premium`, que grava só no banco da Loja) e do robô do SMBI:
 
 | Item | O que é |
 |---|---|
@@ -47,9 +47,9 @@ Opções: `--filtrados DIR` (saída do importador), `--envfile ARQ` (repetível;
 são lidos, nunca os valores). Rode como o mesmo usuário que roda os robôs (ou root) para conseguir ler os
 arquivos de ambiente. Cada item sai como `OK`, `AUSENTE`, `NÃO VERIFICADO` ou `AVISO` (por exemplo, menos de
 20 GB livres: a importação da Receita usa cerca de 15 GB temporários). O relatório pode conter IPs locais:
-**não cole em lugar público e não commite**. Com `DATABASE_URL` no ambiente e `psql` instalado, mostra também
-as contagens de `radar_establishments` por UF e de `radar_enrichment` por status (apenas `SELECT`, sessão
-somente leitura).
+**não cole em lugar público e não commite**. Com `ORDERS_DATABASE_URL` no ambiente e `psql` instalado, mostra também
+a contagem de `radar_establishments` por UF no banco da Loja (apenas `SELECT`, sessão somente leitura). A
+auditoria nunca consulta o banco do CRM: se `DATABASE_URL` estiver no ambiente, ela é ignorada (sai um `AVISO`).
 
 ### 2. Obter o código
 

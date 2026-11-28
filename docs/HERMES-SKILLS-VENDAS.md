@@ -160,23 +160,24 @@ exceção mais frequentes, paradas e `UNKNOWN` da semana e a lista de propostas 
 
 ### 5.1 `salvita-prospeccao`
 
-**Missão:** manter a base de empresas atualizada e enriquecida, sem contatar ninguém.
+**Missão:** manter a base de empresas atualizada, sem contatar ninguém.
 
-- **Lê:** arquivos abertos de CNPJ da Receita (importador `scripts/radar/import-receita.ts`), a fila do enriquecedor
-  (`scripts/radar/enricher/`), `GET /api/sales/relatorio` (para saber o que converte, só leitura).
-- **Produz:** base `radar_establishments` atualizada e `radar_enrichment` processada (contatos públicos de empresas);
-  **propostas** de novos segmentos como **hipóteses**; relatório do importador/enriquecedor.
+- **Lê:** arquivos abertos de CNPJ da Receita (importador `scripts/radar/import-receita.ts --perfil premium`),
+  `GET /api/sales/relatorio` (para saber o que converte, só leitura).
+- **Produz:** base `radar_establishments` atualizada **no banco da Loja** (`ORDERS_DATABASE_URL`), com o contato que a
+  Receita publica (e-mail e telefone do CNPJ); **propostas** de novos segmentos como **hipóteses**; relatório do importador.
+  O Premium não usa o robô de enriquecimento (`scripts/radar/enricher/`): ele é do Radar de Cargas e trabalha no banco do CRM.
 - **Executa sozinha:**
-  - rodar o importador **sempre antes com `--dry-run`**, conferir o resumo (por UF, segmento, descartes, tamanho) e então
-    rodar de verdade, **depois de checar o espaço em disco** (a importação usa ~15 GB temporários);
-  - manter o enriquecedor rodando e reportar fontes bloqueadas (disjuntor) sem tentar burlar;
+  - rodar o importador **sempre com `--perfil premium`** e **sempre antes com `--dry-run`**, conferir o resumo (por UF,
+    segmento, descartes, tamanho) e então rodar de verdade, **depois de checar o espaço em disco** (a importação usa
+    ~15 GB temporários). O `ORDERS_DATABASE_URL` vem de um arquivo de ambiente que **não** contém `DATABASE_URL`
+    (o Premium nunca grava no banco do CRM; sem `ORDERS_DATABASE_URL` o importador recusa gravar);
   - enviar proposta de segmento novo.
 - **NUNCA:** enviar mensagem a empresa; resolver captcha, fazer login em rede social ou criar conta; comprar ou raspar
   lista de terceiros; usar dado de comprador do Mercado Livre; ativar um segmento (quem valida é o dono); gravar no
   banco por fora das ferramentas do repositório; apagar registro; tratar um segmento novo como fato.
 - **Agenda:** importador, **mensal**, quando a Receita publicar a nova release (confira a URL no portal antes; ela já mudou).
-  Conferência do enriquecedor, **diária**, 06:30.
-- **Entrada/saída:** entrada é o resumo do `--dry-run` e do enriquecedor; saída é uma proposta:
+- **Entrada/saída:** entrada é o resumo do `--dry-run`; saída é uma proposta:
 
 ```json
 POST /api/sales/propostas   (escopo propostas)
@@ -197,7 +198,7 @@ POST /api/sales/propostas   (escopo propostas)
 }
 ```
 
-- **Reporta:** no relatório diário só o estado (importador rodou/não, fila do enriquecedor, fontes pausadas); toda
+- **Reporta:** no relatório diário só o estado (importador rodou/não, release e contagem por UF); toda
   descoberta nova entra como proposta, nunca como ação.
 
 ### 5.2 `salvita-inteligencia-comercial`
@@ -297,7 +298,7 @@ POST /api/sales/heartbeat          {"executor":"sales-executor-1","versao":"1.0.
 
 **Missão:** olhar para tudo e dizer a verdade, curta e com evidência.
 
-- **Lê:** `GET /modo`, `GET /relatorio`, heartbeat do executor (via painel/`/modo`), logs do executor e do enriquecedor
+- **Lê:** `GET /modo`, `GET /relatorio`, heartbeat do executor (via painel/`/modo`), logs do executor
   (`journalctl`), a saída de `scripts/sales/auditoria-vps.sh`, o estado do repositório e do deploy.
 - **Produz:** **relatório diário curto** (formato da seção 4), **relatório semanal analítico**, alertas e propostas de severidade
   `alta`/`critica` quando algo exige decisão (`POST /api/sales/propostas`).
