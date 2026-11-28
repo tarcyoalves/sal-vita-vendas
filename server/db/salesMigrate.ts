@@ -3,7 +3,7 @@ import { neon } from '@neondatabase/serverless';
 type Step = { name: string; ok: boolean; error?: string };
 
 // Suba a cada mudança do DDL abaixo (e rode `npm run schema:lock`), senão o caminho rápido pula a migração.
-const SALES_SCHEMA_VERSION = 'sales-2026-11-28d';
+const SALES_SCHEMA_VERSION = 'sales-2026-11-28e';
 
 /**
  * Tabelas do Sal Vita Sales AI (venda B2B da caixa de 10 kg) no banco do PREMIUM
@@ -294,6 +294,33 @@ export async function ensureSalesTablesExist(force = false): Promise<Step[]> {
   // A retenção de 90 dias das conversas do agente (V3, seção 7.3) roda no ciclo (ciclo.ts,
   // passo 'retencao_agente'): aqui o caminho rápido do cold start a pulava sempre. Índice para ela:
   await run('sales_agent_conversations_expires_idx', () => sql`CREATE INDEX IF NOT EXISTS sales_agent_conversations_expires_idx ON sales_agent_conversations(expires_at)`);
+
+  // Radar Premium: empresas da base da Receita que podem comprar a caixa de 10 kg. Mesma forma da
+  // tabela do Radar de Cargas (schema.ts, `radarEstablishments`), mas AQUI, no banco da Loja: o
+  // importador (`--perfil premium`) grava só neste banco e a ponte (ponte.ts) lê só dele. A tabela
+  // de mesmo nome no banco do CRM é do Radar de Cargas e não recebe mais empresas Premium.
+  await run('radar_establishments', () => sql`
+    CREATE TABLE IF NOT EXISTS radar_establishments (
+      cnpj            TEXT PRIMARY KEY,
+      razao_social    TEXT NOT NULL,
+      nome_fantasia   TEXT,
+      cnae_principal  TEXT NOT NULL,
+      cnaes_alvo      TEXT[] NOT NULL,
+      municipio_ibge  INTEGER NOT NULL,
+      uf              TEXT NOT NULL,
+      endereco        TEXT,
+      cep             TEXT,
+      telefone1       TEXT,
+      telefone2       TEXT,
+      email           TEXT,
+      porte           TEXT,
+      data_inicio     TEXT,
+      source_release  TEXT NOT NULL,
+      imported_at     TIMESTAMP NOT NULL DEFAULT now()
+    )
+  `);
+  // A ponte pagina por UF + CNPJ (cursor); a limpeza do importador filtra por UF.
+  await run('radar_establishments_uf_cnpj_idx', () => sql`CREATE INDEX IF NOT EXISTS radar_establishments_uf_cnpj_idx ON radar_establishments(uf, cnpj)`);
 
   const failed = steps.filter((s) => !s.ok);
   // Marcador só quando TUDO passou: com falha, a próxima chamada tenta de novo (o DDL é idempotente).

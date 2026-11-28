@@ -470,12 +470,14 @@ Em ordem; cada passo isolado (falha de um vira aviso e não impede os outros):
 
 1. **Conciliação.** `RESERVED` vencida → `PENDING` (fence+1, tokens apagados). `DISPATCHING` vencido →
    `UNKNOWN` + tentativa `EXPIRED` + exceção `envio_desconhecido` (nunca reenviada sozinha).
-2. **Ponte Radar → prospecção** (banco do CRM só leitura). Para cada candidato Premium das UFs da onda
-   (`ondas.ufs`) com pelo menos um e-mail: empresa em `companies` (outbound, `radar_receita`, por CNPJ),
-   contatos em `contacts` (um por e-mail, `is_public_business_contact = true`, `channel_type = email:<fonte>`),
-   uma `public_sources` por origem (Receita + cada página de onde um e-mail foi lido, com URL e
-   confiança), e uma jornada por e-mail (`sales_journeys`, `ON CONFLICT DO NOTHING`) com segmentos,
-   pontuação e elegibilidade. `QUALIFICAR` quando há segmento e evidência. Domínio bloqueado pelo dono
+2. **Ponte Radar → prospecção** (lê `radar_establishments` do banco da Loja, só leitura; não lê o CRM).
+   Para cada candidato Premium das UFs da onda (`ondas.ufs`) com pelo menos um e-mail: empresa em
+   `companies` (outbound, `radar_receita`, por CNPJ), contatos em `contacts` (um por e-mail,
+   `is_public_business_contact = true`, `channel_type = email:<fonte>`; hoje a fonte é sempre `receita`:
+   o Premium usa só o contato que a Receita publica, sem enriquecimento), uma `public_sources` por origem
+   (Receita; o código também grava uma por página de onde um e-mail foi lido, com URL e confiança, se o
+   candidato trouxer outra fonte), e uma jornada por e-mail (`sales_journeys`, `ON CONFLICT DO NOTHING`)
+   com segmentos, pontuação e elegibilidade. `QUALIFICAR` quando há segmento e evidência. Domínio bloqueado pelo dono
    não entra. Lead inbound com o mesmo CNPJ é pulado. CNPJ duplicado é mesclado na empresa de menor id.
    Retoma de onde parou (cursor) se o tempo acabar.
 3. **Pontuação e elegibilidade** das jornadas `QUALIFIED` (com supressão consultada agora).

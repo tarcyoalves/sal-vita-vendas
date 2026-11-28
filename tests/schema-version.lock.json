@@ -12,7 +12,7 @@
     "hash": "a474d4330bec724961fee8692330ccb64d1c942ce50b02af08a3ee7a22263d6d"
   },
   "server/db/salesMigrate.ts": {
-    "version": "sales-2026-11-28d",
-    "hash": "c4deb3a2ff27ce8d73b6889bf9597a648a19223e45626f14afc8dd6b5fcb3c01"
+    "version": "sales-2026-11-28e",
+    "hash": "6a980929f3e7c9115930b67d510fa5aaa058d83ffe114d2732b96d95541b0647"
   }
 }

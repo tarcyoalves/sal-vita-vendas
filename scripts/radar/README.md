@@ -1,7 +1,9 @@
 # Importador do Radar de Cargas (base aberta de CNPJ da Receita)
 
-Preenche a tabela `radar_establishments` do CRM (banco `DATABASE_URL`, Neon) a partir
-dos arquivos abertos de CNPJ que a Receita Federal publica. Roda **na VPS do dono**,
+Preenche a tabela `radar_establishments` a partir
+dos arquivos abertos de CNPJ que a Receita Federal publica. **Cada perfil grava num banco:**
+`--perfil cargas` no banco do CRM (`DATABASE_URL`) e `--perfil premium` **só** no banco da Loja
+(`ORDERS_DATABASE_URL`). O Premium nunca grava no banco do CRM. Roda **na VPS do dono**,
 por fora da Vercel, uma vez por mês — não existe API gratuita que liste empresas por
 CNAE e cidade (ver `PLANO-RADAR-CARGAS.md`, item 2 da tabela de correções).
 
@@ -75,13 +77,13 @@ npx tsx scripts/radar/import-receita.ts \
 | Opção | Obrigatória | Para quê |
 |---|---|---|
 | `--dir <pasta>` | sim (ou arquivos explícitos) | pasta com os arquivos descompactados; o script pega os que têm `ESTABELE` ou `EMPRECSV` no nome |
-| `--ufs PR,SC,RS` | sim | UFs a importar — comece pequeno, o Neon free tier é 512 MB para o CRM inteiro |
+| `--ufs PR,SC,RS` | sim | UFs a importar — comece pequeno, o Neon free tier é 512 MB por banco (CRM ou Loja, conforme o perfil) |
 | `--release 2026-09` | sim | mês da base, grava em `source_release` |
 | `--dry-run` | não | só mostra o resumo, não grava nada |
 | `--max-mb 150` | não (padrão 150) | o script recusa gravar se a estimativa de tamanho passar disso |
 | `--force-size` | não | grava mesmo passando de `--max-mb` |
-| `--perfil cargas\|premium\|ambos` | não (padrão `cargas`) | qual público importar (ver seção Perfil Premium) |
-| `--segmentos-premium a,b,c` | não | só com `--perfil premium\|ambos`: restringe o Premium a essas chaves de segmento (ver abaixo). Padrão: todos, menos os opt-in de volume alto |
+| `--perfil cargas\|premium` | não (padrão `cargas`) | qual público importar (ver seção Perfil Premium). `ambos` não existe mais: os perfis gravam em bancos diferentes |
+| `--segmentos-premium a,b,c` | não | só com `--perfil premium`: restringe o Premium a essas chaves de segmento (ver abaixo). Padrão: todos, menos os opt-in de volume alto |
 | `--skip-cleanup` | não | não apaga os registros antigos das UFs importadas. A limpeza também é pulada sozinha quando há menos de 10 arquivos `ESTABELE` (base incompleta), para não apagar empresas que estão nos arquivos que faltam |
 
 ### Proteções
@@ -90,24 +92,24 @@ npx tsx scripts/radar/import-receita.ts \
   vazia, ou arquivos de outro layout), o script para antes de apagar o que já existia
   no banco para aquelas UFs.
 - **Recusa gravar se a estimativa de tamanho passar de `--max-mb`.** Avisa antes de
-  estourar o banco compartilhado com o resto do CRM.
+  estourar o banco (CRM ou Loja).
 
 ## Perfil Premium (`--perfil`): caixa de 10 kg para lojas naturais, empórios, granel…
 
-O mesmo importador alimenta dois perfis na MESMA tabela (`radar_establishments`):
+O mesmo importador alimenta dois perfis, **cada um no seu banco** (tabela `radar_establishments` nos dois):
 
-| `--perfil` | O que mantém |
-|---|---|
-| `cargas` (padrão) | Comportamento de sempre: CNAEs de `RADAR_ALL_CNAES` (`shared/radar.ts`). |
-| `premium` | Ativa, dentro de `--ufs`, com CNAE Premium (principal ou secundário) de `PREMIUM_SEGMENTS` (`shared/radarPremium.ts`) **e** que passe na regra de nome (CNAE genérico exige palavra-chave no nome fantasia ou na razão social: natural, empório, granel, cerealista, fit…). |
-| `ambos` | A união dos dois. |
+| `--perfil` | Banco | O que mantém |
+|---|---|---|
+| `cargas` (padrão) | CRM (`DATABASE_URL`) | Comportamento de sempre: CNAEs de `RADAR_ALL_CNAES` (`shared/radar.ts`). |
+| `premium` | Loja (`ORDERS_DATABASE_URL`, e só ela) | Ativa, dentro de `--ufs`, com CNAE Premium (principal ou secundário) de `PREMIUM_SEGMENTS` (`shared/radarPremium.ts`) **e** que passe na regra de nome (CNAE genérico exige palavra-chave no nome fantasia ou na razão social: natural, empório, granel, cerealista, fit…). |
 
-`cnaes_alvo` recebe só os CNAEs do(s) perfil(is) que casaram. O Radar de Cargas ignora quem não
-tem CNAE de cargas em `cnaes_alvo` (`server/lib/radar/cargoScope.ts`), então importar Premium não
-muda o que a tela de cargas mostra.
+A tabela do banco da Loja é criada pela migração do Sales AI (`server/db/salesMigrate.ts`) e lida
+pela ponte de vendas (`server/lib/sales/ponte.ts`). Sem `ORDERS_DATABASE_URL` o perfil premium
+recusa gravar (o `--dry-run` não conecta em banco). O robô de enriquecimento é do Radar de Cargas e
+trabalha no banco do CRM: o Premium usa só o contato que a Receita publica.
 
 Primeira onda: RN, CE, PB e PE. **Sempre comece pelo dry-run** — ele mostra a contagem por segmento
-Premium e o tamanho estimado contra os 512 MB do Neon free tier (compartilhado com o resto do CRM):
+Premium e o tamanho estimado contra os 512 MB do Neon free tier do banco da Loja (dividido com pedidos e o Sales AI):
 
 ```bash
 npx tsx scripts/radar/import-receita.ts --dir /caminho/para/receita-2026-11 --perfil premium --ufs RN,CE,PB,PE --release 2026-11 --dry-run --save-filtered ./filtrado-premium-2026-11.ndjson
@@ -143,10 +145,10 @@ npx tsx scripts/radar/import-receita.ts --dir ./receita-2026-11 --perfil premium
   Para ter `mercado_natural` sem `minimercado`, use o padrão. `minimercado` importa todo 4712100 da UF.
 - **Faça um dry-run por UF antes de gravar** (uma UF por vez; comece pela menor): o resumo imprime a contagem
   por segmento (inclusive os que acharam 0) e `Estimativa por segmento premium (linhas · ~MB)`, além do total
-  contra os 512 MB do Neon free tier (compartilhado com o CRM). Uma empresa em dois segmentos conta nos dois, então
+  contra os 512 MB do Neon free tier do banco da Loja. Uma empresa em dois segmentos conta nos dois, então
   a soma por segmento passa do total. Se passar de `--max-mb`, o script recusa gravar.
 - O arquivo `--save-filtered` guarda a seleção de segmentos: `--from-filtered` com outra seleção é recusado.
-- A limpeza só apaga CNAEs que sustentam *apenas* os segmentos escolhidos. Rodar o padrão por cima de uma
+- A limpeza só apaga empresas cujos CNAEs são todos de segmentos escolhidos (e não sustentam outro segmento). Rodar o padrão por cima de uma
   importação com opt-ins não apaga açougues/peixarias/hortifrútis; também por isso uma rodada só com
   `minimercado` (CNAE compartilhado com `mercado_natural`) não limpa nada. Para tirar um opt-in do banco, apague as linhas à mão.
 - **`suplementos` tem risco alto de alegação de saúde.** O CNAE (4729699) é o mesmo de `loja_natural`; o que o
@@ -155,9 +157,8 @@ npx tsx scripts/radar/import-receita.ts --dir ./receita-2026-11 --perfil premium
 
 Cuidados:
 - O arquivo `--save-filtered` guarda o perfil; gravar com outro `--perfil` é recusado.
-- Cada perfil só regrava e só limpa o que é seu: rodar `--perfil premium` numa UF que já tem base de
-  cargas **não** apaga as linhas de cargas, e rodar `cargas` não apaga as só-Premium. Uma empresa nos
-  dois perfis mantém os CNAEs do outro ao ser regravada por um só.
+- Os perfis não se tocam: cada um grava e limpa só no seu banco. Uma empresa que serve aos dois aparece
+  nos dois bancos, cada uma com os CNAEs do seu perfil.
 - A regra de nome roda depois do passo 2 (precisa da razão social), então o passo 1 lê mais linhas do
   que sobram no fim; o resumo imprime "X de Y passaram na regra de CNAE + nome".
 - O enriquecimento (e-mail/site/telefone) continua sendo o robô de sempre; candidatos Premium são
@@ -182,9 +183,11 @@ O script **recusa** o arquivo se `--release`, `--ufs` ou a lista de CNAEs-alvo (
 diferentes dos usados ao gerá-lo, ou se ele estiver truncado. Nesse caso, gere de novo com `--save-filtered`.
 Apague o `.ndjson` depois de gravar (tem dados de empresas; não vai para o repositório).
 
-## `DATABASE_URL` na VPS
+## `DATABASE_URL` e `ORDERS_DATABASE_URL` na VPS
 
-O script lê `DATABASE_URL` só do ambiente — nunca coloque a connection string num
+O script lê `DATABASE_URL` (perfil cargas) e `ORDERS_DATABASE_URL` (perfil premium) só do
+ambiente. Para o Premium, deixe num arquivo à parte que **não** tenha `DATABASE_URL`, assim um
+engano de perfil não acha o banco errado. Nunca coloque a connection string num
 arquivo deste repositório (ele é **público**). Na VPS, uma forma simples:
 
 ```bash

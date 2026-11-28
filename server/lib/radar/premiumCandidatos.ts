@@ -1,7 +1,9 @@
 // Leitor de candidatos Premium para a ponte de vendas (Sales AI). SOMENTE LEITURA: este
-// módulo nunca grava. Junta `radar_establishments` com `radar_enrichment` e devolve cada
-// empresa do perfil Premium já com e-mails deduplicados (com a fonte), site, telefones e
-// "sinais" (evidências textuais de que a empresa combina com a caixa de 10 kg).
+// módulo nunca grava. Lê `radar_establishments` do banco da LOJA (nunca do CRM) e devolve cada
+// empresa do perfil Premium já com e-mails deduplicados (com a fonte), telefones e "sinais"
+// (evidências textuais de que a empresa combina com a caixa de 10 kg). `montarCandidatoPremium`
+// também aceita uma linha de enriquecimento, mas a leitura do banco não usa: o robô de
+// enriquecimento é do Radar de Cargas e trabalha no banco do CRM.
 //
 // `montarCandidatoPremium` é pura (testada em tests/radar-premium.test.ts); só
 // `listarCandidatosPremium` toca o banco.
@@ -177,14 +179,14 @@ export async function listarCandidatosPremium(input: ListarCandidatosPremiumInpu
   if (ufs.length === 0) return [];
   const limite = Math.max(1, Math.min(Math.floor(input.limite), PREMIUM_CANDIDATOS_LIMITE_MAX));
 
-  // Import dinâmico: não exige DATABASE_URL só para carregar este módulo nos testes puros.
-  const { db } = await import('../../db');
-  const { radarEstablishments, radarEnrichment } = await import('../../db/schema');
+  // SÓ o banco da Loja: o Radar Premium mora lá (salesMigrate.ts). Import dinâmico para não exigir
+  // a conexão só para carregar este módulo nos testes puros.
+  const { ordersDb } = await import('../../db/ordersDb');
+  const { radarEstablishments } = await import('../../db/schema');
 
-  const rows = await db
-    .select({ estab: radarEstablishments, enr: radarEnrichment })
+  const rows = await ordersDb
+    .select()
     .from(radarEstablishments)
-    .leftJoin(radarEnrichment, sql`${radarEnrichment.cnpj} = ${radarEstablishments.cnpj}`)
     .where(
       and(
         inArray(radarEstablishments.uf, ufs),
@@ -197,5 +199,7 @@ export async function listarCandidatosPremium(input: ListarCandidatosPremiumInpu
 
   // O filtro de CNAE acima já separa do Radar de Cargas (a regra de nome roda na importação).
   // Não filtramos de novo depois do LIMIT: a página seguinte parte do último CNPJ devolvido.
-  return rows.map((r) => montarCandidatoPremium(r.estab, r.enr));
+  // Sem enriquecimento: o robô que o faz trabalha no banco do CRM (Radar de Cargas). Contato = o
+  // que a Receita publicou.
+  return rows.map((r) => montarCandidatoPremium(r, null));
 }

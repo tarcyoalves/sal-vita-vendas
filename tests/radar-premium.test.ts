@@ -134,7 +134,8 @@ describe('perfil do importador', () => {
   it('padrão é cargas; valor inválido falha', () => {
     expect(parsePerfil(undefined)).toBe('cargas');
     expect(parsePerfil('premium')).toBe('premium');
-    expect(parsePerfil('ambos')).toBe('ambos');
+    // `ambos` não existe mais: cada perfil grava num banco (cargas → CRM, premium → Loja).
+    expect(() => parsePerfil('ambos')).toThrow(/banco da Loja/);
     expect(() => parsePerfil('outro')).toThrow(/perfil/);
   });
   it('cargas mantém exatamente a lista e as linhas de antes', () => {
@@ -142,15 +143,12 @@ describe('perfil do importador', () => {
     const rows = [row({ cnaesAlvo: ['4711301'], cnaePrincipal: '4711301' }), row({ cnpj: '2', cnaesAlvo: ['4729699'] })];
     expect(aplicarPerfil(rows, 'cargas')).toEqual(rows);
   });
-  it('premium: lista de CNAEs é a Premium; ambos é a união', () => {
+  it('premium: lista de CNAEs é a Premium', () => {
     // Padrão = sem os segmentos opt-in: os CNAEs exclusivos deles (açougue etc.) não entram.
     const padrao = targetCnaesForPerfil('premium');
     for (const c of ['4722901', '4722902', '4724500']) expect(padrao).not.toContain(c);
     expect(padrao).toContain('4712100'); // mercado_natural (padrão) usa o mesmo CNAE do minimercado
     expect(new Set(targetCnaesForPerfil('premium', PREMIUM_SEGMENT_KEYS))).toEqual(new Set(PREMIUM_ALL_CNAES));
-    const ambos = targetCnaesForPerfil('ambos', PREMIUM_SEGMENT_KEYS);
-    expect(new Set(ambos)).toEqual(new Set([...RADAR_ALL_CNAES, ...PREMIUM_ALL_CNAES]));
-    expect(new Set(ambos).size).toBe(ambos.length);
   });
   it('premium mantém quem passa na regra de nome e descarta o resto', () => {
     const rows = [
@@ -164,9 +162,8 @@ describe('perfil do importador', () => {
     const r = row({ cnaesAlvo: ['4711301', '4712100'], cnaePrincipal: '4711301', nomeFantasia: 'Empório Bom' });
     expect(cnaesAlvoDoPerfil(r, 'cargas')).toEqual(['4711301']);
     expect(cnaesAlvoDoPerfil(r, 'premium')).toEqual(['4712100']);
-    expect(cnaesAlvoDoPerfil(r, 'ambos')).toEqual(['4711301', '4712100']);
     const semNome = row({ cnaesAlvo: ['4711301', '4712100'], cnaePrincipal: '4711301', nomeFantasia: 'Mercadão' });
-    expect(cnaesAlvoDoPerfil(semNome, 'ambos')).toEqual(['4711301']);
+    expect(cnaesAlvoDoPerfil(semNome, 'premium')).toEqual([]);
   });
   it('contagem por segmento Premium', () => {
     const rows = aplicarPerfil([
@@ -337,10 +334,10 @@ describe('--segmentos-premium', () => {
     expect(motivoFiltradoInvalido(base, { ...esperado, perfil: tagAcougue })).toBeNull();
     expect(motivoFiltradoInvalido(base, { ...esperado, perfil: perfilTag('premium') })).toMatch(/perfil/);
   });
-  it('flag no script: --segmentos-premium só com premium/ambos', () => {
+  it('flag no script: --segmentos-premium só com premium', () => {
     const src = readFileSync('scripts/radar/import-receita.ts', 'utf8');
     expect(src).toContain("case '--segmentos-premium'");
-    expect(src).toMatch(/--segmentos-premium só vale com --perfil premium ou ambos/);
+    expect(src).toMatch(/--segmentos-premium só vale com --perfil premium\./);
   });
 });
 

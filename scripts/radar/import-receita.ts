@@ -1,5 +1,9 @@
 // Importador offline da base aberta de CNPJ da Receita Federal para `radar_establishments`.
 // Roda na VPS do dono, uma vez por mês, contra arquivos já baixados e descompactados.
+//
+// BANCOS SEPARADOS (28/11/2026): `--perfil cargas` grava no banco do CRM (DATABASE_URL);
+// `--perfil premium` grava SÓ no banco da Loja (ORDERS_DATABASE_URL), na tabela de mesmo nome
+// criada por server/db/salesMigrate.ts. O Premium nunca cai no banco do CRM, nem como reserva.
 // Ver `scripts/radar/README.md` para o passo a passo e `PLANO-RADAR-CARGAS.md` para o
 // porquê. A lógica de parsing/filtro fica em `server/lib/radar/receitaParse.ts` (testada
 // por `tests/radar-import.test.ts`) — este arquivo só cuida de I/O, CLI e banco.
@@ -11,6 +15,7 @@
 // Perfil (padrão `cargas`, comportamento original). O perfil Premium (caixa de 10 kg para
 // lojas naturais, empórios, granel etc.) usa a regra de nome de shared/radarPremium.ts:
 //   npx tsx scripts/radar/import-receita.ts --dir ./receita-2026-11 --perfil premium --ufs RN,CE,PB,PE --release 2026-11 --dry-run
+// (o perfil Premium exige ORDERS_DATABASE_URL para gravar; o --dry-run não conecta em banco)
 // `--segmentos-premium a,b,c` restringe o perfil. Padrão = todos, MENOS os opt-in de volume alto
 // (minimercado, acougue_casa_de_carnes, peixaria, hortifruti). Ex.: --segmentos-premium suplementos,minimercado
 //
@@ -28,7 +33,9 @@ import { readdir, stat } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import path from 'node:path';
 
+import { neon } from '@neondatabase/serverless';
 import { and, inArray, ne, sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/neon-http';
 
 import {
   createPass1Accumulator,
@@ -36,6 +43,7 @@ import {
   mergeEstabelecimentosComEmpresas,
   type RadarEstablishmentRow,
 } from '../../server/lib/radar/receitaParse';
+import * as schema from '../../server/db/schema';
 import { radarEstablishments } from '../../server/db/schema';
 import { RADAR_ALL_CNAES, segmentsForCnaes } from '../../shared/radar';
 import { PREMIUM_OPT_IN_SEGMENT_KEYS, PREMIUM_SEGMENTS, premiumSegmentsFor, type PremiumSegmentKey } from '../../shared/radarPremium';
@@ -63,7 +71,7 @@ interface Args {
   saveFiltered: string | undefined;
   fromFiltered: string | undefined;
   perfil: RadarPerfil;
-  /** Segmentos Premium escolhidos (--segmentos-premium); só vale com perfil premium/ambos. */
+  /** Segmentos Premium escolhidos (--segmentos-premium); só vale com perfil premium. */
   segmentosPremium: PremiumSegmentKey[];
 }
 
@@ -145,7 +153,7 @@ function parseArgs(argv: string[]): Args {
   if (fromFiltered && saveFiltered) throw new Error('Use --save-filtered OU --from-filtered, não os dois.');
   const perfil = parsePerfil(perfilRaw);
   if (segmentosRaw !== undefined && perfil === 'cargas') {
-    throw new Error('--segmentos-premium só vale com --perfil premium ou ambos.');
+    throw new Error('--segmentos-premium só vale com --perfil premium.');
   }
   const segmentosPremium = parseSegmentosPremium(segmentosRaw);
   return { dir, explicitFiles, ufs, release, dryRun, maxMb, forceSize, skipCleanup, saveFiltered, fromFiltered, perfil, segmentosPremium };
@@ -217,17 +225,32 @@ function estimateSizeMb(rows: readonly RadarEstablishmentRow[]): number {
 
 const BATCH_SIZE = 500;
 
+/** Variável de ambiente do banco de cada perfil. O Premium NUNCA usa DATABASE_URL (banco do CRM). */
+function variavelDoBanco(perfil: RadarPerfil): 'DATABASE_URL' | 'ORDERS_DATABASE_URL' {
+  return perfil === 'premium' ? 'ORDERS_DATABASE_URL' : 'DATABASE_URL';
+}
+
+async function conexaoDoPerfil(perfil: RadarPerfil) {
+  if (perfil === 'cargas') {
+    // Import dinâmico de propósito: `server/db/index.ts` lê `DATABASE_URL` assim que é
+    // carregado. Um import estático quebraria `--dry-run` sem a variável definida.
+    return (await import('../../server/db')).db;
+  }
+  // Conexão própria, e não `server/db/ordersDb.ts`: fora de produção aquele módulo cai para
+  // DATABASE_URL, e aqui isso gravaria o Premium no banco do CRM.
+  const url = process.env.ORDERS_DATABASE_URL?.trim();
+  if (!url) throw new Error('ORDERS_DATABASE_URL não está definida: o perfil premium só grava no banco da Loja.');
+  return drizzle(neon(url), { schema });
+}
+
 async function writeToDatabase(rows: RadarEstablishmentRow[], release: string, ufs: readonly string[], cleanup: boolean, perfil: RadarPerfil, segmentos: readonly PremiumSegmentKey[]): Promise<void> {
-  // Import dinâmico de propósito: `server/db/index.ts` lê `DATABASE_URL` assim que é
-  // carregado. Um import estático quebraria `--dry-run` sem a variável definida.
-  const { db } = await import('../../server/db');
+  const db = await conexaoDoPerfil(perfil);
+  console.log(perfil === 'premium' ? 'Banco: Loja (ORDERS_DATABASE_URL).' : 'Banco: CRM (DATABASE_URL).');
   const listaSql = (cnaes: readonly string[]) => sql`ARRAY[${sql.join(cnaes.map((c) => sql`${c}`), sql`, `)}]::text[]`;
-  // Uma CNPJ pode estar nos dois perfis. Ao regravar por um perfil só, preserva os CNAEs do
-  // OUTRO perfil que já estavam na linha (`ambos` regrava tudo e não preserva nada).
+  // Ao regravar, preserva os CNAEs que esta rodada não procurou (no Premium: segmentos opt-in
+  // gravados numa rodada anterior; no CRM: linhas antigas de antes da separação dos bancos).
   const meusCnaes = targetCnaesForPerfil(perfil, segmentos);
-  const cnaesAlvoSet = perfil === 'ambos'
-    ? sql`excluded.cnaes_alvo`
-    : sql`excluded.cnaes_alvo || ARRAY(SELECT x FROM unnest(radar_establishments.cnaes_alvo) AS x WHERE x <> ALL(${listaSql(meusCnaes)}))`;
+  const cnaesAlvoSet = sql`excluded.cnaes_alvo || ARRAY(SELECT x FROM unnest(radar_establishments.cnaes_alvo) AS x WHERE x <> ALL(${listaSql(meusCnaes)}))`;
 
   console.log(`Gravando ${rows.length} linha(s) em lotes de ${BATCH_SIZE}...`);
   for (let i = 0; i < rows.length; i += BATCH_SIZE) {
@@ -284,15 +307,12 @@ async function writeToDatabase(rows: RadarEstablishmentRow[], release: string, u
     return;
   }
   console.log('Removendo registros antigos das UFs importadas (empresa fechou, saiu do CNAE, ou a base mudou)...');
-  // Cada perfil só apaga o que é seu: `cargas` não apaga linhas só-Premium e vice-versa.
-  // Premium só apaga CNAEs que sustentam APENAS os segmentos escolhidos: uma rodada padrão não
-  // apaga o que veio de um segmento opt-in (açougue, peixaria...) numa rodada anterior.
-  const proprios = premiumCnaesProprios(segmentos);
+  // Cada perfil só apaga o que é seu. Premium só apaga linhas cujos CNAEs são TODOS da seleção
+  // desta rodada (e não sustentam outro segmento): uma rodada padrão não apaga o que veio de um
+  // segmento opt-in (açougue, peixaria...) numa rodada anterior.
   const meuEscopo = perfil === 'cargas'
     ? sql`${radarEstablishments.cnaesAlvo} && ${listaSql(RADAR_ALL_CNAES)}`
-    : perfil === 'premium'
-      ? sql`${radarEstablishments.cnaesAlvo} && ${listaSql(proprios)} AND NOT (${radarEstablishments.cnaesAlvo} && ${listaSql(RADAR_ALL_CNAES)})`
-      : sql`${radarEstablishments.cnaesAlvo} && ${listaSql([...RADAR_ALL_CNAES, ...proprios])}`;
+    : sql`${radarEstablishments.cnaesAlvo} <@ ${listaSql(premiumCnaesProprios(segmentos))}`;
   await db
     .delete(radarEstablishments)
     .where(and(inArray(radarEstablishments.uf, [...ufs]), ne(radarEstablishments.sourceRelease, release), meuEscopo));
@@ -343,7 +363,7 @@ async function lerDaReceita(args: Args): Promise<{ rows: RadarEstablishmentRow[]
   }
   // A Receita divide os estabelecimentos em 10 arquivos (Estabelecimentos0..9). Com
   // menos que isso, a limpeza apagaria as empresas que estão nos arquivos que faltam.
-  // Perfil Premium/ambos: a regra de nome precisa da razão social, que só existe aqui.
+  // Perfil Premium: a regra de nome precisa da razão social, que só existe aqui.
   const filtradas = aplicarPerfil(rows, args.perfil, args.segmentosPremium);
   if (args.perfil !== 'cargas') {
     console.log(`Perfil ${args.perfil}: ${filtradas.length.toLocaleString('pt-BR')} de ${rows.length.toLocaleString('pt-BR')} passaram na regra de CNAE + nome.`);
@@ -406,7 +426,7 @@ async function main(): Promise<void> {
   console.log('--- Resultado final ---');
   console.log(`Total de estabelecimentos: ${rows.length.toLocaleString('pt-BR')}`);
   console.log('Por UF:', Object.fromEntries(porUf));
-  if (args.perfil !== 'premium') console.log(args.perfil === 'cargas' ? 'Por segmento:' : 'Por segmento (cargas):', Object.fromEntries(porSegmento));
+  if (args.perfil === 'cargas') console.log('Por segmento:', Object.fromEntries(porSegmento));
   if (args.perfil !== 'cargas') {
     console.log('Por segmento (premium):', porSegmentoPremium);
     // Uma empresa pode cair em mais de um segmento: a soma passa do total e os MB não somam.
@@ -422,7 +442,7 @@ async function main(): Promise<void> {
   console.log(`Tamanho estimado no banco: ~${estimatedMb.toFixed(1)} MB (estimativa grosseira — ver comentário em ${path.basename(__filename)}).`);
 
   if (args.perfil !== 'cargas') {
-    console.log(`Isso é ~${((estimatedMb / 512) * 100).toFixed(0)}% dos 512 MB do Neon free tier (compartilhado com o resto do CRM).`);
+    console.log(`Isso é ~${((estimatedMb / 512) * 100).toFixed(0)}% dos 512 MB do Neon free tier (banco da Loja, dividido com pedidos e o Sales AI).`);
   }
 
   if (args.dryRun) {
@@ -444,8 +464,9 @@ async function main(): Promise<void> {
     );
   }
 
-  if (!process.env.DATABASE_URL) {
-    throw new Error('DATABASE_URL não está definida no ambiente. Veja scripts/radar/README.md.');
+  const variavel = variavelDoBanco(args.perfil);
+  if (!process.env[variavel]?.trim()) {
+    throw new Error(`${variavel} não está definida no ambiente (perfil ${args.perfil}). Veja scripts/radar/README.md.`);
   }
 
   // `baseCompleta` = os 10 arquivos de estabelecimentos foram lidos. Com menos que isso, a

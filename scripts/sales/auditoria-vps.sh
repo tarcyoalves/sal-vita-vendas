@@ -35,7 +35,7 @@ while [ $# -gt 0 ]; do
     *) echo "argumento desconhecido: $1 (use --help)"; shift ;;
   esac
 done
-[ ${#ENVFILES[@]} -eq 0 ] && ENVFILES=(/etc/sales-executor.env /etc/radar-enricher.env)
+[ ${#ENVFILES[@]} -eq 0 ] && ENVFILES=(/etc/sales-executor.env)
 
 tem() { command -v "$1" >/dev/null 2>&1; }
 # systemd realmente utilizável (o comando pode existir sem o systemd ser o init, como em contêineres)
@@ -101,7 +101,7 @@ else
   item "NÃO VERIFICADO" "portas (ss e netstat ausentes)"
 fi
 
-# ── 3. Repositório e enricher ────────────────────────────────────────────────────────────────
+# ── 3. Repositório e executor ────────────────────────────────────────────────────────────────
 secao "Repositório"
 if [ -z "$REPO" ]; then
   item "NÃO VERIFICADO" "clone do repositório (passe --repo CAMINHO)"
@@ -116,25 +116,11 @@ else
   printf '    data do commit: %s\n' "$(git --no-optional-locks -C "$REPO" log -1 --format=%cI 2>&1)"
   item OK "git status (alterações locais, se houver)"
   cru git --no-optional-locks -C "$REPO" status --short
-  for d in scripts/radar/enricher scripts/sales/executor scripts/radar/import-receita.ts; do
+  for d in scripts/sales/executor scripts/radar/import-receita.ts; do
     if [ -e "$REPO/$d" ]; then item OK "presente no clone: $d"; else item AUSENTE "ausente no clone: $d (clone desatualizado?)"; fi
   done
 fi
 
-secao "Serviço do enricher do Radar"
-if [ "$SYSTEMD_OK" -eq 1 ]; then
-  ACHOU=0
-  for u in radar-enricher enricher; do
-    if systemctl list-unit-files --no-pager 2>/dev/null | grep -q "^${u}\.service"; then
-      ACHOU=1
-      item OK "unidade ${u}.service instalada (estado: $(systemctl is-active "$u" 2>&1))"
-      cru systemctl status "$u" --no-pager -n 5
-    fi
-  done
-  [ "$ACHOU" -eq 0 ] && item AUSENTE "unidade do enricher (procurei radar-enricher e enricher)"
-else
-  item "NÃO VERIFICADO" "enricher (systemd indisponível)"
-fi
 secao "Serviço do executor de vendas"
 if [ "$SYSTEMD_OK" -eq 1 ]; then
   if systemctl list-unit-files --no-pager 2>/dev/null | grep -q '^sales-executor\.service'; then
@@ -241,7 +227,7 @@ verifica_nomes "executor de vendas" \
   SALES_IMAP_HOST SALES_IMAP_PORT SALES_IMAP_USER SALES_IMAP_PASSWORD SALES_FROM_NAME SALES_FROM_ADDRESS \
   SALES_REPLY_TO SALES_PACING_SECONDS SALES_MAX_PER_CYCLE SALES_DRY_RUN SALES_JOURNAL_PATH \
   SALES_CYCLE_SECONDS SALES_JANELA
-verifica_nomes "enricher do Radar" DATABASE_URL RADAR_MUNICIPIOS_JSON RADAR_ENRICH_POLL_SECONDS ENRICH_DISABLE
+verifica_nomes "importador do Radar Premium" ORDERS_DATABASE_URL
 
 # ── 8. Skills do Hermes ──────────────────────────────────────────────────────────────────────
 secao "Skills do Hermes"
@@ -258,18 +244,20 @@ else
 fi
 
 # ── 9. Contagens do banco (opcional, só SELECT) ──────────────────────────────────────────────
-secao "Banco (contagens; só SELECT)"
-if [ -z "${DATABASE_URL:-}" ]; then
-  item "NÃO VERIFICADO" "banco (DATABASE_URL não está no ambiente deste shell)"
+# Só o banco da Loja (ORDERS_DATABASE_URL). O banco do CRM (DATABASE_URL) nunca é consultado aqui.
+secao "Banco da Loja (contagens; só SELECT)"
+if [ -n "${DATABASE_URL:-}" ]; then
+  item AVISO "DATABASE_URL está no ambiente deste shell e foi ignorada (o Premium não usa o banco do CRM)"
+fi
+if [ -z "${ORDERS_DATABASE_URL:-}" ]; then
+  item "NÃO VERIFICADO" "banco (ORDERS_DATABASE_URL não está no ambiente deste shell)"
 elif ! tem psql; then
   item "NÃO VERIFICADO" "banco (psql ausente)"
 else
   export PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=15000"
   item OK "psql com sessão somente leitura"
-  printf '    radar_establishments por UF:\n'
-  psql "$DATABASE_URL" -X -A -t -F ' | ' -c "SELECT uf, count(*) FROM radar_establishments GROUP BY uf ORDER BY uf" 2>&1 | sed 's/^/      /'
-  printf '    radar_enrichment por status:\n'
-  psql "$DATABASE_URL" -X -A -t -F ' | ' -c "SELECT status, count(*) FROM radar_enrichment GROUP BY status ORDER BY status" 2>&1 | sed 's/^/      /'
+  printf '    radar_establishments por UF (banco da Loja):\n'
+  psql "$ORDERS_DATABASE_URL" -X -A -t -F ' | ' -c "SELECT uf, count(*) FROM radar_establishments GROUP BY uf ORDER BY uf" 2>&1 | sed 's/^/      /'
 fi
 
 printf '\nFim da auditoria. Nenhuma alteração foi feita neste servidor.\n'
