@@ -1,4 +1,4 @@
-import { pgTable, serial, text, integer, boolean, timestamp, numeric, jsonb, doublePrecision, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, serial, text, integer, bigint, boolean, timestamp, numeric, jsonb, doublePrecision, uniqueIndex } from 'drizzle-orm/pg-core';
 import type { SmbiEspelhoFiscal, SmbiVinculoResultado } from '../../shared/smbiEstados';
 import type { RelatorioCredito } from '../../shared/credito';
 import type { CadastroContatos, CadastroDivergencia, CadastroSnapshotV1 } from '../../shared/smbiCadastro';
@@ -1332,3 +1332,13 @@ export const salesHeartbeats = pgTable('sales_heartbeats', {
   lastSeenAt: timestamp('last_seen_at').defaultNow().notNull(),
   payload: jsonb('payload'),
 });
+
+// Cópia diária, no banco da Loja, do que o Sales AI precisa saber do CRM (descadastros e último
+// e-mail de campanha por endereço). Evita consultar o banco do CRM a cada envio. Cada cópia é uma
+// `geracao`; a vigente fica em sales_settings (chave `crm_espelho`). Ver server/lib/sales/espelhoCrm.ts.
+export const salesCrmEspelho = pgTable('sales_crm_espelho', {
+  geracao: bigint('geracao', { mode: 'number' }).notNull(),
+  email: text('email').notNull(),
+  suprimido: boolean('suprimido').notNull().default(false),
+  ultimoEnvio: timestamp('ultimo_envio'),
+}, (t) => ({ geracaoEmailUq: uniqueIndex('sales_crm_espelho_geracao_email_uq').on(t.geracao, t.email) }));

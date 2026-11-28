@@ -51487,6 +51487,7 @@ __export(schema_exports, {
   salesAgentKb: () => salesAgentKb,
   salesAgentMessages: () => salesAgentMessages,
   salesBatches: () => salesBatches,
+  salesCrmEspelho: () => salesCrmEspelho,
   salesEvents: () => salesEvents,
   salesExceptions: () => salesExceptions,
   salesHeartbeats: () => salesHeartbeats,
@@ -51511,7 +51512,7 @@ __export(schema_exports, {
   zapOptOutRemocoes: () => zapOptOutRemocoes,
   zapOptOuts: () => zapOptOuts
 });
-var appSettings, tags, users, sellers, clients, tasks, reminders, chatMessages, knowledgeDocuments, workSessions, siteOrders, abandonedCarts, automationRuns, coupons, msgTemplates, emailTemplateCategories, emailTemplates, emailCampaigns, emailCampaignRecipients, emailSuppressions, blockedContacts, emailSendCounters, taskDeletionLogs, passwordResetTokens, emailSequences, emailSequenceSteps, emailSequenceEnrollments, emailSequenceSends, emailEvents, automationRules, marketingLists, marketingContacts, companies, contacts, publicSources, consentRecords, suppressionList, auditLogs, fatProducts, fatOrders, smbiOrderEvents, smbiRobotState, smbiClientRegistrations, fatCommissions, fatOrderDeletionLogs, catalogDocuments, catalogImages, catalogSpecs, radarEstablishments, radarEnrichment, radarLeadActions, radarLeadEvents, creditReports, creditQueries, creditSettings, creditReportLinks, adminOrderActions, zapOptOuts, authAttempts, zapOptOutRemocoes, zapContatosEnviados, salesSettings, salesJourneys, salesBatches, salesMessages, salesMessageAttempts, salesEvents, salesExceptions, salesSyncOps, salesOptIns, salesAgentKb, salesAgentConversations, salesAgentMessages, salesHeartbeats;
+var appSettings, tags, users, sellers, clients, tasks, reminders, chatMessages, knowledgeDocuments, workSessions, siteOrders, abandonedCarts, automationRuns, coupons, msgTemplates, emailTemplateCategories, emailTemplates, emailCampaigns, emailCampaignRecipients, emailSuppressions, blockedContacts, emailSendCounters, taskDeletionLogs, passwordResetTokens, emailSequences, emailSequenceSteps, emailSequenceEnrollments, emailSequenceSends, emailEvents, automationRules, marketingLists, marketingContacts, companies, contacts, publicSources, consentRecords, suppressionList, auditLogs, fatProducts, fatOrders, smbiOrderEvents, smbiRobotState, smbiClientRegistrations, fatCommissions, fatOrderDeletionLogs, catalogDocuments, catalogImages, catalogSpecs, radarEstablishments, radarEnrichment, radarLeadActions, radarLeadEvents, creditReports, creditQueries, creditSettings, creditReportLinks, adminOrderActions, zapOptOuts, authAttempts, zapOptOutRemocoes, zapContatosEnviados, salesSettings, salesJourneys, salesBatches, salesMessages, salesMessageAttempts, salesEvents, salesExceptions, salesSyncOps, salesOptIns, salesAgentKb, salesAgentConversations, salesAgentMessages, salesHeartbeats, salesCrmEspelho;
 var init_schema2 = __esm({
   "server/db/schema.ts"() {
     "use strict";
@@ -52704,6 +52705,12 @@ var init_schema2 = __esm({
       lastSeenAt: timestamp("last_seen_at").defaultNow().notNull(),
       payload: jsonb("payload")
     });
+    salesCrmEspelho = pgTable("sales_crm_espelho", {
+      geracao: bigint("geracao", { mode: "number" }).notNull(),
+      email: text("email").notNull(),
+      suprimido: boolean("suprimido").notNull().default(false),
+      ultimoEnvio: timestamp("ultimo_envio")
+    }, (t5) => ({ geracaoEmailUq: uniqueIndex("sales_crm_espelho_geracao_email_uq").on(t5.geracao, t5.email) }));
   }
 });
 
@@ -337297,12 +337304,12 @@ var centavos = (n5) => Math.round(n5 * 100);
 var arredondar = (n5) => centavos(n5) / 100;
 var brl2 = (n5) => n5.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 function validarProdutos(chaves) {
-  const lista2 = chaves === void 0 ? [PRODUTO_PADRAO] : [...chaves];
-  if (lista2.length < 1) return { ok: false, erro: "Escolha ao menos uma consulta" };
-  if (lista2.length > MAX_PRODUTOS_POR_CONSULTA) return { ok: false, erro: `Escolha no m\xE1ximo ${MAX_PRODUTOS_POR_CONSULTA} consultas por vez` };
-  if (new Set(lista2).size !== lista2.length) return { ok: false, erro: "Consulta repetida na sele\xE7\xE3o" };
+  const lista3 = chaves === void 0 ? [PRODUTO_PADRAO] : [...chaves];
+  if (lista3.length < 1) return { ok: false, erro: "Escolha ao menos uma consulta" };
+  if (lista3.length > MAX_PRODUTOS_POR_CONSULTA) return { ok: false, erro: `Escolha no m\xE1ximo ${MAX_PRODUTOS_POR_CONSULTA} consultas por vez` };
+  if (new Set(lista3).size !== lista3.length) return { ok: false, erro: "Consulta repetida na sele\xE7\xE3o" };
   const itens = [];
-  for (const chave of lista2) {
+  for (const chave of lista3) {
     const item = itemDoCatalogo(chave);
     if (!item) return { ok: false, erro: `Consulta desconhecida: ${chave}` };
     if (!itemSelecionavel(item)) return { ok: false, erro: `${item.nome}: ${TEXTO_NAO_MEDIDO.toLowerCase()}` };
@@ -340186,12 +340193,12 @@ async function contagemPorUfEmCache(release, now) {
 async function contarEmpresasPorTelefone(digitos2) {
   const out = /* @__PURE__ */ new Map();
   if (digitos2.length === 0) return out;
-  const lista2 = sql`ARRAY[${sql.join(digitos2.map((d3) => sql`${d3}`), sql`, `)}]::text[]`;
+  const lista3 = sql`ARRAY[${sql.join(digitos2.map((d3) => sql`${d3}`), sql`, `)}]::text[]`;
   const res = await db.execute(sql`
     SELECT tel, count(*)::int AS n FROM (
-      SELECT telefone1 AS tel FROM radar_establishments WHERE telefone1 = ANY(${lista2})
+      SELECT telefone1 AS tel FROM radar_establishments WHERE telefone1 = ANY(${lista3})
       UNION ALL
-      SELECT telefone2 AS tel FROM radar_establishments WHERE telefone2 = ANY(${lista2}) AND telefone2 IS DISTINCT FROM telefone1
+      SELECT telefone2 AS tel FROM radar_establishments WHERE telefone2 = ANY(${lista3}) AND telefone2 IS DISTINCT FROM telefone1
     ) x GROUP BY tel
   `);
   for (const r5 of res.rows) out.set(r5.tel, Number(r5.n));
@@ -340514,13 +340521,13 @@ var prospectingRadarRouter = router({
     }
     const pendentes = Object.entries(items).filter(([, e4]) => e4.status === "pendente").map(([c4]) => c4);
     if (pendentes.length > 0) {
-      const lista2 = sql`ARRAY[${sql.join(pendentes.map((c4) => sql`${c4}`), sql`, `)}]::text[]`;
+      const lista3 = sql`ARRAY[${sql.join(pendentes.map((c4) => sql`${c4}`), sql`, `)}]::text[]`;
       const [posRes, ritmoRes] = await Promise.all([
         db.execute(sql`
             SELECT cnpj, pos::int AS pos FROM (
               SELECT cnpj, row_number() OVER (ORDER BY priority DESC, requested_at ASC) - 1 AS pos
               FROM radar_enrichment WHERE status = 'pendente'
-            ) q WHERE cnpj = ANY(${lista2})
+            ) q WHERE cnpj = ANY(${lista3})
           `),
         db.execute(sql`SELECT count(*)::int AS n FROM radar_enrichment WHERE finished_at > now() - interval '1 hour'`)
       ]);
@@ -340907,13 +340914,13 @@ function documentosVisiveis(documentos, quem) {
 function montarSemaforos(linhas2, agora = /* @__PURE__ */ new Date()) {
   const porDocumento = /* @__PURE__ */ new Map();
   for (const l4 of linhas2) {
-    const lista2 = porDocumento.get(l4.documento);
-    if (lista2) lista2.push(l4);
+    const lista3 = porDocumento.get(l4.documento);
+    if (lista3) lista3.push(l4);
     else porDocumento.set(l4.documento, [l4]);
   }
   const out = {};
-  for (const [documento, lista2] of porDocumento) {
-    const e4 = escolherEfetivo(lista2, agora);
+  for (const [documento, lista3] of porDocumento) {
+    const e4 = escolherEfetivo(lista3, agora);
     if (!e4) continue;
     out[documento] = { veredito: e4.veredito, semaforo: SEMAFORO[e4.veredito], valido: e4.valido, simulado: e4.principal.provedor === "simulado" };
   }
@@ -342111,8 +342118,8 @@ function alertasDe(resto) {
     const outros = [];
     for (const [k3, v4] of Object.entries(o4)) {
       const chave = semPrefixo(k3).toUpperCase();
-      const lista2 = Array.isArray(v4) ? v4.filter(ehEscalar) : [v4];
-      const t5 = lista2.filter(ehEscalar).map((x2) => valorSeguro(k3, String(x2)) ?? "").filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+      const lista3 = Array.isArray(v4) ? v4.filter(ehEscalar) : [v4];
+      const t5 = lista3.filter(ehEscalar).map((x2) => valorSeguro(k3, String(x2)) ?? "").filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
       if (!t5) continue;
       if (chave.startsWith("TITULO") || chave === "TITLE") titulo = t5;
       else if (chave.startsWith("OBS")) obs = t5;
@@ -342715,8 +342722,8 @@ function secaoEmpresa(p4, r5, bruto, agora, extrasPronto) {
     if (m4) veic.set(m4, (veic.get(m4) ?? 0) + 1);
   }
   if (veic.size) {
-    const lista2 = [...veic].map(([m4, n5]) => n5 > 1 ? `${m4} (${n5})` : m4);
-    add2("Ve\xEDculos da empresa", lista2.slice(0, 5).join("; ") + (lista2.length > 5 ? `; +${lista2.length - 5}` : ""), true);
+    const lista3 = [...veic].map(([m4, n5]) => n5 > 1 ? `${m4} (${n5})` : m4);
+    add2("Ve\xEDculos da empresa", lista3.slice(0, 5).join("; ") + (lista3.length > 5 ? `; +${lista3.length - 5}` : ""), true);
   }
   if (!campos.length) return;
   p4.pares("Dados da empresa", campos);
@@ -343547,10 +343554,10 @@ async function documentosDaCarteira(user, documentos) {
   }
   const sid = await sellerIdDoUsuario(user.id);
   if (sid !== null) {
-    const lista2 = sql.join(documentos.map((d3) => sql`${d3}::text`), sql`, `);
+    const lista3 = sql.join(documentos.map((d3) => sql`${d3}::text`), sql`, `);
     const r5 = await db.execute(sql`
       SELECT DISTINCT regexp_replace(cnpj, '\\D', '', 'g') AS doc FROM fat_orders
-      WHERE seller_id = ${sid}::integer AND regexp_replace(cnpj, '\\D', '', 'g') IN (${lista2})`);
+      WHERE seller_id = ${sid}::integer AND regexp_replace(cnpj, '\\D', '', 'g') IN (${lista3})`);
     for (const row of r5.rows) out.add(row.doc);
   }
   return out;
@@ -343632,14 +343639,14 @@ var creditoRouter = router({
     const carteira = staff || pedidos.length === 0 ? /* @__PURE__ */ new Set() : await documentosDaCarteira(ctx.user, pedidos);
     const docs = documentosVisiveis(pedidos, { staff, daCarteira: carteira });
     if (docs.length === 0) return {};
-    const lista2 = sql.join(docs.map((d3) => sql`${d3}::text`), sql`, `);
+    const lista3 = sql.join(docs.map((d3) => sql`${d3}::text`), sql`, `);
     const r5 = await db.execute(sql`
         WITH ult AS (
-          SELECT DISTINCT ON (documento) id FROM credit_reports WHERE documento IN (${lista2})
+          SELECT DISTINCT ON (documento) id FROM credit_reports WHERE documento IN (${lista3})
           ORDER BY documento, consultado_em DESC, id DESC
         )
         SELECT documento, veredito, consultado_em, provedor, produto FROM credit_reports
-        WHERE documento IN (${lista2})
+        WHERE documento IN (${lista3})
           AND (consultado_em > now() - interval '30 days' OR id IN (SELECT id FROM ult))
         ORDER BY documento, consultado_em DESC, id DESC`);
     return montarSemaforos(r5.rows.map((l4) => ({
@@ -344016,7 +344023,7 @@ var creditoRouter = router({
         SELECT r.id, r.consultado_em, r.veredito, r.score, l.origem
         FROM credit_report_links l JOIN credit_reports r ON r.id = l.report_id
         WHERE l.pedido_id = ${input.pedidoId}::text ORDER BY r.consultado_em DESC, r.id DESC`);
-    const lista2 = vinculados.rows.map((l4) => ({
+    const lista3 = vinculados.rows.map((l4) => ({
       id: l4.id,
       consultadoEm: new Date(l4.consultado_em),
       veredito: comoVeredito(l4.veredito),
@@ -344026,8 +344033,8 @@ var creditoRouter = router({
     }));
     const doc = pedido.cnpj.replace(/\D/g, "");
     const ultimo = doc ? await ultimoRelatorioDoDocumento(doc) : null;
-    const semVinculo = ultimo && !lista2.some((l4) => l4.id === ultimo.id) ? { id: ultimo.id, consultadoEm: ultimo.consultadoEm, veredito: comoVeredito(ultimo.veredito), score: ultimo.score, origem: null, vinculado: false } : null;
-    return { vinculados: lista2, ultimoDoCnpj: semVinculo };
+    const semVinculo = ultimo && !lista3.some((l4) => l4.id === ultimo.id) ? { id: ultimo.id, consultadoEm: ultimo.consultadoEm, veredito: comoVeredito(ultimo.veredito), score: ultimo.score, origem: null, vinculado: false } : null;
+    return { vinculados: lista3, ultimoDoCnpj: semVinculo };
   }),
   vincular: adminProcedure.input(external_exports.object({ reportId: external_exports.number().int(), pedidoId: external_exports.string().min(1).max(100) })).mutation(async ({ ctx, input }) => {
     const [r5] = await db.select({ id: creditReports.id }).from(creditReports).where(eq(creditReports.id, input.reportId));
@@ -344445,8 +344452,8 @@ async function classificarConversas(conversas, orientacoes) {
       falhou = true;
     }
     if (falhou) throw new IaIndisponivel();
-    const lista2 = bruto?.itens;
-    const itens = Array.isArray(lista2) ? lista2 : [];
+    const lista3 = bruto?.itens;
+    const itens = Array.isArray(lista3) ? lista3 : [];
     const porN = /* @__PURE__ */ new Map();
     for (const it of itens) {
       const p4 = itemIaSchema.safeParse(it);
@@ -344489,9 +344496,9 @@ function trocarMarcadorDeNome(texto3, nome) {
   return texto3.replace(/\{\s*(?:nome|primeiro_?nome)\s*\}/gi, nome).replace(/\s+/g, " ").trim();
 }
 function usarNomeNosExemplos(exemplosBrutos) {
-  const lista2 = exemplosBrutos.filter((e4) => e4.trim() !== "");
-  if (lista2.length === 0) return true;
-  return lista2.some((e4) => /\{\s*(?:nome|primeiro_?nome)\s*\}/i.test(e4));
+  const lista3 = exemplosBrutos.filter((e4) => e4.trim() !== "");
+  if (lista3.length === 0) return true;
+  return lista3.some((e4) => /\{\s*(?:nome|primeiro_?nome)\s*\}/i.test(e4));
 }
 var REGRAS_REATIVACAO_TEXTO = `Voc\xEA escreve UMA mensagem curta de WhatsApp, em portugu\xEAs do Brasil, para a Sal Vita (sal marinho de Mossor\xF3/RN)
 retomar o contato com um cliente que est\xE1 h\xE1 semanas sem conversar com a empresa (mensagem de reativa\xE7\xE3o, etapa N de 3).
@@ -344698,9 +344705,9 @@ async function avaliarReativacao(conversas, hoje, orientacoes) {
     } catch {
       throw new IaIndisponivel();
     }
-    const lista2 = bruto?.itens;
+    const lista3 = bruto?.itens;
     const porN = /* @__PURE__ */ new Map();
-    for (const it of Array.isArray(lista2) ? lista2 : []) {
+    for (const it of Array.isArray(lista3) ? lista3 : []) {
       const p4 = itemReativacaoSchema.safeParse(it);
       if (p4.success && !porN.has(p4.data.n)) porN.set(p4.data.n, p4.data);
     }
@@ -344903,9 +344910,9 @@ async function conferirPedido(entrada, orientacoes) {
     } catch {
       throw new IaIndisponivel();
     }
-    const lista2 = bruto?.itens;
+    const lista3 = bruto?.itens;
     const porN = /* @__PURE__ */ new Map();
-    for (const it of Array.isArray(lista2) ? lista2 : []) {
+    for (const it of Array.isArray(lista3) ? lista3 : []) {
       const p4 = itemConferenciaSchema.safeParse(it);
       if (p4.success && !porN.has(p4.data.n)) porN.set(p4.data.n, p4.data);
     }
@@ -346590,7 +346597,165 @@ function montarRelatorio(a5) {
 // server/lib/sales/consultas.ts
 init_drizzle_orm();
 init_ordersDb();
+
+// server/lib/sales/espelhoCrm.ts
+init_drizzle_orm();
+init_ordersDb();
 init_db2();
+
+// server/lib/sales/espelhoCrmPuro.ts
+var ESPELHO_CHAVE = "crm_espelho";
+var ESPELHO_VALIDADE_MS = 24 * 36e5;
+var ESPELHO_RENOVAR_APOS_MS = 20 * 36e5;
+var FOLGA_RELOGIO_MS = 5 * 6e4;
+var ESPELHO_HISTORICO_DIAS = 31;
+function lerMetaEspelho(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const v4 = raw;
+  const geracao = v4.geracao;
+  if (typeof geracao !== "number" || !Number.isSafeInteger(geracao) || geracao <= 0) return null;
+  if (typeof v4.em !== "string") return null;
+  const em = new Date(v4.em);
+  if (Number.isNaN(em.getTime())) return null;
+  const n5 = (x2) => typeof x2 === "number" && Number.isFinite(x2) && x2 >= 0 ? x2 : 0;
+  return { geracao, em, suprimidos: n5(v4.suprimidos), envios: n5(v4.envios) };
+}
+function espelhoValido(meta, agora) {
+  if (!meta) return false;
+  const idade = agora.getTime() - meta.em.getTime();
+  return idade <= ESPELHO_VALIDADE_MS && idade >= -FOLGA_RELOGIO_MS;
+}
+function precisaRenovarEspelho(meta, agora) {
+  if (!meta) return true;
+  const idade = agora.getTime() - meta.em.getTime();
+  return idade >= ESPELHO_RENOVAR_APOS_MS || idade < -FOLGA_RELOGIO_MS;
+}
+function idadeEspelho(meta, agora) {
+  if (!meta) return "sem c\xF3pia";
+  const h3 = Math.floor((agora.getTime() - meta.em.getTime()) / 36e5);
+  return `${Math.max(0, h3)} h`;
+}
+var normal = (e4) => e4.trim().toLowerCase();
+function mesclarEspelho(suprimidos, envios) {
+  const porEmail = /* @__PURE__ */ new Map();
+  const pegar = (email) => {
+    let l4 = porEmail.get(email);
+    if (!l4) {
+      l4 = { email, suprimido: false, ultimoEnvioMs: null };
+      porEmail.set(email, l4);
+    }
+    return l4;
+  };
+  for (const e4 of suprimidos) {
+    const k3 = normal(e4);
+    if (k3) pegar(k3).suprimido = true;
+  }
+  for (const { email, ms: ms4 } of envios) {
+    const k3 = normal(email);
+    if (!k3 || ms4 === null || !Number.isFinite(ms4) || ms4 <= 0) continue;
+    const l4 = pegar(k3);
+    l4.ultimoEnvioMs = Math.max(l4.ultimoEnvioMs ?? 0, ms4);
+  }
+  return [...porEmail.values()].sort((a5, b3) => a5.email < b3.email ? -1 : a5.email > b3.email ? 1 : 0);
+}
+function novaGeracao(agora, aleatorio = Math.random()) {
+  return agora.getTime() * 1e3 + Math.floor(aleatorio * 1e3);
+}
+
+// server/lib/sales/espelhoCrm.ts
+var PAGINA_CRM = 5e3;
+var LOTE_GRAVACAO = 500;
+var lista2 = (vals) => sql.join(vals.map((v4) => sql`${v4}`), sql`, `);
+async function lerMetaVigente() {
+  const r5 = await ordersDb.execute(sql`SELECT value FROM sales_settings WHERE key = ${ESPELHO_CHAVE}`);
+  return lerMetaEspelho(r5.rows[0]?.value);
+}
+async function geracaoValida(agora = /* @__PURE__ */ new Date()) {
+  const meta = await lerMetaVigente();
+  return espelhoValido(meta, agora) && meta ? meta.geracao : null;
+}
+async function lerSuprimidosCrm() {
+  const out = [];
+  let apos = "";
+  for (; ; ) {
+    const r5 = await db.execute(sql`
+      SELECT DISTINCT lower(trim(email)) AS email FROM email_suppressions
+      WHERE email IS NOT NULL AND lower(trim(email)) > ${apos}
+      ORDER BY 1 LIMIT ${PAGINA_CRM}
+    `);
+    for (const row of r5.rows) out.push(row.email);
+    if (r5.rows.length < PAGINA_CRM) return out;
+    apos = r5.rows[r5.rows.length - 1].email;
+  }
+}
+async function lerEnviosCrm(desde) {
+  const out = [];
+  const d3 = desde.toISOString();
+  let apos = "";
+  for (; ; ) {
+    const r5 = await db.execute(sql`
+      SELECT email, (extract(epoch FROM max(t)) * 1000)::float8 AS ms FROM (
+        SELECT lower(trim(email)) AS email, sent_at AS t FROM email_campaign_recipients
+          WHERE status = 'sent' AND sent_at >= ${d3}::timestamp AND email IS NOT NULL
+        UNION ALL
+        SELECT lower(trim(en.email)), s.sent_at FROM email_sequence_sends s
+          JOIN email_sequence_enrollments en ON en.id = s.enrollment_id
+          WHERE s.status = 'sent' AND s.sent_at >= ${d3}::timestamp AND en.email IS NOT NULL
+      ) u
+      WHERE email > ${apos}
+      GROUP BY email ORDER BY email LIMIT ${PAGINA_CRM}
+    `);
+    for (const row of r5.rows) out.push({ email: row.email, ms: row.ms === null ? null : Number(row.ms) });
+    if (r5.rows.length < PAGINA_CRM) return out;
+    apos = r5.rows[r5.rows.length - 1].email;
+  }
+}
+async function renovarEspelhoCrm(opts2) {
+  const agora = opts2.agora ?? /* @__PURE__ */ new Date();
+  const atual = await lerMetaVigente();
+  if (!opts2.forcar && atual && !precisaRenovarEspelho(atual, agora)) return { feito: false, motivo: "recente", meta: atual };
+  const desde = new Date(agora.getTime() - ESPELHO_HISTORICO_DIAS * 864e5);
+  const [suprimidos, envios] = await Promise.all([lerSuprimidosCrm(), lerEnviosCrm(desde)]);
+  const linhas2 = mesclarEspelho(suprimidos, envios);
+  const geracao = novaGeracao(agora);
+  for (let i4 = 0; i4 < linhas2.length; i4 += LOTE_GRAVACAO) {
+    const lote = linhas2.slice(i4, i4 + LOTE_GRAVACAO);
+    await ordersDb.execute(sql`
+      INSERT INTO sales_crm_espelho (geracao, email, suprimido, ultimo_envio)
+      SELECT ${geracao}::bigint, x.email, x.suprimido,
+             CASE WHEN x.ms < 0 THEN NULL ELSE to_timestamp(x.ms / 1000.0) AT TIME ZONE 'UTC' END
+      FROM unnest(
+        ARRAY[${lista2(lote.map((l4) => l4.email))}]::text[],
+        ARRAY[${lista2(lote.map((l4) => l4.suprimido ? "true" : "false"))}]::boolean[],
+        ARRAY[${lista2(lote.map((l4) => l4.ultimoEnvioMs ?? -1))}]::float8[]
+      ) AS x(email, suprimido, ms)
+      ON CONFLICT (geracao, email) DO NOTHING
+    `);
+  }
+  const meta = {
+    geracao,
+    em: agora,
+    suprimidos: linhas2.filter((l4) => l4.suprimido).length,
+    envios: linhas2.filter((l4) => l4.ultimoEnvioMs !== null).length
+  };
+  const valor2 = JSON.stringify({ geracao, em: agora.toISOString(), suprimidos: meta.suprimidos, envios: meta.envios });
+  const r5 = await ordersDb.execute(sql`
+    INSERT INTO sales_settings (key, value, updated_at, updated_by)
+    SELECT ${ESPELHO_CHAVE}, ${valor2}::jsonb, now(), ${opts2.por}
+    WHERE (SELECT count(*) FROM sales_crm_espelho WHERE geracao = ${geracao}::bigint) = ${linhas2.length}
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by
+      WHERE (sales_settings.value->>'geracao')::bigint IS NULL OR (sales_settings.value->>'geracao')::bigint < ${geracao}::bigint
+    RETURNING key
+  `);
+  if (r5.rows.length === 0) {
+    await ordersDb.execute(sql`DELETE FROM sales_crm_espelho WHERE geracao = ${geracao}::bigint`);
+    return { feito: false, motivo: "outra_copia_venceu" };
+  }
+  await ordersDb.execute(sql`DELETE FROM sales_crm_espelho WHERE geracao < ${geracao}::bigint`);
+  return { feito: true, meta };
+}
+
+// server/lib/sales/consultas.ts
 init_schema2();
 init_logSafe();
 var iso = (d3) => d3.toISOString();
@@ -346602,12 +346767,12 @@ function emPedacos(xs2, n5) {
   for (let i4 = 0; i4 < xs2.length; i4 += n5) out.push(xs2.slice(i4, i4 + n5));
   return out;
 }
-var normal = (e4) => e4.trim().toLowerCase();
+var normal2 = (e4) => e4.trim().toLowerCase();
 async function suprimidosPremium(emails) {
-  const lista2 = [...new Set(emails.map(normal))].filter(Boolean);
+  const lista3 = [...new Set(emails.map(normal2))].filter(Boolean);
   const out = /* @__PURE__ */ new Set();
   try {
-    for (const parte of emPedacos(lista2, 400)) {
+    for (const parte of emPedacos(lista3, 400)) {
       const r5 = await ordersDb.execute(sql`
         SELECT x.email FROM unnest(ARRAY[${listaSql(parte)}]::text[]) AS x(email)
         WHERE EXISTS (SELECT 1 FROM email_suppressions s WHERE lower(s.email) = x.email)
@@ -346624,31 +346789,36 @@ async function suprimidosPremium(emails) {
   }
 }
 async function suprimidosCrm(emails) {
-  const lista2 = [...new Set(emails.map(normal))].filter(Boolean);
+  const lista3 = [...new Set(emails.map(normal2))].filter(Boolean);
   const out = /* @__PURE__ */ new Set();
   try {
-    for (const parte of emPedacos(lista2, 400)) {
-      const r5 = await db.execute(sql`
-        SELECT x.email FROM unnest(ARRAY[${listaSql(parte)}]::text[]) AS x(email)
-        WHERE EXISTS (SELECT 1 FROM email_suppressions s WHERE lower(s.email) = x.email)
+    const geracao = await geracaoValida();
+    if (geracao === null) {
+      console.warn("[sales] c\xF3pia do CRM ausente ou com mais de 24 h: envio bloqueado at\xE9 o pr\xF3ximo ciclo");
+      return null;
+    }
+    for (const parte of emPedacos(lista3, 400)) {
+      const r5 = await ordersDb.execute(sql`
+        SELECT email FROM sales_crm_espelho
+        WHERE geracao = ${geracao}::bigint AND suprimido AND email IN (${listaSql(parte)})
       `);
       for (const row of r5.rows) out.add(row.email);
     }
     return out;
   } catch (err) {
-    console.error("[sales] consulta de supress\xE3o (CRM) falhou:", safeErr(err));
+    console.error("[sales] consulta de supress\xE3o (c\xF3pia do CRM) falhou:", safeErr(err));
     return null;
   }
 }
 async function supressaoEmLote(emails) {
-  const lista2 = [...new Set(emails.map(normal))].filter(Boolean);
-  const [premium, crm] = lista2.length ? await Promise.all([suprimidosPremium(lista2), suprimidosCrm(lista2)]) : [/* @__PURE__ */ new Set(), /* @__PURE__ */ new Set()];
+  const lista3 = [...new Set(emails.map(normal2))].filter(Boolean);
+  const [premium, crm] = lista3.length ? await Promise.all([suprimidosPremium(lista3), suprimidosCrm(lista3)]) : [/* @__PURE__ */ new Set(), /* @__PURE__ */ new Set()];
   const out = /* @__PURE__ */ new Map();
-  for (const e4 of lista2) out.set(e4, { premium: premium ? premium.has(e4) : null, crm: crm ? crm.has(e4) : null });
+  for (const e4 of lista3) out.set(e4, { premium: premium ? premium.has(e4) : null, crm: crm ? crm.has(e4) : null });
   return out;
 }
 async function consultarSupressao(email) {
-  return (await supressaoEmLote([email])).get(normal(email)) ?? { premium: null, crm: null };
+  return (await supressaoEmLote([email])).get(normal2(email)) ?? { premium: null, crm: null };
 }
 async function contagensDoDia(agora) {
   const desde = iso(spMidnight(agora));
@@ -346667,8 +346837,13 @@ async function enviadasParaEmpresa(companyId) {
   return r5.rows[0]?.n ?? 0;
 }
 async function ultimoEnvioMarketing(email) {
-  const e4 = normal(email);
+  const e4 = normal2(email);
   try {
+    const geracao = await geracaoValida();
+    if (geracao === null) {
+      console.warn("[sales] c\xF3pia do CRM ausente ou com mais de 24 h: hist\xF3rico indispon\xEDvel, envio bloqueado");
+      return null;
+    }
     const [p4, c4] = await Promise.all([
       ordersDb.execute(sql`
         SELECT (extract(epoch FROM max(t)) * 1000)::float8 AS ms FROM (
@@ -346681,13 +346856,9 @@ async function ultimoEnvioMarketing(email) {
             WHERE lower(en.email) = ${e4} AND s.status = 'sent'
         ) u
       `),
-      db.execute(sql`
-        SELECT (extract(epoch FROM max(t)) * 1000)::float8 AS ms FROM (
-          SELECT max(sent_at) AS t FROM email_campaign_recipients WHERE lower(email) = ${e4} AND status = 'sent'
-          UNION ALL
-          SELECT max(s.sent_at) FROM email_sequence_sends s JOIN email_sequence_enrollments en ON en.id = s.enrollment_id
-            WHERE lower(en.email) = ${e4} AND s.status = 'sent'
-        ) u
+      ordersDb.execute(sql`
+        SELECT (extract(epoch FROM ultimo_envio) * 1000)::float8 AS ms FROM sales_crm_espelho
+        WHERE geracao = ${geracao}::bigint AND email = ${e4}
       `)
     ]);
     const ms4 = Math.max(Number(p4.rows[0]?.ms ?? 0) || 0, Number(c4.rows[0]?.ms ?? 0) || 0);
@@ -346729,7 +346900,7 @@ async function pausarJornadaBanco(journeyId, motivo) {
   return atualizarJornada(journeyId, (j) => j.pausedReason ? null : { pausedReason: motivo.slice(0, 200), lastEventAt: /* @__PURE__ */ new Date() });
 }
 async function cancelarPendentes(filtro, motivo) {
-  const onde = "journeyId" in filtro ? sql`journey_id = ${filtro.journeyId}` : sql`lower(to_email) = ${normal(filtro.email)}`;
+  const onde = "journeyId" in filtro ? sql`journey_id = ${filtro.journeyId}` : sql`lower(to_email) = ${normal2(filtro.email)}`;
   const r5 = await ordersDb.execute(sql`
     UPDATE sales_messages
     SET status = 'CANCELLED', cancelled_reason = ${motivo.slice(0, 300)}, fence = fence + 1,
@@ -346814,9 +346985,9 @@ async function carregarContextos(js) {
   return out;
 }
 async function compartilhamento(emails) {
-  const lista2 = [...new Set(emails.map(normal))].filter(Boolean);
+  const lista3 = [...new Set(emails.map(normal2))].filter(Boolean);
   const out = /* @__PURE__ */ new Map();
-  for (const parte of emPedacos(lista2, 400)) {
+  for (const parte of emPedacos(lista3, 400)) {
     const r5 = await ordersDb.execute(sql`
       SELECT lower(c.email) AS email, count(DISTINCT c.company_id)::int AS n
       FROM contacts c JOIN companies co ON co.id = c.company_id AND co.company_validation_status <> 'duplicate'
@@ -347559,7 +347730,24 @@ async function executarCicloImpl(opts2) {
     }
   };
   const semContato = {};
+  let espelhoGravado = false;
   try {
+    await passo("espelho_crm", async () => {
+      try {
+        const x2 = await renovarEspelhoCrm({ agora: ctx.agora, por: opts2.por });
+        if (x2.feito) {
+          espelhoGravado = true;
+          r5.avisos.push(`c\xF3pia do CRM renovada: ${x2.meta.suprimidos} descadastro(s), ${x2.meta.envios} endere\xE7o(s) com campanha nos \xFAltimos ${ESPELHO_HISTORICO_DIAS} dias`);
+        } else if (x2.motivo === "outra_copia_venceu") {
+          r5.avisos.push("c\xF3pia do CRM: outra c\xF3pia, mais nova, ficou vigente");
+        }
+      } finally {
+        const meta = await lerMetaVigente();
+        if (!espelhoValido(meta, ctx.agora)) {
+          r5.avisos.push(`c\xF3pia do CRM inv\xE1lida (${idadeEspelho(meta, ctx.agora)}): nenhum envio sai at\xE9 ela ser renovada`);
+        }
+      }
+    });
     await passo("conciliacao", () => conciliar(ctx));
     await passo("ponte", async () => {
       const acc = novoAcumuladorPonte();
@@ -347585,7 +347773,7 @@ async function executarCicloImpl(opts2) {
   }
   r5.inelegiveisPorMotivo = contarMotivos([...ctx.motivos.values()].filter((m4) => m4.length > 0));
   for (const [k3, n5] of Object.entries(semContato)) if (n5 > 0) somar(r5.inelegiveisPorMotivo, k3, n5);
-  if (simular) r5.avisos.unshift("simula\xE7\xE3o: nada foi gravado");
+  if (simular) r5.avisos.unshift(espelhoGravado ? "simula\xE7\xE3o: nada foi gravado al\xE9m da c\xF3pia di\xE1ria do CRM" : "simula\xE7\xE3o: nada foi gravado");
   return r5;
 }
 async function expirarLotesNaoAprovados(ctx) {
@@ -349533,7 +349721,7 @@ var spec = (name, description, properties, required = []) => ({
   function: { name, description, parameters: { type: "object", properties, required, additionalProperties: false } }
 });
 function ferramentasOferecidas(ctx) {
-  const lista2 = [
+  const lista3 = [
     spec("consultar_produto", "Fatos aprovados sobre o produto (origem, processo, sabor). Pode filtrar por tema.", { tema: { type: "string" } }),
     spec("consultar_preco", "Mostra ao visitante o cart\xE3o de pre\xE7o da caixa de 10 kg. Os valores s\xE3o escritos pelo servidor.", {}),
     spec("consultar_disponibilidade", "Mostra o cart\xE3o de disponibilidade informado pela equipe.", {}),
@@ -349565,14 +349753,14 @@ function ferramentasOferecidas(ctx) {
     spec("chamar_atendente", "Passa a conversa para uma pessoa da Sal Vita.", { motivo: { type: "string" } }, ["motivo"])
   ];
   if (ctx.simuladorAtivo) {
-    lista2.push(spec(
+    lista3.push(spec(
       "simular_revenda",
       "Simula o resultado de revender uma caixa, com o pre\xE7o de revenda por pacote informado pelo visitante. O resultado vai em um cart\xE3o.",
       { precoRevendaPorPacote: { type: "number" }, frete: { type: "number" }, despesas: { type: "number" } },
       ["precoRevendaPorPacote"]
     ));
   }
-  return lista2;
+  return lista3;
 }
 var falha = (resumo, paraModelo) => ({ ok: false, paraModelo, cards: [], acoes: [], resumo });
 function encaminhaGrande(ctx, q) {
@@ -352381,7 +352569,7 @@ async function ensureB2bTablesExist(force = false) {
 
 // server/db/salesMigrate.ts
 init_serverless();
-var SALES_SCHEMA_VERSION = "sales-2026-11-28e";
+var SALES_SCHEMA_VERSION = "sales-2026-11-28f";
 async function ensureSalesTablesExist(force = false) {
   const url3 = process.env.ORDERS_DATABASE_URL?.trim();
   const steps = [];
@@ -352664,6 +352852,15 @@ async function ensureSalesTablesExist(force = false) {
     )
   `);
   await run2("radar_establishments_uf_cnpj_idx", () => sql5`CREATE INDEX IF NOT EXISTS radar_establishments_uf_cnpj_idx ON radar_establishments(uf, cnpj)`);
+  await run2("sales_crm_espelho", () => sql5`
+    CREATE TABLE IF NOT EXISTS sales_crm_espelho (
+      geracao BIGINT NOT NULL,
+      email TEXT NOT NULL,
+      suprimido BOOLEAN NOT NULL DEFAULT FALSE,
+      ultimo_envio TIMESTAMP
+    )
+  `);
+  await run2("sales_crm_espelho_geracao_email_uq", () => sql5`CREATE UNIQUE INDEX IF NOT EXISTS sales_crm_espelho_geracao_email_uq ON sales_crm_espelho(geracao, email)`);
   const failed = steps.filter((s4) => !s4.ok);
   if (failed.length === 0) {
     try {
