@@ -1,10 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { ExternalLink, MessageCircle, Phone } from 'lucide-react';
 import { Link } from 'wouter';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { EmptyState, Panel } from '../layout/Page';
 import { useAuth } from '../../_core/hooks/useAuth';
+import { trpc } from '../../lib/trpc';
+import { anexarNotaContato } from '../../lib/tasks/registrarContato';
+import {
+  RECENCIA_OPCOES, agruparCarteira, fmtTel, podeRegistrarContato, tarefaDoContato,
+  type OrdemCarteira, type Recencia,
+} from './carteiraLogic';
 import { defaultContactMessage } from './contactMessage';
 import { useContactTemplate } from './useContactTemplate';
 import { formatCnpj, waMeLink, type RadarCarteiraItem, type RadarCarteiraResult } from '../../../../shared/radar';
@@ -13,7 +20,6 @@ type Filtro = 'todos' | 'compraram' | 'sem_compra';
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBr = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '');
-const fmtTel = (d: string) => (d.length >= 10 ? `(${d.slice(-11, -9) || d.slice(0, 2)}) ${d.slice(-9, -4)}-${d.slice(-4)}` : d);
 
 /**
  * "Minha carteira": clientes e leads que o CRM já conhece perto da cidade da carga. O contato é
@@ -28,6 +34,8 @@ export function CarteiraList({
 }) {
   const { user } = useAuth();
   const [filtro, setFiltro] = useState<Filtro>('todos');
+  const [recencia, setRecencia] = useState<Recencia>('todos');
+  const [ordem, setOrdem] = useState<OrdemCarteira>('distancia');
 
   const counts = useMemo(() => ({
     todos: result.itens.length,
@@ -35,7 +43,11 @@ export function CarteiraList({
     sem_compra: result.itens.filter((i) => i.faturados === 0).length,
   }), [result.itens]);
 
-  const lista = result.itens.filter((i) => (filtro === 'todos' ? true : filtro === 'compraram' ? i.faturados > 0 : i.faturados === 0));
+  const filtrados = result.itens.filter((i) => (filtro === 'todos' ? true : filtro === 'compraram' ? i.faturados > 0 : i.faturados === 0));
+  // Sem filtro de dias nem ordenação por compra, a lista segue como veio (por distância), sem grupos.
+  const agrupar = recencia !== 'todos' || ordem === 'compra_antiga';
+  const grupos = useMemo(() => agruparCarteira(filtrados, recencia, ordem, new Date()), [filtrados, recencia, ordem]);
+  const lista = agrupar ? [...grupos.compradores, ...grupos.nuncaCompraram] : filtrados;
   const contactTemplate = useContactTemplate();
   const mensagem = defaultContactMessage({ attendantName: user?.name ?? 'nossa equipe', cityLabel: originLabel, bags, template: contactTemplate });
 
@@ -72,22 +84,112 @@ export function CarteiraList({
         ))}
       </div>
 
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3">
+        {RECENCIA_OPCOES.map(({ id, rotulo }) => (
+          <button
+            key={String(id)}
+            type="button"
+            onClick={() => setRecencia(id)}
+            aria-pressed={recencia === id}
+            className={`h-8 max-md:h-10 rounded-md border px-3 text-xs font-medium transition-colors ${
+              recencia === id ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            {rotulo}
+          </button>
+        ))}
+        <label className="ml-auto flex items-center gap-1.5 text-xs text-slate-600">
+          Ordenar por
+          <select
+            value={ordem}
+            onChange={(e) => setOrdem(e.target.value as OrdemCarteira)}
+            className="h-8 max-md:h-10 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-700"
+          >
+            <option value="distancia">Distância</option>
+            <option value="compra_antiga">Comprou há mais tempo</option>
+          </select>
+        </label>
+      </div>
+
+      {agrupar && recencia !== 'todos' && grupos.compradores.length === 0 && (
+        <p className="text-xs text-slate-500">Ninguém que já comprou está parado há {recencia}+ dias neste filtro.</p>
+      )}
+
       {lista.length === 0 ? (
         <Panel>
           <EmptyState title="Ninguém do CRM neste filtro" description={'Aumente o raio ou use a aba "Empresas novas".'} />
         </Panel>
       ) : (
-        <Panel>
-          <div className="divide-y divide-slate-200">
-            {lista.map((i) => <CarteiraCard key={i.chave} item={i} mensagem={mensagem} />)}
+        agrupar ? (
+          <div className="space-y-3">
+            {grupos.compradores.length > 0 && (
+              <Panel>
+                <div className="divide-y divide-slate-200">
+                  {grupos.compradores.map((i) => <CarteiraCard key={i.chave} item={i} mensagem={mensagem} />)}
+                </div>
+              </Panel>
+            )}
+            {grupos.nuncaCompraram.length > 0 && (
+              <section aria-label="Nunca compraram">
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Nunca compraram ({grupos.nuncaCompraram.length}) · sem data de compra, por isso fora do filtro de dias
+                </p>
+                <Panel>
+                  <div className="divide-y divide-slate-200">
+                    {grupos.nuncaCompraram.map((i) => <CarteiraCard key={i.chave} item={i} mensagem={mensagem} />)}
+                  </div>
+                </Panel>
+              </section>
+            )}
           </div>
-        </Panel>
+        ) : (
+          <Panel>
+            <div className="divide-y divide-slate-200">
+              {lista.map((i) => <CarteiraCard key={i.chave} item={i} mensagem={mensagem} />)}
+            </div>
+          </Panel>
+        )
       )}
     </div>
   );
 }
 
+// Último contato registrado por tarefa nesta sessão da página (janela de 10 min contra clique repetido).
+const ultimoContatoPorTarefa = new Map<number, number>();
+
+/** Registra o contato (WhatsApp/ligação) na tarefa vinculada, pelos mesmos endpoints do "Registrar contato". Sem tarefa, não faz nada. */
+function useRegistrarContatoCarteira(item: RadarCarteiraItem) {
+  const { user } = useAuth();
+  const utils = trpc.useUtils();
+  const update = trpc.tasks.update.useMutation();
+  const emAndamento = useRef(false);
+  return async (canal: 'WhatsApp' | 'Ligação') => {
+    const taskId = tarefaDoContato(item);
+    if (taskId === null || emAndamento.current) return;
+    const agora = new Date();
+    if (!podeRegistrarContato(ultimoContatoPorTarefa, taskId, agora.getTime())) return;
+    emAndamento.current = true;
+    ultimoContatoPorTarefa.set(taskId, agora.getTime());
+    try {
+      const completa = await utils.tasks.getById.fetch({ id: taskId }, { staleTime: 0 });
+      const nota = anexarNotaContato(completa.notes, `${canal} pela carteira do Buscador.`, agora);
+      if (!nota.ok) throw new Error('anotações cheias (limite de 5000 letras)');
+      const r = await update.mutateAsync({ id: taskId, notes: nota.notes });
+      void utils.tasks.getById.invalidate({ id: taskId });
+      if (user?.role !== 'admin' && r.burstWarning) {
+        toast.warning(`Atenção: ${r.burstCount} contatos registrados em menos de 10 minutos. Certifique-se de que cada contato é real.`, { duration: 12000 });
+      }
+    } catch (e) {
+      ultimoContatoPorTarefa.delete(taskId);
+      toast.error(`Não registrei o contato na tarefa #${taskId}: ${e instanceof Error ? e.message : 'erro ao salvar'}. O ${canal === 'WhatsApp' ? 'WhatsApp' : 'telefone'} abriu normalmente.`);
+    } finally {
+      emAndamento.current = false;
+    }
+  };
+}
+
 function CarteiraCard({ item, mensagem }: { item: RadarCarteiraItem; mensagem: string }) {
+  const registrarContato = useRegistrarContatoCarteira(item);
   const compra =
     item.faturados > 0
       ? { variant: 'success' as const, text: `Já comprou ${item.faturados}× · última ${dataBr(item.ultimaCompraEm)} · ${brl(item.totalFaturado)}` }
@@ -128,12 +230,12 @@ function CarteiraCard({ item, mensagem }: { item: RadarCarteiraItem; mensagem: s
         {item.telefone ? (
           <>
             <Button asChild size="sm" className="bg-green-600 hover:bg-green-700 active:bg-green-800">
-              <a href={waMeLink(item.telefone, mensagem)} target="_blank" rel="noopener noreferrer">
+              <a href={waMeLink(item.telefone, mensagem)} target="_blank" rel="noopener noreferrer" onClick={() => void registrarContato('WhatsApp')}>
                 <MessageCircle size={14} aria-hidden /> WhatsApp
               </a>
             </Button>
             <Button asChild size="sm" variant="outline">
-              <a href={`tel:+55${item.telefone.replace(/^55(?=\d{10,11}$)/, '')}`}><Phone size={14} aria-hidden /> {fmtTel(item.telefone)}</a>
+              <a href={`tel:+55${item.telefone.replace(/^55(?=\d{10,11}$)/, '')}`} onClick={() => void registrarContato('Ligação')}><Phone size={14} aria-hidden /> {fmtTel(item.telefone)}</a>
             </Button>
           </>
         ) : (

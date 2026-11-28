@@ -106,7 +106,7 @@ export function LeadCard({
   onActivityChange: (cnpj: string, activity: RadarLeadActivity) => void;
   enrichment: RadarEnrichment | null;
   onEnrichmentChange: (cnpj: string, enrichment: RadarEnrichment) => void;
-  onConverted: () => void;
+  onConverted: (taskId: number) => void;
 }) {
   const { user } = useAuth();
   const [verifyResult, setVerifyResult] = useState<RadarCnpjCheck | null>(null);
@@ -533,9 +533,9 @@ export function LeadCard({
         originIbge={originIbge}
         bags={bags}
         initialMessage={message}
-        onCreated={() => {
+        onCreated={({ taskId }) => {
           setCreated(true);
-          onConverted();
+          onConverted(taskId);
         }}
       />
 
