@@ -15,7 +15,12 @@ painel "Vendas B2B" concentra decisões e exceções. Produto: loja **Premium** 
    prohibited" e prova de opt-in). A prospecção sai só pela caixa SMTP operada pelo executor do Hermes.
    Há teste que reprova import de `sendEmail`/`sendBatch` em `server/lib/sales/`.
 2. **Nada sai sem autorização de despacho** curta, com número de ordem (fence), revalidando modo,
-   canal, aprovação, supressão nos DOIS bancos, jornada, limites e elegibilidade. Falha de consulta nega.
+   canal, aprovação, supressão (Loja + cópia diária do CRM), jornada, limites e elegibilidade. Falha de
+   consulta nega.
+8. **O envio nunca consulta o banco do CRM.** O ciclo copia uma vez por dia (no máximo a cada 20 h) os
+   descadastros e o último e-mail de campanha do CRM para `sales_crm_espelho`, no banco da Loja
+   (`server/lib/sales/espelhoCrm.ts`). Cópia com mais de 24 h bloqueia todo envio. Fora isso, o Sales AI só
+   escreve no CRM a tarefa do atendente quando uma empresa demonstra interesse.
 3. **`UNKNOWN` nunca é reenviado sozinho.** Vai para "Precisa de você"; o dono decide se foi ou não.
 4. **Clique não é autorização** nem prova de interesse. Só sobe prioridade.
 5. **Supressão prevalece.** Descadastro, reclamação, devolução ou "sair" suprime em todas as listas

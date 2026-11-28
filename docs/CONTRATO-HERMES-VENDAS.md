@@ -236,14 +236,16 @@ O HTTP diz o que fazer com o RESTO do ciclo:
 | 503 | `supressao_indisponivel`, `historico_indisponivel`, `contagem_indisponivel`, `configuracao_indisponivel` | reserva liberada | **pare o ciclo**; tente mais tarde |
 
 O que é revalidado AGORA (nada vem da reserva): posse da reserva (executor, token, fence, validade),
-modo, canal e política, supressão nos dois bancos (`email_suppressions` do Premium e do CRM e
-`suppression_list` por e-mail ou domínio; falha = 503), jornada (pausa, resposta, compra), limites do
+modo, canal e política, supressão (`email_suppressions` e `suppression_list` por e-mail ou domínio no
+banco da Loja, mais os descadastros do CRM lidos da **cópia diária** — seção 6, passo 0; cópia com mais
+de 24 h ou falha = 503), jornada (pausa, resposta, compra), limites do
 árbitro (teto diário, teto de empresas novas, teto por empresa, intervalo mínimo entre mensagens de
 marketing ao mesmo endereço), elegibilidade do passo 0, hash do conteúdo e presença de descadastro.
 
 Histórico usado no "intervalo mínimo" (último envio ao endereço): `sales_messages` aceitas ou `UNKNOWN`
 (Premium), `email_campaign_recipients` com `status='sent'` e `email_sequence_sends` com `status='sent'`
-(nos dois bancos). **Não** cobre: carrinho abandonado/pós-compra (`automation_runs`, mensagens
+(no banco da Loja e, do CRM, pela cópia diária dos últimos 31 dias; cópia com mais de 24 h =
+`historico_indisponivel`). O envio **nunca** consulta o banco do CRM. **Não** cobre: carrinho abandonado/pós-compra (`automation_runs`, mensagens
 transacionais) nem disparos que não gravam em `email_campaign_recipients`.
 
 ### 4.4 `POST /api/sales/envio/:id/resultado` — escopo `despacho`
@@ -410,7 +412,8 @@ Roda o ciclo do servidor (seção 6). Pedido:
 ```json
 { "executor": "vps1-hermes", "simular": false }
 ```
-`simular: true` calcula tudo e **não grava nada** (útil para a auditoria). Resposta `200`:
+`simular: true` calcula tudo e **não grava nada**, exceto a cópia diária do CRM (seção 6, passo 0), que
+não é envio e sem a qual tudo sai "indisponível" (útil para a auditoria). Resposta `200`:
 ```json
 {
   "simulado": false,
@@ -468,6 +471,13 @@ nunca menos.
 
 Em ordem; cada passo isolado (falha de um vira aviso e não impede os outros):
 
+0. **Cópia diária do CRM** (`server/lib/sales/espelhoCrm.ts`). Se a cópia no banco da Loja tiver mais de
+   20 h (ou não existir), lê do banco do CRM os descadastros (`email_suppressions`) e o último e-mail de
+   campanha/sequência dos últimos 31 dias, e grava numa geração nova de `sales_crm_espelho`. A geração só
+   vira vigente completa e se for mais nova que a atual. É a **única** leitura do banco do CRM fora da
+   saída de tarefas (passo 6), no máximo uma vez a cada 20 h. **Cópia com mais de 24 h bloqueia todo
+   envio** (supressão e histórico saem "indisponíveis"). Roda também com `simular: true`. Por isso o
+   ciclo precisa rodar todo dia no começo da janela, antes do primeiro envio.
 1. **Conciliação.** `RESERVED` vencida → `PENDING` (fence+1, tokens apagados). `DISPATCHING` vencido →
    `UNKNOWN` + tentativa `EXPIRED` + exceção `envio_desconhecido` (nunca reenviada sozinha).
 2. **Ponte Radar → prospecção** (lê `radar_establishments` do banco da Loja, só leitura; não lê o CRM).

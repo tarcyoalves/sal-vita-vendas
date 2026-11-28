@@ -3,7 +3,7 @@ import { neon } from '@neondatabase/serverless';
 type Step = { name: string; ok: boolean; error?: string };
 
 // Suba a cada mudança do DDL abaixo (e rode `npm run schema:lock`), senão o caminho rápido pula a migração.
-const SALES_SCHEMA_VERSION = 'sales-2026-11-28e';
+const SALES_SCHEMA_VERSION = 'sales-2026-11-28f';
 
 /**
  * Tabelas do Sal Vita Sales AI (venda B2B da caixa de 10 kg) no banco do PREMIUM
@@ -321,6 +321,18 @@ export async function ensureSalesTablesExist(force = false): Promise<Step[]> {
   `);
   // A ponte pagina por UF + CNPJ (cursor); a limpeza do importador filtra por UF.
   await run('radar_establishments_uf_cnpj_idx', () => sql`CREATE INDEX IF NOT EXISTS radar_establishments_uf_cnpj_idx ON radar_establishments(uf, cnpj)`);
+
+  // Cópia diária do CRM (descadastros + último e-mail de campanha), para não consultar o banco do
+  // CRM a cada envio. Uma `geracao` por cópia; a vigente fica em sales_settings (`crm_espelho`).
+  await run('sales_crm_espelho', () => sql`
+    CREATE TABLE IF NOT EXISTS sales_crm_espelho (
+      geracao BIGINT NOT NULL,
+      email TEXT NOT NULL,
+      suprimido BOOLEAN NOT NULL DEFAULT FALSE,
+      ultimo_envio TIMESTAMP
+    )
+  `);
+  await run('sales_crm_espelho_geracao_email_uq', () => sql`CREATE UNIQUE INDEX IF NOT EXISTS sales_crm_espelho_geracao_email_uq ON sales_crm_espelho(geracao, email)`);
 
   const failed = steps.filter((s) => !s.ok);
   // Marcador só quando TUDO passou: com falha, a próxima chamada tenta de novo (o DDL é idempotente).

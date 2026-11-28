@@ -33,6 +33,8 @@ import {
   aplicarEvento, carregarContextos, compartilhamento, empresasJaProspectadas, iso, jornadasJaProspectadas, liberarReservas,
   listaSql, supressaoEmLote, type LinhaJornada,
 } from './consultas';
+import { lerMetaVigente, renovarEspelhoCrm } from './espelhoCrm';
+import { espelhoValido, idadeEspelho, ESPELHO_HISTORICO_DIAS } from './espelhoCrmPuro';
 import { executarPonte, novoAcumuladorPonte } from './ponte';
 
 const CHAVE_LEASE = '_ciclo_lease';
@@ -90,7 +92,26 @@ export async function executarCicloImpl(opts: { por: string; simular?: boolean }
     }
   };
   const semContato: Record<string, number> = {};
+  let espelhoGravado = false;
   try {
+    // Primeiro passo: a cópia diária do CRM (descadastros + campanhas). Só acorda o banco do CRM se a
+    // cópia tiver mais de 20 h; roda também na simulação, porque sem ela tudo sai "indisponível".
+    await passo('espelho_crm', async () => {
+      try {
+        const x = await renovarEspelhoCrm({ agora: ctx.agora, por: opts.por });
+        if (x.feito) {
+          espelhoGravado = true;
+          r.avisos.push(`cópia do CRM renovada: ${x.meta.suprimidos} descadastro(s), ${x.meta.envios} endereço(s) com campanha nos últimos ${ESPELHO_HISTORICO_DIAS} dias`);
+        } else if (x.motivo === 'outra_copia_venceu') {
+          r.avisos.push('cópia do CRM: outra cópia, mais nova, ficou vigente');
+        }
+      } finally {
+        const meta = await lerMetaVigente();
+        if (!espelhoValido(meta, ctx.agora)) {
+          r.avisos.push(`cópia do CRM inválida (${idadeEspelho(meta, ctx.agora)}): nenhum envio sai até ela ser renovada`);
+        }
+      }
+    });
     await passo('conciliacao', () => conciliar(ctx));
     await passo('ponte', async () => {
       const acc = novoAcumuladorPonte();
@@ -116,7 +137,7 @@ export async function executarCicloImpl(opts: { por: string; simular?: boolean }
   }
   r.inelegiveisPorMotivo = contarMotivos([...ctx.motivos.values()].filter((m) => m.length > 0));
   for (const [k, n] of Object.entries(semContato)) if (n > 0) somar(r.inelegiveisPorMotivo, k, n);
-  if (simular) r.avisos.unshift('simulação: nada foi gravado');
+  if (simular) r.avisos.unshift(espelhoGravado ? 'simulação: nada foi gravado além da cópia diária do CRM' : 'simulação: nada foi gravado');
   return r;
 }
 

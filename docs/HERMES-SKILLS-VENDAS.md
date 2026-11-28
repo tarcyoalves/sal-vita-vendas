@@ -304,6 +304,8 @@ POST /api/sales/heartbeat          {"executor":"sales-executor-1","versao":"1.0.
   `alta`/`critica` quando algo exige decisão (`POST /api/sales/propostas`).
 - **Executa sozinha:**
   - consultar rotas de leitura, rodar `auditoria-vps.sh` (somente leitura) e `POST /api/sales/ciclo` **só com `{"simular": true}`**;
+  - rodar esse ciclo simulado **todo dia no começo da janela** (08:00 de Fortaleza): ele renova a cópia diária do CRM
+    no banco da Loja. Sem ela, com mais de 24 h, nenhum envio sai. Se o ciclo avisar "cópia do CRM inválida", alerte o dono;
   - alertar o dono (canal habitual do Hermes) em: executor atrasado/parado, `UNKNOWN`, rajada de devoluções, queda de aceitação,
     reclamação, 401, disco abaixo do limite, importação travada;
   - **parar o próprio envio** quando houver risco (parar o executor da VPS, `systemctl stop sales-executor`, ou ligar `SALES_DRY_RUN=1`),

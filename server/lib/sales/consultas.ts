@@ -8,7 +8,7 @@
 // Em SQL raw passamos sempre `toISOString()` com `::timestamp`, e lemos datas pelo query builder.
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { ordersDb } from '../../db/ordersDb';
-import { db as crmDb } from '../../db';
+import { geracaoValida } from './espelhoCrm';
 import {
   auditLogs, companies, contacts, publicSources, salesJourneys,
 } from '../../db/schema';
@@ -60,21 +60,29 @@ export async function suprimidosPremium(emails: readonly string[]): Promise<Set<
   }
 }
 
-/** E-mails suprimidos no banco do CRM (`email_suppressions`). null = falhou. */
+/**
+ * E-mails descadastrados no CRM, lidos da CÓPIA diária no banco da Loja (espelhoCrm.ts), nunca do
+ * banco do CRM. null = sem cópia válida (mais de 24 h, ausente) ou consulta falhou → quem usa nega.
+ */
 export async function suprimidosCrm(emails: readonly string[]): Promise<Set<string> | null> {
   const lista = [...new Set(emails.map(normal))].filter(Boolean);
   const out = new Set<string>();
   try {
+    const geracao = await geracaoValida();
+    if (geracao === null) {
+      console.warn('[sales] cópia do CRM ausente ou com mais de 24 h: envio bloqueado até o próximo ciclo');
+      return null;
+    }
     for (const parte of emPedacos(lista, 400)) {
-      const r = await crmDb.execute<{ email: string }>(sql`
-        SELECT x.email FROM unnest(ARRAY[${listaSql(parte)}]::text[]) AS x(email)
-        WHERE EXISTS (SELECT 1 FROM email_suppressions s WHERE lower(s.email) = x.email)
+      const r = await ordersDb.execute<{ email: string }>(sql`
+        SELECT email FROM sales_crm_espelho
+        WHERE geracao = ${geracao}::bigint AND suprimido AND email IN (${listaSql(parte)})
       `);
       for (const row of r.rows) out.add(row.email);
     }
     return out;
   } catch (err) {
-    console.error('[sales] consulta de supressão (CRM) falhou:', safeErr(err));
+    console.error('[sales] consulta de supressão (cópia do CRM) falhou:', safeErr(err));
     return null;
   }
 }
@@ -120,13 +128,19 @@ export async function enviadasParaEmpresa(companyId: number): Promise<number> {
 /**
  * Último envio de marketing/prospecção para o endereço, somando:
  *  - Premium: `sales_messages` (ACCEPTED/UNKNOWN), `email_campaign_recipients` (sent), `email_sequence_sends` (sent);
- *  - CRM: `email_campaign_recipients` (sent), `email_sequence_sends` (sent).
+ *  - CRM: `email_campaign_recipients` (sent), `email_sequence_sends` (sent), lidos da CÓPIA diária no
+ *    banco da Loja (espelhoCrm.ts). Sem cópia válida (mais de 24 h) = null (nega).
  * NÃO cobre: disparos do carrinho abandonado / pós-compra (`automation_runs`, transacionais) e o
  * envio avulso de broadcast fora de `email_campaign_recipients`. Falha em qualquer banco = null (nega).
  */
 export async function ultimoEnvioMarketing(email: string): Promise<{ em: Date | null } | null> {
   const e = normal(email);
   try {
+    const geracao = await geracaoValida();
+    if (geracao === null) {
+      console.warn('[sales] cópia do CRM ausente ou com mais de 24 h: histórico indisponível, envio bloqueado');
+      return null;
+    }
     const [p, c] = await Promise.all([
       ordersDb.execute<{ ms: number | null }>(sql`
         SELECT (extract(epoch FROM max(t)) * 1000)::float8 AS ms FROM (
@@ -139,13 +153,9 @@ export async function ultimoEnvioMarketing(email: string): Promise<{ em: Date | 
             WHERE lower(en.email) = ${e} AND s.status = 'sent'
         ) u
       `),
-      crmDb.execute<{ ms: number | null }>(sql`
-        SELECT (extract(epoch FROM max(t)) * 1000)::float8 AS ms FROM (
-          SELECT max(sent_at) AS t FROM email_campaign_recipients WHERE lower(email) = ${e} AND status = 'sent'
-          UNION ALL
-          SELECT max(s.sent_at) FROM email_sequence_sends s JOIN email_sequence_enrollments en ON en.id = s.enrollment_id
-            WHERE lower(en.email) = ${e} AND s.status = 'sent'
-        ) u
+      ordersDb.execute<{ ms: number | null }>(sql`
+        SELECT (extract(epoch FROM ultimo_envio) * 1000)::float8 AS ms FROM sales_crm_espelho
+        WHERE geracao = ${geracao}::bigint AND email = ${e}
       `),
     ]);
     const ms = Math.max(Number(p.rows[0]?.ms ?? 0) || 0, Number(c.rows[0]?.ms ?? 0) || 0);
