@@ -32,3 +32,30 @@ describe('migrações da loja não caem para o banco do CRM', () => {
     }
   });
 });
+
+describe('Radar Premium mora no banco da loja', () => {
+  const importador = readFileSync('scripts/radar/import-receita.ts', 'utf8');
+
+  it('o perfil premium grava com ORDERS_DATABASE_URL, por conexão própria (sem o atalho do ordersDb)', () => {
+    expect(importador).toMatch(/perfil === 'premium' \? 'ORDERS_DATABASE_URL' : 'DATABASE_URL'/);
+    expect(importador).toMatch(/process\.env\.ORDERS_DATABASE_URL\?\.trim\(\)/);
+    expect(importador).toMatch(/drizzle\(neon\(url\), \{ schema \}\)/);
+    // ordersDb cai para DATABASE_URL fora de produção: o script não pode usá-lo.
+    expect(importador).not.toMatch(/import[^;]*db\/ordersDb/);
+  });
+
+  it('a limpeza do Premium só apaga linhas cujos CNAEs são todos da rodada', () => {
+    expect(importador).toMatch(/cnaesAlvo\} <@ \$\{listaSql\(premiumCnaesProprios\(segmentos\)\)\}/);
+  });
+
+  it('a ponte lê os candidatos do ordersDb, nunca do banco do CRM', () => {
+    const leitor = readFileSync('server/lib/radar/premiumCandidatos.ts', 'utf8');
+    expect(leitor).toMatch(/import\('\.\.\/\.\.\/db\/ordersDb'\)/);
+    expect(leitor).not.toMatch(/import\('\.\.\/\.\.\/db'\)/);
+    expect(leitor).not.toMatch(/from '\.\.\/\.\.\/db'/);
+  });
+
+  it('a migração da loja cria radar_establishments', () => {
+    expect(readFileSync('server/db/salesMigrate.ts', 'utf8')).toMatch(/CREATE TABLE IF NOT EXISTS radar_establishments \(/);
+  });
+});

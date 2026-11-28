@@ -347174,16 +347174,16 @@ async function listarCandidatosPremium(input) {
   const ufs = input.ufs.map((u4) => u4.trim().toUpperCase()).filter(Boolean);
   if (ufs.length === 0) return [];
   const limite = Math.max(1, Math.min(Math.floor(input.limite), PREMIUM_CANDIDATOS_LIMITE_MAX));
-  const { db: db2 } = await Promise.resolve().then(() => (init_db2(), db_exports));
-  const { radarEstablishments: radarEstablishments2, radarEnrichment: radarEnrichment2 } = await Promise.resolve().then(() => (init_schema2(), schema_exports));
-  const rows = await db2.select({ estab: radarEstablishments2, enr: radarEnrichment2 }).from(radarEstablishments2).leftJoin(radarEnrichment2, sql`${radarEnrichment2.cnpj} = ${radarEstablishments2.cnpj}`).where(
+  const { ordersDb: ordersDb2 } = await Promise.resolve().then(() => (init_ordersDb(), ordersDb_exports));
+  const { radarEstablishments: radarEstablishments2 } = await Promise.resolve().then(() => (init_schema2(), schema_exports));
+  const rows = await ordersDb2.select().from(radarEstablishments2).where(
     and(
       inArray(radarEstablishments2.uf, ufs),
       sql`${radarEstablishments2.cnaesAlvo} && ARRAY[${sql.join(PREMIUM_ALL_CNAES.map((c4) => sql`${c4}`), sql`, `)}]::text[]`,
       input.aposCnpj ? gt(radarEstablishments2.cnpj, input.aposCnpj) : void 0
     )
   ).orderBy(asc(radarEstablishments2.cnpj)).limit(limite);
-  return rows.map((r5) => montarCandidatoPremium(r5.estab, r5.enr));
+  return rows.map((r5) => montarCandidatoPremium(r5, null));
 }
 
 // server/lib/sales/ponte.ts
@@ -352381,7 +352381,7 @@ async function ensureB2bTablesExist(force = false) {
 
 // server/db/salesMigrate.ts
 init_serverless();
-var SALES_SCHEMA_VERSION = "sales-2026-11-28d";
+var SALES_SCHEMA_VERSION = "sales-2026-11-28e";
 async function ensureSalesTablesExist(force = false) {
   const url3 = process.env.ORDERS_DATABASE_URL?.trim();
   const steps = [];
@@ -352643,6 +352643,27 @@ async function ensureSalesTablesExist(force = false) {
     )
   `);
   await run2("sales_agent_conversations_expires_idx", () => sql5`CREATE INDEX IF NOT EXISTS sales_agent_conversations_expires_idx ON sales_agent_conversations(expires_at)`);
+  await run2("radar_establishments", () => sql5`
+    CREATE TABLE IF NOT EXISTS radar_establishments (
+      cnpj            TEXT PRIMARY KEY,
+      razao_social    TEXT NOT NULL,
+      nome_fantasia   TEXT,
+      cnae_principal  TEXT NOT NULL,
+      cnaes_alvo      TEXT[] NOT NULL,
+      municipio_ibge  INTEGER NOT NULL,
+      uf              TEXT NOT NULL,
+      endereco        TEXT,
+      cep             TEXT,
+      telefone1       TEXT,
+      telefone2       TEXT,
+      email           TEXT,
+      porte           TEXT,
+      data_inicio     TEXT,
+      source_release  TEXT NOT NULL,
+      imported_at     TIMESTAMP NOT NULL DEFAULT now()
+    )
+  `);
+  await run2("radar_establishments_uf_cnpj_idx", () => sql5`CREATE INDEX IF NOT EXISTS radar_establishments_uf_cnpj_idx ON radar_establishments(uf, cnpj)`);
   const failed = steps.filter((s4) => !s4.ok);
   if (failed.length === 0) {
     try {

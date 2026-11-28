@@ -1,7 +1,8 @@
-// Isolamento do Radar de Cargas: a base `radar_establishments` também guarda empresas do
-// perfil Premium (shared/radarPremium.ts). Toda consulta que alimenta a tela/roteador de
-// CARGAS precisa passar por aqui, para que quem só casa com CNAE Premium nunca apareça —
-// nem quando o usuário marca "todos os segmentos".
+// Isolamento do Radar de Cargas. Desde 28/11/2026 o perfil Premium grava no banco da LOJA, e a
+// `radar_establishments` do CRM não recebe mais empresas Premium. O filtro continua como
+// proteção: toda consulta que alimenta a tela/roteador de CARGAS passa por aqui, para que uma
+// linha só-Premium (de uma importação antiga, por exemplo) nunca apareça — nem quando o usuário
+// marca "todos os segmentos".
 //
 // Sem isso, uma empresa Premium cujo CNAE PRINCIPAL é de cargas (ex.: supermercado 4711301
 // com CNAE secundário 4712100 + nome "Empório") entraria pelo filtro de CNAE principal,

@@ -1,8 +1,10 @@
 // Perfis do importador da Receita (`scripts/radar/import-receita.ts --perfil`).
 // Lógica pura — o script só cuida de I/O. Perfis:
-//   cargas  (padrão) — comportamento original, CNAEs de RADAR_ALL_CNAES.
-//   premium — CNAEs de PREMIUM_ALL_CNAES + regra de nome (shared/radarPremium.ts).
-//   ambos   — união dos dois.
+//   cargas  (padrão) — comportamento original, CNAEs de RADAR_ALL_CNAES. Grava no banco do CRM.
+//   premium — CNAEs de PREMIUM_ALL_CNAES + regra de nome (shared/radarPremium.ts). Grava SÓ no
+//             banco da Loja (ORDERS_DATABASE_URL).
+// Não existe mais `ambos` (28/11/2026): cada perfil vai para um banco diferente, e uma rodada
+// que gravasse os dois misturaria os produtos.
 import { RADAR_ALL_CNAES } from '../../../shared/radar';
 import {
   PREMIUM_DEFAULT_SEGMENT_KEYS,
@@ -14,13 +16,16 @@ import {
 } from '../../../shared/radarPremium';
 import type { RadarEstablishmentRow } from './receitaParse';
 
-export const RADAR_PERFIS = ['cargas', 'premium', 'ambos'] as const;
+export const RADAR_PERFIS = ['cargas', 'premium'] as const;
 export type RadarPerfil = (typeof RADAR_PERFIS)[number];
 
 export function parsePerfil(raw: string | undefined): RadarPerfil {
   if (raw === undefined) return 'cargas';
   if ((RADAR_PERFIS as readonly string[]).includes(raw)) return raw as RadarPerfil;
-  throw new Error(`--perfil inválido: "${raw}". Use cargas, premium ou ambos.`);
+  if (raw === 'ambos') {
+    throw new Error('--perfil ambos não existe mais: cargas grava no banco do CRM e premium no banco da Loja. Rode um de cada vez.');
+  }
+  throw new Error(`--perfil inválido: "${raw}". Use cargas ou premium.`);
 }
 
 /** `--segmentos-premium a,b,c`: restringe o perfil Premium a esses segmentos. Sem a flag vale
@@ -65,9 +70,7 @@ export function perfilTag(perfil: RadarPerfil, segmentos: readonly PremiumSegmen
 /** CNAEs que o passo 1 deve procurar (pré-filtro generoso; a regra de nome vem depois). */
 export function targetCnaesForPerfil(perfil: RadarPerfil, segmentos: readonly PremiumSegmentKey[] = PREMIUM_DEFAULT_SEGMENT_KEYS): string[] {
   if (perfil === 'cargas') return [...RADAR_ALL_CNAES];
-  const premium = premiumCnaesDosSegmentos(segmentos);
-  if (perfil === 'premium') return premium;
-  return [...new Set([...RADAR_ALL_CNAES, ...premium])];
+  return premiumCnaesDosSegmentos(segmentos);
 }
 
 /** CNAEs-alvo da linha para o perfil, ou [] se ela não serve ao perfil. Premium exige a regra
@@ -77,12 +80,8 @@ export function cnaesAlvoDoPerfil(
   perfil: RadarPerfil,
   segmentos: readonly PremiumSegmentKey[] = PREMIUM_DEFAULT_SEGMENT_KEYS,
 ): string[] {
-  const cargas = row.cnaesAlvo.filter((c) => RADAR_ALL_CNAES.includes(c));
-  const premium = premiumCnaesAlvo(row.cnaesAlvo, row.nomeFantasia, row.razaoSocial, segmentos);
-  if (perfil === 'cargas') return cargas;
-  if (perfil === 'premium') return premium;
-  const keep = new Set([...cargas, ...premium]);
-  return row.cnaesAlvo.filter((c) => keep.has(c));
+  if (perfil === 'cargas') return row.cnaesAlvo.filter((c) => RADAR_ALL_CNAES.includes(c));
+  return premiumCnaesAlvo(row.cnaesAlvo, row.nomeFantasia, row.razaoSocial, segmentos);
 }
 
 /** Aplica o perfil às linhas já mescladas (passos 1 + 2). `cargas` devolve as linhas intactas. */
