@@ -47,6 +47,7 @@ import {
   sortByContactedDesc,
   type LeadFilterKey,
   type LeadSort,
+  aplicarConversoes,
 } from '../components/radar/buscadorLogic';
 import {
   EMPTY_RADAR_ACTIVITY,
@@ -139,9 +140,13 @@ export default function RadarCargas() {
     [city, radiusKm, segments, includeSecondary, minAnosAbertura],
   );
 
-  const searchQuery = trpc.prospectingRadar.search.useQuery(searchInput, {
-    enabled: false,
+  // Os resultados valem para a busca que foi FEITA (searched*), não para o formulário de agora:
+  // mexer em raio/segmento/cidade não apaga a lista; só avisa que os filtros mudaram.
+  const [searchedNovas, setSearchedNovas] = useState<{ input: typeof searchInput; originLabel: string } | null>(null);
+  const searchQuery = trpc.prospectingRadar.search.useQuery(searchedNovas?.input ?? searchInput, {
+    enabled: searchedNovas !== null,
     retry: false,
+    staleTime: 0,
   });
 
   // "Mostrar mais empresas": páginas seguintes acrescentadas à primeira.
@@ -149,15 +154,17 @@ export default function RadarCargas() {
   const [extraPages, setExtraPages] = useState<Array<{ leads: RadarLead[]; hasMore: boolean }>>([]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
-  // Mudou o formulário: as páginas acumuladas não valem mais.
+  // Fez outra busca: as páginas acumuladas não valem mais.
   useEffect(() => {
     setExtraPages([]);
     setLoadMoreError(null);
-  }, [searchInput]);
+  }, [searchedNovas]);
 
+  const carteiraInput = useMemo(() => ({ originIbge: city?.ibge ?? 0, radiusKm }), [city, radiusKm]);
+  const [searchedCarteira, setSearchedCarteira] = useState<{ input: typeof carteiraInput; originLabel: string } | null>(null);
   const carteiraQuery = trpc.prospectingRadar.carteira.useQuery(
-    { originIbge: city?.ibge ?? 0, radiusKm },
-    { enabled: false, retry: false },
+    searchedCarteira?.input ?? carteiraInput,
+    { enabled: searchedCarteira !== null, retry: false, staleTime: 0 },
   );
   const canSearchCarteira = !!city && bagsValid;
 
@@ -185,18 +192,22 @@ export default function RadarCargas() {
 
   const handleSearch = () => {
     if (mode === 'carteira') {
-      if (canSearchCarteira) carteiraQuery.refetch();
+      if (!canSearchCarteira) return;
+      if (searchedCarteira && sameInput(searchedCarteira.input, carteiraInput)) void carteiraQuery.refetch();
+      else setSearchedCarteira({ input: carteiraInput, originLabel });
       return;
     }
     if (!canSearch) return;
     setEnrichmentByCnpj({});
     setActivityByCnpj({});
+    setConvertedByCnpj({});
     setEnrichUnavailable(false);
     setPollTimedOut(false);
     setPollDeadline(Date.now() + ENRICH_POLL_CAP_MS);
     setExtraPages([]);
     setLoadMoreError(null);
-    searchQuery.refetch();
+    if (searchedNovas && sameInput(searchedNovas.input, searchInput)) void searchQuery.refetch();
+    else setSearchedNovas({ input: searchInput, originLabel });
   };
 
   // Refaz sozinho a última busca que tinha resultado ao voltar para a tela.
@@ -214,9 +225,13 @@ export default function RadarCargas() {
     searchQuery.error instanceof TRPCClientError && searchQuery.error.data?.code === 'NOT_IMPLEMENTED';
 
   const data = searchQuery.data;
+  // Depois de converter, só o cartão muda (sem refazer a busca de 3000 linhas): o estado "já no CRM"
+  // vale para qualquer página já carregada.
+  const [convertedByCnpj, setConvertedByCnpj] = useState<Record<string, number>>({});
+  const handleConverted = (cnpj: string, taskId: number) => setConvertedByCnpj((prev) => ({ ...prev, [cnpj]: taskId }));
   const leads = useMemo(
-    () => mergeLeadPages(data?.leads ?? [], ...extraPages.map((p) => p.leads)),
-    [data, extraPages],
+    () => aplicarConversoes(mergeLeadPages(data?.leads ?? [], ...extraPages.map((p) => p.leads)), convertedByCnpj, user?.name ?? null),
+    [data, extraPages, convertedByCnpj, user?.name],
   );
   const hasMore = extraPages.length > 0 ? extraPages[extraPages.length - 1].hasMore : !!data?.hasMore;
 
@@ -226,7 +241,7 @@ export default function RadarCargas() {
     setLoadMoreError(null);
     try {
       const next = (data.pagina ?? 0) + extraPages.length + 1;
-      const res = await utils.prospectingRadar.search.fetch({ ...searchInput, pagina: next });
+      const res = await utils.prospectingRadar.search.fetch({ ...(searchedNovas?.input ?? searchInput), pagina: next });
       setExtraPages((prev) => [...prev, { leads: res.leads, hasMore: !!res.hasMore }]);
       // Reabre a janela de polling: as novas empresas podem ter entrado na fila.
       setPollTimedOut(false);
@@ -447,8 +462,8 @@ export default function RadarCargas() {
     <LeadCard
       key={lead.cnpj}
       lead={lead}
-      originIbge={searchInput.originIbge}
-      originLabel={originLabel}
+      originIbge={(searchedNovas?.input ?? searchInput).originIbge}
+      originLabel={searchedNovas?.originLabel ?? originLabel}
       bags={bags}
       loadDate={loadDate || undefined}
       freightNote={freightNote.trim() || undefined}
@@ -456,7 +471,7 @@ export default function RadarCargas() {
       onActivityChange={handleActivityChange}
       enrichment={effectiveEnrichment(lead.cnpj)}
       onEnrichmentChange={handleEnrichmentChange}
-      onConverted={() => searchQuery.refetch()}
+      onConverted={(taskId) => handleConverted(lead.cnpj, taskId)}
     />
   );
 
@@ -674,6 +689,8 @@ export default function RadarCargas() {
             )}
 
             {/* Minha carteira */}
+            {mode === 'carteira' && carteiraQuery.data && searchedCarteira && !sameInput(searchedCarteira.input, carteiraInput) && <FiltrosAlteradosAviso />}
+            {mode === 'novas' && data && searchedNovas && !sameInput(searchedNovas.input, searchInput) && <FiltrosAlteradosAviso />}
             {mode === 'carteira' && carteiraQuery.isFetching && <ResultsSkeleton />}
             {mode === 'carteira' && !carteiraQuery.isFetching && carteiraQuery.error && (
               <QueryError
@@ -692,7 +709,7 @@ export default function RadarCargas() {
                   />
                 </Panel>
               ) : (
-                <CarteiraList result={carteiraQuery.data} originLabel={originLabel} bags={bags} />
+                <CarteiraList result={carteiraQuery.data} originLabel={searchedCarteira?.originLabel ?? originLabel} bags={bags} />
               )
             )}
 
@@ -941,6 +958,16 @@ export default function RadarCargas() {
 }
 
 /** Botão de filtro em linha (estado ligado/desligado). */
+const sameInput = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+function FiltrosAlteradosAviso() {
+  return (
+    <p role="status" className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+      Os filtros foram alterados. A lista abaixo é da busca anterior; clique em Buscar para atualizar.
+    </p>
+  );
+}
+
 function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button

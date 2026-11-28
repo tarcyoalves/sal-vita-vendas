@@ -123,6 +123,20 @@ export function groupTitle(g: MunicipioGroup): string {
 
 // ── Páginas acumuladas ──────────────────────────────────────────────────────
 /** Junta páginas na ordem, sem repetir CNPJ (vale a primeira ocorrência). */
+/**
+ * Depois de "Transformar em tarefa": marca como "já no CRM" os leads convertidos (cnpj → id da tarefa),
+ * em qualquer página já carregada, sem refazer a busca. Lead que já estava no CRM não muda.
+ */
+export function aplicarConversoes(leads: RadarLead[], convertidos: Record<string, number>, assignedTo: string | null): RadarLead[] {
+  if (Object.keys(convertidos).length === 0) return leads;
+  return leads.map((l) => {
+    const taskId = convertidos[l.cnpj];
+    return taskId !== undefined && l.crm.kind !== 'no_crm'
+      ? { ...l, crm: { kind: 'no_crm', taskId, assignedTo, converted: false } }
+      : l;
+  });
+}
+
 export function mergeLeadPages(...pages: RadarLead[][]): RadarLead[] {
   const seen = new Set<string>();
   const out: RadarLead[] = [];
