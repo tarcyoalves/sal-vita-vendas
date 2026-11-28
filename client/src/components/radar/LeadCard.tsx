@@ -8,7 +8,6 @@ import {
   Sparkles,
   PlusCircle,
   Ban,
-  RotateCcw,
   MessageCircle,
   Phone as PhoneIcon,
   ChevronDown,
@@ -35,6 +34,7 @@ import {
 } from '../../../../shared/radar';
 import { CreateTaskDialog, LinkToTasks } from './CreateTaskDialog';
 import { DiscardDialog } from './DiscardDialog';
+import { RestoreButton } from './RestoreButton';
 import { EnrichmentSection, formatFoundDigits } from './EnrichmentSection';
 import { buildPhoneOptions, defaultPhoneDigits, isTelefoneCompartilhado, normalizePhoneDigits, phoneKindLabel, sharedPhoneLabel } from './phoneOptions';
 import { companyAgeLabel, daysAgoLabel, porteLabel } from './leadCardInfo';
@@ -119,7 +119,6 @@ export function LeadCard({
   const [detailsOpen, setDetailsOpen] = useState(
     () => typeof window !== 'undefined' && !!window.matchMedia?.('(min-width: 768px)').matches,
   );
-  const canRestore = user?.role === 'admin' || user?.role === 'manager';
 
   const displayName = lead.nomeFantasia ?? lead.razaoSocial;
   const showRazaoSmall = !!lead.nomeFantasia && lead.nomeFantasia !== lead.razaoSocial;
@@ -187,20 +186,6 @@ export function LeadCard({
     },
   });
 
-  // Só admin/gerente restaura (o dono quer o descarte permanente para
-  // atendentes, para não reabrir um lead ruim por engano) — o servidor
-  // também recusa (FORBIDDEN) o atendente comum, o botão nem aparece para ele.
-  const restoreMutation = trpc.prospectingRadar.restore.useMutation({
-    onSuccess: (data) => onActivityChange(lead.cnpj, data),
-    onError: (err) => {
-      if (err instanceof TRPCClientError && err.data?.code === 'FORBIDDEN') {
-        toast.error('Somente admin ou gerente pode restaurar uma empresa descartada.');
-        return;
-      }
-      toast.error(err.message ?? 'Erro ao restaurar');
-    },
-  });
-
   const registerContact = (channel: RadarContactChannel) => {
     markContactedMutation.mutate({ cnpj: lead.cnpj, channel });
   };
@@ -232,19 +217,13 @@ export function LeadCard({
               {discardReasonLabel(reason)}
             </p>
           </button>
-          {canRestore && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="shrink-0"
-              disabled={restoreMutation.isPending}
-              onClick={() => restoreMutation.mutate({ cnpj: lead.cnpj })}
-            >
-              {restoreMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
-              Restaurar
-            </Button>
-          )}
+          <RestoreButton
+            cnpj={lead.cnpj}
+            reason={reason}
+            byName={byName}
+            note={note}
+            onRestored={(data) => onActivityChange(lead.cnpj, data)}
+          />
         </div>
         {discardedDetailsOpen && (
           <div className="space-y-2 pl-5">

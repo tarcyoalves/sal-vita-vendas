@@ -5,14 +5,17 @@
 import { safeErr } from '../lib/logSafe';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { and, desc, eq, inArray, not, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, not, or, sql, type SQL } from 'drizzle-orm';
 import { router, protectedProcedure, staffProcedure } from '../trpc';
 import { db } from '../db';
 import { spDateStr } from '../lib/tz';
 import type { RadarEstablishment } from '../db/schema';
 import { appSettings, radarEstablishments, radarEnrichment, radarLeadActions, radarLeadEvents, tasks, taskDeletionLogs, emailSuppressions, tags, fatOrders, clients, sellers } from '../db/schema';
 import { userTaskFilter } from './tasks';
-import { discardRefusal } from '../lib/radar/discardGuard';
+import { discardRefusal, restoreRefusal } from '../lib/radar/discardGuard';
+import {
+  contatoHerdavel, contatoRepetido, filaEnrichNowCheia, telefonesProprios, telefonesPropriosPorContagem,
+} from '../lib/radar/crmMatch';
 import { conditionalRadarTaskInsert } from '../lib/radar/convertInsert';
 import { cnpjsDeClientesAtivos } from '../lib/radar/clientesAtivos';
 import { phoneOfTask } from '../../shared/phone';
@@ -49,6 +52,7 @@ import {
   RADAR_MAX_RADIUS_KM,
   RADAR_MAX_RESULTS,
   RADAR_ENRICH_PER_SEARCH,
+  RADAR_TELEFONE_COMPARTILHADO_MIN,
   RADAR_CONTACT_CHANNELS,
   RADAR_DISCARD_REASON_KEYS,
   discardReasonLabel,
@@ -78,6 +82,10 @@ const RADAR_TAG = 'radar-cargas';
 // para o atendente é RADAR_MAX_RESULTS; isto é só um limite de segurança do
 // SELECT.
 const RADAR_DB_FETCH_CAP = 3000;
+
+// Teto de linhas por fonte na carteira (pedidos, clientes, tarefas). Acima disso a consulta é cortada
+// (as mais recentes ficam) e o resultado avisa com `dbTruncated`.
+const CARTEIRA_DB_LIMIT = 20000;
 
 // Limitador em memória, por processo — suficiente para o volume de uma função
 // serverless de uso interno; não precisa de Redis/Upstash para isto. Reinicia
@@ -138,22 +146,47 @@ async function logLeadEvent(e: {
   });
 }
 
-/** CNPJs entre `rows` que são cliente ativo (pedido faturado ou tarefa convertida, por CNPJ ou telefone). */
-async function clientesAtivosDe(rows: Array<Pick<RadarEstablishment, 'cnpj' | 'telefone1' | 'telefone2'>>): Promise<Set<string>> {
+/**
+ * CNPJs entre `rows` que são cliente ativo: pedido faturado ou tarefa convertida (por CNPJ), ou cliente
+ * ATIVO cadastrado em `clients` (que não tem CNPJ: só casa por telefone). Telefone só vale quando NÃO é
+ * compartilhado por várias empresas da base (escritório de contabilidade); o CNPJ casa sempre.
+ * `contagemTel` = quantas empresas da base usam cada número (a busca já calcula; o convert deixa calcular aqui).
+ */
+async function clientesAtivosDe(
+  rows: Array<Pick<RadarEstablishment, 'cnpj' | 'telefone1' | 'telefone2'>>,
+  contagemTel?: ReadonlyMap<string, number>,
+): Promise<Set<string>> {
   if (rows.length === 0) return new Set();
   const cnpjs = rows.map((r) => r.cnpj);
-  const phones = [...new Set(rows.flatMap((r) => establishmentPhones(r).map((p) => p.digits)))];
+  const todosFones = [...new Set(rows.flatMap((r) => establishmentPhones(r).map((p) => p.digits)))];
+  const contagem = contagemTel ?? await contarEmpresasPorTelefone(todosFones);
+  const propriosPorCnpj = new Map(rows.map((r) => [
+    r.cnpj,
+    telefonesPropriosPorContagem(establishmentPhones(r).map((p) => p.digits), contagem, RADAR_TELEFONE_COMPARTILHADO_MIN),
+  ]));
+  const phones = [...new Set([...propriosPorCnpj.values()].flat())];
   const cnpjPedido = sql<string>`regexp_replace(${fatOrders.cnpj}, '[^0-9]', '', 'g')`;
   const pedidos = await db.select({ c: cnpjPedido }).from(fatOrders)
     .where(and(eq(fatOrders.status, 'faturado'), inArray(cnpjPedido, cnpjs)));
   const conds: SQL[] = [inArray(tasks.cnpj, cnpjs)];
   if (phones.length) conds.push(inArray(tasks.phone, phones));
+  // convertedAt marca a conversão em cliente e vale mesmo se a tarefa foi cancelada depois.
   const convertidas = await db.select({ cnpj: tasks.cnpj, phone: tasks.phone }).from(tasks)
     .where(and(sql`${tasks.convertedAt} IS NOT NULL`, or(...conds)));
+  // clients.phone vem em qualquer formato: só dígitos e sem DDI 55.
+  let telefonesClientes: string[] = [];
+  if (phones.length) {
+    const d = sql`regexp_replace(coalesce(${clients.phone}, ''), '[^0-9]', '', 'g')`;
+    const dSem55 = sql<string>`CASE WHEN length(${d}) IN (12, 13) AND left(${d}, 2) = '55' THEN substr(${d}, 3) ELSE ${d} END`;
+    const cli = await db.select({ p: dSem55 }).from(clients)
+      .where(and(eq(clients.status, 'active'), inArray(dSem55, phones)));
+    telefonesClientes = cli.map((c) => c.p);
+  }
   return cnpjsDeClientesAtivos(
-    rows.map((r) => ({ cnpj: r.cnpj, phones: establishmentPhones(r).map((p) => p.digits) })),
+    rows.map((r) => ({ cnpj: r.cnpj, phones: propriosPorCnpj.get(r.cnpj) ?? [] })),
     pedidos.map((p) => p.c),
     convertidas,
+    telefonesClientes,
   );
 }
 
@@ -273,6 +306,10 @@ export const prospectingRadarRouter = router({
       const ufs = [...new Set(nearby.map((m) => m.uf))];
       const staff = ctx.user.role === 'admin' || ctx.user.role === 'manager';
       const entradas: CarteiraEntrada[] = [];
+      let dbTruncated = false;
+
+      // Tarefa cancelada que nunca virou cliente não é "lead em andamento": fora da carteira.
+      const tarefaVisivelNaCarteira = or(ne(tasks.status, 'cancelled'), sql`${tasks.convertedAt} IS NOT NULL`);
 
       // Pedidos (compras de fato quando faturados).
       let mySellerId: number | null = null;
@@ -289,7 +326,9 @@ export const prospectingRadarRouter = router({
           })
           .from(fatOrders)
           .where(and(inArray(sql`upper(${fatOrders.uf})`, ufs), staff ? undefined : eq(fatOrders.sellerId, mySellerId!)))
-          .limit(20000);
+          .orderBy(desc(fatOrders.id))
+          .limit(CARTEIRA_DB_LIMIT);
+        if (ped.length >= CARTEIRA_DB_LIMIT) dbTruncated = true;
         // Telefone e tarefa do cliente que já comprou: vêm da tarefa com o mesmo CNPJ (a tabela de
         // pedidos não guarda telefone). Atendente só enxerga as próprias tarefas.
         const cnpjsPedidos = [...new Set(ped.map((p) => (p.cnpj ?? '').replace(/\D/g, '')).filter((c) => c.length === 14))];
@@ -299,7 +338,7 @@ export const prospectingRadarRouter = router({
           const tp = await db
             .select({ id: tasks.id, cnpj: tasks.cnpj, phone: tasks.phone, title: tasks.title, notes: tasks.notes, convertedAt: tasks.convertedAt })
             .from(tasks)
-            .where(and(inArray(tasks.cnpj, cnpjsPedidos), donoPed));
+            .where(and(inArray(tasks.cnpj, cnpjsPedidos), donoPed, tarefaVisivelNaCarteira));
           for (const t of tp) {
             const c = (t.cnpj ?? '').replace(/\D/g, '');
             const atual = porCnpj.get(c);
@@ -328,7 +367,9 @@ export const prospectingRadarRouter = router({
           .select({ name: clients.name, company: clients.company, phone: clients.phone, city: clients.city, state: clients.state })
           .from(clients)
           .where(inArray(sql`upper(trim(${clients.state}))`, ufs))
-          .limit(20000);
+          .orderBy(desc(clients.id))
+          .limit(CARTEIRA_DB_LIMIT);
+        if (cli.length >= CARTEIRA_DB_LIMIT) dbTruncated = true;
         for (const c of cli) {
           if (!c.city || !c.state) continue;
           entradas.push({ fonte: 'cliente', nome: c.company || c.name, cidade: c.city, uf: c.state, telefone: c.phone });
@@ -346,8 +387,10 @@ export const prospectingRadarRouter = router({
           assignedTo: tasks.assignedTo, convertedAt: tasks.convertedAt,
         })
         .from(tasks)
-        .where(and(local, filtroDono))
-        .limit(20000);
+        .where(and(local, filtroDono, tarefaVisivelNaCarteira))
+        .orderBy(desc(tasks.id))
+        .limit(CARTEIRA_DB_LIMIT);
+      if (tar.length >= CARTEIRA_DB_LIMIT) dbTruncated = true;
       for (const t of tar) {
         const loc = parseCidadeUf(t.description) ?? parseCidadeUf(t.title);
         if (!loc) continue;
@@ -365,6 +408,7 @@ export const prospectingRadarRouter = router({
         municipalitiesInRadius: nearby.length,
         itens: r.itens,
         truncated: r.truncated,
+        dbTruncated,
         semLocalizacao: r.semLocalizacao,
       };
     }),
@@ -427,7 +471,7 @@ export const prospectingRadarRouter = router({
         : undefined;
       const rows = await db.select().from(radarEstablishments)
         .where(and(inArray(radarEstablishments.municipioIbge, ibgeCodes), cnaeMatch, cargoScopeCondition(), abertaHaAnos))
-        .orderBy(sql`array_position(ARRAY[${sql.join(ibgeCodes.map((c) => sql`${c}`), sql`, `)}]::int[], ${radarEstablishments.municipioIbge})`)
+        .orderBy(sql`array_position(ARRAY[${sql.join(ibgeCodes.map((c) => sql`${c}`), sql`, `)}]::int[], ${radarEstablishments.municipioIbge})`, radarEstablishments.cnpj)
         .limit(RADAR_DB_FETCH_CAP);
 
       // Telefone compartilhado (provável escritório de contabilidade): uma consulta para
@@ -450,7 +494,7 @@ export const prospectingRadarRouter = router({
 
       // Cliente ativo (já comprou): atendente NÃO recebe; admin/gerente recebem com a marca.
       const isStaffUser = ctx.user.role === 'admin' || ctx.user.role === 'manager';
-      const clientesAtivos = await clientesAtivosDe(withDistanceAll.map((w) => w.row));
+      const clientesAtivos = await clientesAtivosDe(withDistanceAll.map((w) => w.row), contagemTel);
       const withDistance = isStaffUser ? withDistanceAll : withDistanceAll.filter((w) => !clientesAtivos.has(w.row.cnpj));
 
       // Descartados ficam para sempre (evita retrabalho com lead ruim): não ocupam
@@ -484,14 +528,17 @@ export const prospectingRadarRouter = router({
       // em `task_deletion_logs` para todos os leads da página, por CNPJ e por
       // telefone.
       const cnpjs = page.map((p) => p.row.cnpj);
-      const allPhoneDigits = [...new Set(page.flatMap((p) => phonesByRow.get(p.row.cnpj)!.map((ph) => ph.digits)))];
+      // Só telefone PRÓPRIO casa com tarefa/exclusão: número de contabilidade (compartilhado) não identifica a empresa.
+      const ownPhonesByCnpj = new Map(page.map((p) => [p.row.cnpj, telefonesProprios(phonesByRow.get(p.row.cnpj)!)]));
+      const allPhoneDigits = [...new Set([...ownPhonesByCnpj.values()].flat())];
 
       const taskConditions: SQL[] = [inArray(tasks.cnpj, cnpjs)];
       if (allPhoneDigits.length) taskConditions.push(inArray(tasks.phone, allPhoneDigits));
+      // Tarefa cancelada não bloqueia o lead.
       const taskRows = await db.select({
         id: tasks.id, cnpj: tasks.cnpj, phone: tasks.phone, title: tasks.title, notes: tasks.notes,
         assignedTo: tasks.assignedTo, convertedAt: tasks.convertedAt,
-      }).from(tasks).where(or(...taskConditions));
+      }).from(tasks).where(and(ne(tasks.status, 'cancelled'), or(...taskConditions)));
 
       const taskByCnpj = new Map<string, typeof taskRows[number]>();
       const taskByPhone = new Map<string, typeof taskRows[number]>();
@@ -559,7 +606,7 @@ export const prospectingRadarRouter = router({
           ? { ibge: municipio.ibge, nome: municipio.nome, uf: municipio.uf }
           : { ibge: row.municipioIbge, nome: '', uf: row.uf };
         const phones = phonesByRow.get(row.cnpj)!;
-        const crm = crmStatusFor(row.cnpj, phones.map((p) => p.digits));
+        const crm = crmStatusFor(row.cnpj, ownPhonesByCnpj.get(row.cnpj) ?? []);
         const emailSuppressed = !!row.email && suppressedSet.has(row.email.toLowerCase().trim());
         const enrichmentRow = enrichmentByCnpj.get(row.cnpj);
         // Card que acabamos de mandar para a fila: mostra na hora como
@@ -642,6 +689,23 @@ export const prospectingRadarRouter = router({
       const now = new Date();
       if (!isEnricherOnline(await loadHeartbeat(), now)) {
         throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'O robô de busca na web está desligado.' });
+      }
+
+      // Teto por atendente de "Varrer agora" ainda pendentes (prioridade 100 fura a fila dos outros): o
+      // robô faz ~170/h. Sem infraestrutura nova: conta as linhas pendentes que ele mesmo pediu.
+      const [contagemFila] = await db.select({ n: sql<number>`count(*)::int` }).from(radarEnrichment)
+        .where(and(
+          eq(radarEnrichment.status, 'pendente'),
+          eq(radarEnrichment.requestedByUserId, ctx.user.id),
+          sql`${radarEnrichment.priority} >= 100`,
+        ));
+      const [jaPendente] = await db.select({ cnpj: radarEnrichment.cnpj }).from(radarEnrichment)
+        .where(and(eq(radarEnrichment.cnpj, input.cnpj), eq(radarEnrichment.status, 'pendente')));
+      if (filaEnrichNowCheia(contagemFila?.n ?? 0, !!jaPendente)) {
+        throw new TRPCError({
+          code: 'TOO_MANY_REQUESTS',
+          message: 'Você já tem muitas buscas na web aguardando o robô. Espere algumas terminarem e tente de novo.',
+        });
       }
 
       await enqueue([input.cnpj], { priority: 100, userId: ctx.user.id, force: input.force ?? false });
@@ -756,6 +820,10 @@ export const prospectingRadarRouter = router({
       checkLeadActionRate(ctx.user.id);
       await requireEstablishment(input.cnpj);
       const now = new Date();
+      // O contato é gravado no clique (não no envio): o mesmo atendente reabrindo o link da mesma empresa
+      // em poucos minutos (corrigir a mensagem, alternar WhatsApp/ligar) não soma nem entra no histórico.
+      const atual = await loadLeadAction(input.cnpj);
+      if (contatoRepetido(atual, ctx.user.id, now)) return toRadarLeadActivity(atual);
       await db.insert(radarLeadActions).values({
         cnpj: input.cnpj,
         contactedAt: now,
@@ -828,11 +896,20 @@ export const prospectingRadarRouter = router({
   // Só admin/gerente desfaz um descarte (o dono quer os descartados mantidos).
   // O descarte original continua no histórico (radar_lead_events).
   restore: staffProcedure
-    .input(z.object({ cnpj: CNPJ, note: z.string().trim().max(500).optional() }))
+    .input(z.object({
+      cnpj: CNPJ,
+      note: z.string().trim().max(500).optional(),
+      // Obrigatório (e só admin) para desfazer "pediu para não ser contatado".
+      confirmNaoContatar: z.boolean().optional(),
+    }))
     .mutation(async ({ input, ctx }): Promise<RadarLeadActivity> => {
       checkLeadActionRate(ctx.user.id);
       const current = await loadLeadAction(input.cnpj);
       if (!current?.discardedAt) return toRadarLeadActivity(current);
+      const refusal = restoreRefusal({
+        discardReason: current.discardReason, role: ctx.user.role, confirmedNaoContatar: input.confirmNaoContatar,
+      });
+      if (refusal) throw new TRPCError({ code: 'FORBIDDEN', message: refusal });
       await db.update(radarLeadActions).set({
         discardedAt: null, discardedByUserId: null, discardedByName: null,
         discardReason: null, discardNote: null, updatedAt: new Date(),
@@ -876,17 +953,26 @@ export const prospectingRadarRouter = router({
       const uf = municipio?.uf ?? establishment.uf;
 
       const phones = establishmentPhones(establishment);
-      const phoneCandidates = [...new Set([
+      const phonesBrutos = [...new Set([
         ...(input.phoneDigits ? [input.phoneDigits.replace(/\D/g, '')] : []),
         ...phones.map((p) => p.digits),
       ])];
+      // Duplicidade por telefone só com número PRÓPRIO: o de escritório de contabilidade é de várias empresas.
+      const contagemTel = await contarEmpresasPorTelefone(phonesBrutos);
+      const phoneCandidates = telefonesPropriosPorContagem(phonesBrutos, contagemTel, RADAR_TELEFONE_COMPARTILHADO_MIN);
+
+      // Atendente não recebe cliente ativo na busca; pela API também não pode convertê-lo.
+      const isStaffUser = ctx.user.role === 'admin' || ctx.user.role === 'manager';
+      if (!isStaffUser && (await clientesAtivosDe([establishment], contagemTel)).has(establishment.cnpj)) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Esta empresa já é cliente da Sal Vita. Fale com o admin ou gerente.' });
+      }
 
       // Re-checagem em tempo real: o resultado de `search` pode ter minutos e
       // outro atendente pode ter convertido o mesmo lead nesse meio tempo.
       const dupConditions: SQL[] = [eq(tasks.cnpj, establishment.cnpj)];
       if (phoneCandidates.length) dupConditions.push(inArray(tasks.phone, phoneCandidates));
       const [existingTask] = await db.select({ id: tasks.id, cnpj: tasks.cnpj, assignedTo: tasks.assignedTo })
-        .from(tasks).where(or(...dupConditions)).limit(1);
+        .from(tasks).where(and(ne(tasks.status, 'cancelled'), or(...dupConditions))).limit(1);
       if (existingTask) {
         const who = existingTask.assignedTo ? `, atribuída a ${existingTask.assignedTo}` : '';
         const via = existingTask.cnpj === establishment.cnpj ? 'CNPJ' : 'telefone';
@@ -925,6 +1011,17 @@ export const prospectingRadarRouter = router({
         .where(eq(radarEnrichment.cnpj, establishment.cnpj));
       const enrichmentData = enrichmentRow ? toRadarEnrichmentData(enrichmentRow.result) : null;
 
+      // Só herda data/contagem de contato se o último contato foi do PRÓPRIO atendente que converte; a
+      // contagem vem dos eventos dele (a da empresa soma o clique de todos). O de outro fica só na nota.
+      let herdaContato = false;
+      let contatosProprios = 0;
+      if (contatoHerdavel(action, ctx.user.id)) {
+        const [agg] = await db.select({ n: sql<number>`count(*)::int` }).from(radarLeadEvents)
+          .where(and(eq(radarLeadEvents.cnpj, establishment.cnpj), eq(radarLeadEvents.type, 'contatado'), eq(radarLeadEvents.userId, ctx.user.id)));
+        herdaContato = true;
+        contatosProprios = Math.max(agg?.n ?? 0, 1);
+      }
+
       const assignedTo = ctx.user.role !== 'admin' ? ctx.user.name : undefined;
       const companyName = establishment.nomeFantasia || establishment.razaoSocial;
       const notes = buildTaskNotes({
@@ -958,8 +1055,8 @@ export const prospectingRadarRouter = router({
         tag: RADAR_TAG,
         reminderDate: input.reminderDate ? reminderFromDateStr(input.reminderDate) : new Date(),
         // Contato feito pela lista conta como contato real da tarefa (métricas de progresso).
-        lastContactedAt: action?.contactedAt ?? null,
-        contactCount: action?.contactedAt ? action.contactCount : 0,
+        lastContactedAt: herdaContato ? (action?.contactedAt ?? null) : null,
+        contactCount: herdaContato ? contatosProprios : 0,
         assignedTo: assignedTo ?? null,
         cnpj: establishment.cnpj,
         phone: phoneToUse ?? null,

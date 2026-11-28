@@ -35,6 +35,10 @@ const FORBIDDEN_TERMS = [
   // ESTADO seção 4 — alegações sobre o produto, minerais e aditivos
   'natural',
   'puro',
+  // "puro" só casa palavra inteira (senão "impuro" derruba a mensagem): as flexões entram à parte.
+  'pura',
+  'puros',
+  'puras',
   'pureza',
   'mineral',
   'minerais',
@@ -55,6 +59,12 @@ const FORBIDDEN_TERMS = [
   'terapêutic',
   'medicinal',
   'cura',
+  // "cura" só casa palavra inteira (senão "procura" derruba a mensagem): as flexões entram à parte.
+  'curar',
+  'curam',
+  'curas',
+  'curativo',
+  'curativa',
   'previne',
   'prevenção',
   // pedidos explicitamente para este guard
@@ -65,6 +75,23 @@ const FORBIDDEN_TERMS = [
   'iodo',
   'energia',
 ];
+
+// Termos que só valem como palavra inteira (curtos e contidos em palavras comuns: "procura", "impuro").
+const WHOLE_WORD_ONLY = new Set(['cura', 'puro', 'pura', 'puros', 'puras', 'curas', 'curar', 'curam']);
+const WORD_CHAR = '[\\p{L}\\p{N}]';
+
+function escapeRx(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Começo de palavra sempre; fim de palavra só para os curtos. Prefixos ("terapêutic", "previne")
+// continuam pegando suas flexões. Palavra do meio ("procura", "impuro") não casa mais.
+const FORBIDDEN_RX = FORBIDDEN_TERMS.map((term) =>
+  new RegExp(`(?<!${WORD_CHAR})${escapeRx(term)}${WHOLE_WORD_ONLY.has(term) ? `(?!${WORD_CHAR})` : ''}`, 'iu'));
+
+export function hasForbiddenTerm(message: string): boolean {
+  return FORBIDDEN_RX.some((rx) => rx.test(message));
+}
 
 /** Remove aspas e cercas de markdown que a LLM às vezes devolve em volta do texto. */
 function cleanModelOutput(raw: string): string {
@@ -112,7 +139,7 @@ export function passesRadarMessageGuard(message: string, input: GuardInput): boo
 
   const lower = message.toLowerCase();
 
-  if (FORBIDDEN_TERMS.some((term) => lower.includes(term))) return false;
+  if (hasForbiddenTerm(message)) return false;
 
   if (/https?:\/\/|www\.|\S+\.(com|com\.br|net|org)(\/\S*)?/i.test(message)) return false;
 

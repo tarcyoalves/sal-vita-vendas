@@ -339360,63 +339360,21 @@ init_schema2();
 
 // server/lib/radar/discardGuard.ts
 function discardRefusal(opts2) {
-  if (opts2.reason === "nao_contatar" && !opts2.isStaff) {
-    return 'S\xF3 admin ou gerente pode registrar "pediu para n\xE3o ser contatado" (isso descadastra o e-mail de todo o marketing).';
-  }
   if (!opts2.isStaff && opts2.hasOtherSellersTask) {
     return "Esta empresa j\xE1 \xE9 cliente/tarefa de outro atendente. Pe\xE7a ao admin ou gerente para descartar.";
   }
   return null;
 }
-
-// server/lib/radar/convertInsert.ts
-init_drizzle_orm();
-var ts2 = (d3) => d3 ? sql`${d3.toISOString()}::timestamp` : sql`NULL::timestamp`;
-function conditionalRadarTaskInsert(v4) {
-  const phoneCond = v4.dedupePhones.length > 0 ? sql` OR phone IN (${sql.join(v4.dedupePhones.map((p4) => sql`${p4}`), sql`, `)})` : sql``;
-  return sql`
-    INSERT INTO tasks (user_id, client_id, title, description, notes, email, tags, reminder_date,
-      last_contacted_at, contact_count, reminder_enabled, priority, status, assigned_to, cnpj, phone, email_confirmed)
-    SELECT ${v4.userId}::integer, 0, ${v4.title}::text, ${v4.description}::text, ${v4.notes}::text, ${v4.email}::text,
-      ARRAY[${v4.tag}]::text[], ${ts2(v4.reminderDate)}, ${ts2(v4.lastContactedAt)}, ${v4.contactCount}::integer,
-      TRUE, 'high', 'pending', ${v4.assignedTo}::text, ${v4.cnpj}::text, ${v4.phone}::text, FALSE
-    WHERE NOT EXISTS (
-      SELECT 1 FROM tasks WHERE cnpj = ${v4.cnpj}${phoneCond}
-    )
-    RETURNING id`;
-}
-
-// server/lib/radar/clientesAtivos.ts
-var soDigitos2 = (s4) => (s4 ?? "").replace(/\D/g, "");
-function cnpjsDeClientesAtivos(candidatos, cnpjsComPedidoFaturado, tarefasConvertidas) {
-  const cnpjAtivo = /* @__PURE__ */ new Set();
-  const telAtivo = /* @__PURE__ */ new Set();
-  for (const c4 of cnpjsComPedidoFaturado) {
-    const d3 = soDigitos2(c4);
-    if (d3) cnpjAtivo.add(d3);
+function restoreRefusal(opts2) {
+  if (opts2.discardReason !== "nao_contatar") return null;
+  if (opts2.role !== "admin") {
+    return "Esta empresa pediu para n\xE3o ser contatada. S\xF3 o admin pode desfazer esse descarte.";
   }
-  for (const t5 of tarefasConvertidas) {
-    const c4 = soDigitos2(t5.cnpj);
-    if (c4) cnpjAtivo.add(c4);
-    const p4 = soDigitos2(t5.phone);
-    if (p4) telAtivo.add(p4);
+  if (!opts2.confirmedNaoContatar) {
+    return "Esta empresa pediu para n\xE3o ser contatada. Confirme explicitamente para restaurar.";
   }
-  const out = /* @__PURE__ */ new Set();
-  for (const c4 of candidatos) {
-    if (cnpjAtivo.has(soDigitos2(c4.cnpj)) || c4.phones.some((p4) => telAtivo.has(soDigitos2(p4)))) out.add(c4.cnpj);
-  }
-  return out;
+  return null;
 }
-
-// server/lib/radar/abertura.ts
-function dataLimiteAbertura(hoje, anos) {
-  const d3 = new Date(Date.UTC(hoje.getUTCFullYear() - anos, hoje.getUTCMonth(), hoje.getUTCDate()));
-  if (d3.getUTCMonth() !== hoje.getUTCMonth()) d3.setUTCDate(0);
-  return d3.toISOString().slice(0, 10);
-}
-
-// server/lib/radar/cargoScope.ts
-init_drizzle_orm();
 
 // shared/radar.ts
 var RADAR_SEGMENTS = [
@@ -339469,7 +339427,127 @@ var EMPTY_RADAR_ACTIVITY = {
   discarded: null
 };
 
+// server/lib/radar/ranking.ts
+function telefoneCompartilhado(p4, min2 = RADAR_TELEFONE_COMPARTILHADO_MIN) {
+  return (p4.compartilhadoPor ?? 0) >= min2;
+}
+function classeTelefone(phones, min2 = RADAR_TELEFONE_COMPARTILHADO_MIN) {
+  if (phones.length === 0) return 2;
+  return phones.some((p4) => !telefoneCompartilhado(p4, min2)) ? 0 : 1;
+}
+function pesoPorte(porte) {
+  switch (porte) {
+    case "05":
+      return 3;
+    case "03":
+      return 2;
+    case "01":
+      return 1;
+    default:
+      return 0;
+  }
+}
+function compararRanking(a5, b3) {
+  if (a5.distanceKm !== b3.distanceKm) return a5.distanceKm - b3.distanceKm;
+  const ca = classeTelefone(a5.phones);
+  const cb = classeTelefone(b3.phones);
+  if (ca !== cb) return ca - cb;
+  const pa = pesoPorte(a5.porte);
+  const pb = pesoPorte(b3.porte);
+  if (pa !== pb) return pb - pa;
+  return a5.nome.toLowerCase().localeCompare(b3.nome.toLowerCase(), "pt-BR");
+}
+function ordenarPorRanking(itens, chave) {
+  return itens.map((item) => ({ item, k: chave(item) })).sort((x2, y4) => compararRanking(x2.k, y4.k)).map((x2) => x2.item);
+}
+function paginar(itens, pagina, tamanho) {
+  const inicio = pagina * tamanho;
+  return { fatia: itens.slice(inicio, inicio + tamanho), hasMore: itens.length > inicio + tamanho };
+}
+function aplicarCompartilhado(phones, contagem) {
+  return phones.map((p4) => {
+    const n5 = contagem.get(p4.digits);
+    return n5 === void 0 ? p4 : { ...p4, compartilhadoPor: n5 };
+  });
+}
+function ufsSemBase(ufsDoRaio, porUf) {
+  const comBase = new Set(porUf.filter((r5) => r5.count > 0).map((r5) => r5.uf.toUpperCase()));
+  return [...new Set(ufsDoRaio.map((u4) => u4.toUpperCase()))].filter((u4) => !comBase.has(u4)).sort();
+}
+
+// server/lib/radar/crmMatch.ts
+function telefonesProprios(phones) {
+  return phones.filter((p4) => !telefoneCompartilhado(p4)).map((p4) => p4.digits);
+}
+function telefonesPropriosPorContagem(digitos2, contagem, min2) {
+  return digitos2.filter((d3) => (contagem.get(d3) ?? 0) < min2);
+}
+function contatoHerdavel(action, userId) {
+  return !!action?.contactedAt && action.contactedByUserId === userId;
+}
+var CONTATO_REPETIDO_JANELA_MS = 10 * 60 * 1e3;
+function contatoRepetido(action, userId, now, janelaMs = CONTATO_REPETIDO_JANELA_MS) {
+  if (!action?.contactedAt || action.contactedByUserId !== userId) return false;
+  const delta = now.getTime() - action.contactedAt.getTime();
+  return delta >= 0 && delta < janelaMs;
+}
+var ENRICH_NOW_MAX_PENDENTES_POR_USUARIO = 30;
+function filaEnrichNowCheia(pendentesDoUsuario, jaNaFila) {
+  return !jaNaFila && pendentesDoUsuario >= ENRICH_NOW_MAX_PENDENTES_POR_USUARIO;
+}
+
+// server/lib/radar/convertInsert.ts
+init_drizzle_orm();
+var ts2 = (d3) => d3 ? sql`${d3.toISOString()}::timestamp` : sql`NULL::timestamp`;
+function conditionalRadarTaskInsert(v4) {
+  const phoneCond = v4.dedupePhones.length > 0 ? sql` OR phone IN (${sql.join(v4.dedupePhones.map((p4) => sql`${p4}`), sql`, `)})` : sql``;
+  return sql`
+    INSERT INTO tasks (user_id, client_id, title, description, notes, email, tags, reminder_date,
+      last_contacted_at, contact_count, reminder_enabled, priority, status, assigned_to, cnpj, phone, email_confirmed)
+    SELECT ${v4.userId}::integer, 0, ${v4.title}::text, ${v4.description}::text, ${v4.notes}::text, ${v4.email}::text,
+      ARRAY[${v4.tag}]::text[], ${ts2(v4.reminderDate)}, ${ts2(v4.lastContactedAt)}, ${v4.contactCount}::integer,
+      TRUE, 'high', 'pending', ${v4.assignedTo}::text, ${v4.cnpj}::text, ${v4.phone}::text, FALSE
+    WHERE NOT EXISTS (
+      SELECT 1 FROM tasks WHERE status <> 'cancelled' AND (cnpj = ${v4.cnpj}${phoneCond})
+    )
+    RETURNING id`;
+}
+
+// server/lib/radar/clientesAtivos.ts
+var soDigitos2 = (s4) => (s4 ?? "").replace(/\D/g, "");
+function cnpjsDeClientesAtivos(candidatos, cnpjsComPedidoFaturado, tarefasConvertidas, telefonesDeClientes = []) {
+  const cnpjAtivo = /* @__PURE__ */ new Set();
+  const telAtivo = /* @__PURE__ */ new Set();
+  for (const c4 of cnpjsComPedidoFaturado) {
+    const d3 = soDigitos2(c4);
+    if (d3) cnpjAtivo.add(d3);
+  }
+  for (const t5 of tarefasConvertidas) {
+    const c4 = soDigitos2(t5.cnpj);
+    if (c4) cnpjAtivo.add(c4);
+    const p4 = soDigitos2(t5.phone);
+    if (p4) telAtivo.add(p4);
+  }
+  for (const t5 of telefonesDeClientes) {
+    const p4 = soDigitos2(t5);
+    if (p4) telAtivo.add(p4);
+  }
+  const out = /* @__PURE__ */ new Set();
+  for (const c4 of candidatos) {
+    if (cnpjAtivo.has(soDigitos2(c4.cnpj)) || c4.phones.some((p4) => telAtivo.has(soDigitos2(p4)))) out.add(c4.cnpj);
+  }
+  return out;
+}
+
+// server/lib/radar/abertura.ts
+function dataLimiteAbertura(hoje, anos) {
+  const d3 = new Date(Date.UTC(hoje.getUTCFullYear() - anos, hoje.getUTCMonth(), hoje.getUTCDate()));
+  if (d3.getUTCMonth() !== hoje.getUTCMonth()) d3.setUTCDate(0);
+  return d3.toISOString().slice(0, 10);
+}
+
 // server/lib/radar/cargoScope.ts
+init_drizzle_orm();
 init_schema2();
 function cargoScopeCondition() {
   return sql`${radarEstablishments.cnaesAlvo} && ARRAY[${sql.join(RADAR_ALL_CNAES.map((c4) => sql`${c4}`), sql`, `)}]::text[]`;
@@ -339493,7 +339571,7 @@ function municipioByIbge(ibge) {
   return byIbge.get(ibge);
 }
 function normalizeName(s4) {
-  return s4.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  return s4.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[-'’‘`´.]/g, " ").replace(/\s+/g, " ").trim();
 }
 function searchMunicipios(query, uf, limit = 15) {
   const q = normalizeName(query);
@@ -339748,60 +339826,16 @@ function buildTaskNotes(input) {
   return lines.join("\n");
 }
 
-// server/lib/radar/ranking.ts
-function telefoneCompartilhado(p4, min2 = RADAR_TELEFONE_COMPARTILHADO_MIN) {
-  return (p4.compartilhadoPor ?? 0) >= min2;
-}
-function classeTelefone(phones, min2 = RADAR_TELEFONE_COMPARTILHADO_MIN) {
-  if (phones.length === 0) return 2;
-  return phones.some((p4) => !telefoneCompartilhado(p4, min2)) ? 0 : 1;
-}
-function pesoPorte(porte) {
-  switch (porte) {
-    case "05":
-      return 3;
-    case "03":
-      return 2;
-    case "01":
-      return 1;
-    default:
-      return 0;
-  }
-}
-function compararRanking(a5, b3) {
-  if (a5.distanceKm !== b3.distanceKm) return a5.distanceKm - b3.distanceKm;
-  const ca = classeTelefone(a5.phones);
-  const cb = classeTelefone(b3.phones);
-  if (ca !== cb) return ca - cb;
-  const pa = pesoPorte(a5.porte);
-  const pb = pesoPorte(b3.porte);
-  if (pa !== pb) return pb - pa;
-  return a5.nome.toLowerCase().localeCompare(b3.nome.toLowerCase(), "pt-BR");
-}
-function ordenarPorRanking(itens, chave) {
-  return itens.map((item) => ({ item, k: chave(item) })).sort((x2, y4) => compararRanking(x2.k, y4.k)).map((x2) => x2.item);
-}
-function paginar(itens, pagina, tamanho) {
-  const inicio = pagina * tamanho;
-  return { fatia: itens.slice(inicio, inicio + tamanho), hasMore: itens.length > inicio + tamanho };
-}
-function aplicarCompartilhado(phones, contagem) {
-  return phones.map((p4) => {
-    const n5 = contagem.get(p4.digits);
-    return n5 === void 0 ? p4 : { ...p4, compartilhadoPor: n5 };
-  });
-}
-function ufsSemBase(ufsDoRaio, porUf) {
-  const comBase = new Set(porUf.filter((r5) => r5.count > 0).map((r5) => r5.uf.toUpperCase()));
-  return [...new Set(ufsDoRaio.map((u4) => u4.toUpperCase()))].filter((u4) => !comBase.has(u4)).sort();
-}
-
 // server/lib/radar/messageDraft.ts
 var MAX_MESSAGE_LENGTH = 700;
 var FORBIDDEN_TERMS = [
   // ESTADO seção 4 — alegações sobre o produto, minerais e aditivos
   "natural",
   "puro",
+  // "puro" só casa palavra inteira (senão "impuro" derruba a mensagem): as flexões entram à parte.
+  "pura",
+  "puros",
+  "puras",
   "pureza",
   "mineral",
   "minerais",
@@ -339822,6 +339856,12 @@ var FORBIDDEN_TERMS = [
   "terap\xEAutic",
   "medicinal",
   "cura",
+  // "cura" só casa palavra inteira (senão "procura" derruba a mensagem): as flexões entram à parte.
+  "curar",
+  "curam",
+  "curas",
+  "curativo",
+  "curativa",
   "previne",
   "preven\xE7\xE3o",
   // pedidos explicitamente para este guard
@@ -339832,6 +339872,15 @@ var FORBIDDEN_TERMS = [
   "iodo",
   "energia"
 ];
+var WHOLE_WORD_ONLY = /* @__PURE__ */ new Set(["cura", "puro", "pura", "puros", "puras", "curas", "curar", "curam"]);
+var WORD_CHAR = "[\\p{L}\\p{N}]";
+function escapeRx(s4) {
+  return s4.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+var FORBIDDEN_RX = FORBIDDEN_TERMS.map((term) => new RegExp(`(?<!${WORD_CHAR})${escapeRx(term)}${WHOLE_WORD_ONLY.has(term) ? `(?!${WORD_CHAR})` : ""}`, "iu"));
+function hasForbiddenTerm(message) {
+  return FORBIDDEN_RX.some((rx) => rx.test(message));
+}
 function cleanModelOutput(raw) {
   let text2 = raw.trim();
   text2 = text2.replace(/^```[a-zA-Z]*\n?/, "").replace(/```$/, "").trim();
@@ -339861,7 +339910,7 @@ function allowedNumbers(input) {
 function passesRadarMessageGuard(message, input) {
   if (!message || message.length === 0 || message.length > MAX_MESSAGE_LENGTH) return false;
   const lower = message.toLowerCase();
-  if (FORBIDDEN_TERMS.some((term) => lower.includes(term))) return false;
+  if (hasForbiddenTerm(message)) return false;
   if (/https?:\/\/|www\.|\S+\.(com|com\.br|net|org)(\/\S*)?/i.test(message)) return false;
   const freightHasRs = /r\$/i.test(input.freightNote ?? "");
   if (/r\$/i.test(message) && !freightHasRs) return false;
@@ -340102,6 +340151,7 @@ var CNPJ = external_exports.string().transform((s4) => s4.replace(/\D/g, "")).pi
 var BAGS = external_exports.number().int().min(1).max(2e3);
 var RADAR_TAG = "radar-cargas";
 var RADAR_DB_FETCH_CAP = 3e3;
+var CARTEIRA_DB_LIMIT = 2e4;
 function makeRateLimiter(limit, windowMs, tooManyMessage) {
   const hits = /* @__PURE__ */ new Map();
   return (userId) => {
@@ -340155,19 +340205,33 @@ async function logLeadEvent(e4) {
     userName: e4.user.name
   });
 }
-async function clientesAtivosDe(rows) {
+async function clientesAtivosDe(rows, contagemTel) {
   if (rows.length === 0) return /* @__PURE__ */ new Set();
   const cnpjs = rows.map((r5) => r5.cnpj);
-  const phones = [...new Set(rows.flatMap((r5) => establishmentPhones(r5).map((p4) => p4.digits)))];
+  const todosFones = [...new Set(rows.flatMap((r5) => establishmentPhones(r5).map((p4) => p4.digits)))];
+  const contagem = contagemTel ?? await contarEmpresasPorTelefone(todosFones);
+  const propriosPorCnpj = new Map(rows.map((r5) => [
+    r5.cnpj,
+    telefonesPropriosPorContagem(establishmentPhones(r5).map((p4) => p4.digits), contagem, RADAR_TELEFONE_COMPARTILHADO_MIN)
+  ]));
+  const phones = [...new Set([...propriosPorCnpj.values()].flat())];
   const cnpjPedido = sql`regexp_replace(${fatOrders.cnpj}, '[^0-9]', '', 'g')`;
   const pedidos = await db.select({ c: cnpjPedido }).from(fatOrders).where(and(eq(fatOrders.status, "faturado"), inArray(cnpjPedido, cnpjs)));
   const conds = [inArray(tasks.cnpj, cnpjs)];
   if (phones.length) conds.push(inArray(tasks.phone, phones));
   const convertidas = await db.select({ cnpj: tasks.cnpj, phone: tasks.phone }).from(tasks).where(and(sql`${tasks.convertedAt} IS NOT NULL`, or2(...conds)));
+  let telefonesClientes = [];
+  if (phones.length) {
+    const d3 = sql`regexp_replace(coalesce(${clients.phone}, ''), '[^0-9]', '', 'g')`;
+    const dSem55 = sql`CASE WHEN length(${d3}) IN (12, 13) AND left(${d3}, 2) = '55' THEN substr(${d3}, 3) ELSE ${d3} END`;
+    const cli = await db.select({ p: dSem55 }).from(clients).where(and(eq(clients.status, "active"), inArray(dSem55, phones)));
+    telefonesClientes = cli.map((c4) => c4.p);
+  }
   return cnpjsDeClientesAtivos(
-    rows.map((r5) => ({ cnpj: r5.cnpj, phones: establishmentPhones(r5).map((p4) => p4.digits) })),
+    rows.map((r5) => ({ cnpj: r5.cnpj, phones: propriosPorCnpj.get(r5.cnpj) ?? [] })),
     pedidos.map((p4) => p4.c),
-    convertidas
+    convertidas,
+    telefonesClientes
   );
 }
 async function consultarContagemPorUf() {
@@ -340255,6 +340319,8 @@ var prospectingRadarRouter = router({
     const ufs = [...new Set(nearby.map((m4) => m4.uf))];
     const staff = ctx.user.role === "admin" || ctx.user.role === "manager";
     const entradas = [];
+    let dbTruncated = false;
+    const tarefaVisivelNaCarteira = or2(ne(tasks.status, "cancelled"), sql`${tasks.convertedAt} IS NOT NULL`);
     let mySellerId = null;
     if (!staff) {
       const [s4] = await db.select({ id: sellers.id }).from(sellers).where(eq(sellers.userId, ctx.user.id));
@@ -340273,12 +340339,13 @@ var prospectingRadarRouter = router({
         criadoEm: fatOrders.criadoEm,
         sellerName: fatOrders.sellerName,
         taskId: fatOrders.taskId
-      }).from(fatOrders).where(and(inArray(sql`upper(${fatOrders.uf})`, ufs), staff ? void 0 : eq(fatOrders.sellerId, mySellerId))).limit(2e4);
+      }).from(fatOrders).where(and(inArray(sql`upper(${fatOrders.uf})`, ufs), staff ? void 0 : eq(fatOrders.sellerId, mySellerId))).orderBy(desc(fatOrders.id)).limit(CARTEIRA_DB_LIMIT);
+      if (ped.length >= CARTEIRA_DB_LIMIT) dbTruncated = true;
       const cnpjsPedidos = [...new Set(ped.map((p4) => (p4.cnpj ?? "").replace(/\D/g, "")).filter((c4) => c4.length === 14))];
       const porCnpj = /* @__PURE__ */ new Map();
       if (cnpjsPedidos.length) {
         const donoPed = staff ? void 0 : await userTaskFilter(ctx.user.id, ctx.user.name ?? "");
-        const tp = await db.select({ id: tasks.id, cnpj: tasks.cnpj, phone: tasks.phone, title: tasks.title, notes: tasks.notes, convertedAt: tasks.convertedAt }).from(tasks).where(and(inArray(tasks.cnpj, cnpjsPedidos), donoPed));
+        const tp = await db.select({ id: tasks.id, cnpj: tasks.cnpj, phone: tasks.phone, title: tasks.title, notes: tasks.notes, convertedAt: tasks.convertedAt }).from(tasks).where(and(inArray(tasks.cnpj, cnpjsPedidos), donoPed, tarefaVisivelNaCarteira));
         for (const t5 of tp) {
           const c4 = (t5.cnpj ?? "").replace(/\D/g, "");
           const atual = porCnpj.get(c4);
@@ -340306,7 +340373,8 @@ var prospectingRadarRouter = router({
       }
     }
     if (staff) {
-      const cli = await db.select({ name: clients.name, company: clients.company, phone: clients.phone, city: clients.city, state: clients.state }).from(clients).where(inArray(sql`upper(trim(${clients.state}))`, ufs)).limit(2e4);
+      const cli = await db.select({ name: clients.name, company: clients.company, phone: clients.phone, city: clients.city, state: clients.state }).from(clients).where(inArray(sql`upper(trim(${clients.state}))`, ufs)).orderBy(desc(clients.id)).limit(CARTEIRA_DB_LIMIT);
+      if (cli.length >= CARTEIRA_DB_LIMIT) dbTruncated = true;
       for (const c4 of cli) {
         if (!c4.city || !c4.state) continue;
         entradas.push({ fonte: "cliente", nome: c4.company || c4.name, cidade: c4.city, uf: c4.state, telefone: c4.phone });
@@ -340325,7 +340393,8 @@ var prospectingRadarRouter = router({
       phone: tasks.phone,
       assignedTo: tasks.assignedTo,
       convertedAt: tasks.convertedAt
-    }).from(tasks).where(and(local, filtroDono)).limit(2e4);
+    }).from(tasks).where(and(local, filtroDono, tarefaVisivelNaCarteira)).orderBy(desc(tasks.id)).limit(CARTEIRA_DB_LIMIT);
+    if (tar.length >= CARTEIRA_DB_LIMIT) dbTruncated = true;
     for (const t5 of tar) {
       const loc = parseCidadeUf(t5.description) ?? parseCidadeUf(t5.title);
       if (!loc) continue;
@@ -340347,6 +340416,7 @@ var prospectingRadarRouter = router({
       municipalitiesInRadius: nearby.length,
       itens: r5.itens,
       truncated: r5.truncated,
+      dbTruncated,
       semLocalizacao: r5.semLocalizacao
     };
   }),
@@ -340390,7 +340460,7 @@ var prospectingRadarRouter = router({
     const secondaryMatch = sql`${radarEstablishments.cnaesAlvo} && ARRAY[${sql.join(codes.map((c4) => sql`${c4}`), sql`, `)}]::text[]`;
     const cnaeMatch = input.includeSecondary ? or2(principalMatch, secondaryMatch) : principalMatch;
     const abertaHaAnos = input.minAnosAbertura > 0 ? sql`(${radarEstablishments.dataInicio} IS NULL OR ${radarEstablishments.dataInicio} <= ${dataLimiteAbertura(now, input.minAnosAbertura)})` : void 0;
-    const rows = await db.select().from(radarEstablishments).where(and(inArray(radarEstablishments.municipioIbge, ibgeCodes), cnaeMatch, cargoScopeCondition(), abertaHaAnos)).orderBy(sql`array_position(ARRAY[${sql.join(ibgeCodes.map((c4) => sql`${c4}`), sql`, `)}]::int[], ${radarEstablishments.municipioIbge})`).limit(RADAR_DB_FETCH_CAP);
+    const rows = await db.select().from(radarEstablishments).where(and(inArray(radarEstablishments.municipioIbge, ibgeCodes), cnaeMatch, cargoScopeCondition(), abertaHaAnos)).orderBy(sql`array_position(ARRAY[${sql.join(ibgeCodes.map((c4) => sql`${c4}`), sql`, `)}]::int[], ${radarEstablishments.municipioIbge})`, radarEstablishments.cnpj).limit(RADAR_DB_FETCH_CAP);
     const phonesBase = new Map(rows.map((r5) => [r5.cnpj, establishmentPhones(r5)]));
     const contagemTel = await contarEmpresasPorTelefone(
       [...new Set([...phonesBase.values()].flatMap((ps) => ps.map((p4) => p4.digits)))]
@@ -340406,7 +340476,7 @@ var prospectingRadarRouter = router({
       })
     );
     const isStaffUser = ctx.user.role === "admin" || ctx.user.role === "manager";
-    const clientesAtivos = await clientesAtivosDe(withDistanceAll.map((w2) => w2.row));
+    const clientesAtivos = await clientesAtivosDe(withDistanceAll.map((w2) => w2.row), contagemTel);
     const withDistance = isStaffUser ? withDistanceAll : withDistanceAll.filter((w2) => !clientesAtivos.has(w2.row.cnpj));
     const discardedSet = /* @__PURE__ */ new Set();
     if (withDistance.length > 0) {
@@ -340426,7 +340496,8 @@ var prospectingRadarRouter = router({
       return { origin: originResult, municipalitiesInRadius: nearby.length, leads: [], truncated, datasetRelease, enricherOnline, ...paginacao };
     }
     const cnpjs = page.map((p4) => p4.row.cnpj);
-    const allPhoneDigits = [...new Set(page.flatMap((p4) => phonesByRow.get(p4.row.cnpj).map((ph) => ph.digits)))];
+    const ownPhonesByCnpj = new Map(page.map((p4) => [p4.row.cnpj, telefonesProprios(phonesByRow.get(p4.row.cnpj))]));
+    const allPhoneDigits = [...new Set([...ownPhonesByCnpj.values()].flat())];
     const taskConditions = [inArray(tasks.cnpj, cnpjs)];
     if (allPhoneDigits.length) taskConditions.push(inArray(tasks.phone, allPhoneDigits));
     const taskRows = await db.select({
@@ -340437,7 +340508,7 @@ var prospectingRadarRouter = router({
       notes: tasks.notes,
       assignedTo: tasks.assignedTo,
       convertedAt: tasks.convertedAt
-    }).from(tasks).where(or2(...taskConditions));
+    }).from(tasks).where(and(ne(tasks.status, "cancelled"), or2(...taskConditions)));
     const taskByCnpj = /* @__PURE__ */ new Map();
     const taskByPhone = /* @__PURE__ */ new Map();
     for (const t5 of taskRows) {
@@ -340484,7 +340555,7 @@ var prospectingRadarRouter = router({
       const municipio = municipioByIbge(row.municipioIbge);
       const municipality = municipio ? { ibge: municipio.ibge, nome: municipio.nome, uf: municipio.uf } : { ibge: row.municipioIbge, nome: "", uf: row.uf };
       const phones = phonesByRow.get(row.cnpj);
-      const crm = crmStatusFor(row.cnpj, phones.map((p4) => p4.digits));
+      const crm = crmStatusFor(row.cnpj, ownPhonesByCnpj.get(row.cnpj) ?? []);
       const emailSuppressed = !!row.email && suppressedSet.has(row.email.toLowerCase().trim());
       const enrichmentRow = enrichmentByCnpj.get(row.cnpj);
       const enrichment = justEnqueued.has(row.cnpj) ? { status: "pendente", updatedAt: null, data: enrichmentRow ? toRadarEnrichmentData(enrichmentRow.result) : null } : toRadarEnrichment(enrichmentRow, now);
@@ -340554,6 +340625,18 @@ var prospectingRadarRouter = router({
     const now = /* @__PURE__ */ new Date();
     if (!isEnricherOnline(await loadHeartbeat(), now)) {
       throw new TRPCError({ code: "PRECONDITION_FAILED", message: "O rob\xF4 de busca na web est\xE1 desligado." });
+    }
+    const [contagemFila] = await db.select({ n: sql`count(*)::int` }).from(radarEnrichment).where(and(
+      eq(radarEnrichment.status, "pendente"),
+      eq(radarEnrichment.requestedByUserId, ctx.user.id),
+      sql`${radarEnrichment.priority} >= 100`
+    ));
+    const [jaPendente] = await db.select({ cnpj: radarEnrichment.cnpj }).from(radarEnrichment).where(and(eq(radarEnrichment.cnpj, input.cnpj), eq(radarEnrichment.status, "pendente")));
+    if (filaEnrichNowCheia(contagemFila?.n ?? 0, !!jaPendente)) {
+      throw new TRPCError({
+        code: "TOO_MANY_REQUESTS",
+        message: "Voc\xEA j\xE1 tem muitas buscas na web aguardando o rob\xF4. Espere algumas terminarem e tente de novo."
+      });
     }
     await enqueue([input.cnpj], { priority: 100, userId: ctx.user.id, force: input.force ?? false });
     const row = (await loadEnrichments([input.cnpj])).get(input.cnpj);
@@ -340648,6 +340731,8 @@ var prospectingRadarRouter = router({
     checkLeadActionRate(ctx.user.id);
     await requireEstablishment(input.cnpj);
     const now = /* @__PURE__ */ new Date();
+    const atual = await loadLeadAction(input.cnpj);
+    if (contatoRepetido(atual, ctx.user.id, now)) return toRadarLeadActivity(atual);
     await db.insert(radarLeadActions).values({
       cnpj: input.cnpj,
       contactedAt: now,
@@ -340711,10 +340796,21 @@ var prospectingRadarRouter = router({
   }),
   // Só admin/gerente desfaz um descarte (o dono quer os descartados mantidos).
   // O descarte original continua no histórico (radar_lead_events).
-  restore: staffProcedure.input(external_exports.object({ cnpj: CNPJ, note: external_exports.string().trim().max(500).optional() })).mutation(async ({ input, ctx }) => {
+  restore: staffProcedure.input(external_exports.object({
+    cnpj: CNPJ,
+    note: external_exports.string().trim().max(500).optional(),
+    // Obrigatório (e só admin) para desfazer "pediu para não ser contatado".
+    confirmNaoContatar: external_exports.boolean().optional()
+  })).mutation(async ({ input, ctx }) => {
     checkLeadActionRate(ctx.user.id);
     const current = await loadLeadAction(input.cnpj);
     if (!current?.discardedAt) return toRadarLeadActivity(current);
+    const refusal = restoreRefusal({
+      discardReason: current.discardReason,
+      role: ctx.user.role,
+      confirmedNaoContatar: input.confirmNaoContatar
+    });
+    if (refusal) throw new TRPCError({ code: "FORBIDDEN", message: refusal });
     await db.update(radarLeadActions).set({
       discardedAt: null,
       discardedByUserId: null,
@@ -340756,13 +340852,19 @@ var prospectingRadarRouter = router({
     const municipioNome = municipio?.nome ?? "";
     const uf = municipio?.uf ?? establishment.uf;
     const phones = establishmentPhones(establishment);
-    const phoneCandidates = [.../* @__PURE__ */ new Set([
+    const phonesBrutos = [.../* @__PURE__ */ new Set([
       ...input.phoneDigits ? [input.phoneDigits.replace(/\D/g, "")] : [],
       ...phones.map((p4) => p4.digits)
     ])];
+    const contagemTel = await contarEmpresasPorTelefone(phonesBrutos);
+    const phoneCandidates = telefonesPropriosPorContagem(phonesBrutos, contagemTel, RADAR_TELEFONE_COMPARTILHADO_MIN);
+    const isStaffUser = ctx.user.role === "admin" || ctx.user.role === "manager";
+    if (!isStaffUser && (await clientesAtivosDe([establishment], contagemTel)).has(establishment.cnpj)) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Esta empresa j\xE1 \xE9 cliente da Sal Vita. Fale com o admin ou gerente." });
+    }
     const dupConditions = [eq(tasks.cnpj, establishment.cnpj)];
     if (phoneCandidates.length) dupConditions.push(inArray(tasks.phone, phoneCandidates));
-    const [existingTask] = await db.select({ id: tasks.id, cnpj: tasks.cnpj, assignedTo: tasks.assignedTo }).from(tasks).where(or2(...dupConditions)).limit(1);
+    const [existingTask] = await db.select({ id: tasks.id, cnpj: tasks.cnpj, assignedTo: tasks.assignedTo }).from(tasks).where(and(ne(tasks.status, "cancelled"), or2(...dupConditions))).limit(1);
     if (existingTask) {
       const who = existingTask.assignedTo ? `, atribu\xEDda a ${existingTask.assignedTo}` : "";
       const via = existingTask.cnpj === establishment.cnpj ? "CNPJ" : "telefone";
@@ -340785,6 +340887,13 @@ var prospectingRadarRouter = router({
     await db.insert(tags).values({ name: RADAR_TAG }).onConflictDoNothing({ target: tags.name });
     const [enrichmentRow] = await db.select({ result: radarEnrichment.result }).from(radarEnrichment).where(eq(radarEnrichment.cnpj, establishment.cnpj));
     const enrichmentData = enrichmentRow ? toRadarEnrichmentData(enrichmentRow.result) : null;
+    let herdaContato = false;
+    let contatosProprios = 0;
+    if (contatoHerdavel(action, ctx.user.id)) {
+      const [agg] = await db.select({ n: sql`count(*)::int` }).from(radarLeadEvents).where(and(eq(radarLeadEvents.cnpj, establishment.cnpj), eq(radarLeadEvents.type, "contatado"), eq(radarLeadEvents.userId, ctx.user.id)));
+      herdaContato = true;
+      contatosProprios = Math.max(agg?.n ?? 0, 1);
+    }
     const assignedTo = ctx.user.role !== "admin" ? ctx.user.name : void 0;
     const companyName = establishment.nomeFantasia || establishment.razaoSocial;
     const notes = buildTaskNotes({
@@ -340808,8 +340917,8 @@ var prospectingRadarRouter = router({
       tag: RADAR_TAG,
       reminderDate: input.reminderDate ? reminderFromDateStr(input.reminderDate) : /* @__PURE__ */ new Date(),
       // Contato feito pela lista conta como contato real da tarefa (métricas de progresso).
-      lastContactedAt: action?.contactedAt ?? null,
-      contactCount: action?.contactedAt ? action.contactCount : 0,
+      lastContactedAt: herdaContato ? action?.contactedAt ?? null : null,
+      contactCount: herdaContato ? contatosProprios : 0,
       assignedTo: assignedTo ?? null,
       cnpj: establishment.cnpj,
       phone: phoneToUse ?? null,

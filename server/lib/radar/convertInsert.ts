@@ -13,7 +13,7 @@ export interface RadarTaskInsert {
   assignedTo: string | null;
   cnpj: string;
   phone: string | null;
-  /** Telefones (só dígitos) que, se já estiverem numa tarefa, caracterizam duplicidade. */
+  /** Telefones PRÓPRIOS (só dígitos; nunca os compartilhados por várias empresas) que, se já estiverem numa tarefa, caracterizam duplicidade. */
   dedupePhones: string[];
 }
 
@@ -25,7 +25,7 @@ const ts = (d: Date | null) => (d ? sql`${d.toISOString()}::timestamp` : sql`NUL
  * INSERT condicional e atômico da tarefa do Radar: só insere se NÃO existir tarefa com o
  * mesmo CNPJ (ou, quando houver, com algum dos telefones normalizados). Não há índice único
  * em tasks.cnpj/phone, então o select-depois-insert deixava dois atendentes criarem o mesmo
- * lead. `RETURNING id` vazio = já existia (perdeu a corrida).
+ * lead. `RETURNING id` vazio = já existia (perdeu a corrida). Tarefa cancelada não conta como duplicata.
  */
 export function conditionalRadarTaskInsert(v: RadarTaskInsert): SQL {
   const phoneCond = v.dedupePhones.length > 0
@@ -38,7 +38,7 @@ export function conditionalRadarTaskInsert(v: RadarTaskInsert): SQL {
       ARRAY[${v.tag}]::text[], ${ts(v.reminderDate)}, ${ts(v.lastContactedAt)}, ${v.contactCount}::integer,
       TRUE, 'high', 'pending', ${v.assignedTo}::text, ${v.cnpj}::text, ${v.phone}::text, FALSE
     WHERE NOT EXISTS (
-      SELECT 1 FROM tasks WHERE cnpj = ${v.cnpj}${phoneCond}
+      SELECT 1 FROM tasks WHERE status <> 'cancelled' AND (cnpj = ${v.cnpj}${phoneCond})
     )
     RETURNING id`;
 }

@@ -51,8 +51,8 @@ describe('decideLabelStep (REG-7)', () => {
 });
 
 describe('discardRefusal (SEC2-7)', () => {
-  it('nao_contatar exige staff', () => {
-    expect(discardRefusal({ reason: 'nao_contatar', isStaff: false, hasOtherSellersTask: false })).not.toBeNull();
+  it('nao_contatar: atendente PODE registrar (decisão do dono, 28/11/2026)', () => {
+    expect(discardRefusal({ reason: 'nao_contatar', isStaff: false, hasOtherSellersTask: false })).toBeNull();
     expect(discardRefusal({ reason: 'nao_contatar', isStaff: true, hasOtherSellersTask: false })).toBeNull();
   });
   it('tarefa de outro atendente barra o descarte do atendente, não do staff', () => {

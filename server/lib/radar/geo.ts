@@ -35,8 +35,11 @@ export function municipioBySiafi(siafi: string): Municipio | undefined {
   return bySiafi.get(siafi.padStart(4, '0'));
 }
 
+// Hífen, apóstrofo e ponto viram espaço: "Mogi-Guaçu" = "Mogi Guaçu", "Olho d'Água" = "Olho d Agua".
+// Os dois lados (índice e consulta) passam por aqui, então os casamentos que já existiam continuam.
 export function normalizeName(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[-'’‘`´.]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 // Autocomplete. Existem nomes repetidos entre estados (há Barracão no PR e no RS),

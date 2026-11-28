@@ -239,6 +239,12 @@ Plano e decisões em `PLANO-RADAR-CARGAS.md`.
 - **Fluxo (26/09):** a busca é uma lista; o atendente contata do card e só depois
   transforma em tarefa ou descarta. Descartes são permanentes (histórico em
   `radar_lead_events`, só admin/gerente restaura).
+- **Correções de servidor da auditoria (28/11/2026)** — `coordenacao/registro/2026-11-28-claude-buscador-servidor.md`:
+  telefone compartilhado (>= 4 empresas) não gera mais "Já no CRM"/CONFLICT/cliente ativo (casa só por CNPJ);
+  tarefa cancelada não bloqueia o lead; atendente PODE descartar com "pediu para não ser contatado" (decisão do
+  dono) e só o admin restaura esse descarte, com confirmação; `convert` recusa cliente ativo para atendente;
+  conversão só herda contato do próprio atendente; clique repetido em 10 min não soma; `clients` ativos entram
+  no cliente ativo (por telefone próprio); trava de IA por palavra inteira; ORDER BY da busca com desempate.
 - **Nada disso foi rodado contra o banco de produção nem contra a base real da Receita**
   — só typecheck, testes (143 Vitest + 48 pytest) e tela com dados de teste.
 

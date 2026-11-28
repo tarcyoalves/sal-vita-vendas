@@ -743,8 +743,11 @@ export default function RadarCargas() {
                       Clientes que já compraram não aparecem aqui. Se outro atendente já acompanha uma empresa, o cartão avisa.
                     </p>
                   )}
-                  {data.truncated && data.hasMore === undefined && (
-                    <p className="text-xs text-amber-700">Mostrando apenas as 200 empresas mais próximas.</p>
+                  {data.truncated && !data.hasMore && (
+                    <p className="text-xs text-amber-700">
+                      A busca bateu no limite de resultados e as empresas mais distantes ficaram de fora. Reduza o raio
+                      ou os segmentos para ver todas.
+                    </p>
                   )}
                   {coverage && (
                     <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">{coverage}</p>

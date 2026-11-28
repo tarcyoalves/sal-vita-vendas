@@ -6,7 +6,9 @@ const soDigitos = (s: string | null | undefined) => (s ?? '').replace(/\D/g, '')
 
 export interface CandidatoRadar {
   cnpj: string;
-  phones: string[]; // só dígitos
+  /** Só dígitos. O chamador passa APENAS telefones próprios (não compartilhados): número de escritório de
+   *  contabilidade não prova que a empresa é cliente. O CNPJ casa sempre. */
+  phones: string[];
 }
 
 /**
@@ -17,6 +19,8 @@ export function cnpjsDeClientesAtivos(
   candidatos: CandidatoRadar[],
   cnpjsComPedidoFaturado: Array<string | null | undefined>,
   tarefasConvertidas: Array<{ cnpj: string | null; phone: string | null }>,
+  /** Telefones (qualquer formato) de clientes ATIVOS cadastrados em `clients` (que não tem CNPJ). */
+  telefonesDeClientes: Array<string | null | undefined> = [],
 ): Set<string> {
   const cnpjAtivo = new Set<string>();
   const telAtivo = new Set<string>();
@@ -25,6 +29,7 @@ export function cnpjsDeClientesAtivos(
     const c = soDigitos(t.cnpj); if (c) cnpjAtivo.add(c);
     const p = soDigitos(t.phone); if (p) telAtivo.add(p);
   }
+  for (const t of telefonesDeClientes) { const p = soDigitos(t); if (p) telAtivo.add(p); }
   const out = new Set<string>();
   for (const c of candidatos) {
     if (cnpjAtivo.has(soDigitos(c.cnpj)) || c.phones.some((p) => telAtivo.has(soDigitos(p)))) out.add(c.cnpj);

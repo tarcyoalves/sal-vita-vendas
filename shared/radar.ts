@@ -210,8 +210,11 @@ export const RADAR_DISCARD_REASONS = [
 export type RadarDiscardReason = (typeof RADAR_DISCARD_REASONS)[number]['key'];
 export const RADAR_DISCARD_REASON_KEYS = RADAR_DISCARD_REASONS.map((r) => r.key) as [RadarDiscardReason, ...RadarDiscardReason[]];
 
-/** Motivos que só admin/gerente podem usar (o servidor recusa os demais: ver discardRefusal). */
-export const RADAR_DISCARD_STAFF_ONLY: readonly RadarDiscardReason[] = ['nao_contatar'];
+/**
+ * Motivos que só admin/gerente podem usar. Vazio desde 28/11/2026: o atendente PODE registrar "pediu para
+ * não ser contatado" (LGPD). Restaurar esse descarte é que é só do admin (ver restoreRefusal).
+ */
+export const RADAR_DISCARD_STAFF_ONLY: readonly RadarDiscardReason[] = [];
 
 /** Motivos oferecidos na tela de descarte: o atendente não vê os exclusivos de staff. */
 export function discardReasonsFor(isStaff: boolean) {
@@ -265,6 +268,8 @@ export interface RadarCarteiraResult {
   municipalitiesInRadius: number;
   itens: RadarCarteiraItem[];
   truncated: boolean;
+  /** A consulta ao banco bateu no teto de linhas (pedidos, clientes ou tarefas): a lista pode estar incompleta. */
+  dbTruncated?: boolean;
   /** Registros do CRM na região cuja cidade não deu para localizar no mapa (nome fora do padrão). */
   semLocalizacao: number;
 }
