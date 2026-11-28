@@ -58,6 +58,11 @@ export function CarteiraList({
         {result.municipalitiesInRadius === 1 ? 'município' : 'municípios'} · distância em linha reta
       </p>
       {result.truncated && <p className="text-xs text-amber-700">Mostrando apenas os 300 mais próximos.</p>}
+      {result.dbTruncated && (
+        <p className="text-xs text-amber-700">
+          A carteira passou do limite de leitura do CRM: alguns clientes antigos podem não aparecer. Reduza o raio.
+        </p>
+      )}
       {result.semLocalizacao > 0 && (
         <p className="text-xs text-slate-500">
           {result.semLocalizacao} registro(s) da região ficaram de fora porque o nome da cidade não bate com o mapa (ex.: erro de digitação).
