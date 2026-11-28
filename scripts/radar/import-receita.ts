@@ -16,6 +16,8 @@
 // lojas naturais, empórios, granel etc.) usa a regra de nome de shared/radarPremium.ts:
 //   npx tsx scripts/radar/import-receita.ts --dir ./receita-2026-11 --perfil premium --ufs RN,CE,PB,PE --release 2026-11 --dry-run
 // (o perfil Premium exige ORDERS_DATABASE_URL para gravar; o --dry-run não conecta em banco)
+// Por padrão só a atividade PRINCIPAL conta; `--incluir-secundario` aceita a secundária (nunca em
+// conservas e temperos). Farmácias (4771-7) nunca entram.
 // `--segmentos-premium a,b,c` restringe o perfil. Padrão = todos, MENOS os opt-in de volume alto
 // (minimercado, acougue_casa_de_carnes, peixaria, hortifruti). Ex.: --segmentos-premium suplementos,minimercado
 //
@@ -73,6 +75,8 @@ interface Args {
   perfil: RadarPerfil;
   /** Segmentos Premium escolhidos (--segmentos-premium); só vale com perfil premium. */
   segmentosPremium: PremiumSegmentKey[];
+  /** --incluir-secundario: aceita a atividade secundária (menos conservas e temperos). Só premium. */
+  incluirSecundario: boolean;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -88,6 +92,7 @@ function parseArgs(argv: string[]): Args {
   let fromFiltered: string | undefined;
   let perfilRaw: string | undefined;
   let segmentosRaw: string | undefined;
+  let incluirSecundario = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -125,6 +130,9 @@ function parseArgs(argv: string[]): Args {
       case '--segmentos-premium':
         segmentosRaw = argv[++i] ?? '';
         break;
+      case '--incluir-secundario':
+        incluirSecundario = true;
+        break;
       default:
         if (arg.startsWith('--')) {
           throw new Error(`Argumento desconhecido: ${arg}`);
@@ -155,8 +163,11 @@ function parseArgs(argv: string[]): Args {
   if (segmentosRaw !== undefined && perfil === 'cargas') {
     throw new Error('--segmentos-premium só vale com --perfil premium.');
   }
+  if (incluirSecundario && perfil !== 'premium') {
+    throw new Error('--incluir-secundario só vale com --perfil premium.');
+  }
   const segmentosPremium = parseSegmentosPremium(segmentosRaw);
-  return { dir, explicitFiles, ufs, release, dryRun, maxMb, forceSize, skipCleanup, saveFiltered, fromFiltered, perfil, segmentosPremium };
+  return { dir, explicitFiles, ufs, release, dryRun, maxMb, forceSize, skipCleanup, saveFiltered, fromFiltered, perfil, segmentosPremium, incluirSecundario };
 }
 
 /** Classifica arquivos pelo nome, como a Receita nomeia os arquivos dentro dos zips
@@ -197,7 +208,7 @@ function byteLen(s: string | null | undefined): number {
  * dos campos de texto (o que mais pesa) mais uma sobrecarga fixa por linha (tupla,
  * índices, colunas numéricas/timestamp, MVCC). Não é exata — serve só para decidir se
  * vale a pena checar antes de gravar centenas de milhares de linhas num banco de 512 MB
- * (Neon free tier, compartilhado com o resto do CRM).
+ * (Neon free tier: o do CRM no perfil cargas, o da Loja no perfil premium).
  */
 const PER_ROW_OVERHEAD_BYTES = 150;
 
@@ -331,7 +342,12 @@ async function lerDaReceita(args: Args): Promise<{ rows: RadarEstablishmentRow[]
 
   console.log(`Estabelecimentos: ${estabelecimentos.length} arquivo(s).`);
   console.log(`Empresas: ${empresas.length} arquivo(s).`);
-  if (args.perfil !== 'cargas') console.log(`Segmentos premium: ${args.segmentosPremium.join(', ')}`);
+  if (args.perfil !== 'cargas') {
+    console.log(`Segmentos premium: ${args.segmentosPremium.join(', ')}`);
+    console.log(args.incluirSecundario
+      ? 'Atividade: principal E secundária (--incluir-secundario; conservas e temperos só pela principal). Farmácias fora.'
+      : 'Atividade: só a PRINCIPAL (padrão; use --incluir-secundario para aceitar a secundária). Farmácias fora.');
+  }
   console.log(`Perfil: ${args.perfil} · UFs: ${args.ufs.join(', ')} · Release: ${args.release}${args.dryRun ? ' · --dry-run' : ''}`);
 
   const ufsSet = new Set(args.ufs);
@@ -364,7 +380,7 @@ async function lerDaReceita(args: Args): Promise<{ rows: RadarEstablishmentRow[]
   // A Receita divide os estabelecimentos em 10 arquivos (Estabelecimentos0..9). Com
   // menos que isso, a limpeza apagaria as empresas que estão nos arquivos que faltam.
   // Perfil Premium: a regra de nome precisa da razão social, que só existe aqui.
-  const filtradas = aplicarPerfil(rows, args.perfil, args.segmentosPremium);
+  const filtradas = aplicarPerfil(rows, args.perfil, args.segmentosPremium, args.incluirSecundario);
   if (args.perfil !== 'cargas') {
     console.log(`Perfil ${args.perfil}: ${filtradas.length.toLocaleString('pt-BR')} de ${rows.length.toLocaleString('pt-BR')} passaram na regra de CNAE + nome.`);
   }
@@ -373,7 +389,7 @@ async function lerDaReceita(args: Args): Promise<{ rows: RadarEstablishmentRow[]
 
 async function salvarFiltrado(file: string, rows: readonly RadarEstablishmentRow[], args: Args, baseCompleta: boolean): Promise<void> {
   const meta: FilteredMeta = {
-    version: 1, release: args.release, ufs: [...args.ufs], cnaes: targetCnaesForPerfil(args.perfil, args.segmentosPremium), perfil: perfilTag(args.perfil, args.segmentosPremium),
+    version: 1, release: args.release, ufs: [...args.ufs], cnaes: targetCnaesForPerfil(args.perfil, args.segmentosPremium), perfil: perfilTag(args.perfil, args.segmentosPremium, args.incluirSecundario),
     baseCompleta, rows: rows.length, createdAt: new Date().toISOString(),
   };
   const out = createWriteStream(file, { encoding: 'utf8' });
@@ -394,7 +410,7 @@ async function lerFiltrado(args: Args): Promise<{ rows: RadarEstablishmentRow[];
     const parsed: unknown = JSON.parse(line);
     if (!meta) {
       meta = parsed as FilteredMeta;
-      const motivo = motivoFiltradoInvalido(meta, { release: args.release, ufs: args.ufs, cnaes: targetCnaesForPerfil(args.perfil, args.segmentosPremium), perfil: perfilTag(args.perfil, args.segmentosPremium) });
+      const motivo = motivoFiltradoInvalido(meta, { release: args.release, ufs: args.ufs, cnaes: targetCnaesForPerfil(args.perfil, args.segmentosPremium), perfil: perfilTag(args.perfil, args.segmentosPremium, args.incluirSecundario) });
       if (motivo) throw new Error(`Arquivo filtrado recusado: ${motivo}.`);
       continue;
     }

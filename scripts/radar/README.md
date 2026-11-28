@@ -83,6 +83,7 @@ npx tsx scripts/radar/import-receita.ts \
 | `--max-mb 150` | não (padrão 150) | o script recusa gravar se a estimativa de tamanho passar disso |
 | `--force-size` | não | grava mesmo passando de `--max-mb` |
 | `--perfil cargas\|premium` | não (padrão `cargas`) | qual público importar (ver seção Perfil Premium). `ambos` não existe mais: os perfis gravam em bancos diferentes |
+| `--incluir-secundario` | não | só com `--perfil premium`: aceita também a atividade **secundária** da empresa (padrão: só a principal). Conservas e temperos continuam só pela principal |
 | `--segmentos-premium a,b,c` | não | só com `--perfil premium`: restringe o Premium a essas chaves de segmento (ver abaixo). Padrão: todos, menos os opt-in de volume alto |
 | `--skip-cleanup` | não | não apaga os registros antigos das UFs importadas. A limpeza também é pulada sozinha quando há menos de 10 arquivos `ESTABELE` (base incompleta), para não apagar empresas que estão nos arquivos que faltam |
 
@@ -102,6 +103,14 @@ O mesmo importador alimenta dois perfis, **cada um no seu banco** (tabela `radar
 |---|---|---|
 | `cargas` (padrão) | CRM (`DATABASE_URL`) | Comportamento de sempre: CNAEs de `RADAR_ALL_CNAES` (`shared/radar.ts`). |
 | `premium` | Loja (`ORDERS_DATABASE_URL`, e só ela) | Ativa, dentro de `--ufs`, com CNAE Premium (principal ou secundário) de `PREMIUM_SEGMENTS` (`shared/radarPremium.ts`) **e** que passe na regra de nome (CNAE genérico exige palavra-chave no nome fantasia ou na razão social: natural, empório, granel, cerealista, fit…). |
+
+**Regra de atividade (desde 28/11/2026).** Por padrão só conta a atividade **principal** da empresa
+(`cnae_principal`). A simulação com a regra antiga, que aceitava a secundária, trouxe 40 a 50% de empresas
+fora do público, a maior parte em conservas: restaurante, mercado e padaria com "fabricação de conservas"
+como atividade secundária. Com `--incluir-secundario` a secundária também conta, menos em `conservas` e
+`temperos_especiarias`, que só entram pela principal. Farmácias e drogarias (CNAE principal 4771701,
+4771702, 4771703) nunca entram. O arquivo `--save-filtered` grava a versão da regra (`premium@2`): um
+arquivo feito com a regra antiga é recusado e precisa ser gerado de novo.
 
 A tabela do banco da Loja é criada pela migração do Sales AI (`server/db/salesMigrate.ts`) e lida
 pela ponte de vendas (`server/lib/sales/ponte.ts`). Sem `ORDERS_DATABASE_URL` o perfil premium

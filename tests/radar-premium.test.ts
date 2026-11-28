@@ -161,7 +161,9 @@ describe('perfil do importador', () => {
   it('cnaes_alvo guarda só os CNAEs do perfil que casou', () => {
     const r = row({ cnaesAlvo: ['4711301', '4712100'], cnaePrincipal: '4711301', nomeFantasia: 'Empório Bom' });
     expect(cnaesAlvoDoPerfil(r, 'cargas')).toEqual(['4711301']);
-    expect(cnaesAlvoDoPerfil(r, 'premium')).toEqual(['4712100']);
+    // 4712100 é a atividade SECUNDÁRIA (a principal é supermercado): só entra com --incluir-secundario.
+    expect(cnaesAlvoDoPerfil(r, 'premium')).toEqual([]);
+    expect(cnaesAlvoDoPerfil(r, 'premium', undefined, true)).toEqual(['4712100']);
     const semNome = row({ cnaesAlvo: ['4711301', '4712100'], cnaePrincipal: '4711301', nomeFantasia: 'Mercadão' });
     expect(cnaesAlvoDoPerfil(semNome, 'premium')).toEqual([]);
   });
@@ -298,7 +300,9 @@ describe('--segmentos-premium', () => {
   it('cnaes_alvo não vaza o CNAE de segmento não escolhido', () => {
     const r = row({ cnaesAlvo: ['4712100', '4722901'], cnaePrincipal: '4712100', nomeFantasia: 'Mercadinho' });
     expect(cnaesAlvoDoPerfil(r, 'premium', ['minimercado'])).toEqual(['4712100']);
-    expect(cnaesAlvoDoPerfil(r, 'premium', ['acougue_casa_de_carnes'])).toEqual(['4722901']);
+    // Açougue é a atividade secundária aqui: só com --incluir-secundario.
+    expect(cnaesAlvoDoPerfil(r, 'premium', ['acougue_casa_de_carnes'])).toEqual([]);
+    expect(cnaesAlvoDoPerfil(r, 'premium', ['acougue_casa_de_carnes'], true)).toEqual(['4722901']);
     expect(cnaesAlvoDoPerfil(r, 'premium')).toEqual([]);
   });
   it('dry-run: os segmentos novos aparecem na contagem, inclusive com 0', () => {
@@ -325,10 +329,10 @@ describe('--segmentos-premium', () => {
     expect(new Set(premiumCnaesProprios(PREMIUM_SEGMENT_KEYS))).toEqual(new Set(PREMIUM_ALL_CNAES));
   });
   it('arquivo filtrado só serve para a mesma seleção de segmentos', () => {
-    expect(perfilTag('premium')).toBe('premium');
+    expect(perfilTag('premium')).toBe('premium@2');
     expect(perfilTag('cargas')).toBe('cargas');
     const tagAcougue = perfilTag('premium', ['acougue_casa_de_carnes']);
-    expect(tagAcougue).not.toBe('premium');
+    expect(tagAcougue).not.toBe('premium@2');
     const base = { version: 1 as const, release: '2026-11', ufs: ['RN'], cnaes: ['4722901'], perfil: tagAcougue };
     const esperado = { release: '2026-11', ufs: ['RN'], cnaes: ['4722901'] };
     expect(motivoFiltradoInvalido(base, { ...esperado, perfil: tagAcougue })).toBeNull();
@@ -421,5 +425,61 @@ describe('montarCandidatoPremium', () => {
     expect(c.enriquecimentoStatus).toBe('falhou');
     expect(c.emails).toHaveLength(1);
     expect(montarCandidatoPremium({ ...estab, email: 'nao-e-email' }, null).emails).toEqual([]);
+  });
+});
+
+describe('regra de atividade do perfil Premium (28/11/2026)', () => {
+  it('padrão: só a atividade principal conta', () => {
+    const principal = row({ cnaePrincipal: '4729699', cnaesAlvo: ['4729699'], nomeFantasia: 'Empório do Sertão' });
+    expect(aplicarPerfil([principal], 'premium').map((r) => r.cnpj)).toEqual([principal.cnpj]);
+    const secundaria = row({ cnaePrincipal: '4711302', cnaesAlvo: ['4729699'], nomeFantasia: 'Empório do Sertão' });
+    expect(aplicarPerfil([secundaria], 'premium')).toEqual([]);
+    expect(aplicarPerfil([secundaria], 'premium', undefined, true)).toHaveLength(1);
+  });
+  it('conservas e temperos nunca entram pela atividade secundária', () => {
+    const restauranteComConserva = row({ cnaePrincipal: '5611201', cnaesAlvo: ['1031700'], nomeFantasia: 'Restaurante Sabor' });
+    const padariaComTempero = row({ cnaePrincipal: '1091102', cnaesAlvo: ['1095300'], nomeFantasia: 'Padaria Boa' });
+    for (const inc of [false, true]) {
+      expect(cnaesAlvoDoPerfil(restauranteComConserva, 'premium', PREMIUM_SEGMENT_KEYS, inc)).toEqual([]);
+      expect(cnaesAlvoDoPerfil(padariaComTempero, 'premium', PREMIUM_SEGMENT_KEYS, inc)).toEqual([]);
+    }
+    const fabrica = row({ cnaePrincipal: '1031700', cnaesAlvo: ['1031700'], razaoSocial: 'DOCES DO SERTAO LTDA' });
+    expect(cnaesAlvoDoPerfil(fabrica, 'premium')).toEqual(['1031700']);
+  });
+  it('farmácia nunca entra, nem com --incluir-secundario', () => {
+    for (const cnae of ['4771701', '4771702', '4771703']) {
+      const farmacia = row({ cnaePrincipal: cnae, cnaesAlvo: ['4729699'], nomeFantasia: 'Farmácia Natural Suplementos' });
+      expect(aplicarPerfil([farmacia], 'premium', PREMIUM_SEGMENT_KEYS, true), cnae).toEqual([]);
+    }
+  });
+  it('cnaes_alvo gravado dá os mesmos segmentos quando recalculado sem filtro', () => {
+    const linhas = [
+      row({ cnpj: '1', cnaePrincipal: '4729699', cnaesAlvo: ['4729699', '4632001', '1031700'], nomeFantasia: 'Granel e Empório' }),
+      row({ cnpj: '2', cnaePrincipal: '4711302', cnaesAlvo: ['4729699', '4712100'], nomeFantasia: 'Empório Natural' }),
+    ];
+    for (const inc of [false, true]) {
+      for (const r of linhas) {
+        const filtro = { cnaePrincipal: r.cnaePrincipal, incluirSecundario: inc };
+        const esperado = premiumSegmentsFor(r.cnaesAlvo, r.nomeFantasia, r.razaoSocial, PREMIUM_SEGMENT_KEYS, filtro);
+        const alvo = cnaesAlvoDoPerfil(r, 'premium', PREMIUM_SEGMENT_KEYS, inc);
+        expect(premiumSegmentsFor(alvo, r.nomeFantasia, r.razaoSocial, PREMIUM_SEGMENT_KEYS), `${r.cnpj}/${inc}`).toEqual(esperado);
+      }
+    }
+    // Padrão: a linha 1 fica só com a principal (conservas e atacado de cereais secundários não entram).
+    expect(cnaesAlvoDoPerfil(linhas[0], 'premium', PREMIUM_SEGMENT_KEYS)).toEqual(['4729699']);
+  });
+  it('arquivo filtrado com a regra antiga, ou com outra opção de atividade, é recusado', () => {
+    const esperado = { release: '2026-11', ufs: ['RN'], cnaes: ['4729699'] };
+    const antigo = { version: 1 as const, ...esperado, perfil: 'premium' };
+    expect(motivoFiltradoInvalido(antigo, { ...esperado, perfil: perfilTag('premium') })).toMatch(/perfil/);
+    const comSecundario = { version: 1 as const, ...esperado, perfil: perfilTag('premium', undefined, true) };
+    expect(perfilTag('premium', undefined, true)).toBe('premium@2+secundario');
+    expect(motivoFiltradoInvalido(comSecundario, { ...esperado, perfil: perfilTag('premium') })).toMatch(/perfil/);
+  });
+  it('flag no script: --incluir-secundario só com premium; texto do banco certo', () => {
+    const src = readFileSync('scripts/radar/import-receita.ts', 'utf8');
+    expect(src).toContain("case '--incluir-secundario'");
+    expect(src).toMatch(/--incluir-secundario só vale com --perfil premium\./);
+    expect(src).not.toMatch(/compartilhado com o resto do CRM/);
   });
 });

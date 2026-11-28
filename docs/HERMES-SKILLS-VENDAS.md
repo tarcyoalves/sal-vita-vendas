@@ -172,6 +172,8 @@ exceção mais frequentes, paradas e `UNKNOWN` da semana e a lista de propostas 
     segmento, descartes, tamanho) e então rodar de verdade, **depois de checar o espaço em disco** (a importação usa
     ~15 GB temporários). O `ORDERS_DATABASE_URL` vem de um arquivo de ambiente que **não** contém `DATABASE_URL`
     (o Premium nunca grava no banco do CRM; sem `ORDERS_DATABASE_URL` o importador recusa gravar);
+  - usar a regra padrão (só a atividade principal). `--incluir-secundario` só com pedido do dono, e sempre
+    mostrando ao dono a contagem com e sem a opção;
   - enviar proposta de segmento novo.
 - **NUNCA:** enviar mensagem a empresa; resolver captcha, fazer login em rede social ou criar conta; comprar ou raspar
   lista de terceiros; usar dado de comprador do Mercado Livre; ativar um segmento (quem valida é o dono); gravar no

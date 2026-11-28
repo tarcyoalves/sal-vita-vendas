@@ -59,12 +59,22 @@ export function premiumCnaesProprios(segmentos: readonly PremiumSegmentKey[]): s
   return premiumCnaesDosSegmentos(segmentos).filter((c) => !dosOutros.has(c));
 }
 
-/** Rótulo do perfil + seleção, gravado no cabeçalho do arquivo `--save-filtered`: seleção
- * diferente da padrão gera outro rótulo, e o arquivo não serve para outra seleção. */
-export function perfilTag(perfil: RadarPerfil, segmentos: readonly PremiumSegmentKey[] = PREMIUM_DEFAULT_SEGMENT_KEYS): string {
+/** Versão da regra do perfil Premium, no rótulo do arquivo filtrado. Suba quando a regra mudar: um
+ * arquivo `--save-filtered` feito com a regra antiga passa a ser recusado (ele não é refiltrado).
+ * v2 (28/11/2026): só a atividade principal por padrão; farmácias fora. */
+export const PREMIUM_REGRA_VERSAO = 2;
+
+/** Rótulo do perfil + regra + seleção, gravado no cabeçalho do arquivo `--save-filtered`: regra,
+ * seleção ou `--incluir-secundario` diferentes geram outro rótulo, e o arquivo não serve para os outros. */
+export function perfilTag(
+  perfil: RadarPerfil,
+  segmentos: readonly PremiumSegmentKey[] = PREMIUM_DEFAULT_SEGMENT_KEYS,
+  incluirSecundario = false,
+): string {
   if (perfil === 'cargas') return perfil;
   const padrao = PREMIUM_DEFAULT_SEGMENT_KEYS.length === segmentos.length && PREMIUM_DEFAULT_SEGMENT_KEYS.every((k) => segmentos.includes(k));
-  return padrao ? perfil : `${perfil}[${segmentos.join(',')}]`;
+  const base = `${perfil}@${PREMIUM_REGRA_VERSAO}${incluirSecundario ? '+secundario' : ''}`;
+  return padrao ? base : `${base}[${segmentos.join(',')}]`;
 }
 
 /** CNAEs que o passo 1 deve procurar (pré-filtro generoso; a regra de nome vem depois). */
@@ -74,14 +84,17 @@ export function targetCnaesForPerfil(perfil: RadarPerfil, segmentos: readonly Pr
 }
 
 /** CNAEs-alvo da linha para o perfil, ou [] se ela não serve ao perfil. Premium exige a regra
- * de nome (nome fantasia / razão social, que só está completa depois do passo 2). */
+ * de nome (nome fantasia / razão social, que só está completa depois do passo 2) e a regra de
+ * atividade: só a PRINCIPAL por padrão; a secundária só com `incluirSecundario` e nunca em conservas
+ * e temperos; farmácia nunca. */
 export function cnaesAlvoDoPerfil(
-  row: Pick<RadarEstablishmentRow, 'cnaesAlvo' | 'nomeFantasia' | 'razaoSocial'>,
+  row: Pick<RadarEstablishmentRow, 'cnaesAlvo' | 'cnaePrincipal' | 'nomeFantasia' | 'razaoSocial'>,
   perfil: RadarPerfil,
   segmentos: readonly PremiumSegmentKey[] = PREMIUM_DEFAULT_SEGMENT_KEYS,
+  incluirSecundario = false,
 ): string[] {
   if (perfil === 'cargas') return row.cnaesAlvo.filter((c) => RADAR_ALL_CNAES.includes(c));
-  return premiumCnaesAlvo(row.cnaesAlvo, row.nomeFantasia, row.razaoSocial, segmentos);
+  return premiumCnaesAlvo(row.cnaesAlvo, row.nomeFantasia, row.razaoSocial, segmentos, { cnaePrincipal: row.cnaePrincipal, incluirSecundario });
 }
 
 /** Aplica o perfil às linhas já mescladas (passos 1 + 2). `cargas` devolve as linhas intactas. */
@@ -89,17 +102,20 @@ export function aplicarPerfil(
   rows: readonly RadarEstablishmentRow[],
   perfil: RadarPerfil,
   segmentos: readonly PremiumSegmentKey[] = PREMIUM_DEFAULT_SEGMENT_KEYS,
+  incluirSecundario = false,
 ): RadarEstablishmentRow[] {
   if (perfil === 'cargas') return [...rows];
   const out: RadarEstablishmentRow[] = [];
   for (const row of rows) {
-    const cnaesAlvo = cnaesAlvoDoPerfil(row, perfil, segmentos);
+    const cnaesAlvo = cnaesAlvoDoPerfil(row, perfil, segmentos, incluirSecundario);
     if (cnaesAlvo.length > 0) out.push({ ...row, cnaesAlvo });
   }
   return out;
 }
 
-/** Contagem por segmento Premium (para o resumo do dry-run). */
+/** Contagem por segmento Premium (para o resumo do dry-run). Recebe linhas JÁ filtradas por
+ * `aplicarPerfil`: o `cnaes_alvo` delas só tem CNAEs que qualificaram, então recalcular sem filtro
+ * dá os mesmos segmentos. */
 export function contarPorSegmentoPremium(
   rows: readonly RadarEstablishmentRow[],
   segmentos: readonly PremiumSegmentKey[] = PREMIUM_DEFAULT_SEGMENT_KEYS,
