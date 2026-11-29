@@ -418,7 +418,7 @@ não é envio e sem a qual tudo sai "indisponível" (útil para a auditoria). Re
 {
   "simulado": false,
   "empresasSincronizadas": 180, "contatosNovos": 37, "qualificados": 22,
-  "inelegiveisPorMotivo": { "canal_desligado": 120, "email_do_cadastro_cnpj": 40, "empresa_sem_email": 310 },
+  "inelegiveisPorMotivo": { "canal_desligado": 120, "email_de_contador": 40, "empresa_sem_email": 310 },
   "loteId": 14,
   "mensagensGeradas": 0,
   "mensagensNaoGeradas": { "link_descadastro_indisponivel": 20 },
@@ -483,9 +483,12 @@ Em ordem; cada passo isolado (falha de um vira aviso e não impede os outros):
 2. **Ponte Radar → prospecção** (lê `radar_establishments` do banco da Loja, só leitura; não lê o CRM).
    Para cada candidato Premium das UFs da onda (`ondas.ufs`) com pelo menos um e-mail: empresa em
    `companies` (outbound, `radar_receita`, por CNPJ), contatos em `contacts` (um por e-mail,
-   `is_public_business_contact = true`, `channel_type = email:<fonte>`; hoje a fonte é sempre `receita`:
-   o Premium usa só o contato que a Receita publica, sem enriquecimento), uma `public_sources` por origem
-   (Receita; o código também grava uma por página de onde um e-mail foi lido, com URL e confiança, se o
+   `is_public_business_contact = true`, `channel_type = email:<fonte>`; sem enriquecimento, o Premium usa só o contato que a Receita
+   publica. A fonte é `receita_unica` só se a contagem de empresas com aquele e-mail é 1 e e-mail e mês da
+   release batem com a linha do Radar; senão é `receita`, sempre recusada. Quando uma nova importação muda o
+   veredito, a ponte troca `email:receita` por `email:receita_unica` (e o inverso) sem tocar em outras
+   fontes), uma `public_sources` por origem (Receita, com a pasta aberta do mês
+   `https://arquivos.receitafederal.gov.br/dados/cnpj/dados_abertos_cnpj/AAAA-MM/` como URL verificável; o código também grava uma por página de onde um e-mail foi lido, com URL e confiança, se o
    candidato trouxer outra fonte), e uma jornada por e-mail (`sales_journeys`, `ON CONFLICT DO NOTHING`)
    com segmentos, pontuação e elegibilidade. `QUALIFICAR` quando há segmento e evidência. Domínio bloqueado pelo dono
    não entra. Lead inbound com o mesmo CNPJ é pulado. CNPJ duplicado é mesclado na empresa de menor id.

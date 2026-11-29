@@ -51495,6 +51495,7 @@ __export(schema_exports, {
   salesMessageAttempts: () => salesMessageAttempts,
   salesMessages: () => salesMessages,
   salesOptIns: () => salesOptIns,
+  salesRadarEmailReceita: () => salesRadarEmailReceita,
   salesSettings: () => salesSettings,
   salesSyncOps: () => salesSyncOps,
   sellers: () => sellers,
@@ -51512,7 +51513,7 @@ __export(schema_exports, {
   zapOptOutRemocoes: () => zapOptOutRemocoes,
   zapOptOuts: () => zapOptOuts
 });
-var appSettings, tags, users, sellers, clients, tasks, reminders, chatMessages, knowledgeDocuments, workSessions, siteOrders, abandonedCarts, automationRuns, coupons, msgTemplates, emailTemplateCategories, emailTemplates, emailCampaigns, emailCampaignRecipients, emailSuppressions, blockedContacts, emailSendCounters, taskDeletionLogs, passwordResetTokens, emailSequences, emailSequenceSteps, emailSequenceEnrollments, emailSequenceSends, emailEvents, automationRules, marketingLists, marketingContacts, companies, contacts, publicSources, consentRecords, suppressionList, auditLogs, fatProducts, fatOrders, smbiOrderEvents, smbiRobotState, smbiClientRegistrations, fatCommissions, fatOrderDeletionLogs, catalogDocuments, catalogImages, catalogSpecs, radarEstablishments, radarEnrichment, radarLeadActions, radarLeadEvents, creditReports, creditQueries, creditSettings, creditReportLinks, adminOrderActions, zapOptOuts, authAttempts, zapOptOutRemocoes, zapContatosEnviados, salesSettings, salesJourneys, salesBatches, salesMessages, salesMessageAttempts, salesEvents, salesExceptions, salesSyncOps, salesOptIns, salesAgentKb, salesAgentConversations, salesAgentMessages, salesHeartbeats, salesCrmEspelho;
+var appSettings, tags, users, sellers, clients, tasks, reminders, chatMessages, knowledgeDocuments, workSessions, siteOrders, abandonedCarts, automationRuns, coupons, msgTemplates, emailTemplateCategories, emailTemplates, emailCampaigns, emailCampaignRecipients, emailSuppressions, blockedContacts, emailSendCounters, taskDeletionLogs, passwordResetTokens, emailSequences, emailSequenceSteps, emailSequenceEnrollments, emailSequenceSends, emailEvents, automationRules, marketingLists, marketingContacts, companies, contacts, publicSources, consentRecords, suppressionList, auditLogs, fatProducts, fatOrders, smbiOrderEvents, smbiRobotState, smbiClientRegistrations, fatCommissions, fatOrderDeletionLogs, catalogDocuments, catalogImages, catalogSpecs, radarEstablishments, radarEnrichment, radarLeadActions, radarLeadEvents, creditReports, creditQueries, creditSettings, creditReportLinks, adminOrderActions, zapOptOuts, authAttempts, zapOptOutRemocoes, zapContatosEnviados, salesSettings, salesJourneys, salesBatches, salesMessages, salesMessageAttempts, salesEvents, salesExceptions, salesSyncOps, salesOptIns, salesAgentKb, salesAgentConversations, salesAgentMessages, salesHeartbeats, salesCrmEspelho, salesRadarEmailReceita;
 var init_schema2 = __esm({
   "server/db/schema.ts"() {
     "use strict";
@@ -52711,6 +52712,13 @@ var init_schema2 = __esm({
       suprimido: boolean("suprimido").notNull().default(false),
       ultimoEnvio: timestamp("ultimo_envio")
     }, (t5) => ({ geracaoEmailUq: uniqueIndex("sales_crm_espelho_geracao_email_uq").on(t5.geracao, t5.email) }));
+    salesRadarEmailReceita = pgTable("sales_radar_email_receita", {
+      cnpj: text("cnpj").primaryKey(),
+      email: text("email").notNull(),
+      empresasComEmail: integer("empresas_com_email").notNull(),
+      sourceRelease: text("source_release").notNull(),
+      verificadoEm: timestamp("verificado_em").defaultNow().notNull()
+    });
   }
 });
 
@@ -345902,7 +345910,7 @@ init_logSafe();
 
 // server/lib/sales/elegibilidade.ts
 init_blockedEmailDomains();
-var ELEGIBILIDADE_VERSAO = "eleg-2026-11-28a";
+var ELEGIBILIDADE_VERSAO = "eleg-2026-11-29a";
 var PREFIXOS_INSTITUCIONAIS = [
   "contato",
   "comercial",
@@ -345934,6 +345942,10 @@ var PREFIXOS_INSTITUCIONAIS = [
   "sales"
 ];
 var WEBMAIL = ["gmail.com", "hotmail.com", "outlook.com", "yahoo.com", "yahoo.com.br", "bol.com.br", "uol.com.br", "live.com", "icloud.com", "terra.com.br", "ig.com.br"];
+var CONTADOR = /contab|contador|escritorio/;
+function pareceContador(email) {
+  return CONTADOR.test(normalizarEmail(email));
+}
 function parteLocal(email) {
   return normalizarEmail(email).split("@")[0] ?? "";
 }
@@ -345966,6 +345978,7 @@ function avaliarElegibilidade(e4) {
   if (!e4.uf || !e4.ufsDaOnda.includes(e4.uf)) motivos.push("fora_da_onda");
   if (!e4.urlFonte) motivos.push("origem_nao_verificavel");
   if (e4.fonteEmail === "receita") motivos.push("email_do_cadastro_cnpj");
+  if (e4.fonteEmail === "receita_unica" && pareceContador(email)) motivos.push("email_de_contador");
   if (e4.compartilhadoPor > 1) motivos.push("email_compartilhado");
   if (pareceNominal(email)) motivos.push("email_de_pessoa");
   if (ehWebmail(email) && !(e4.fonteEmail === "site" || e4.fonteEmail === "maps")) {
@@ -346388,6 +346401,7 @@ function fonteEmailDoRadar(fonte) {
     case "maps":
     case "social":
     case "receita":
+    case "receita_unica":
       return fonte;
     default:
       return "outra";
@@ -346396,6 +346410,7 @@ function fonteEmailDoRadar(fonte) {
 function confiancaDaFonte(fonte) {
   switch (fonte) {
     case "receita":
+    case "receita_unica":
       return 90;
     // cadastro oficial do CNPJ (dado da empresa, não do contato)
     case "site":
@@ -346412,7 +346427,7 @@ function canalDoContato(fonte) {
   return `email:${fonte}`;
 }
 function fonteDoCanal(channelType) {
-  const m4 = /^email:(site|maps|social|receita|inbound|outra)$/.exec(channelType ?? "");
+  const m4 = /^email:(site|maps|social|receita_unica|receita|inbound|outra)$/.exec(channelType ?? "");
   return m4 ? m4[1] : null;
 }
 function codificarExcertoRadar(segmentos, sinais) {
@@ -347378,6 +347393,13 @@ function premiumNameSignals(segments, nomeFantasia, razaoSocial) {
 }
 
 // server/lib/radar/premiumCandidatos.ts
+function urlDadosAbertosCnpj(release) {
+  return /^\d{4}-\d{2}$/.test(release) ? `https://arquivos.receitafederal.gov.br/dados/cnpj/dados_abertos_cnpj/${release}/` : null;
+}
+function emailReceitaConferido(estab, conf) {
+  const email = cleanEmail(estab.email);
+  return !!email && !!conf && conf.empresasComEmail === 1 && cleanEmail(conf.email) === email && conf.sourceRelease === estab.sourceRelease;
+}
 var STATUS_VALIDOS = /* @__PURE__ */ new Set(["pendente", "processando", "pronto", "falhou"]);
 var EMAIL_RE2 = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 var KEYWORD_IDS = Object.keys(PREMIUM_KEYWORDS);
@@ -347402,7 +347424,7 @@ function coletarTelefones(estab, data2) {
   }
   return out;
 }
-function coletarEmails(estab, data2) {
+function coletarEmails(estab, data2, conf) {
   const out = [];
   const seen = /* @__PURE__ */ new Set();
   const add2 = (email, fonte, url3) => {
@@ -347410,7 +347432,8 @@ function coletarEmails(estab, data2) {
     seen.add(email);
     out.push({ email, fonte, url: url3 });
   };
-  add2(cleanEmail(estab.email), "receita", null);
+  if (emailReceitaConferido(estab, conf)) add2(cleanEmail(estab.email), "receita_unica", urlDadosAbertosCnpj(estab.sourceRelease));
+  else add2(cleanEmail(estab.email), "receita", null);
   for (const f4 of data2?.emails ?? []) add2(cleanEmail(f4.value), f4.source, f4.url);
   return out;
 }
@@ -347435,7 +347458,7 @@ function coletarSinais(segmentos, estab, data2) {
   }
   return [...new Set(sinais)];
 }
-function montarCandidatoPremium(estab, enrichment) {
+function montarCandidatoPremium(estab, enrichment, conferencia = null) {
   const linha = isEnriquecimentoLinha(enrichment) ? enrichment : null;
   const data2 = toRadarEnrichmentData(linha ? linha.result : enrichment);
   const segmentos = premiumSegmentsFor(estab.cnaesAlvo, estab.nomeFantasia, estab.razaoSocial);
@@ -347449,7 +347472,7 @@ function montarCandidatoPremium(estab, enrichment) {
     endereco: estab.endereco,
     cep: estab.cep,
     segmentos,
-    emails: coletarEmails(estab, data2),
+    emails: coletarEmails(estab, data2, conferencia),
     site: data2?.website ?? null,
     telefones: coletarTelefones(estab, data2),
     sinais: coletarSinais(segmentos, estab, data2),
@@ -347466,15 +347489,15 @@ async function listarCandidatosPremium(input) {
   if (ufs.length === 0) return [];
   const limite = Math.max(1, Math.min(Math.floor(input.limite), PREMIUM_CANDIDATOS_LIMITE_MAX));
   const { ordersDb: ordersDb2 } = await Promise.resolve().then(() => (init_ordersDb(), ordersDb_exports));
-  const { radarEstablishments: radarEstablishments2 } = await Promise.resolve().then(() => (init_schema2(), schema_exports));
-  const rows = await ordersDb2.select().from(radarEstablishments2).where(
+  const { radarEstablishments: radarEstablishments2, salesRadarEmailReceita: salesRadarEmailReceita2 } = await Promise.resolve().then(() => (init_schema2(), schema_exports));
+  const rows = await ordersDb2.select({ estab: radarEstablishments2, conf: salesRadarEmailReceita2 }).from(radarEstablishments2).leftJoin(salesRadarEmailReceita2, sql`${salesRadarEmailReceita2.cnpj} = ${radarEstablishments2.cnpj}`).where(
     and(
       inArray(radarEstablishments2.uf, ufs),
       sql`${radarEstablishments2.cnaesAlvo} && ARRAY[${sql.join(PREMIUM_ALL_CNAES.map((c4) => sql`${c4}`), sql`, `)}]::text[]`,
       input.aposCnpj ? gt(radarEstablishments2.cnpj, input.aposCnpj) : void 0
     )
   ).orderBy(asc(radarEstablishments2.cnpj)).limit(limite);
-  return rows.map((r5) => montarCandidatoPremium(r5, null));
+  return rows.map((r5) => montarCandidatoPremium(r5.estab, null, r5.conf));
 }
 
 // server/lib/sales/ponte.ts
@@ -347646,6 +347669,15 @@ async function processarPagina(candidatos, o4) {
         FROM (VALUES ${sql.join(parte.map((p4) => sql`(${empresaDe.get(p4.cnpj) ?? 0}::int, ${p4.email}::text, ${canalDoContato(p4.fonte)}::text, ${p4.url}::text)`), sql`, `)})
              AS v(company_id, email, channel_type, source_url)
         WHERE NOT EXISTS (SELECT 1 FROM contacts c WHERE c.company_id = v.company_id AND lower(c.email) = v.email)
+      `);
+      await ordersDb.execute(sql`
+        UPDATE contacts c SET channel_type = v.channel_type, source_url = v.source_url, updated_at = now()
+        FROM (VALUES ${sql.join(parte.map((p4) => sql`(${empresaDe.get(p4.cnpj) ?? 0}::int, ${p4.email}::text, ${canalDoContato(p4.fonte)}::text, ${p4.url}::text)`), sql`, `)})
+             AS v(company_id, email, channel_type, source_url)
+        WHERE c.company_id = v.company_id AND lower(c.email) = v.email
+          AND c.channel_type IN ('email:receita', 'email:receita_unica')
+          AND v.channel_type IN ('email:receita', 'email:receita_unica')
+          AND c.channel_type <> v.channel_type
       `);
     }
     const ids = [...new Set(linhasContato.map((p4) => empresaDe.get(p4.cnpj) ?? 0))];
@@ -352689,7 +352721,7 @@ async function ensureB2bTablesExist(force = false) {
 
 // server/db/salesMigrate.ts
 init_serverless();
-var SALES_SCHEMA_VERSION = "sales-2026-11-28f";
+var SALES_SCHEMA_VERSION = "sales-2026-11-29a";
 async function ensureSalesTablesExist(force = false) {
   const url3 = process.env.ORDERS_DATABASE_URL?.trim();
   const steps = [];
@@ -352981,6 +353013,15 @@ async function ensureSalesTablesExist(force = false) {
     )
   `);
   await run2("sales_crm_espelho_geracao_email_uq", () => sql5`CREATE UNIQUE INDEX IF NOT EXISTS sales_crm_espelho_geracao_email_uq ON sales_crm_espelho(geracao, email)`);
+  await run2("sales_radar_email_receita", () => sql5`
+    CREATE TABLE IF NOT EXISTS sales_radar_email_receita (
+      cnpj TEXT PRIMARY KEY,
+      email TEXT NOT NULL,
+      empresas_com_email INTEGER NOT NULL,
+      source_release TEXT NOT NULL,
+      verificado_em TIMESTAMP NOT NULL DEFAULT now()
+    )
+  `);
   const failed = steps.filter((s4) => !s4.ok);
   if (failed.length === 0) {
     try {

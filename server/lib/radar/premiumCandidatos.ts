@@ -23,7 +23,30 @@ import {
 import type { RadarEstablishment } from '../../db/schema';
 import { toRadarEnrichmentData } from './enrichment';
 
-export type PremiumEmailFonte = 'receita' | RadarEnrichSource;
+/** 'receita_unica' = e-mail do cadastro conferido na base inteira da Receita das UFs (só esta empresa
+ * usa); 'receita' = sem conferência (nunca elegível). */
+export type PremiumEmailFonte = 'receita' | 'receita_unica' | RadarEnrichSource;
+
+/** Conferência gravada pelo importador (`sales_radar_email_receita`). */
+export interface ConferenciaEmailReceita {
+  email: string;
+  empresasComEmail: number;
+  sourceRelease: string;
+}
+
+/** Endereço público dos dados abertos do CNPJ daquele mês: a origem verificável do e-mail da Receita. */
+export function urlDadosAbertosCnpj(release: string): string | null {
+  return /^\d{4}-\d{2}$/.test(release) ? `https://arquivos.receitafederal.gov.br/dados/cnpj/dados_abertos_cnpj/${release}/` : null;
+}
+
+/** O e-mail da Receita desta linha foi conferido e é só desta empresa? (e-mail e release têm de bater) */
+export function emailReceitaConferido(
+  estab: Pick<RadarEstablishment, 'email' | 'sourceRelease'>,
+  conf: ConferenciaEmailReceita | null | undefined,
+): boolean {
+  const email = cleanEmail(estab.email);
+  return !!email && !!conf && conf.empresasComEmail === 1 && cleanEmail(conf.email) === email && conf.sourceRelease === estab.sourceRelease;
+}
 
 export interface PremiumCandidatoEmail {
   email: string;
@@ -88,7 +111,11 @@ function coletarTelefones(estab: Pick<RadarEstablishment, 'telefone1' | 'telefon
 
 /** E-mails: o da Receita primeiro, depois os do enriquecimento; deduplicados por endereço,
  * ficando com a primeira fonte vista. */
-function coletarEmails(estab: Pick<RadarEstablishment, 'email'>, data: RadarEnrichmentData | null): PremiumCandidatoEmail[] {
+function coletarEmails(
+  estab: Pick<RadarEstablishment, 'email' | 'sourceRelease'>,
+  data: RadarEnrichmentData | null,
+  conf: ConferenciaEmailReceita | null,
+): PremiumCandidatoEmail[] {
   const out: PremiumCandidatoEmail[] = [];
   const seen = new Set<string>();
   const add = (email: string | null, fonte: PremiumEmailFonte, url: string | null) => {
@@ -96,7 +123,8 @@ function coletarEmails(estab: Pick<RadarEstablishment, 'email'>, data: RadarEnri
     seen.add(email);
     out.push({ email, fonte, url });
   };
-  add(cleanEmail(estab.email), 'receita', null);
+  if (emailReceitaConferido(estab, conf)) add(cleanEmail(estab.email), 'receita_unica', urlDadosAbertosCnpj(estab.sourceRelease));
+  else add(cleanEmail(estab.email), 'receita', null);
   for (const f of data?.emails ?? []) add(cleanEmail(f.value), f.source, f.url);
   return out;
 }
@@ -133,9 +161,10 @@ function coletarSinais(
 export function montarCandidatoPremium(
   estab: Pick<
     RadarEstablishment,
-    'cnpj' | 'razaoSocial' | 'nomeFantasia' | 'uf' | 'municipioIbge' | 'endereco' | 'cep' | 'cnaesAlvo' | 'telefone1' | 'telefone2' | 'email'
+    'cnpj' | 'razaoSocial' | 'nomeFantasia' | 'uf' | 'municipioIbge' | 'endereco' | 'cep' | 'cnaesAlvo' | 'telefone1' | 'telefone2' | 'email' | 'sourceRelease'
   >,
   enrichment: unknown,
+  conferencia: ConferenciaEmailReceita | null = null,
 ): PremiumCandidato {
   const linha = isEnriquecimentoLinha(enrichment) ? enrichment : null;
   // Aceita a linha inteira de radar_enrichment OU só o `result` cru (JSON do robô).
@@ -151,7 +180,7 @@ export function montarCandidatoPremium(
     endereco: estab.endereco,
     cep: estab.cep,
     segmentos,
-    emails: coletarEmails(estab, data),
+    emails: coletarEmails(estab, data, conferencia),
     site: data?.website ?? null,
     telefones: coletarTelefones(estab, data),
     sinais: coletarSinais(segmentos, estab, data),
@@ -182,11 +211,12 @@ export async function listarCandidatosPremium(input: ListarCandidatosPremiumInpu
   // SÓ o banco da Loja: o Radar Premium mora lá (salesMigrate.ts). Import dinâmico para não exigir
   // a conexão só para carregar este módulo nos testes puros.
   const { ordersDb } = await import('../../db/ordersDb');
-  const { radarEstablishments } = await import('../../db/schema');
+  const { radarEstablishments, salesRadarEmailReceita } = await import('../../db/schema');
 
   const rows = await ordersDb
-    .select()
+    .select({ estab: radarEstablishments, conf: salesRadarEmailReceita })
     .from(radarEstablishments)
+    .leftJoin(salesRadarEmailReceita, sql`${salesRadarEmailReceita.cnpj} = ${radarEstablishments.cnpj}`)
     .where(
       and(
         inArray(radarEstablishments.uf, ufs),
@@ -201,5 +231,5 @@ export async function listarCandidatosPremium(input: ListarCandidatosPremiumInpu
   // Não filtramos de novo depois do LIMIT: a página seguinte parte do último CNPJ devolvido.
   // Sem enriquecimento: o robô que o faz trabalha no banco do CRM (Radar de Cargas). Contato = o
   // que a Receita publicou.
-  return rows.map((r) => montarCandidatoPremium(r, null));
+  return rows.map((r) => montarCandidatoPremium(r.estab, null, r.conf));
 }

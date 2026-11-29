@@ -214,6 +214,17 @@ async function processarPagina(candidatos: PremiumCandidato[], o: { settings: Sa
              AS v(company_id, email, channel_type, source_url)
         WHERE NOT EXISTS (SELECT 1 FROM contacts c WHERE c.company_id = v.company_id AND lower(c.email) = v.email)
       `);
+      // E-mail da Receita: a conferência (único na base inteira das UFs) pode mudar de um mês para o
+      // outro. Atualiza só entre 'receita' e 'receita_unica', nunca outras fontes.
+      await ordersDb.execute(sql`
+        UPDATE contacts c SET channel_type = v.channel_type, source_url = v.source_url, updated_at = now()
+        FROM (VALUES ${sql.join(parte.map((p) => sql`(${empresaDe.get(p.cnpj) ?? 0}::int, ${p.email}::text, ${canalDoContato(p.fonte)}::text, ${p.url}::text)`), sql`, `)})
+             AS v(company_id, email, channel_type, source_url)
+        WHERE c.company_id = v.company_id AND lower(c.email) = v.email
+          AND c.channel_type IN ('email:receita', 'email:receita_unica')
+          AND v.channel_type IN ('email:receita', 'email:receita_unica')
+          AND c.channel_type <> v.channel_type
+      `);
     }
     const ids = [...new Set(linhasContato.map((p) => empresaDe.get(p.cnpj) ?? 0))];
     for (const parte of emPedacos(ids, 300)) {

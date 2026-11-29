@@ -7,7 +7,7 @@
 import { isBlockedEmail } from '../../../shared/blockedEmailDomains';
 import { normalizarEmail } from '../../../shared/sales';
 
-export const ELEGIBILIDADE_VERSAO = 'eleg-2026-11-28a';
+export const ELEGIBILIDADE_VERSAO = 'eleg-2026-11-29a';
 
 /** Prefixos que indicam caixa de canal comercial (não pessoa). */
 const PREFIXOS_INSTITUCIONAIS = [
@@ -19,8 +19,20 @@ const PREFIXOS_INSTITUCIONAIS = [
 /** Provedores de e-mail gratuito: muito usados por pequeno negócio, mas também por pessoas. */
 const WEBMAIL = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.com.br', 'bol.com.br', 'uol.com.br', 'live.com', 'icloud.com', 'terra.com.br', 'ig.com.br'];
 
-/** De onde veio o e-mail. 'receita' = cadastro do CNPJ (frequentemente é o contador). */
-export type FonteEmail = 'site' | 'maps' | 'social' | 'receita' | 'inbound' | 'outra';
+/**
+ * De onde veio o e-mail. 'receita' = cadastro do CNPJ sem conferência (frequentemente é o contador):
+ * nunca elegível. 'receita_unica' = cadastro do CNPJ conferido pelo importador na base inteira da
+ * Receita das UFs: só esta empresa usa o e-mail (ver `motivosEmailReceita`). Decisão do dono, 29/11/2026.
+ */
+export type FonteEmail = 'site' | 'maps' | 'social' | 'receita' | 'receita_unica' | 'inbound' | 'outra';
+
+/** Palavras de escritório de contabilidade no endereço (parte local ou domínio). */
+const CONTADOR = /contab|contador|escritorio/; // "contab" cobre contabil, contabilidade, contabeis
+
+/** O endereço tem cara de escritório de contabilidade? */
+export function pareceContador(email: string): boolean {
+  return CONTADOR.test(normalizarEmail(email));
+}
 
 export interface EntradaElegibilidade {
   email: string;
@@ -83,6 +95,22 @@ export function pareceNominal(email: string): boolean {
   return false;
 }
 
+/**
+ * Travas do e-mail do cadastro da Receita, em ordem fixa. Usada pelo importador (resumo do dry-run:
+ * quantos e-mails sobrariam) e coerente com `avaliarElegibilidade` para a fonte 'receita_unica'.
+ * `empresasComEmail`: 1 = só esta empresa na base inteira das UFs; 0 ou 2+ = recusa.
+ */
+export function motivosEmailReceita(email: string, empresasComEmail: number): string[] {
+  const motivos: string[] = [];
+  const e = normalizarEmail(email);
+  if (isBlockedEmail(e)) motivos.push('dominio_bloqueado');
+  if (empresasComEmail !== 1) motivos.push('email_compartilhado');
+  if (pareceContador(e)) motivos.push('email_de_contador');
+  if (pareceNominal(e)) motivos.push('email_de_pessoa');
+  if (ehWebmail(e)) motivos.push('webmail_sem_publicacao_comercial');
+  return motivos;
+}
+
 export function avaliarElegibilidade(e: EntradaElegibilidade): ResultadoElegibilidade {
   const motivos: string[] = [];
   const email = normalizarEmail(e.email);
@@ -96,7 +124,8 @@ export function avaliarElegibilidade(e: EntradaElegibilidade): ResultadoElegibil
   if (e.evidencias.length === 0) motivos.push('sem_evidencia_de_compatibilidade');
   if (!e.uf || !e.ufsDaOnda.includes(e.uf)) motivos.push('fora_da_onda');
   if (!e.urlFonte) motivos.push('origem_nao_verificavel');
-  if (e.fonteEmail === 'receita') motivos.push('email_do_cadastro_cnpj'); // costuma ser do contador
+  if (e.fonteEmail === 'receita') motivos.push('email_do_cadastro_cnpj'); // sem conferência: costuma ser do contador
+  if (e.fonteEmail === 'receita_unica' && pareceContador(email)) motivos.push('email_de_contador');
   if (e.compartilhadoPor > 1) motivos.push('email_compartilhado'); // provável escritório de contabilidade
   if (pareceNominal(email)) motivos.push('email_de_pessoa');
   if (ehWebmail(email) && !(e.fonteEmail === 'site' || e.fonteEmail === 'maps')) {

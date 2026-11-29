@@ -329,10 +329,10 @@ describe('--segmentos-premium', () => {
     expect(new Set(premiumCnaesProprios(PREMIUM_SEGMENT_KEYS))).toEqual(new Set(PREMIUM_ALL_CNAES));
   });
   it('arquivo filtrado só serve para a mesma seleção de segmentos', () => {
-    expect(perfilTag('premium')).toBe('premium@2');
+    expect(perfilTag('premium')).toBe('premium@3');
     expect(perfilTag('cargas')).toBe('cargas');
     const tagAcougue = perfilTag('premium', ['acougue_casa_de_carnes']);
-    expect(tagAcougue).not.toBe('premium@2');
+    expect(tagAcougue).not.toBe('premium@3');
     const base = { version: 1 as const, release: '2026-11', ufs: ['RN'], cnaes: ['4722901'], perfil: tagAcougue };
     const esperado = { release: '2026-11', ufs: ['RN'], cnaes: ['4722901'] };
     expect(motivoFiltradoInvalido(base, { ...esperado, perfil: tagAcougue })).toBeNull();
@@ -473,7 +473,7 @@ describe('regra de atividade do perfil Premium (28/11/2026)', () => {
     const antigo = { version: 1 as const, ...esperado, perfil: 'premium' };
     expect(motivoFiltradoInvalido(antigo, { ...esperado, perfil: perfilTag('premium') })).toMatch(/perfil/);
     const comSecundario = { version: 1 as const, ...esperado, perfil: perfilTag('premium', undefined, true) };
-    expect(perfilTag('premium', undefined, true)).toBe('premium@2+secundario');
+    expect(perfilTag('premium', undefined, true)).toBe('premium@3+secundario');
     expect(motivoFiltradoInvalido(comSecundario, { ...esperado, perfil: perfilTag('premium') })).toMatch(/perfil/);
   });
   it('flag no script: --incluir-secundario só com premium; texto do banco certo', () => {

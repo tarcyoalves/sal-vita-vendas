@@ -14,6 +14,7 @@ export const MOTIVOS: Record<string, string> = {
   fora_da_onda: 'Estado fora das ondas de prospecção',
   origem_nao_verificavel: 'Não sabemos de onde veio o e-mail',
   email_do_cadastro_cnpj: 'E-mail veio do cadastro do CNPJ (costuma ser do contador)',
+  email_de_contador: 'E-mail com cara de escritório de contabilidade',
   email_compartilhado: 'E-mail usado por várias empresas (provável contador)',
   email_de_pessoa: 'E-mail parece ser de uma pessoa, não da empresa',
   webmail_sem_publicacao_comercial: 'E-mail gratuito que a empresa não publicou como comercial',

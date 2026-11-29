@@ -61,8 +61,9 @@ export function premiumCnaesProprios(segmentos: readonly PremiumSegmentKey[]): s
 
 /** Versão da regra do perfil Premium, no rótulo do arquivo filtrado. Suba quando a regra mudar: um
  * arquivo `--save-filtered` feito com a regra antiga passa a ser recusado (ele não é refiltrado).
- * v2 (28/11/2026): só a atividade principal por padrão; farmácias fora. */
-export const PREMIUM_REGRA_VERSAO = 2;
+ * v2 (28/11/2026): só a atividade principal por padrão; farmácias fora.
+ * v3 (29/11/2026): cada linha leva a contagem do e-mail na base inteira da Receita das UFs. */
+export const PREMIUM_REGRA_VERSAO = 3;
 
 /** Rótulo do perfil + regra + seleção, gravado no cabeçalho do arquivo `--save-filtered`: regra,
  * seleção ou `--incluir-secundario` diferentes geram outro rótulo, e o arquivo não serve para os outros. */

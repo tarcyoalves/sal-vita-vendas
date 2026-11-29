@@ -17,10 +17,10 @@ import type { RelatorioVendas } from './operacoes';
 
 // ── Fonte dos e-mails do Radar ───────────────────────────────────────────────────────────────
 
-/** Fonte do Radar (`receita` | `busca` | `site` | `maps` | `social`) → fonte da elegibilidade. */
+/** Fonte do Radar (`receita` | `receita_unica` | `busca` | `site` | `maps` | `social`) → fonte da elegibilidade. */
 export function fonteEmailDoRadar(fonte: string): FonteEmail {
   switch (fonte) {
-    case 'site': case 'maps': case 'social': case 'receita': return fonte;
+    case 'site': case 'maps': case 'social': case 'receita': case 'receita_unica': return fonte;
     default: return 'outra'; // 'busca' (resultado de buscador) e qualquer valor novo
   }
 }
@@ -28,7 +28,7 @@ export function fonteEmailDoRadar(fonte: string): FonteEmail {
 /** Confiança (0–100) de cada origem, gravada em `public_sources.confidence`. */
 export function confiancaDaFonte(fonte: string): number {
   switch (fonte) {
-    case 'receita': return 90; // cadastro oficial do CNPJ (dado da empresa, não do contato)
+    case 'receita': case 'receita_unica': return 90; // cadastro oficial do CNPJ (dado da empresa, não do contato)
     case 'site': return 80;
     case 'maps': return 70;
     case 'social': return 60;
@@ -42,7 +42,7 @@ export function canalDoContato(fonte: FonteEmail): string {
 }
 
 export function fonteDoCanal(channelType: string | null | undefined): FonteEmail | null {
-  const m = /^email:(site|maps|social|receita|inbound|outra)$/.exec(channelType ?? '');
+  const m = /^email:(site|maps|social|receita_unica|receita|inbound|outra)$/.exec(channelType ?? '');
   return m ? (m[1] as FonteEmail) : null;
 }
 

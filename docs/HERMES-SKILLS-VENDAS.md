@@ -172,6 +172,10 @@ exceção mais frequentes, paradas e `UNKNOWN` da semana e a lista de propostas 
     segmento, descartes, tamanho) e então rodar de verdade, **depois de checar o espaço em disco** (a importação usa
     ~15 GB temporários). O `ORDERS_DATABASE_URL` vem de um arquivo de ambiente que **não** contém `DATABASE_URL`
     (o Premium nunca grava no banco do CRM; sem `ORDERS_DATABASE_URL` o importador recusa gravar);
+  - saber que o importador também conta, em toda a base das UFs pedidas, quantas empresas usam cada e-mail
+    (usa mais memória na leitura; a VPS comporta). O relatório do `--dry-run` deve trazer as contagens
+    "aproveitáveis / com e-mail / total" por segmento. Arquivo filtrado antigo (`premium@2`) é recusado:
+    regerar com `--save-filtered`;
   - usar a regra padrão (só a atividade principal). `--incluir-secundario` só com pedido do dono, e sempre
     mostrando ao dono a contagem com e sem a opção;
   - enviar proposta de segmento novo.
