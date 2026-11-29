@@ -108,6 +108,7 @@ function avaliar(
     empresaAtiva: true, // o Radar só importa estabelecimentos com situação cadastral ativa
     segmentos: c.segmentos, evidencias: c.sinais, uf: c.uf, ufsDaOnda: settings.ondas.ufs,
     supressao: extra.supressao, passo: 0, jaProspectado: extra.jaProspectado, canal: settings.canal,
+    nomesEmpresa: [c.nomeFantasia, c.razaoSocial],
   });
   return { score, eleg };
 }

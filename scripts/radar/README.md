@@ -124,9 +124,11 @@ básico) usam cada e-mail; filiais da mesma empresa contam uma vez. Resultado po
 2 = duas ou mais. A contagem vai para a tabela `sales_radar_email_receita` do banco da Loja (`cnpj`, `email`,
 `empresas_com_email`, `source_release`, `verificado_em`); depois de cada importação saem as linhas de empresa
 que deixou o Radar ou trocou de e-mail. A ponte só marca o e-mail como `receita_unica` se a contagem for 1 e
-e-mail e release baterem; a elegibilidade ainda recusa contador, nome de pessoa, webmail e e-mail
-compartilhado (`docs/SALES-AI.md`, regra 9). O dry-run imprime, por segmento, "aproveitáveis / com e-mail /
-total" e a contagem dos motivos de recusa (nenhum e-mail é impresso).
+e-mail e release baterem; a elegibilidade ainda recusa contador, nome de pessoa, webmail sem o nome da
+empresa no endereço e e-mail compartilhado (`docs/SALES-AI.md`, regra 9). O dry-run imprime, por segmento,
+"aproveitáveis / com e-mail / total (webmail com o nome da empresa: N)" e a contagem dos motivos de recusa
+(nenhum e-mail é impresso). A regra do webmail é avaliada no envio, com o nome gravado da empresa: mudar a
+regra não exige regravar o Radar.
 
 Primeira onda: RN, CE, PB e PE. **Sempre comece pelo dry-run** — ele mostra a contagem por segmento
 Premium e o tamanho estimado contra os 512 MB do Neon free tier do banco da Loja (dividido com pedidos e o Sales AI):

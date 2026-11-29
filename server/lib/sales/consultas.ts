@@ -302,6 +302,7 @@ export async function carregarContextos(js: readonly LinhaJornada[]): Promise<Ma
       uf: co?.state ?? null,
       cidade: co?.city ?? null,
       empresa: (co?.tradeName?.trim() || co?.name || '').trim(),
+      nomesEmpresa: [co?.tradeName ?? null, co?.name ?? null],
       empresaAtiva: !!co && co.status === 'active' && co.validation !== 'cnpj_inactive' && co.validation !== 'invalid',
       segmentos: Array.isArray(j.segments) ? j.segments : [],
       evidencias: sinais.get(j.companyId) ?? [],

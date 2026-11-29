@@ -48,7 +48,7 @@ import {
 } from '../../server/lib/radar/receitaParse';
 import * as schema from '../../server/db/schema';
 import { radarEstablishments, salesRadarEmailReceita } from '../../server/db/schema';
-import { motivosEmailReceita } from '../../server/lib/sales/elegibilidade';
+import { ehWebmail, motivosEmailReceita } from '../../server/lib/sales/elegibilidade';
 import { RADAR_ALL_CNAES, segmentsForCnaes } from '../../shared/radar';
 import { PREMIUM_OPT_IN_SEGMENT_KEYS, PREMIUM_SEGMENTS, premiumSegmentsFor, type PremiumSegmentKey } from '../../shared/radarPremium';
 import {
@@ -504,16 +504,17 @@ async function main(): Promise<void> {
     const motivosTotais: Record<string, number> = {};
     const aproveitavel = (r: RadarEstablishmentRow) => {
       if (!r.email || typeof r.emailEmpresasReceita !== 'number') return false;
-      return motivosEmailReceita(r.email, r.emailEmpresasReceita).length === 0;
+      return motivosEmailReceita(r.email, r.emailEmpresasReceita, [r.nomeFantasia, r.razaoSocial]).length === 0;
     };
     for (const r of rows) {
       if (!r.email || typeof r.emailEmpresasReceita !== 'number') continue;
-      for (const m of motivosEmailReceita(r.email, r.emailEmpresasReceita)) motivosTotais[m] = (motivosTotais[m] ?? 0) + 1;
+      for (const m of motivosEmailReceita(r.email, r.emailEmpresasReceita, [r.nomeFantasia, r.razaoSocial])) motivosTotais[m] = (motivosTotais[m] ?? 0) + 1;
     }
     console.log('E-mails da Receita aproveitáveis por segmento (aproveitáveis / com e-mail / total):');
     for (const seg of PREMIUM_SEGMENTS.filter((s) => args.segmentosPremium.includes(s.key))) {
       const doSeg = rows.filter((r) => premiumSegmentsFor(r.cnaesAlvo, r.nomeFantasia, r.razaoSocial, [seg.key]).length > 0);
-      console.log(`  ${seg.key}: ${doSeg.filter(aproveitavel).length.toLocaleString('pt-BR')} / ${doSeg.filter((r) => r.email).length.toLocaleString('pt-BR')} / ${doSeg.length.toLocaleString('pt-BR')}`);
+      const viaNome = doSeg.filter((r) => aproveitavel(r) && r.email && ehWebmail(r.email)).length;
+      console.log(`  ${seg.key}: ${doSeg.filter(aproveitavel).length.toLocaleString('pt-BR')} / ${doSeg.filter((r) => r.email).length.toLocaleString('pt-BR')} / ${doSeg.length.toLocaleString('pt-BR')} (webmail com o nome da empresa: ${viaNome.toLocaleString('pt-BR')})`);
     }
     console.log('Motivos de recusa do e-mail (uma empresa pode ter vários):', motivosTotais);
     if (rows.some((r) => r.email && typeof r.emailEmpresasReceita !== 'number')) {
