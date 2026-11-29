@@ -100,6 +100,8 @@ export interface ContextoJornada {
   segmentos: string[];
   evidencias: string[];
   temSite: boolean;
+  /** [nome fantasia, razão social] da empresa (para o webmail com o nome da empresa). */
+  nomesEmpresa?: (string | null)[];
 }
 
 /** Monta a entrada de `avaliarElegibilidade`. Fonte desconhecida conta como 'outra' (sem bônus, sem exceção). */
@@ -128,6 +130,7 @@ export function montarEntradaElegibilidade(
     passo: o.passo,
     jaProspectado: o.jaProspectado,
     canal: { ativo: o.canal.ativo, politicaAprovada: o.canal.politicaAprovada },
+    nomesEmpresa: c.nomesEmpresa ?? [],
   };
 }
 

@@ -31,7 +31,10 @@ painel "Vendas B2B" concentra decisões e exceções. Produto: loja **Premium** 
 9. **E-mail do cadastro da Receita (decisão do dono de 29/11/2026).** Só vale como `receita_unica`: o
    e-mail é usado por uma única empresa em toda a base das UFs importadas, e a ponte confere e-mail e
    mês da release. Mesmo assim é recusado se parecer escritório de contabilidade (`email_de_contador`),
-   nome de pessoa (`email_de_pessoa`), webmail grátis (`webmail_sem_publicacao_comercial`) ou se for
+   nome de pessoa (`email_de_pessoa`), webmail grátis sem o nome da empresa no endereço
+   (`webmail_sem_publicacao_comercial`; ex.: `emporiodosertao@` para "Empório do Sertão" passa, mas
+   palavras genéricas e nomes/sobrenomes comuns não contam, e a razão social de MEI, com CPF no fim, é
+   ignorada — `server/lib/sales/nomeEmpresaEmail.ts`) ou se for
    compartilhado por mais de uma empresa nos contatos da Loja (`email_compartilhado`). Fonte `receita`
    (sem a contagem) continua sempre recusada. O dono aprova cada lote na REVIEW. Detalhes em
    `scripts/radar/README.md`.
