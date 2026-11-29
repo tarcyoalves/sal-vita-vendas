@@ -402,6 +402,53 @@ export function createPass2Accumulator(cnpjBasicos: ReadonlySet<string>): Pass2A
 export interface RadarEstablishmentRow extends EstabelecimentoRow {
   razaoSocial: string;
   porte: string | null;
+  /** Só no perfil Premium: quantas EMPRESAS (CNPJ básico) de toda a base da Receita das UFs lidas
+   * usam o mesmo e-mail — 1 = só esta, 2 = duas ou mais (provável contador). Não vai para
+   * `radar_establishments`; vai para `sales_radar_email_receita` (banco da Loja). */
+  emailEmpresasReceita?: number | null;
+}
+
+// ── Contagem de e-mail na base inteira (perfil Premium) ─────────────────────────────────
+
+export interface ContadorEmailsReceita {
+  addLine: (rawLine: string) => void;
+  /** 0 = e-mail não visto; 1 = uma empresa só; 2 = duas ou mais. */
+  empresasComEmail: (email: string) => number;
+  readonly stats: { linhasComEmail: number; emailsDistintos: number };
+}
+
+/**
+ * Conta, em TODOS os estabelecimentos das UFs pedidas (qualquer CNAE, qualquer situação), quantas
+ * empresas diferentes (CNPJ básico) usam cada e-mail. Um e-mail em duas empresas ou mais costuma
+ * ser do contador. Filiais da mesma empresa contam uma vez só. Guarda, por e-mail, o básico da
+ * primeira empresa ou '*' quando já houve uma segunda — o suficiente para "1 ou mais de 1".
+ */
+export function createContadorEmailsReceita(ufs: ReadonlySet<string>): ContadorEmailsReceita {
+  const marcadores = [...ufs].map((u) => `"${u}"`);
+  const porEmail = new Map<string, string>();
+  const stats = { linhasComEmail: 0, emailsDistintos: 0 };
+
+  function addLine(rawLine: string): void {
+    if (!rawLine.includes('@')) return;
+    if (!marcadores.some((m) => rawLine.includes(m))) return; // atalho barato antes do parse
+    const fields = parseReceitaLine(rawLine.trim());
+    if (fields.length < ESTABELECIMENTO_MIN_FIELDS) return;
+    if (!ufs.has((fields[19] ?? '').trim().toUpperCase())) return;
+    const email = normalizeEmail(fields[27]);
+    if (!email) return;
+    const basico = (fields[0] ?? '').trim().padStart(8, '0');
+    stats.linhasComEmail++;
+    const atual = porEmail.get(email);
+    if (atual === undefined) { porEmail.set(email, basico); stats.emailsDistintos++; }
+    else if (atual !== '*' && atual !== basico) porEmail.set(email, '*');
+  }
+
+  function empresasComEmail(email: string): number {
+    const atual = porEmail.get(email.trim().toLowerCase());
+    return atual === undefined ? 0 : atual === '*' ? 2 : 1;
+  }
+
+  return { addLine, empresasComEmail, stats };
 }
 
 /**

@@ -3,7 +3,7 @@ import { neon } from '@neondatabase/serverless';
 type Step = { name: string; ok: boolean; error?: string };
 
 // Suba a cada mudança do DDL abaixo (e rode `npm run schema:lock`), senão o caminho rápido pula a migração.
-const SALES_SCHEMA_VERSION = 'sales-2026-11-28f';
+const SALES_SCHEMA_VERSION = 'sales-2026-11-29a';
 
 /**
  * Tabelas do Sal Vita Sales AI (venda B2B da caixa de 10 kg) no banco do PREMIUM
@@ -333,6 +333,18 @@ export async function ensureSalesTablesExist(force = false): Promise<Step[]> {
     )
   `);
   await run('sales_crm_espelho_geracao_email_uq', () => sql`CREATE UNIQUE INDEX IF NOT EXISTS sales_crm_espelho_geracao_email_uq ON sales_crm_espelho(geracao, email)`);
+
+  // Conferência do e-mail da Receita (Radar Premium): quantas empresas da base inteira das UFs usam o
+  // mesmo e-mail. Gravada pelo importador; lida pela ponte (premiumCandidatos.ts).
+  await run('sales_radar_email_receita', () => sql`
+    CREATE TABLE IF NOT EXISTS sales_radar_email_receita (
+      cnpj TEXT PRIMARY KEY,
+      email TEXT NOT NULL,
+      empresas_com_email INTEGER NOT NULL,
+      source_release TEXT NOT NULL,
+      verificado_em TIMESTAMP NOT NULL DEFAULT now()
+    )
+  `);
 
   const failed = steps.filter((s) => !s.ok);
   // Marcador só quando TUDO passou: com falha, a próxima chamada tenta de novo (o DDL é idempotente).

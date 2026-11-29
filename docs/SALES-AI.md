@@ -28,6 +28,13 @@ painel "Vendas B2B" concentra decisões e exceções. Produto: loja **Premium** 
 6. **Conteúdo:** nada de saúde, minerais, "sem aditivos", "100% natural" (ESTADO-DO-PROJETO.md §4).
    `server/lib/sales/conteudo.ts` barra o texto; o vendedor virtual tem mais 8 camadas.
 7. **Preço, frete e prazo mostrados ao cliente são montados pelo servidor**, nunca escritos pelo modelo.
+9. **E-mail do cadastro da Receita (decisão do dono de 29/11/2026).** Só vale como `receita_unica`: o
+   e-mail é usado por uma única empresa em toda a base das UFs importadas, e a ponte confere e-mail e
+   mês da release. Mesmo assim é recusado se parecer escritório de contabilidade (`email_de_contador`),
+   nome de pessoa (`email_de_pessoa`), webmail grátis (`webmail_sem_publicacao_comercial`) ou se for
+   compartilhado por mais de uma empresa nos contatos da Loja (`email_compartilhado`). Fonte `receita`
+   (sem a contagem) continua sempre recusada. O dono aprova cada lote na REVIEW. Detalhes em
+   `scripts/radar/README.md`.
 
 ## Onde está cada parte
 
@@ -61,7 +68,8 @@ Variável ausente na Vercel = a rota daquele escopo responde 503 (fechada).
 ## Antes do primeiro envio real (ordem)
 
 1. Radar com o perfil Premium importado no banco da Loja (`ORDERS_DATABASE_URL`, tabela `radar_establishments`;
-   sem enriquecimento: só o contato que a Receita publica; `scripts/radar/README.md`).
+   sem enriquecimento: só o contato que a Receita publica, aceito apenas como `receita_unica` com as
+   travas da regra 9; `scripts/radar/README.md`).
 2. Caixa de e-mail própria com SPF, DKIM e DMARC; termos do provedor lidos; registro no painel
    (provedor, link, data, responsável, conclusão) e `politicaAprovada`.
 3. Remetente completo (nome, razão social, CNPJ, endereço, site, link do Mercado Livre) e domínio do canal.

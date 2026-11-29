@@ -1342,3 +1342,15 @@ export const salesCrmEspelho = pgTable('sales_crm_espelho', {
   suprimido: boolean('suprimido').notNull().default(false),
   ultimoEnvio: timestamp('ultimo_envio'),
 }, (t) => ({ geracaoEmailUq: uniqueIndex('sales_crm_espelho_geracao_email_uq').on(t.geracao, t.email) }));
+
+// Conferência do e-mail do cadastro da Receita para o Radar Premium (banco da Loja). O importador
+// (`--perfil premium`) conta quantas empresas de TODA a base da Receita das UFs usam o mesmo e-mail;
+// 1 = só esta. A ponte só trata o e-mail como `receita_unica` (elegível) se e-mail e release baterem
+// com `radar_establishments`. Ver scripts/radar/import-receita.ts e premiumCandidatos.ts.
+export const salesRadarEmailReceita = pgTable('sales_radar_email_receita', {
+  cnpj: text('cnpj').primaryKey(),
+  email: text('email').notNull(),
+  empresasComEmail: integer('empresas_com_email').notNull(),
+  sourceRelease: text('source_release').notNull(),
+  verificadoEm: timestamp('verificado_em').defaultNow().notNull(),
+});
