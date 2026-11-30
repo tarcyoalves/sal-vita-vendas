@@ -35,6 +35,10 @@ responsável e conclusão) e só então a política é aprovada. Sem isso o serv
 
 ## Passo a passo
 
+> **Sem sudo (caso do Hermes):** os passos 2, 3 e 5 estão empacotados em tarefas do `hermes-admin`
+> (`sales-executor-instalar`, `-ativar`, `-status`), sempre em `SALES_DRY_RUN=1`. O dono instala as
+> tarefas uma vez e grava os segredos por SSH: veja `scripts/sales/hermes-admin/README.md`.
+
 ### 1. Auditar a VPS (só leitura)
 
 ```bash
