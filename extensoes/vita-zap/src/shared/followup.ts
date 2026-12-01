@@ -28,8 +28,18 @@ export const DIAS_MINIMO = 1;
 export const DIAS_MAXIMO = 30;
 /** No máximo 2 cobranças por contato por campanha. */
 export const MAX_COBRANCAS = 2;
-/** Só acompanha disparos dos últimos N dias (mais velho que isso é assunto morto). */
+/** Período padrão do acompanhamento: só entram disparos dos últimos N dias (mais velho que isso é assunto morto, a não ser que o dono aumente). */
 export const JANELA_DIAS = 21;
+/** 0.7.69: períodos que o dono pode escolher ("Acompanhar disparos dos últimos N dias"). */
+export const PERIODOS_FOLLOWUP: readonly number[] = [21, 45, 60, 90];
+
+/** Período válido mais próximo do valor dado (qualquer coisa estranha vira o padrão, 21). */
+export function normalizarPeriodo(valor: unknown): number {
+  if (typeof valor !== 'number' || !Number.isFinite(valor)) return JANELA_DIAS;
+  let melhor = PERIODOS_FOLLOWUP[0];
+  for (const p of PERIODOS_FOLLOWUP) if (Math.abs(p - valor) < Math.abs(melhor - valor)) melhor = p;
+  return melhor;
+}
 /** Conversas por chamada à IA (o servidor aceita até 20; 10 cabem folgado no limite de 60 s da função). */
 export const LOTE_IA = 10;
 /** Conversas lidas por rodada de verificação (cada leitura abre uma conversa no WhatsApp). */
@@ -53,6 +63,8 @@ export interface ConfigFollowup {
   placarAprovado: boolean;
   /** X dias sem resposta antes de cobrar (e intervalo mínimo entre cobranças). */
   dias: number;
+  /** 0.7.69: só disparos enviados nos últimos N dias entram no acompanhamento (21, 45, 60 ou 90; padrão 21). */
+  periodoDias: number;
   /** Pausa a cobrança automática sem desligar (o botão "Pausar follow-up"). */
   pausado: boolean;
   /** O atendente leu e aceitou o risco do envio automático. */
@@ -76,6 +88,7 @@ export const CONFIG_FOLLOWUP_PADRAO: ConfigFollowup = {
   migradoParaObservacao: false,
   placarAprovado: false,
   dias: DIAS_PADRAO,
+  periodoDias: JANELA_DIAS,
   pausado: false,
   confirmouRisco: false,
   modo: 'meus_textos',
@@ -100,6 +113,7 @@ export function normalizarConfigFollowup(c: Partial<ConfigFollowup> | null | und
   return {
     ...modo,
     dias: Math.min(DIAS_MAXIMO, Math.max(DIAS_MINIMO, bruto)),
+    periodoDias: normalizarPeriodo(c?.periodoDias),
     pausado: c?.pausado === true,
     confirmouRisco,
     modo: c?.modo === 'ia_estilo' ? 'ia_estilo' : 'meus_textos',
@@ -198,42 +212,62 @@ export function diasDesde(iso: string, agora: Date): number {
   return diferencaDias(hojeNoFuso(agora), hojeNoFuso(new Date(iso)));
 }
 
+/** Um disparo de campanha comum (item 'enviado') com a hora em que saiu (null = sem data válida). */
+export interface DisparoComum {
+  id: string;
+  campanha: Campanha;
+  item: Campanha['itens'][number];
+  enviadoEm: string | null;
+}
+
 /**
- * Itens 'enviado' de campanhas comuns (nunca de campanhas de follow-up) que ainda não têm acompanhamento e saíram
- * dentro da janela. A hora do disparo vem do registro de envio (`envios`), senão da marca do item.
+ * Todos os itens 'enviado' de campanhas comuns (nunca as de cobrança nem as de reativação, que têm o próprio acompanhamento).
+ * A hora do disparo vem do registro de envio (`envios`), senão da marca do item.
  */
-export function novosFollowups(campanhas: ReadonlyArray<Campanha>, envios: ReadonlyArray<Envio>, existentes: ReadonlyArray<Followup>, agora: Date): Followup[] {
-  const ja = new Set(existentes.map((f) => f.id));
+export function disparosComuns(campanhas: ReadonlyArray<Campanha>, envios: ReadonlyArray<Envio>): DisparoComum[] {
   const horaDoEnvio = new Map(envios.map((e) => [e.id, e.enviadoEm]));
-  const novos: Followup[] = [];
+  const lista: DisparoComum[] = [];
   for (const c of campanhas) {
-    // Campanhas de cobrança e de reativação têm o próprio acompanhamento: não geram follow-up de cobrança.
     if (c.tipo != null) continue;
     for (const item of c.itens) {
       if (item.status !== 'enviado') continue;
       const id = `${c.id}:${item.chave}`;
-      if (ja.has(id)) continue;
-      const enviadoEm = horaDoEnvio.get(id) ?? item.atualizadoEm;
-      if (!enviadoEm || Number.isNaN(new Date(enviadoEm).getTime())) continue;
-      if (diasDesde(enviadoEm, agora) > JANELA_DIAS) continue;
-      ja.add(id);
-      novos.push({
-        id,
-        campanhaId: c.id,
-        chave: item.chave,
-        nome: item.nome,
-        primeiroNome: item.primeiroNome,
-        mensagemCampanha: textoDoItem(item),
-        enviadoEm,
-        estado: 'monitorando',
-        motivo: null,
-        verificadoEm: null,
-        cobrancas: [],
-        cobrancaModelo: null,
-        cobrancaOrigem: null,
-        atualizadoEm: agora.toISOString(),
-      });
+      const hora = horaDoEnvio.get(id) ?? item.atualizadoEm;
+      lista.push({ id, campanha: c, item, enviadoEm: hora && !Number.isNaN(new Date(hora).getTime()) ? hora : null });
     }
+  }
+  return lista;
+}
+
+/**
+ * Itens 'enviado' de campanhas comuns que ainda não têm acompanhamento e saíram dentro do período (`periodoDias`; padrão 21).
+ * Aumentar o período faz os disparos mais antigos entrarem na próxima verificação.
+ */
+export function novosFollowups(campanhas: ReadonlyArray<Campanha>, envios: ReadonlyArray<Envio>, existentes: ReadonlyArray<Followup>, agora: Date, periodoDias: number = JANELA_DIAS): Followup[] {
+  const ja = new Set(existentes.map((f) => f.id));
+  const periodo = normalizarPeriodo(periodoDias);
+  const novos: Followup[] = [];
+  for (const { id, campanha: c, item, enviadoEm } of disparosComuns(campanhas, envios)) {
+    if (ja.has(id)) continue;
+    if (!enviadoEm) continue;
+    if (diasDesde(enviadoEm, agora) > periodo) continue;
+    ja.add(id);
+    novos.push({
+      id,
+      campanhaId: c.id,
+      chave: item.chave,
+      nome: item.nome,
+      primeiroNome: item.primeiroNome,
+      mensagemCampanha: textoDoItem(item),
+      enviadoEm,
+      estado: 'monitorando',
+      motivo: null,
+      verificadoEm: null,
+      cobrancas: [],
+      cobrancaModelo: null,
+      cobrancaOrigem: null,
+      atualizadoEm: agora.toISOString(),
+    });
   }
   return novos;
 }

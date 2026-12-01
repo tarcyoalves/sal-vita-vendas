@@ -882,3 +882,27 @@ button.pequeno {
 .hoje-alerta {
   margin-bottom: 8px;
 }
+
+/* Passo a passo do Follow-up (0.7.69): o passo de agora fica em destaque. */
+.passos {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.passos li {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: var(--suave);
+}
+
+.passos li.passo-atual {
+  background: var(--aviso-fundo);
+  color: var(--aviso);
+  font-weight: 700;
+  border-left: 4px solid var(--aviso);
+}

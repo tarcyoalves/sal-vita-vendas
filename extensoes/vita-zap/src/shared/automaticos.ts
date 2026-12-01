@@ -315,3 +315,22 @@ export function novaAcao(a: Omit<AcaoIa, 'id' | 'criadoEm' | 'desfeitaEm' | 'des
 }
 
 export const idsAcoesParaPodar = (todas: ReadonlyArray<AcaoIa>): string[] => [...todas].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)).slice(MAX_ACOES_IA).map((a) => a.id);
+
+// ── Avisos com o nome do automático (v0.7.69) ───────────────────────────────
+
+export type AutomaticoNomeado = 'followup' | 'reativacao';
+
+export interface AvisoDoAutomatico {
+  automatico: AutomaticoNomeado;
+  texto: string;
+  /** Nome da aba onde se resolve (o botão leva até ela). */
+  aba: string;
+}
+
+/** Quais automáticos estão desligados por falta da mensagem do dono, cada um com o próprio nome e a aba certa. */
+export function avisosDosAutomaticos(c: { followup: { desligadaSemTexto: boolean }; reativacao: { desligadaSemTexto: boolean } }): AvisoDoAutomatico[] {
+  const avisos: AvisoDoAutomatico[] = [];
+  if (c.followup.desligadaSemTexto) avisos.push({ automatico: 'followup', texto: 'Cobrança do Follow-up: desligada porque falta escrever a mensagem (aba Follow-up, cartão "Sua mensagem de cobrança").', aba: 'Follow-up' });
+  if (c.reativacao.desligadaSemTexto) avisos.push({ automatico: 'reativacao', texto: 'Reativação: desligada porque falta escrever a mensagem (aba Reativação).', aba: 'Reativação' });
+  return avisos;
+}

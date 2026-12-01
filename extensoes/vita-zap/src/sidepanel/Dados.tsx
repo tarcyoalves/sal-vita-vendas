@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { exportarTudo, importarTudo, lerConfig, listarNaoEnviarTodos, salvarConfig, salvarNaoEnviar, type Banco } from '../shared/banco';
+import { useEffect, useRef, useState } from 'react';
+import { exportarTudo, importarTudo, lerConfig, lerEstadoBackupAuto, listarNaoEnviarTodos, salvarConfig, salvarEstadoBackupAuto, salvarNaoEnviar, type Banco } from '../shared/banco';
+import { avaliarBackup, ESTADO_BACKUP_PADRAO, MSG_BACKUP_VAZIO, type EstadoBackupAuto } from '../shared/backup-automatico';
+import { aoMudarBackup, rodarBackup } from './backup-automatico';
 import { dataLimite, editarNaoEnviar, ehPausa, passaNoFiltroPrazo, rotuloDoPrazo, TEXTO_PAUSA_SO_AQUI, type EscolhaBloqueio, type FiltroPrazo } from '../shared/bloqueio';
 import { hojeNoFuso } from '../shared/datas';
 import type { NaoEnviar } from '../shared/exportar';
@@ -21,6 +23,8 @@ interface Props {
   dados: DadosLocais;
   aoMudar: () => Promise<void>;
   crm: CrmPainel;
+  /** 0.7.69: veio do cartão "Parece que este Vita Zap está vazio": leva o olho até a restauração do backup. */
+  destacarRestauracao?: boolean;
 }
 
 interface Arquivo {
@@ -36,7 +40,7 @@ function carimbo(): string {
   return new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
 }
 
-export function Dados({ db, dados, aoMudar, crm }: Props) {
+export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
   const [cfg, setCfg] = useState<ConfigPolitica>(CONFIG_PADRAO);
   const [msgCfg, setMsgCfg] = useState<string | null>(null);
   const [arquivo, setArquivo] = useState<Arquivo | null>(null);
@@ -44,6 +48,46 @@ export function Dados({ db, dados, aoMudar, crm }: Props) {
   const [msgImport, setMsgImport] = useState<string | null>(null);
   const [msgNaoEnviar, setMsgNaoEnviar] = useState<string | null>(null);
   const equipe = useEquipe(db, crm);
+  const restauracaoRef = useRef<HTMLDivElement | null>(null);
+
+  // Backup automático diário (0.7.69): estado deste computador + botão "Fazer backup agora".
+  const [backupAuto, setBackupAuto] = useState<EstadoBackupAuto>(ESTADO_BACKUP_PADRAO);
+  const [msgBackup, setMsgBackup] = useState<{ tipo: 'info' | 'aviso'; texto: string } | null>(null);
+  const [fazendoBackup, setFazendoBackup] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    const ler = () => void lerEstadoBackupAuto(db).then((e) => vivo && setBackupAuto(e), () => undefined);
+    ler();
+    const sair = aoMudarBackup(ler);
+    return () => {
+      vivo = false;
+      sair();
+    };
+  }, [db]);
+
+  useEffect(() => {
+    if (destacarRestauracao) restauracaoRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [destacarRestauracao]);
+
+  async function mudarBackupAuto(ligado: boolean) {
+    const novo = { ...backupAuto, ligado };
+    setBackupAuto(novo);
+    await salvarEstadoBackupAuto(db, novo);
+  }
+
+  async function fazerBackupAgora() {
+    setMsgBackup(null);
+    setFazendoBackup(true);
+    try {
+      const r = await rodarBackup(db, true);
+      if (r.status === 'feito') setMsgBackup({ tipo: 'info', texto: `Backup feito: na pasta Downloads, em ${r.arquivo}.` });
+      else if (r.status === 'erro') setMsgBackup({ tipo: 'aviso', texto: `Não consegui fazer o backup: ${r.erro}. Tente "Exportar backup (JSON)", mais abaixo.` });
+      else if (r.status === 'pulado' && r.motivo === 'vazio') setMsgBackup({ tipo: 'aviso', texto: MSG_BACKUP_VAZIO });
+    } finally {
+      setFazendoBackup(false);
+    }
+  }
+  const avaliacao = avaliarBackup(backupAuto, new Date());
 
   useEffect(() => {
     void lerConfig(db).then(setCfg);
@@ -151,6 +195,29 @@ export function Dados({ db, dados, aoMudar, crm }: Props) {
         </label>
         <p className="ajuda">Ligada (padrão): as abas, os lembretes e o login ficam numa barra no topo do WhatsApp Web. Desligada: volta ao layout antigo, com as abas acima da lista de conversas.</p>
       </div>
+      <div className="cartao" aria-label="Backup automático">
+        <h3>Backup automático</h3>
+        <p className="ajuda">
+          <b>Seus dados ficam só neste computador.</b> Nunca clique em <b>Remover a extensão</b>: isso apaga tudo. Para atualizar, descompacte por cima e recarregue.
+        </p>
+        <p className={avaliacao.nivel === 'aviso' ? 'aviso' : 'info'} role="status" data-testid="situacao-backup">
+          {avaliacao.texto}
+        </p>
+        {avaliacao.erro && <p className="aviso" role="alert">{avaliacao.erro}</p>}
+        <label className="check">
+          <input type="checkbox" checked={backupAuto.ligado} onChange={(e) => void mudarBackupAuto(e.target.checked)} />
+          Fazer um backup por dia, sozinho (recomendado)
+        </label>
+        <div className="botoes">
+          <button type="button" disabled={fazendoBackup} onClick={() => void fazerBackupAgora()}>
+            {fazendoBackup ? 'Fazendo o backup…' : 'Fazer backup agora'}
+          </button>
+        </div>
+        {msgBackup && <p className={msgBackup.tipo === 'aviso' ? 'aviso' : 'info'} role="status">{msgBackup.texto}</p>}
+        <p className="ajuda">
+          O arquivo vai para a pasta <b>Downloads</b>, dentro de <b>VitaZap-backups</b>, com o dia da semana no nome. São 7 arquivos que se revezam: o de hoje substitui o de 7 dias atrás. Ele leva campanhas, envios, contatos varridos, follow-up, reativação e "não enviar mais"; não leva os arquivos anexados nas campanhas (só o nome deles: anexe de novo depois de restaurar), nem os contatos e notas do CRM (esses têm backup à parte, no cartão "CRM: backup"). Para restaurar, use "Importar backup" mais abaixo.
+        </p>
+      </div>
       <ContaCrm crm={crm} />
       <CrmBackup crm={crm} />
 
@@ -248,8 +315,9 @@ export function Dados({ db, dados, aoMudar, crm }: Props) {
         </ul>
       </div>
 
-      <div className="cartao">
+      <div className="cartao" id="restaurar-backup" ref={restauracaoRef} style={destacarRestauracao ? { outline: '2px solid var(--aviso)', outlineOffset: 2 } : undefined}>
         <h3>Backup e relatório</h3>
+        {destacarRestauracao && <p className="aviso" role="status">Para restaurar: escolha o arquivo em "Importar backup (JSON)", logo abaixo. Procure em Downloads, na pasta VitaZap-backups.</p>}
         <p className="ajuda">Os dados ficam só neste navegador. Faça backup de vez em quando.</p>
         <p className="ajuda">
           <b>Exportar backup (JSON)</b> leva campanhas, envios, contatos varridos, "não enviar mais", política, follow-up, reativação, placar e histórico da IA, resultados por texto e pedidos salvos. Os contatos, notas, etiquetas, lembretes e respostas rápidas do CRM local têm backup à parte (cartão "CRM: backup"). Nenhum dos arquivos leva senha, token nem login. Importar mescla: nada que já existe é sobrescrito por um backup mais velho e ninguém sai da lista "não enviar mais".

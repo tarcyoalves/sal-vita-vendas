@@ -34,7 +34,7 @@ let n = 0;
 const TEXTO = 'Oi {primeiroNome}, tudo bem? Como estão de sal por aí?';
 const TEXTOS1 = ['Oi, {nome}! Passando para saber se você viu minha mensagem. Qualquer coisa me chama.', '{nome}, tudo certo por aí? Fico no aguardo.', 'Olá, {nome}! Conseguiu ver o que mandei? Estou à disposição.'];
 const TEXTOS2 = ['{nome}, última lembrança: fico à disposição se precisar de sal.', 'Oi, {nome}! Deixo meu contato aberto, é só chamar.'];
-const BASE: ConfigFollowup = { ligado: true, automatico: 'ligado', migradoParaObservacao: false, placarAprovado: true, dias: 3, pausado: false, confirmouRisco: true, modo: 'meus_textos', textos1: TEXTOS1, textos2: TEXTOS2, estilo: '', desligadaSemTexto: false };
+const BASE: ConfigFollowup = { ligado: true, automatico: 'ligado', migradoParaObservacao: false, placarAprovado: true, dias: 3, periodoDias: 21, pausado: false, confirmouRisco: true, modo: 'meus_textos', textos1: TEXTOS1, textos2: TEXTOS2, estilo: '', desligadaSemTexto: false };
 // A maioria dos testes usa a IA no estilo do dono (a IA falsa escreve "Oi, Nome! Passando para saber...").
 const CONFIG: ConfigFollowup = { ...BASE, modo: 'ia_estilo', estilo: 'curto e informal' };
 const dispara = (nome: string) => `Oi ${nome.split(' ')[0]}, tudo bem? Como estão de sal por aí?`;
@@ -443,7 +443,7 @@ describe('falha fechada: na dúvida NÃO cobra', () => {
   it('erro geral (layout mudou, WhatsApp fechado) para a rodada sem mexer em ninguém', async () => {
     const t = await montar({ Ana: { codigo: 'seletor', erro: 'layout mudou' }, Bia: 'sem_resposta' });
     const r = await t.motor.verificar(CONFIG);
-    expect(r).toMatchObject({ parou: true, aviso: 'layout mudou', lidas: 1 });
+    expect(r).toMatchObject({ parou: true, aviso: 'layout mudou', lidas: 0 });
     expect((await t.get('Ana')).estado).toBe('monitorando');
     expect((await t.get('Bia')).estado).toBe('monitorando');
     expect(t.leituras()).toBe(1);

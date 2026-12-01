@@ -108,7 +108,8 @@ describe('modo Observação: nada de efeito colateral', () => {
 describe('aviso do histórico sumindo', () => {
   it('sem permissão nova no manifest e sem abrir o WhatsApp', () => {
     const m = JSON.parse(readFileSync(join(RAIZ, 'public', 'manifest.json'), 'utf8')) as { permissions: string[]; host_permissions: string[] };
-    expect(m.permissions.sort()).toEqual(['alarms', 'notifications', 'scripting', 'sidePanel', 'storage']);
+    // 0.7.69: 'downloads' veio com o backup automático em arquivo (src/sidepanel/downloads.ts); o aviso do histórico continua sem pedir nada novo.
+    expect(m.permissions.sort()).toEqual(['alarms', 'downloads', 'notifications', 'scripting', 'sidePanel', 'storage']);
     expect(m.host_permissions).toEqual(['https://web.whatsapp.com/*', 'https://lembretes.salvitarn.com.br/*']);
     expect(ler('src/background/historico.ts')).not.toMatch(/web\.whatsapp|chrome\.tabs|sendMessage/);
   });

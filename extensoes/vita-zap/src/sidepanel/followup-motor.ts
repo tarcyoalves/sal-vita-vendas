@@ -15,6 +15,7 @@ import {
   listarCampanhas,
   listarEnvios,
   listarFollowups,
+  listarJulgamentos,
   listarNaoEnviar,
   lerConfigFollowup,
   marcarNaoEnviar,
@@ -28,6 +29,7 @@ import {
 import { dataLimite, ehPausa, ESCOLHA_DEFINITIVA, novoNaoEnviar, type EscolhaBloqueio } from '../shared/bloqueio';
 import { emObservacao, novaAcao, novaDecisao } from '../shared/automaticos';
 import { type Campanha, novoId } from '../shared/campanha';
+import type { Envio } from '../shared/exportar';
 import { FILTROS_PADRAO, ultimoEnvioPorChave } from '../shared/filtros';
 import {
   type ConfigFollowup,
@@ -62,6 +64,7 @@ import {
   type OrigemTexto,
 } from '../shared/followup-estilo';
 import { MARCADOR_PRIMEIRO_NOME } from '../shared/constantes';
+import { VALIDADE_LEITURA_HORAS } from '../shared/situacao-followup';
 import type { LeadsCRM } from '../shared/leads';
 import type { CodigoErro, MensagemLida, PedidoConteudo, RespostaConteudo } from '../shared/mensagens';
 import { contarEnviosHoje } from '../shared/politica';
@@ -76,7 +79,7 @@ import { falhaDaIa, iaFuncionou } from './saude-painel';
 const ERROS_GERAIS: ReadonlySet<CodigoErro> = new Set<CodigoErro>(['seletor', 'nao_pronto', 'ocupado', 'interno']);
 
 /** Quanto tempo vale uma leitura "sem resposta" para o envio da cobrança: mais velha que isto, lê de novo antes. */
-export const VALIDADE_LEITURA_MS = 12 * 3_600_000;
+export const VALIDADE_LEITURA_MS = VALIDADE_LEITURA_HORAS * 3_600_000;
 
 export interface DependenciasMotor {
   db: Banco;
@@ -126,6 +129,11 @@ export interface VisaoFollowup {
   listas: ListasFollowup;
   /** Cobranças deste follow-up enviadas hoje (contam no mesmo teto diário das campanhas). */
   enviadasHoje: number;
+  /** 0.7.69: campanhas e envios guardados (para o quadro "Situação agora" e a lista de campanhas). */
+  campanhas: Campanha[];
+  envios: Envio[];
+  /** 0.7.69: decisões da IA em Observação que esperam o seu julgamento (Acertou/Errou, aba Automáticos). */
+  julgamentosPendentes: number;
 }
 
 const vazio = (): ResumoRodada => ({ lidas: 0, cobrancas: 0, precisam: 0, saidas: 0, resolvidos: 0, revisar: 0, aviso: null, parou: false });
@@ -139,10 +147,10 @@ export class MotorFollowup {
   // ── Estado ────────────────────────────────────────────────────────────────
 
   async carregar(): Promise<VisaoFollowup> {
-    const [config, followups, campanhas, envios] = await Promise.all([lerConfigFollowup(this.d.db), listarFollowups(this.d.db), listarCampanhas(this.d.db), listarEnvios(this.d.db)]);
+    const [config, followups, campanhas, envios, julgamentos] = await Promise.all([lerConfigFollowup(this.d.db), listarFollowups(this.d.db), listarCampanhas(this.d.db), listarEnvios(this.d.db), listarJulgamentos(this.d.db)]);
     const idsFollowup = new Set(campanhas.filter((c) => c.tipo === 'followup').map((c) => c.id));
     const enviadasHoje = contarEnviosHoje(envios.filter((e) => idsFollowup.has(e.campanhaId)), this.d.agora());
-    return { config, followups, listas: separarListas(followups), enviadasHoje };
+    return { config, followups, listas: separarListas(followups), enviadasHoje, campanhas, envios, julgamentosPendentes: julgamentos.filter((j) => j.veredito == null).length };
   }
 
   /**
@@ -174,10 +182,18 @@ export class MotorFollowup {
     return velhos.length;
   }
 
-  /** Cria o acompanhamento de cada item 'enviado' das campanhas que ainda não tem um. */
-  async sincronizar(): Promise<Followup[]> {
-    const [campanhas, envios, existentes] = await Promise.all([listarCampanhas(this.d.db), listarEnvios(this.d.db), listarFollowups(this.d.db)]);
-    const novos = novosFollowups(campanhas, envios, existentes, this.d.agora());
+  /**
+   * Cria o acompanhamento de cada item 'enviado' das campanhas que ainda não tem um e saiu dentro do período da configuração
+   * (0.7.69: 21, 45, 60 ou 90 dias; sem argumento lê o período guardado).
+   */
+  async sincronizar(periodoDias?: number): Promise<Followup[]> {
+    const [campanhas, envios, existentes, periodo] = await Promise.all([
+      listarCampanhas(this.d.db),
+      listarEnvios(this.d.db),
+      listarFollowups(this.d.db),
+      periodoDias != null ? Promise.resolve(periodoDias) : lerConfigFollowup(this.d.db).then((c) => c.periodoDias),
+    ]);
+    const novos = novosFollowups(campanhas, envios, existentes, this.d.agora(), periodo);
     await salvarFollowups(this.d.db, novos);
     return [...existentes, ...novos];
   }
@@ -191,7 +207,7 @@ export class MotorFollowup {
    */
   async verificar(config: ConfigFollowup, opcoes: OpcoesVerificacao = {}): Promise<ResumoRodada> {
     const resumo = vazio();
-    const todos = await this.sincronizar();
+    const todos = await this.sincronizar(config.periodoDias);
     const agora0 = this.d.agora();
     const devidos = todos
       .filter((f) => devidoParaVerificar(f, config.dias, agora0, opcoes.recentes === true))
@@ -224,18 +240,20 @@ export class MotorFollowup {
         r = { ok: false, codigo: 'interno', erro: e instanceof Error ? e.message : String(e) };
       }
       const agora = this.d.agora();
-      resumo.lidas += 1;
 
       if (!r.ok) {
         if (ERROS_GERAIS.has(r.codigo)) {
+          // Problema geral (WhatsApp sem aba, ocupado, estrutura não reconhecida): esta conversa NÃO foi lida, e não conta como lida.
           resumo.aviso = r.erro;
           resumo.parou = true;
           break;
         }
+        resumo.lidas += 1;
         // Identidade da conversa não confere, grupo, nome repetido, não achei: falha fechada, nunca cobra.
         await this.gravar({ ...f, estado: 'revisar', motivo: r.erro, verificadoEm: agora.toISOString(), atualizadoEm: agora.toISOString() });
         resumo.revisar += 1;
       } else {
+        resumo.lidas += 1;
         const leitura = analisarLeitura(r.mensagens ?? [], textoEsperadoDe(f), referenciaDe(f));
         const base = { ...f, verificadoEm: agora.toISOString(), atualizadoEm: agora.toISOString() };
         if (leitura.tipo === 'duvida') {

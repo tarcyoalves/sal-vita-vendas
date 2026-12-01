@@ -18,6 +18,7 @@ import {
   ROTULO_MODO,
   ROTULO_TIPO_DECISAO,
   TIPOS_DE_DECISAO,
+  avisosDosAutomaticos,
   type ModoAutomatico,
 } from '../shared/automaticos';
 import { listarNaoEnviar, type Banco } from '../shared/banco';
@@ -34,6 +35,8 @@ interface Props {
   crm: CrmPainel;
   /** A aba está à vista: recarrega (os motores gravam decisões enquanto ela está escondida). */
   ativa?: boolean;
+  /** Leva o atendente à aba onde se resolve o aviso (Follow-up ou Reativação). */
+  ir?: (aba: 'followup' | 'reativacao') => void;
 }
 
 export const TEXTO_RISCO_AUTOMATICOS =
@@ -43,9 +46,9 @@ export const TEXTO_RISCO_AUTOMATICOS =
   'nunca grupo e nunca cliente com agendamento futuro no CRM. Quem respondeu NUNCA recebe nada sozinho. O painel precisa ficar aberto.';
 
 const DESCRICAO_MODO: Record<ModoAutomatico, string> = {
-  desligado: 'Nada roda sozinho. Você ainda pode usar "Verificar agora" e "Avaliar agora" nas abas.',
-  observacao: 'A IA lê, classifica, decide e prepara o texto, mas NADA é enviado, agendado no CRM nem marcado "Não enviar mais". Cada decisão vira um item abaixo para você julgar.',
-  ligado: 'Envia sozinha as cobranças e as mensagens de reativação (com todos os limites). Só liga depois que o placar da IA aprovar.',
+  desligado: 'Nada roda sozinho. Você ainda pode clicar em "Verificar respostas agora" (aba Follow-up) e em "Avaliar agora" (aba Reativação).',
+  observacao: 'A IA lê as conversas, decide e prepara o texto, mas NADA é enviado, agendado no CRM nem marcado "Não enviar mais". Cada decisão aparece em "O que a IA faria" (mais abaixo) para você julgar.',
+  ligado: 'Envia sozinha as cobranças e as mensagens de reativação, respeitando todos os limites. Só liga depois que o placar da IA aprovar.',
 };
 
 const dataHora = (iso: string | null | undefined): string => {
@@ -54,7 +57,7 @@ const dataHora = (iso: string | null | undefined): string => {
   return `${formatarDataBr(hojeNoFuso(d)).slice(0, 5)} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' })}`;
 };
 
-export function Automaticos({ db, crm, ativa }: Props) {
+export function Automaticos({ db, crm, ativa, ir }: Props) {
   const [visao, setVisao] = useState<VisaoAutomaticos | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -158,9 +161,21 @@ export function Automaticos({ db, crm, ativa }: Props) {
             O automático estava ligado numa versão anterior e agora está em <b>Observação</b>: nada é enviado até o placar da IA aprovar e você ligar de novo.
           </p>
         )}
-        {(visao.followup.desligadaSemTexto || visao.reativacao.desligadaSemTexto) && <p className="aviso">Um dos automáticos está desligado porque não tem uma mensagem sua: escreva a mensagem na aba dele.</p>}
+        {avisosDosAutomaticos(visao).map((a) => (
+          <div key={a.automatico} className="aviso" role="alert">
+            {a.texto}
+            {ir && (
+              <button type="button" className="pequeno" style={{ marginLeft: 8 }} onClick={() => ir(a.automatico)}>
+                Ir para a aba {a.aba}
+              </button>
+            )}
+          </div>
+        ))}
         <p className="ajuda">
           Cobrança do Follow-up: <b>{ROTULO_MODO[visao.followup.automatico]}</b> · Reativação: <b>{ROTULO_MODO[visao.reativacao.automatico]}</b>
+        </p>
+        <p className="ajuda">
+          <b>Julgar</b> é dizer se a decisão da IA estava certa. No cartão "O que a IA faria", mais abaixo, clique em <b>Acertou</b> ou <b>Errou</b> em cada decisão. Só depois de bastante acerto o envio automático pode ser ligado.
         </p>
         <p className={liberacao.liberado || aprovadoAntes ? 'info' : 'ajuda'}>
           {visao.aprovacao === 'anterior'
@@ -169,7 +184,7 @@ export function Automaticos({ db, crm, ativa }: Props) {
               ? 'O placar já liberou o envio automático uma vez, com as Orientações para a IA de hoje.'
               : liberacao.liberado
                 ? `Placar aprovado: ${liberacao.acertos} de ${liberacao.julgados} (${liberacao.percentualTexto}%) nas decisões que geram envio. Você já pode ligar.`
-                : `Para ligar o envio: ${MIN_JULGAMENTOS} julgamentos com ${MIN_ACERTO_PERCENTUAL}% de acerto nas decisões que geram envio. Progresso: ${liberacao.julgados} de ${MIN_JULGAMENTOS}${liberacao.julgados > 0 ? ` (${liberacao.percentualTexto}% de acerto)` : ''}. ${liberacao.faltam > 0 ? `Faltam ${liberacao.faltam}.` : liberacao.motivo ?? ''}`}
+                : `Para ligar o envio são precisos ${MIN_JULGAMENTOS} julgamentos com ${MIN_ACERTO_PERCENTUAL}% de acerto nas decisões que geram envio (cobrar e retomar). Progresso: ${liberacao.julgados} de ${MIN_JULGAMENTOS}${liberacao.julgados > 0 ? ` (${liberacao.percentualTexto}% de acerto)` : ''}. ${liberacao.faltam > 0 ? `Faltam ${liberacao.faltam}.` : liberacao.motivo ?? ''}`}
         </p>
         {visao.placarDesde && !aprovadoAntes && <p className="ajuda">O placar recomeçou em {dataHora(visao.placarDesde)} porque as Orientações para a IA mudaram: só contam os julgamentos feitos depois disso.</p>}
         {info && <p className="info">{info}</p>}
@@ -179,7 +194,9 @@ export function Automaticos({ db, crm, ativa }: Props) {
       <div className="cartao" aria-label="Fila de hoje">
         <h3>Fila de hoje</h3>
         <p><b>{textoDaPrevisao(fila)}</b></p>
-        <p className="ajuda">Ordem fixa de prioridade (o teto diário é compartilhado):</p>
+        <p className="ajuda">
+          "Fila" é a lista de quem vai receber mensagem. "Teto" é o máximo de mensagens por dia (você muda na aba Dados, em "Teto diário"); ele vale para tudo junto. Ordem de prioridade, sempre a mesma:
+        </p>
         <ol className="ajuda" style={{ margin: '4px 0 4px 18px', padding: 0 }}>
           {ORDEM_DA_FILA.map((g) => (
             <li key={g}>
@@ -193,7 +210,7 @@ export function Automaticos({ db, crm, ativa }: Props) {
 
       <div className="cartao" aria-label="O que a IA faria">
         <h3>O que a IA faria ({visao.pendentes.length})</h3>
-        <p className="ajuda">Decisões tomadas em Observação, ainda sem julgamento. Nada disto foi enviado, agendado nem marcado.</p>
+        <p className="ajuda">Decisões que a IA tomou em Observação e que você ainda não julgou. Nada disto foi enviado, agendado nem marcado. <b>Acertou</b>: a decisão estava certa. <b>Errou</b>: estava errada (você pode dizer qual era a certa).</p>
         {visao.pendentes.length === 0 ? (
           <p className="ajuda">Nada para julgar agora. Com o modo Observação ligado, as decisões da IA aparecem aqui.</p>
         ) : (
@@ -264,7 +281,7 @@ export function Automaticos({ db, crm, ativa }: Props) {
       <div className="cartao" aria-label="O que a IA fez">
         <h3>O que a IA fez ({visao.acoes.length})</h3>
         <p className="ajuda">
-          Cada ação automática (últimas {MAX_ACOES_IA}). <b>Desfazer</b> vale para "não enviar mais" (sai da lista) e para o agendamento que a IA criou no CRM (só remove o lembrete que ELA criou, e só se ainda for o mesmo).
+          Cada coisa que a IA fez sozinha (as últimas {MAX_ACOES_IA}). <b>Desfazer</b> vale para "não enviar mais" (sai da lista) e para o agendamento que a IA criou no CRM (só remove o lembrete que ELA criou, e só se ainda for o mesmo).
           <b> Mensagem enviada não tem desfazer.</b>
         </p>
         {visao.acoes.length === 0 ? (

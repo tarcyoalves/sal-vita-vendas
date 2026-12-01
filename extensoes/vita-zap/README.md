@@ -1,4 +1,4 @@
-# Vita Zap — extensão do Chrome para o WhatsApp Web (v0.7.68: "Não enviar mais" com prazo (seção 3.14); v0.7.67: "Conferir nas conversas" e prévia de mensagem apagada (seção 3.13); v0.7.66: região rigorosa, "Conferir um contato" e bloco "ficaram fora por outra regra" na Prévia (seção 3.12); v0.7.65: anexos na campanha, foto ou PDF depois do texto (seção 3.11); v0.7.64: o envio automático nunca confunde "Programar mensagem" com Enviar (seção 3.10); v0.7.63: filtro mais preciso, "Palavra inteira" nos termos do nome e região por UF ou DDD (seção 3.9); v0.7.60: "não enviar mais" e contato registrado compartilhados pela equipe (CRM como fonte), tela Hoje e resultado por texto (seção 3.8); v0.7.59: modo Observação + placar da IA, releitura antes de enviar, prioridade da fila, aviso do histórico sumindo e "O que a IA fez" com Desfazer (seção 3.7); v0.7.56: reativação por inatividade 25/30/40 dias + trava de agendamento do CRM (seção 3.5); v0.7.55: o dono escreve a mensagem de cobrança (seção 3.4); 0.7.54: follow-up com IA no painel; antes, v0.7.36: Bloqueio seguro de tela com vidro embaçado + CRM na barra superior + integração com o CRM Lembretes + campanhas "uma tecla" com envio manual por padrão e envio automático opcional, sem IA)
+# Vita Zap — extensão do Chrome para o WhatsApp Web (v0.7.69: backup automático diário em arquivo, período do follow-up de 21 a 90 dias, "Situação agora" e campanhas guardadas (seção 3.15); v0.7.68: "Não enviar mais" com prazo (seção 3.14); v0.7.67: "Conferir nas conversas" e prévia de mensagem apagada (seção 3.13); v0.7.66: região rigorosa, "Conferir um contato" e bloco "ficaram fora por outra regra" na Prévia (seção 3.12); v0.7.65: anexos na campanha, foto ou PDF depois do texto (seção 3.11); v0.7.64: o envio automático nunca confunde "Programar mensagem" com Enviar (seção 3.10); v0.7.63: filtro mais preciso, "Palavra inteira" nos termos do nome e região por UF ou DDD (seção 3.9); v0.7.60: "não enviar mais" e contato registrado compartilhados pela equipe (CRM como fonte), tela Hoje e resultado por texto (seção 3.8); v0.7.59: modo Observação + placar da IA, releitura antes de enviar, prioridade da fila, aviso do histórico sumindo e "O que a IA fez" com Desfazer (seção 3.7); v0.7.56: reativação por inatividade 25/30/40 dias + trava de agendamento do CRM (seção 3.5); v0.7.55: o dono escreve a mensagem de cobrança (seção 3.4); 0.7.54: follow-up com IA no painel; antes, v0.7.36: Bloqueio seguro de tela com vidro embaçado + CRM na barra superior + integração com o CRM Lembretes + campanhas "uma tecla" com envio manual por padrão e envio automático opcional, sem IA)
 
 Copiloto comercial que vive num **painel lateral** ao lado do WhatsApp Web. Ele acha os
 contatos nas suas conversas, monta a lista, escreve a mensagem e abre cada conversa com o
@@ -430,7 +430,7 @@ Decisão do dono (17/11/2026), detalhes em [`docs/PLANO-CAMPANHAS-WHATSAPP.md`](
   Pausa por freio ou erro exige "Conferi o WhatsApp: retomar"; pausa por horário/teto/painel escondido volta sozinha.
 - **Liga/desliga e X dias:** no próprio cartão. A cobrança automática vem **desligada** e só liga depois de uma confirmação do risco.
 - ⚠️ **Risco:** o envio automático viola os Termos do WhatsApp e pode bloquear ou banir o número. Os limites **reduzem** o risco, não o eliminam.
-- O painel precisa ficar **aberto** (a lógica roda nele): fechar ou esconder o painel pausa tudo. Só acompanha disparos dos últimos 21 dias.
+- O painel precisa ficar **aberto** (a lógica roda nele): fechar ou esconder o painel pausa tudo. Só acompanha disparos dos últimos 21 dias (configurável desde a 0.7.69: 21, 45, 60 ou 90; seção 3.15).
   Cada conversa é lida no máximo 1 vez a cada 12 h; cobrança preparada há mais de 12 h é lida de novo antes de enviar.
 
 **Configuração no CRM (servidor, só os nomes; o repositório é público):** a IA roda no servidor do CRM (Vercel), nunca na extensão, pela cadeia
@@ -459,7 +459,7 @@ envios e a lista "Não enviar mais". O CRM usa `chrome.storage.local` (chaves `v
 só guarda telefone de contato **não salvo** (o próprio número que aparece como nome) ou quando o
 WhatsApp o expõe no HTML da lista. Na aba **Dados**:
 exportar backup (JSON), importar (mesclar ou substituir) e exportar campanhas em CSV
-(separador `;`, abre no Excel em português).
+(separador `;`, abre no Excel em português). Desde a 0.7.69 há também o **backup automático diário** (seção 3.15).
 
 ## 4. Política de proteção (embutida)
 
@@ -933,3 +933,62 @@ Regras puras em `src/shared/bloqueio.ts`.
   definitivo e editar só a observação não pedem confirmação.
 - Backup: campos opcionais no schema (`ate`, `prazoDias`, `obs`, `por`); backup antigo vale.
 - **Não testado no WhatsApp real:** só testes unitários e de painel.
+
+### 3.15 Guardar melhor, não perder campanha antiga e deixar tudo mais claro (v0.7.69)
+
+Motivo (queixa do dono): campanhas antigas "não pegaram" no follow-up, "Verificar respostas agora" mostrava "0 conversa(s) lida(s)" sem explicar, e os
+dados (só no IndexedDB deste Chrome) já foram perdidos uma vez ao remover a extensão.
+
+**Backup automático diário (aba Dados).** Uma vez por dia, na primeira abertura do painel (e conferindo a cada 30 min enquanto ele ficar aberto
+de um dia para o outro), o painel gera o **mesmo backup completo** do botão "Exportar backup (JSON)" e grava em
+`Downloads/VitaZap-backups/vita-zap-backup-<seg|ter|qua|qui|sex|sab|dom>.json` (dia da semana em Fortaleza): 7 arquivos que se revezam, o de hoje
+substitui o de 7 dias atrás (`conflictAction: 'overwrite'`, `saveAs: false`).
+- **Como o arquivo é gerado no MV3:** pelo **painel lateral** (`src/sidepanel/backup-automatico.ts`), não pelo service worker. O service worker não tem
+  `URL.createObjectURL`, e uma URL `data:` com o backup inteiro passa do limite de ~2 MB de URL do Chrome quando o histórico cresce. O painel é uma página
+  comum: monta o `Blob`, cria a URL, entrega ao `chrome.downloads.download` e só solta a URL depois que o Chrome confirma o arquivo gravado (consulta
+  `chrome.downloads.search`; interrompido ou sem confirmação em 60 s vira erro). Consequência: o backup só roda com o painel aberto (que já é a regra do resto).
+- **Um único módulo fala com `chrome.downloads`:** `src/sidepanel/downloads.ts`, no mesmo espírito do `RepositorioLocal` com `chrome.storage`. O teste
+  `tests/backup-automatico.test.ts` reprova o build se outro arquivo (ou o service worker) usar `chrome.downloads`.
+- **Permissão nova `downloads`** no manifesto. Ao atualizar (descompactar por cima e recarregar a extensão), o Chrome **pede para aceitar a nova
+  permissão** ("Baixar arquivos e ler e modificar o histórico de downloads"); até aceitar, a extensão pode ficar desativada em `chrome://extensions`.
+  Sem a permissão o backup falha com uma frase clara na aba Dados e o resto do painel funciona normalmente.
+- **Falha nunca quebra o painel:** o erro (e o horário) fica guardado e aparece na aba Dados; depois de uma falha a tentativa automática espera 30 min.
+- **Ligado por padrão**, com caixa para desligar e o botão **Fazer backup agora** (que faz mesmo desligado). O estado (ligado, último backup, último erro)
+  fica no IndexedDB (`followupConfig`, id `backupAuto`) e **não** vai no backup.
+- **Extensão vazia não grava backup** (nem pelo botão): um arquivo vazio sobrescreveria o bom do mesmo dia da semana. A tela avisa e o arquivo antigo fica.
+- **O que não entra:** os arquivos anexados nas campanhas (regra da 0.7.65: só nome/tipo/tamanho/hash) e os contatos, notas e etiquetas do CRM local (têm
+  backup à parte, cartão "CRM: backup"; o backup automático é o completo da aba "Backup e relatório").
+- **Aba Dados:** "Último backup automático: hoje às HH:MM (arquivo …)"; aviso âmbar se nunca houve ou se faz mais de 2 dias; e o texto fixo "Seus dados
+  ficam só neste computador. Nunca clique em Remover a extensão: isso apaga tudo. Para atualizar, descompacte por cima e recarregue."
+- **Cartão "Parece que este Vita Zap está vazio"** (topo do painel, sem nenhuma campanha e nenhum contato varrido): botão "Restaurar um backup" leva à
+  aba Dados, ao cartão da restauração; "Estou começando agora" dispensa até recarregar o painel.
+
+**Período do follow-up configurável.** `ConfigFollowup.periodoDias` (21, 45, 60 ou 90; padrão 21; saneado para o valor válido mais próximo; vai no
+backup, e backup antigo sem o campo volta com 21). `novosFollowups(..., periodoDias)` usa o período da configuração: ao aumentar, os disparos antigos
+que cabem no novo período passam a ser acompanhados **na próxima verificação**. Nenhuma trava foi afrouxada (`MAX_COBRANCAS`, "Não enviar mais",
+pausas, intervalo, modo Observação, placar, agendamento no CRM). A tela avisa: cobrar conversa muito antiga pode soar estranho; a IA lê a conversa
+antes e quem respondeu nunca recebe nada sozinho. Disparo mais velho que 90 dias não é acompanhado em nenhuma opção.
+
+**Aba Follow-up (`src/shared/situacao-followup.ts`, funções puras testadas).**
+- **Passo a passo** no topo (1 enviar, 2 esperar X dias, 3 clicar em Verificar respostas, 4 julgar na aba Automáticos), com o passo atual em destaque.
+- **Situação agora:** disparos aguardando completar X dias (com a data em que o primeiro fica pronto), prontos para verificar, verificados nas últimas
+  12 h, antigos fora do período, em "Precisa de você". A conta é a do motor (inclui o que o próximo sincronizar vai criar).
+- **A verificação nunca fica muda:** se lê 0 conversas, o motivo exato aparece ("Nada para verificar agora: 6 disparos ainda não completaram 3 dias
+  (o primeiro fica pronto em 04/12). 14 disparos são antigos (mais de 21 dias): aumente o período se quiser acompanhá-los."). O botão usa as regras do botão
+  (a partir de 2 horas, ignora as 12 h). WhatsApp fechado/ocupado/estrutura não reconhecida: "Não consegui ler as conversas: … Nada foi alterado." Cliques
+  que antes eram ignorados em silêncio (já trabalhando, WhatsApp ocupado com outra tarefa) agora explicam.
+- **Campanhas guardadas neste computador:** mais recentes primeiro (30 e "Ver todas"), cada uma com data, enviados e a situação em uma frase
+  (acompanhando / fora do período / sem envios / encerrada).
+- Mudança de contagem: `ResumoRodada.lidas` passou a contar só conversas realmente lidas (antes um erro geral contava 1).
+- Textos revisados (frases curtas; "fila" e "teto" explicados; "rodada" trocado por "verificação"). O aviso dos Termos do WhatsApp continua intacto.
+
+**Aba Automáticos.** Cada aviso diz de qual automático é ("Reativação: desligada porque falta escrever a mensagem (aba Reativação)"), com botão para a aba
+certa; explica em uma frase o que é "julgar" (clicar Acertou/Errou em "O que a IA faria") e mostra o progresso "Progresso: 0 de 30".
+
+**Testes:** `backup-automatico.test.ts` (nome por dia, uma vez por dia, falha, desligado, vazio, adaptador com `chrome.downloads` falso, arquitetura),
+`followup-periodo-situacao.test.ts` (período, backup ida e volta, quadro, mensagens de zero, campanhas guardadas), `painel-069.test.ts` e
+`app-backup-vazio.test.ts` (painéis e App).
+
+**Não testado no Chrome real:** o download automático (`chrome.downloads` com subpasta e `overwrite`; a configuração "Perguntar onde salvar cada arquivo"
+do Chrome pode abrir a janela e o backup falhar por falta de confirmação), o pedido da nova permissão ao recarregar, o ícone/balão de download que o Chrome
+mostra a cada backup, e o comportamento em Windows com antivírus. Só teste unitário com `chrome.downloads` falso.

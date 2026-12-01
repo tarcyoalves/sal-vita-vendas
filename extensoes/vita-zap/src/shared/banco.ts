@@ -5,6 +5,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { acharEnvioDaResposta, comResposta, idsParaPodarEnvios, type EnvioDoTexto } from './resultado-texto';
 import { type AcaoIa, type Julgamento, type MarcoOrientacoes, idsAcoesParaPodar, idsParaPodar } from './automaticos';
 import type { AnexoGuardado } from './anexos';
+import { normalizarEstadoBackupAuto, type EstadoBackupAuto } from './backup-automatico';
 import type { Campanha } from './campanha';
 import { bloqueioVigente, ehDefinitivo } from './bloqueio';
 import { normalizarConversasMinhas, type ConversaMinha } from './conversa-minha';
@@ -23,7 +24,7 @@ interface EsquemaVitaZap extends DBSchema {
   config: { key: string; value: { id: 'politica'; valor: ConfigPolitica } };
   /** Follow-up (v0.7.54): um registro por contato/campanha de origem (`${campanhaId}:${chave}`). */
   followups: { key: string; value: Followup };
-  followupConfig: { key: string; value: { id: 'followup'; valor: ConfigFollowup } | { id: 'reativacao'; valor: ConfigReativacao } | { id: 'pedidos'; valor: EstadoPedidos } | { id: 'historico'; valor: { avisadoEm: string } } | { id: 'equipe'; valor: EstadoEquipe } | { id: 'aprovacaoPlacar'; valor: MarcoOrientacoes } | { id: 'conversasMinhas'; valor: ConversaMinha[] } };
+  followupConfig: { key: string; value: { id: 'followup'; valor: ConfigFollowup } | { id: 'reativacao'; valor: ConfigReativacao } | { id: 'pedidos'; valor: EstadoPedidos } | { id: 'historico'; valor: { avisadoEm: string } } | { id: 'equipe'; valor: EstadoEquipe } | { id: 'aprovacaoPlacar'; valor: MarcoOrientacoes } | { id: 'conversasMinhas'; valor: ConversaMinha[] } | { id: 'backupAuto'; valor: EstadoBackupAuto } };
   /** Reativação por inatividade (v0.7.56): um registro por contato (chave = nome normalizado). */
   reativacoes: { key: string; value: Reativacao };
   /** Modo Observação (v0.7.59): o que a IA faria + o julgamento do dono. Loja nova, aditiva. */
@@ -531,6 +532,17 @@ export async function lerEstadoEquipe(db: Banco): Promise<EstadoEquipe> {
 
 export async function salvarEstadoEquipe(db: Banco, estado: EstadoEquipe): Promise<void> {
   await db.put('followupConfig', { id: 'equipe', valor: estado });
+}
+
+// ── Backup automático (v0.7.69): estado deste computador (ligado, último backup, último erro). Fica em followupConfig, id 'backupAuto'; NÃO vai no backup. ──
+
+export async function lerEstadoBackupAuto(db: Banco): Promise<EstadoBackupAuto> {
+  const r = await db.get('followupConfig', 'backupAuto');
+  return normalizarEstadoBackupAuto(r?.id === 'backupAuto' ? r.valor : undefined);
+}
+
+export async function salvarEstadoBackupAuto(db: Banco, estado: EstadoBackupAuto): Promise<void> {
+  await db.put('followupConfig', { id: 'backupAuto', valor: normalizarEstadoBackupAuto(estado) });
 }
 
 // ── Resultado por texto (v0.7.60) ────────────────────────────────────────────

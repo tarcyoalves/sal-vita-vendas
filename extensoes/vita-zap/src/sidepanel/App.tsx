@@ -8,6 +8,9 @@ import { Acompanhar, resumoDoPainel, rotuloDaAbaAcompanhar, useAcompanhando } fr
 import { Clientes } from './Clientes';
 import { ContaCrm } from './ContaCrm';
 import { AvisoVersao } from './AvisoVersao';
+import { extensaoVazia } from '../shared/backup-automatico';
+import { useBackupAutomatico } from './backup-automatico';
+import { CartaoVazio } from './CartaoVazio';
 import { Automaticos } from './Automaticos';
 import { conectarAutomaticamente, dependenciasPadrao } from './conexao';
 import { useCrm } from './crm';
@@ -43,6 +46,10 @@ export function App() {
   const [dados, setDados] = useState<DadosLocais>({ contatos: [], campanhas: [], envios: [], naoEnviar: [] });
   const [campanhaAtiva, setCampanhaAtiva] = useState<string | null>(null);
   const [conta, setConta] = useState<EstadoConta | null>(null);
+  // 0.7.69: cartão "Parece que este Vita Zap está vazio" (só depois da primeira leitura do banco, para não piscar).
+  const [carregouDados, setCarregouDados] = useState(false);
+  const [vazioDispensado, setVazioDispensado] = useState(false);
+  const [destacarRestauracao, setDestacarRestauracao] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -86,7 +93,14 @@ export function App() {
       listarNaoEnviar(db),
     ]);
     setDados({ contatos, campanhas, envios, naoEnviar });
+    setCarregouDados(true);
   }, [db]);
+
+  // Backup automático: uma vez por dia, na primeira abertura do painel (falha nunca quebra o painel; a aba Dados mostra o erro).
+  useBackupAutomatico(db);
+  useEffect(() => {
+    if (aba !== 'dados') setDestacarRestauracao(false);
+  }, [aba]);
 
   useEffect(() => {
     void recarregar();
@@ -152,6 +166,15 @@ export function App() {
         <span className="selo">CRM · você aperta o Enter</span>
       </header>
       <AvisoVersao />
+      {carregouDados && aba !== 'dados' && !vazioDispensado && extensaoVazia(dados) && (
+        <CartaoVazio
+          aoRestaurar={() => {
+            setDestacarRestauracao(true);
+            setAba('dados');
+          }}
+          aoDispensar={() => setVazioDispensado(true)}
+        />
+      )}
       <nav className="abas" aria-label="Navegação do painel">
         {LINHAS_DE_ABAS.map((linha) => (
           <div key={linha.ids[0]} className={linha.classe}>
@@ -210,7 +233,7 @@ export function App() {
           <Reativacao db={db} crm={crm} dados={dados} ativa={aba === 'reativacao'} aoAbrirAutomaticos={() => setAba('automaticos')} />
         </div>
         <div hidden={aba !== 'automaticos'}>
-          <Automaticos db={db} crm={crm} ativa={aba === 'automaticos'} />
+          <Automaticos db={db} crm={crm} ativa={aba === 'automaticos'} ir={setAba} />
         </div>
         {/* Também montada sempre: a leitura das conversas continua com a aba fechada. */}
         <div hidden={aba !== 'pedir'}>
@@ -226,7 +249,7 @@ export function App() {
             }}
           />
         </div>
-        {aba === 'dados' && <Dados db={db} dados={dados} aoMudar={recarregar} crm={crm} />}
+        {aba === 'dados' && <Dados db={db} dados={dados} aoMudar={recarregar} crm={crm} destacarRestauracao={destacarRestauracao} />}
         </ProvedorResultadosTexto>
       </main>
     </div>

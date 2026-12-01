@@ -10,8 +10,8 @@ import type { Banco } from '../shared/banco';
 import {
   DIAS_MAXIMO,
   DIAS_MINIMO,
-  JANELA_DIAS,
   MAX_COBRANCAS,
+  PERIODOS_FOLLOWUP,
   ROTULO_CLASSE,
   type ConfigFollowup,
   type Followup,
@@ -22,6 +22,15 @@ import { ehEventoConteudo } from '../shared/mensagens';
 import { dentroDoHorario } from '../shared/politica';
 import { montarMensagem } from '../shared/texto';
 import { formatarDataBr, hojeNoFuso } from '../shared/datas';
+import {
+  campanhasGuardadas,
+  linhasDaSituacao,
+  mensagemDeLeituraComProblema,
+  mensagemDeNadaParaVerificar,
+  passoAtual,
+  situacaoAgora,
+  type PassoFollowup,
+} from '../shared/situacao-followup';
 import type { CrmPainel } from './crm';
 import { aoMudarModo } from './automaticos-motor';
 import { type EstadoExecutor, Executor } from './executor';
@@ -42,6 +51,15 @@ interface Props {
   /** Abre a aba "Automáticos" (modo, placar, fila e "O que a IA fez"). */
   aoAbrirAutomaticos?: () => void;
 }
+
+const MAX_CAMPANHAS_VISIVEIS = 30;
+
+const PASSOS: ReadonlyArray<{ n: PassoFollowup; texto: string }> = [
+  { n: 1, texto: 'Envie uma campanha (aba 3. Envio)' },
+  { n: 2, texto: 'Espere alguns dias' },
+  { n: 3, texto: 'Clique em Verificar respostas' },
+  { n: 4, texto: 'Julgue as decisões na aba Automáticos' },
+];
 
 type Lista = 'cobranca' | 'precisa' | 'saiu' | 'resolvido';
 
@@ -83,6 +101,9 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [resumo, setResumo] = useState<ResumoRodada | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  // 0.7.69: a verificação nunca fica muda: quando lê 0 conversas, aqui vai o porquê exato.
+  const [semLeitura, setSemLeitura] = useState<string | null>(null);
+  const [verTodasCampanhas, setVerTodasCampanhas] = useState(false);
   const [executor, setExecutor] = useState<Executor | null>(null);
   const [estado, setEstado] = useState<EstadoExecutor | null>(null);
   const [rascunhos, setRascunhos] = useState<Record<string, string>>({});
@@ -217,16 +238,24 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
   /** Verifica (lê as conversas, IA) e, se a cobrança automática está ligada e nada pausa, manda as cobranças. */
   const executarCiclo = useCallback(
     async (manual: boolean): Promise<void> => {
-      if (!visaoRef.current || emCicloRef.current) return;
+      if (!visaoRef.current) return;
+      if (emCicloRef.current) {
+        if (manual) setAviso('Já estou trabalhando nisso. Espere terminar (ou clique em "Parar agora") e tente de novo.');
+        return;
+      }
       const dono0 = donoDaTrava();
       if (dono0 && dono0 !== 'followup') {
         if (manual) setAviso(`Agora não: ${ROTULO_DONO[dono0]}.`);
         return;
       }
-      if (!tentarTravar('followup')) return;
+      if (!tentarTravar('followup')) {
+        if (manual) setAviso('Agora não: o WhatsApp está ocupado com outra tarefa do Vita Zap. Espere ela terminar e tente de novo.');
+        return;
+      }
       emCicloRef.current = true;
       pararRef.current = false;
       setAviso(null);
+      setSemLeitura(null);
       setResumo(null);
       let entregouAoExecutor = false;
       try {
@@ -234,7 +263,15 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
         // Configuração fresca: o modo pode ter mudado na aba "Automáticos" desde a última vez que esta aba carregou.
         const r = await motor.verificar((await motor.carregar()).config, { recentes: manual, forcar: manual, parar: () => pararRef.current, aoProgredir: setOcupado });
         setResumo(r);
-        if (r.aviso) setAviso(r.aviso);
+        if (r.lidas === 0 && r.parou && r.aviso) setAviso(mensagemDeLeituraComProblema(r.aviso));
+        else if (r.aviso) setAviso(r.aviso);
+        else if (r.lidas === 0 && r.parou) setSemLeitura('A verificação foi parada antes de ler qualquer conversa.');
+        else if (r.lidas === 0 && manual) {
+          // Nunca fica mudo: o quadro diz exatamente por que não havia nada para ler (mesmas regras do botão).
+          const v = await motor.carregar();
+          const agora = new Date();
+          setSemLeitura(mensagemDeNadaParaVerificar(situacaoAgora(v, v.config, agora, { recentes: true, forcar: true }), agora));
+        }
         await recarregar();
         const config = (await motor.carregar()).config;
         // Só o modo Ligado envia: em Observação a rodada lê, classifica, decide e prepara o texto, e para por aí.
@@ -352,6 +389,10 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
 
   if (!visao) return <p className="carregando">Carregando…</p>;
   const { config, listas } = visao;
+  const agoraTela = new Date();
+  const situacao = situacaoAgora(visao, config, agoraTela);
+  const passo = passoAtual(situacao, visao.julgamentosPendentes);
+  const campanhas = campanhasGuardadas(visao, config, agoraTela);
   const bloqueadoPor = dono && dono !== 'followup' ? ROTULO_DONO[dono] : null;
   const trabalhando = ocupado != null || rodando;
 
@@ -370,14 +411,39 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
           aoCancelar={() => setBloqueando(null)}
         />
       )}
-      <p className="ajuda">As <b>Orientações para a IA</b> (aba "Pedir à IA") valem aqui também, sempre abaixo das regras de segurança.</p>
+      <div className="cartao" aria-label="Passo a passo">
+        <h3>Como funciona, passo a passo</h3>
+        <ol className="passos">
+          {PASSOS.map((p) => (
+            <li key={p.n} className={p.n === passo ? 'passo-atual' : undefined} aria-current={p.n === passo ? 'step' : undefined}>
+              {p.n}. {p.n === 2 ? `Espere ${config.dias} dia(s)` : p.texto}
+            </li>
+          ))}
+        </ol>
+        <p className="ajuda">O passo em destaque é o que falta fazer agora.</p>
+      </div>
+
+      <div className="cartao" aria-label="Situação agora">
+        <h3>Situação agora</h3>
+        <ul className="lista">
+          {linhasDaSituacao(situacao, agoraTela).map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+        <p className="ajuda">
+          O botão "Verificar respostas agora" já lê quem foi enviado há mais de 2 horas. Sozinho, o Vita Zap lê depois de {config.dias} dia(s). Deixe este painel aberto: se você fechar, nada é enviado.
+        </p>
+      </div>
+
       <div className="cartao">
         <h3>Follow-up com IA</h3>
-        <p className="ajuda">
-          Depois de um disparo, o Vita Zap lê as conversas (só leitura). Quem <b>não respondeu</b> é cobrado sozinho depois de {config.dias} dia(s), no máximo {MAX_COBRANCAS} vezes.
-          Quem <b>respondeu</b> e precisa de atenção (preço, interesse, reclamação, pergunta, compra depois) vai para <b>Precisa de você</b>, com uma resposta sugerida: você revisa e envia.
-          Quem pede para sair vai para "não enviar mais".
-        </p>
+        <p className="ajuda">Depois de um disparo, o Vita Zap lê as conversas. Ele só lê: não escreve nada sem as regras de segurança.</p>
+        <ul className="ajuda" style={{ margin: '4px 0 4px 18px', padding: 0 }}>
+          <li>Quem <b>não respondeu</b> é cobrado sozinho depois de {config.dias} dia(s), no máximo {MAX_COBRANCAS} vezes.</li>
+          <li>Quem <b>respondeu</b> e precisa de atenção (preço, interesse, reclamação, pergunta, compra depois) vai para <b>Precisa de você</b>, com uma resposta sugerida. Você confere e envia.</li>
+          <li>Quem pede para sair vai para "Não enviar mais".</li>
+        </ul>
+        <p className="ajuda">As <b>Orientações para a IA</b> (aba "Pedir à IA") valem aqui também, sempre abaixo das regras de segurança.</p>
         <p style={{ fontSize: 13, fontWeight: 600, margin: '4px 0' }}>
           Cobrança automática: <span aria-label="Modo atual">{ROTULO_MODO[config.automatico]}</span>
           {aoAbrirAutomaticos && (
@@ -386,7 +452,7 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
             </button>
           )}
         </p>
-        {config.automatico === 'observacao' && <p className="info">Observação: a IA lê e decide, mas NADA é cobrado. Julgue o que ela faria na aba Automáticos.</p>}
+        {config.automatico === 'observacao' && <p className="info">Observação: a IA lê e decide, mas NADA é cobrado. Na aba Automáticos, julgue o que ela faria (clique em Acertou ou Errou).</p>}
         {config.migradoParaObservacao && <p className="aviso" role="alert">A cobrança automática estava ligada numa versão anterior e agora está em Observação: nada é enviado até o placar da IA aprovar e você ligar de novo.</p>}
         {!podeLigar(config).ok && !config.ligado && <p className="aviso">{MSG_ESCREVA_ANTES}: use "Sua mensagem de cobrança", logo abaixo.</p>}
         <div style={{ marginTop: 8, fontSize: 12.5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
@@ -398,11 +464,23 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
               </option>
             ))}
           </select>
-          <span>dia(s) sem resposta (também é o intervalo mínimo entre cobranças)</span>
+          <span>dia(s) sem resposta. É também o tempo mínimo entre uma cobrança e outra.</span>
         </div>
+        <div style={{ marginTop: 8, fontSize: 12.5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+          <label htmlFor="followup-periodo">Acompanhar disparos dos últimos</label>
+          <select id="followup-periodo" value={config.periodoDias} onChange={(e) => void mudarConfig({ periodoDias: Number(e.target.value) })} style={{ width: 'auto' }}>
+            {PERIODOS_FOLLOWUP.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+          <span>dias</span>
+        </div>
+        <p className="ajuda">Disparos mais antigos que isso não são acompanhados. Se você aumentar, os disparos antigos que cabem no novo período passam a ser acompanhados na próxima verificação. Cobrar conversa muito antiga pode soar estranho; a IA lê a conversa antes e quem respondeu nunca recebe nada sozinho.</p>
         <p className="aviso" style={{ marginTop: 8 }}>Atenção: o envio automático pelo WhatsApp Web viola os Termos de Serviço do WhatsApp e pode levar ao bloqueio ou banimento do número. Os limites do Vita Zap reduzem o risco, mas não o eliminam. Quem respondeu NUNCA recebe nada sozinho: você revisa e envia.</p>
         <div className="botoes">
-          <button type="button" className="primario" disabled={trabalhando || bloqueadoPor != null} onClick={() => void verificarAgora()} title="Lê agora as conversas dos disparos (a partir de 2 horas) e manda as respostas para a IA">
+          <button type="button" className="primario" disabled={trabalhando || bloqueadoPor != null} onClick={() => void verificarAgora()} title="Lê agora as conversas dos disparos enviados há mais de 2 horas e manda as respostas para a IA">
             Verificar respostas agora
           </button>
           {config.ligado && !config.pausado && (
@@ -430,14 +508,35 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
         {bloqueadoPor && <p className="ajuda">Aguardando: {bloqueadoPor}.</p>}
         {ocupado && <p className="info">{ocupado}</p>}
         {aviso && <p className="aviso">{aviso}</p>}
-        {resumo && (
+        {semLeitura && <p className="aviso" role="status" data-testid="sem-leitura">{semLeitura}</p>}
+        {resumo && resumo.lidas > 0 && (
           <p className="ajuda">
-            Última rodada: {resumo.lidas} conversa(s) lida(s) · {resumo.cobrancas} para cobrar · {resumo.precisam} precisam de você · {resumo.saidas} pediram para sair · {resumo.resolvidos} resolvidas · {resumo.revisar} a revisar{resumo.parou ? ' · parou antes do fim' : ''}.
+            Resultado: {resumo.lidas} conversa(s) lida(s) · {resumo.cobrancas} para cobrar · {resumo.precisam} precisam de você · {resumo.saidas} pediram para sair · {resumo.resolvidos} resolvidas · {resumo.revisar} para você conferir{resumo.parou ? ' · parou antes do fim' : ''}.
           </p>
         )}
-        <p className="ajuda">
-          Aguardando passar {config.dias} dia(s): {listas.monitorando.length}. Só acompanha disparos dos últimos {JANELA_DIAS} dias. O painel precisa ficar aberto (fechou ou escondeu = nada é clicado).
-        </p>
+      </div>
+
+      <div className="cartao" aria-label="Campanhas guardadas">
+        <h3>Campanhas guardadas neste computador ({campanhas.length})</h3>
+        {campanhas.length === 0 ? (
+          <p className="ajuda">Nenhuma campanha guardada neste computador. O follow-up só acompanha mensagens enviadas pela aba 3. Envio do Vita Zap; mensagens mandadas à mão no WhatsApp não entram.</p>
+        ) : (
+          <>
+            <ul className="lista">
+              {(verTodasCampanhas ? campanhas : campanhas.slice(0, MAX_CAMPANHAS_VISIVEIS)).map((c) => (
+                <li key={c.id}>
+                  <b>{c.nome}</b> <small>{formatarDataBr(hojeNoFuso(new Date(c.criadaEm)))} · {c.enviados} enviado(s)</small>
+                  <div className="ajuda">{c.texto}</div>
+                </li>
+              ))}
+            </ul>
+            {campanhas.length > MAX_CAMPANHAS_VISIVEIS && (
+              <button type="button" className="pequeno" onClick={() => setVerTodasCampanhas((v) => !v)}>
+                {verTodasCampanhas ? 'Mostrar só as 30 mais recentes' : `Ver todas (${campanhas.length})`}
+              </button>
+            )}
+          </>
+        )}
       </div>
 
       <MensagemCobranca config={config} ocupado={trabalhando} onSalvar={salvarMensagem} />
@@ -465,13 +564,13 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
           {config.automatico === 'observacao' && <p className="info">Observação: estas cobranças estão preparadas, mas NÃO saem.</p>}
           {estado && (
             <p className="ajuda">
-              {estado.fase === 'intervalo' ? 'Intervalo entre contatos…' : estado.fase === 'abrindo' ? 'Relendo/abrindo a conversa…' : estado.fase === 'aguardando_envio' ? 'Conferindo e enviando…' : estado.fase === 'concluida' ? 'Rodada concluída.' : 'Parado.'}
-              {estado.tetoDiario ? ` Teto diário (compartilhado com as campanhas): ${estado.enviosHoje}/${estado.tetoDiario}.` : ''}
+              {estado.fase === 'intervalo' ? 'Intervalo entre contatos…' : estado.fase === 'abrindo' ? 'Relendo/abrindo a conversa…' : estado.fase === 'aguardando_envio' ? 'Conferindo e enviando…' : estado.fase === 'concluida' ? 'Verificação concluída.' : 'Parado.'}
+              {estado.tetoDiario ? ` Limite de mensagens por dia (vale para tudo junto): ${estado.enviosHoje}/${estado.tetoDiario}.` : ''}
               {estado.mensagem ? ` ${estado.mensagem}` : ''}
             </p>
           )}
           {listas.cobranca.length === 0 ? (
-            <p className="ajuda">Ninguém na fila. Quem passar {config.dias} dia(s) sem responder entra aqui sozinho.</p>
+            <p className="ajuda">Ninguém para cobrar agora. Quem passar {config.dias} dia(s) sem responder entra aqui sozinho.</p>
           ) : (
             <ul className="lista">
               {listas.cobranca.map((f) => (
@@ -479,8 +578,8 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
                   <b>{f.nome}</b> <small>cobrança {f.cobrancas.length + 1} de {MAX_COBRANCAS} · texto: {rotuloOrigem(f.cobrancaOrigem)}</small>
                   <div className="balao">{montarMensagem(f.cobrancaModelo ?? '', f.primeiroNome)}</div>
                   <div className="botoes">
-                    <button type="button" className="pequeno" onClick={acao(() => motor.marcarResolvido(f.id, 'tirado da fila por você'))}>
-                      Tirar da fila
+                    <button type="button" className="pequeno" onClick={acao(() => motor.marcarResolvido(f.id, 'tirado da lista por você'))}>
+                      Tirar desta lista
                     </button>
                     <button type="button" className="pequeno perigo" onClick={() => setBloqueando({ id: f.id, nome: f.nome })}>
                       Não enviar mais
@@ -490,7 +589,7 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
               ))}
             </ul>
           )}
-          <p className="ajuda">Para enviar agora (dentro do horário e do teto), use "Verificar respostas agora": ele lê, prepara e envia.</p>
+          <p className="ajuda">Para enviar agora (dentro do horário comercial e do limite de mensagens por dia), use "Verificar respostas agora": ele lê, prepara e envia.</p>
         </div>
       )}
 
