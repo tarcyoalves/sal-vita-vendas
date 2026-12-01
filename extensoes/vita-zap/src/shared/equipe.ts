@@ -319,7 +319,8 @@ export function estadoDoOptOut(n: Pick<NaoEnviar, 'crm'>, falha: string | null =
   return { tipo: 'neste_computador', rotulo: ROTULO_BLOQUEIO_LOCAL, detalhe: falha ? `última falha: ${falha}` : null };
 }
 
-export const pendentesDeSincronia = (naoEnviar: ReadonlyArray<Pick<NaoEnviar, 'crm'>>): number => naoEnviar.filter((n) => n.crm !== true).length;
+/** Pendentes de confirmação do CRM. A pausa com prazo (0.7.68) vale só neste computador e nunca sobe: não conta. */
+export const pendentesDeSincronia = (naoEnviar: ReadonlyArray<Pick<NaoEnviar, 'crm' | 'ate'>>): number => naoEnviar.filter((n) => n.crm !== true && (n.ate == null || n.ate === '')).length;
 
 /** Mensagem ao marcar: nunca diz "equipe" antes da confirmação do CRM. */
 export const textoAoMarcarNaoEnviar = (quantidade: number): string =>

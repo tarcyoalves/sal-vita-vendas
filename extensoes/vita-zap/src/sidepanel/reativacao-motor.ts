@@ -29,6 +29,7 @@ import {
   salvarFollowups,
   salvarReativacoes,
 } from '../shared/banco';
+import { dataLimite, ehPausa, ESCOLHA_DEFINITIVA, novoNaoEnviar, type EscolhaBloqueio } from '../shared/bloqueio';
 import { emObservacao, novaAcao, novaDecisao } from '../shared/automaticos';
 import { type Campanha, novoId } from '../shared/campanha';
 import { compararProntosDaReativacao } from '../shared/fila';
@@ -802,12 +803,13 @@ export class MotorReativacao {
 
   // ── Ações do atendente ────────────────────────────────────────────────────
 
-  async naoEnviarMais(chave: string): Promise<void> {
+  async naoEnviarMais(chave: string, escolha: EscolhaBloqueio = ESCOLHA_DEFINITIVA): Promise<void> {
     const r = (await listarReativacoes(this.d.db)).find((x) => x.chave === chave);
     if (!r) return;
     const agora = this.d.agora();
-    await marcarNaoEnviar(this.d.db, { chave: r.chave, nome: r.nome, desde: agora.toISOString(), motivo: 'não enviar mais (reativação)', origem: 'reativacao' });
-    await this.gravar({ ...r, estado: 'saiu', motivo: 'você marcou "não enviar mais"', textoPronto: null, atualizadoEm: agora.toISOString() });
+    const reg = novoNaoEnviar({ chave: r.chave, nome: r.nome, motivo: 'não enviar mais (reativação)', origem: 'reativacao' }, escolha, agora);
+    await marcarNaoEnviar(this.d.db, reg);
+    await this.gravar({ ...r, estado: 'saiu', motivo: ehPausa(reg) ? `você pausou o envio até ${dataLimite(reg)}` : 'você marcou "não enviar mais"', textoPronto: null, atualizadoEm: agora.toISOString() });
   }
 
   /** Tira da fila de hoje: o contato será avaliado de novo depois de REELEGIVEL_RESOLVIDO_DIAS dias. */

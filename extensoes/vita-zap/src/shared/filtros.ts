@@ -7,6 +7,8 @@ import { DIAS_SEM_REPETIR } from './constantes';
 export const DIAS_SEM_REPETIR_PADRAO_REATIVACAO = DIAS_SEM_REPETIR;
 import type { ContatoVarrido } from './contatos';
 import { rotuloDaFase, type Contato, type Fase } from './crm-tipos';
+import { bloqueioVigente, motivoDoBloqueio } from './bloqueio';
+import type { NaoEnviar } from './exportar';
 import { conferenciaNegativaVale, PARTE_MOTIVO_CONFERIDA, PREFIXO_MOTIVO_CONFERIDO, type ConversaMinha } from './conversa-minha';
 import { diferencaDias, formatarDataBr, hojeNoFuso, type DataIso } from './datas';
 import { nomeTemTermo, normalizarTexto, palavrasDoNome } from './nomes';
@@ -69,6 +71,11 @@ export interface ContextoFiltro {
   agora: Date;
   /** Chaves marcadas "Não enviar mais" (ou "Não é cliente"). */
   naoEnviar: ReadonlySet<string>;
+  /**
+   * Registro de cada "Não enviar mais" (0.7.68), só para o MOTIVO (prazo, observação, quem marcou). O bloqueio em si é `naoEnviar`:
+   * quem monta o contexto põe aqui só o que bloqueia agora (ver `bloqueiosParaFiltro`). Com um registro cuja pausa venceu, nada bloqueia.
+   */
+  naoEnviarDetalhes?: ReadonlyMap<string, NaoEnviar>;
   /** Último envio de campanha por chave (ISO data-hora), de qualquer campanha. */
   ultimoEnvioPorChave: ReadonlyMap<string, string>;
   /** Mapa chave do contato → conjunto de tags do CRM (nomes normalizados). */
@@ -243,7 +250,11 @@ export function atendeNomeERegiao(c: ContatoVarrido, filtros: Filtros, ctx: Pick
 function avaliarSemFiltroDeMensagemMinha(c: ContatoVarrido, filtros: Filtros, ctx: ContextoFiltro): Decisao {
   const nome = normalizarTexto(c.nome);
 
-  if (ctx.naoEnviar.has(c.chave)) return { situacao: 'excluido', motivo: 'marcado "Não enviar mais"' };
+  if (ctx.naoEnviar.has(c.chave)) {
+    const reg = ctx.naoEnviarDetalhes?.get(c.chave);
+    // Pausa vencida que escapou para o conjunto: não bloqueia (o contato volta a ser avaliado normalmente).
+    if (!reg || bloqueioVigente(reg, ctx.agora)) return { situacao: 'excluido', motivo: reg ? motivoDoBloqueio(reg) : 'marcado "Não enviar mais" (definitivo)' };
+  }
   if (c.soNumero) return { situacao: 'excluido', motivo: 'não salvo na agenda (aparece só o número)' };
   if (c.pareceGrupo) return { situacao: 'excluido', motivo: 'grupo ou lista de transmissão' };
   if (!filtros.incluirSemConversa && !c.temConversa) return { situacao: 'excluido', motivo: 'sem conversa anterior' };

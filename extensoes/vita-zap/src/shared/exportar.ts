@@ -31,6 +31,17 @@ export interface NaoEnviar {
   origem?: 'manual' | 'ia' | 'campanha' | 'cobranca' | 'reativacao';
   /** Já está no CRM (v0.7.60): se o CRM deixar de ter, alguém desfez e a entrada local sai. Ausente = ainda não subiu (migração). */
   crm?: boolean;
+  /**
+   * 0.7.68: fim da PAUSA (ISO, 23:59:59.999 de Fortaleza). Ausente = definitivo (todo registro antigo). A pausa vale só neste computador
+   * e nunca sobe ao CRM; vencida, deixa de bloquear.
+   */
+  ate?: string;
+  /** 0.7.68: pausa escolhida em dias (30/60/90). Ausente em "até uma data". */
+  prazoDias?: number;
+  /** 0.7.68: observação do atendente (até 200 caracteres). */
+  obs?: string;
+  /** 0.7.68: quem marcou (nome), se a extensão o conhecia. */
+  por?: string;
 }
 
 /** Campos que o formato 1 não tinha: ausentes ao ler um backup antigo (e então a importação não toca nessas lojas). */
@@ -180,6 +191,11 @@ const naoEnviarSchema = z.object({
   motivo: z.string(),
   origem: z.enum(['manual', 'ia', 'campanha', 'cobranca', 'reativacao']).optional(),
   crm: z.boolean().optional(),
+  // 0.7.68: prazo (pausa), observação e quem marcou. Opcionais: backup antigo vale e registro sem `ate` é definitivo.
+  ate: z.string().optional(),
+  prazoDias: z.number().optional(),
+  obs: z.string().optional(),
+  por: z.string().optional(),
   // passthrough: campos que esta versão não conhece (ex.: marcador de "pendente de sincronização") atravessam o backup intactos.
 }).passthrough();
 

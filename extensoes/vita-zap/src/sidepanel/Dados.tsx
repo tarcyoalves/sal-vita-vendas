@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { exportarTudo, importarTudo, lerConfig, salvarConfig, type Banco } from '../shared/banco';
+import { exportarTudo, importarTudo, lerConfig, listarNaoEnviarTodos, salvarConfig, salvarNaoEnviar, type Banco } from '../shared/banco';
+import { dataLimite, editarNaoEnviar, ehPausa, passaNoFiltroPrazo, rotuloDoPrazo, TEXTO_PAUSA_SO_AQUI, type EscolhaBloqueio, type FiltroPrazo } from '../shared/bloqueio';
+import { hojeNoFuso } from '../shared/datas';
+import type { NaoEnviar } from '../shared/exportar';
+import { EscolherBloqueio } from './EscolherBloqueio';
 import { INTERVALO_MIN_SEG, TETO_DIARIO_MAXIMO } from '../shared/constantes';
 import { csvDasCampanhas, lerBackup } from '../shared/exportar';
 import { CONFIG_PADRAO, type ConfigPolitica } from '../shared/politica';
@@ -57,6 +61,48 @@ export function Dados({ db, dados, aoMudar, crm }: Props) {
         ? 'Salvo, ajustado aos limites de segurança.'
         : 'Salvo.',
     );
+  }
+
+  const [naoEnviarTodos, setNaoEnviarTodos] = useState<NaoEnviar[]>([]);
+  const [filtroPrazo, setFiltroPrazo] = useState<FiltroPrazo>('todos');
+  const [editando, setEditando] = useState<NaoEnviar | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void listarNaoEnviarTodos(db).then((l) => {
+      if (vivo) setNaoEnviarTodos(l);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [db, dados]);
+
+  function escolhaInicial(n: NaoEnviar): EscolhaBloqueio {
+    if (!n.ate) return { prazo: { tipo: 'definitivo' }, obs: n.obs };
+    if (n.prazoDias === 30 || n.prazoDias === 60 || n.prazoDias === 90) return { prazo: { tipo: 'dias', dias: n.prazoDias }, obs: n.obs };
+    return { prazo: { tipo: 'data', data: hojeNoFuso(new Date(n.ate)) }, obs: n.obs };
+  }
+
+  /** Editar prazo/observação. Definitivo → prazo AFROUXA o bloqueio: confirmação explícita (e, se o CRM já tem o bloqueio, ele sai de lá também). */
+  async function salvarEdicao(n: NaoEnviar, escolha: EscolhaBloqueio) {
+    const { novo, afrouxa } = editarNaoEnviar(n, escolha, new Date());
+    if (afrouxa) {
+      if (!window.confirm(`"${n.nome}" hoje está BLOQUEADO PARA SEMPRE. Trocar por uma pausa com prazo AFROUXA o bloqueio: depois da data o contato volta a receber mensagens.${n.crm === true ? ' Como o CRM já tem este bloqueio, ele também sai do CRM (a equipe deixa de ter o bloqueio definitivo).' : ''} Confirma?`)) return;
+      if (n.crm === true) {
+        if (!equipe) {
+          setMsgNaoEnviar('Este bloqueio já está no CRM: conecte-se ao CRM para trocá-lo por uma pausa. Nada foi alterado.');
+          return;
+        }
+        const r = await equipe.desmarcar(n.chave);
+        if (!r.ok) {
+          setMsgNaoEnviar(r.mensagem);
+          return;
+        }
+      }
+    }
+    await salvarNaoEnviar(db, novo);
+    setEditando(null);
+    setMsgNaoEnviar(afrouxa ? `${n.nome}: agora é uma pausa até ${dataLimite(novo)} (só neste computador).` : `${n.nome}: prazo e observação salvos.`);
+    await aoMudar();
   }
 
   async function exportarJson() {
@@ -146,18 +192,44 @@ export function Dados({ db, dados, aoMudar, crm }: Props) {
       </div>
 
       <div className="cartao">
-        <h3>Não enviar mais ({dados.naoEnviar.length})</h3>
-        <p className="ajuda">Vale NESTE computador na hora. Só vale para a equipe e para os outros computadores depois que o CRM confirmar cada contato (o CRM guarda a lista; aqui fica uma cópia). Tirar daqui tira também do CRM.</p>
+        <h3>Não enviar mais ({naoEnviarTodos.length})</h3>
+        <p className="ajuda">Vale NESTE computador na hora. Só vale para a equipe e para os outros computadores depois que o CRM confirmar cada contato (o CRM guarda a lista; aqui fica uma cópia). Tirar daqui tira também do CRM. {TEXTO_PAUSA_SO_AQUI}</p>
+        <label>
+          Mostrar
+          <select aria-label="Filtro de prazo" value={filtroPrazo} onChange={(e) => setFiltroPrazo(e.target.value as FiltroPrazo)}>
+            <option value="todos">todos</option>
+            <option value="definitivos">definitivos</option>
+            <option value="com_prazo">com prazo (valendo)</option>
+            <option value="vencidos">vencidos</option>
+          </select>
+        </label>
         {msgNaoEnviar && <p className="info" role="status">{msgNaoEnviar}</p>}
+        {editando && (
+          <EscolherBloqueio
+            titulo={`Prazo e observação: ${editando.nome}`}
+            alvo={editando.ate ? 'Pausa com prazo.' : 'Bloqueio definitivo: trocar por um prazo AFROUXA o bloqueio e pede confirmação.'}
+            inicial={escolhaInicial(editando)}
+            rotuloConfirmar="Salvar"
+            aoConfirmar={(e) => void salvarEdicao(editando, e)}
+            aoCancelar={() => setEditando(null)}
+          />
+        )}
         <ul className="lista">
-          {dados.naoEnviar.map((n) => (
+          {naoEnviarTodos.filter((n) => passaNoFiltroPrazo(n, filtroPrazo, new Date())).map((n) => (
             <li key={n.chave}>
               <div className="lista-topo">
                 <span>
                   <b>{n.nome}</b> <small>— {n.motivo}, {new Date(n.desde).toLocaleDateString('pt-BR')}{n.origem ? ` · ${ROTULO_ORIGEM_OPT_OUT[n.origem]}` : ''}</small>
                   <br />
-                  <small><SeloOptOut n={n} equipe={equipe} aoMudar={aoMudar} /></small>
+                  <small data-coluna="prazo">Prazo: {rotuloDoPrazo(n, new Date())}</small>
+                  {n.obs && <small data-coluna="obs"> · Obs.: {n.obs}</small>}
+                  {n.por && <small> · marcado por {n.por}</small>}
+                  <br />
+                  <small>{ehPausa(n) ? <span className="aviso">Pausa só neste computador (não vai para a equipe)</span> : <SeloOptOut n={n} equipe={equipe} aoMudar={aoMudar} />}</small>
                 </span>
+                <button type="button" className="pequeno" onClick={() => setEditando(n)}>
+                  Editar prazo
+                </button>
                 <button
                   type="button"
                   className="pequeno"

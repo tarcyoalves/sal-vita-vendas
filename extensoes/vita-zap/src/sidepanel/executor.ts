@@ -20,6 +20,7 @@ import {
   proximoPendente,
   textoDoItem,
 } from '../shared/campanha';
+import { ESCOLHA_DEFINITIVA, novoNaoEnviar, type EscolhaBloqueio } from '../shared/bloqueio';
 import { blobParaBase64, type ArquivoParaColar } from '../shared/anexos';
 import { diasSemRepetir, ultimoEnvioPorChave } from '../shared/filtros';
 import { diferencaDias, hojeNoFuso } from '../shared/datas';
@@ -463,12 +464,12 @@ export class Executor {
   }
 
   /** Botões Pular / Não é cliente / Problema / Não enviar mais. */
-  async acao(tipo: AcaoManual, motivo: string | null = null): Promise<void> {
+  async acao(tipo: AcaoManual, motivo: string | null = null, escolha: EscolhaBloqueio = ESCOLHA_DEFINITIVA): Promise<void> {
     const item = this.estado.itemAtual;
     if (!item || this.estado.fase !== 'aguardando_envio') return;
     await this.deps.pedir({ tipo: 'limparCaixa', texto: textoDoItem(item) });
     await this.gravarMarcador(null); // decisão explícita do atendente: nada mais em voo
-    if (await this.marcar(item, tipo, motivo)) await this.avancar();
+    if (await this.marcar(item, tipo, motivo, escolha)) await this.avancar();
   }
 
   /** Pula um item específico da campanha (remove dos próximos disparos). */
@@ -483,16 +484,10 @@ export class Executor {
   }
 
   /** Bloqueia o contato (não enviar mais) e marca como 'nao_enviar' na campanha. */
-  async bloquearItem(chave: string, motivo: string = 'não enviar mais'): Promise<void> {
+  async bloquearItem(chave: string, motivo: string = 'não enviar mais', escolha: EscolhaBloqueio = ESCOLHA_DEFINITIVA): Promise<void> {
     const item = this.estado.campanha.itens.find((i) => i.chave === chave);
     if (item) {
-      await marcarNaoEnviar(this.deps.db, {
-        chave: item.chave,
-        nome: item.nome,
-        desde: this.deps.agora().toISOString(),
-        motivo,
-        origem: origemDaCampanha(this.estado.campanha),
-      });
+      await marcarNaoEnviar(this.deps.db, novoNaoEnviar({ chave: item.chave, nome: item.nome, motivo, origem: origemDaCampanha(this.estado.campanha) }, escolha, this.deps.agora()));
     }
     const c = this.estado.campanha;
     const novosItens = c.itens.map((i) =>
@@ -552,16 +547,14 @@ export class Executor {
   }
 
   /** Marca o item. Devolve false se o freio parou a campanha. */
-  private async marcar(item: ItemCampanha, tipo: AcaoManual, motivo: string | null): Promise<boolean> {
+  private async marcar(item: ItemCampanha, tipo: AcaoManual, motivo: string | null, escolha: EscolhaBloqueio = ESCOLHA_DEFINITIVA): Promise<boolean> {
     const agora = this.deps.agora();
     if (tipo === 'nao_cliente' || tipo === 'nao_enviar') {
-      await marcarNaoEnviar(this.deps.db, {
-        chave: item.chave,
-        nome: item.nome,
-        desde: agora.toISOString(),
-        motivo: tipo === 'nao_cliente' ? 'não é cliente' : 'não enviar mais',
-        origem: origemDaCampanha(this.estado.campanha),
-      });
+      // "Não é cliente" é sempre definitivo; só o "Não enviar mais" aceita prazo.
+      await marcarNaoEnviar(
+        this.deps.db,
+        novoNaoEnviar({ chave: item.chave, nome: item.nome, motivo: tipo === 'nao_cliente' ? 'não é cliente' : 'não enviar mais', origem: origemDaCampanha(this.estado.campanha) }, tipo === 'nao_cliente' ? ESCOLHA_DEFINITIVA : escolha, agora),
+      );
     }
     return this.marcarComo(item, tipo, motivo);
   }

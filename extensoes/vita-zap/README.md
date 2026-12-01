@@ -1,4 +1,4 @@
-# Vita Zap — extensão do Chrome para o WhatsApp Web (v0.7.67: "Conferir nas conversas" e prévia de mensagem apagada (seção 3.13); v0.7.66: região rigorosa, "Conferir um contato" e bloco "ficaram fora por outra regra" na Prévia (seção 3.12); v0.7.65: anexos na campanha, foto ou PDF depois do texto (seção 3.11); v0.7.64: o envio automático nunca confunde "Programar mensagem" com Enviar (seção 3.10); v0.7.63: filtro mais preciso, "Palavra inteira" nos termos do nome e região por UF ou DDD (seção 3.9); v0.7.60: "não enviar mais" e contato registrado compartilhados pela equipe (CRM como fonte), tela Hoje e resultado por texto (seção 3.8); v0.7.59: modo Observação + placar da IA, releitura antes de enviar, prioridade da fila, aviso do histórico sumindo e "O que a IA fez" com Desfazer (seção 3.7); v0.7.56: reativação por inatividade 25/30/40 dias + trava de agendamento do CRM (seção 3.5); v0.7.55: o dono escreve a mensagem de cobrança (seção 3.4); 0.7.54: follow-up com IA no painel; antes, v0.7.36: Bloqueio seguro de tela com vidro embaçado + CRM na barra superior + integração com o CRM Lembretes + campanhas "uma tecla" com envio manual por padrão e envio automático opcional, sem IA)
+# Vita Zap — extensão do Chrome para o WhatsApp Web (v0.7.68: "Não enviar mais" com prazo (seção 3.14); v0.7.67: "Conferir nas conversas" e prévia de mensagem apagada (seção 3.13); v0.7.66: região rigorosa, "Conferir um contato" e bloco "ficaram fora por outra regra" na Prévia (seção 3.12); v0.7.65: anexos na campanha, foto ou PDF depois do texto (seção 3.11); v0.7.64: o envio automático nunca confunde "Programar mensagem" com Enviar (seção 3.10); v0.7.63: filtro mais preciso, "Palavra inteira" nos termos do nome e região por UF ou DDD (seção 3.9); v0.7.60: "não enviar mais" e contato registrado compartilhados pela equipe (CRM como fonte), tela Hoje e resultado por texto (seção 3.8); v0.7.59: modo Observação + placar da IA, releitura antes de enviar, prioridade da fila, aviso do histórico sumindo e "O que a IA fez" com Desfazer (seção 3.7); v0.7.56: reativação por inatividade 25/30/40 dias + trava de agendamento do CRM (seção 3.5); v0.7.55: o dono escreve a mensagem de cobrança (seção 3.4); 0.7.54: follow-up com IA no painel; antes, v0.7.36: Bloqueio seguro de tela com vidro embaçado + CRM na barra superior + integração com o CRM Lembretes + campanhas "uma tecla" com envio manual por padrão e envio automático opcional, sem IA)
 
 Copiloto comercial que vive num **painel lateral** ao lado do WhatsApp Web. Ele acha os
 contatos nas suas conversas, monta a lista, escreve a mensagem e abre cada conversa com o
@@ -904,3 +904,32 @@ lista era "Mensagem apagada" (ícone de proibido, sem ✓ nem "Você:"); (b) o c
   uma mensagem sua mais antiga que isso não é vista (por isso a conferência negativa expira em 30 dias e o "Incluir mesmo assim" existe).
 - **Não testado no WhatsApp real:** os seletores/ícones de prévia apagada (`iconeMensagemApagada`) e se a bolha apagada por nós mantém a
   classe `message-out`. Só HTML sintético.
+
+### 3.14 "Não enviar mais" com prazo (v0.7.68)
+
+Ao marcar "Não enviar mais" (aba 3. Envio, Pedir à IA, Follow-up e Reativação) abre a escolha do prazo (`EscolherBloqueio.tsx`): **Por 30 dias**,
+**Por 60 dias**, **Por 90 dias**, **Até uma data** ou **Nunca mais (definitivo)** (o padrão), com observação opcional (até 200 caracteres).
+Regras puras em `src/shared/bloqueio.ts`.
+
+- **Definitivo** = o opt-out de sempre (sem campo de prazo): bloqueia campanha, follow-up, reativação e Pedir à IA, sem "Incluir mesmo assim"; vale
+  para a equipe depois que o CRM confirmar. **Todo registro antigo (sem prazo) é definitivo.** Pedido de saída lido pela IA, "Não é cliente" e o
+  opt-out vindo do CRM são SEMPRE definitivos (a IA nunca vira pausa sozinha, mesmo que a escolha recebida seja outra).
+- **Pausa** = `NaoEnviar.ate` (fim do dia, 23:59:59.999 de Fortaleza), `prazoDias` (30/60/90, ausente em "até uma data"), `obs`, `por` (quem marcou,
+  se o dado existir; hoje a extensão não preenche). Enquanto vale, bloqueia exatamente as mesmas coisas e também não tem "Incluir mesmo assim"; vencida,
+  o contato volta a ser avaliado sozinho (nada é apagado: a lista da aba Dados mostra o registro como "vencido").
+- **Quem lê o quê:** `listarNaoEnviar(db, agora)` devolve definitivos + pausas vigentes (é o que filtros, motores e Executor usam: falha fechada para
+  consumidor que não conhece prazo); `listarNaoEnviarTodos` (aba Dados e backup); `listarNaoEnviarDefinitivos` (sincronização com a equipe).
+- **Motivo na prévia:** `não enviar até DD/MM/AAAA (pausa de 30 dias) — obs: "..."` ou `marcado "Não enviar mais" (definitivo) — obs: "..."`
+  (+ ` · marcado por X` quando existe).
+- **Equipe (CRM): a pausa vale SÓ neste computador.** O servidor do CRM não tem campo de prazo nem observação (o opt-out leva telefone, hash do nome,
+  nome, origem e data), então a pausa nunca sobe, não conta como "pendente de sincronização" e a sincronização não a remove. Um definitivo vindo da
+  equipe substitui a pausa local (`marcarNaoEnviar`: definitivo vence pausa; pausa nunca substitui definitivo; duas pausas: vale a que termina depois).
+  Restaurar um backup também nunca afrouxa (`mesclarNaoEnviar`).
+  *Mudança de servidor necessária para a pausa valer para a equipe:* na tabela de opt-out de `zapContatos` (zap_opt_out) uma coluna `ate` (timestamp
+  nulo = definitivo) e `obs` (varchar 200), os mesmos campos opcionais em `marcarOptOut` e na listagem/`contatados.optOuts`, e o servidor tratar
+  `ate` vencido como inexistente. Não foi feito nesta versão (nada no servidor foi tocado).
+- **Aba Dados:** a lista ganhou prazo, observação, filtro (todos / definitivos / com prazo / vencidos) e "Editar prazo". Trocar definitivo por prazo
+  AFROUXA o bloqueio: confirmação explícita (e, se o CRM já tem o bloqueio, ele sai do CRM também; sem CRM conectado a troca é recusada). Pausa →
+  definitivo e editar só a observação não pedem confirmação.
+- Backup: campos opcionais no schema (`ate`, `prazoDias`, `obs`, `por`); backup antigo vale.
+- **Não testado no WhatsApp real:** só testes unitários e de painel.

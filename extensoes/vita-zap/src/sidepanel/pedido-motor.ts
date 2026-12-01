@@ -10,6 +10,7 @@
 //    arquivo NÃO tem caminho próprio de clique: só monta uma campanha comum, que o dono inicia na aba "3. Envio".
 //  - NADA sai sozinho daqui: o resultado é uma lista para revisão; mensagem só depois de prévia aprovada pelo dono.
 
+import { ESCOLHA_DEFINITIVA, novoNaoEnviar, type EscolhaBloqueio } from '../shared/bloqueio';
 import { type Banco, lerPedidos, listarNaoEnviar, marcarNaoEnviar, salvarCampanha, salvarPedidos } from '../shared/banco';
 import { type Campanha, novoId, type ItemCampanha } from '../shared/campanha';
 import { MARCADOR_PRIMEIRO_NOME } from '../shared/constantes';
@@ -307,12 +308,12 @@ export class MotorPedido {
   }
 
   /** "Não enviar mais": vale para sempre, em qualquer campanha, cobrança ou reativação. */
-  async naoEnviarMais(chaves: ReadonlyArray<string>): Promise<number> {
+  async naoEnviarMais(chaves: ReadonlyArray<string>, escolha: EscolhaBloqueio = ESCOLHA_DEFINITIVA): Promise<number> {
     const e = await lerPedidos(this.d.db);
     const alvo = new Set(chaves);
     const itens = (e.ultimo?.itens ?? []).filter((i) => alvo.has(i.chave) && i.estado === 'aberto');
     const agora = this.d.agora().toISOString();
-    for (const i of itens) await marcarNaoEnviar(this.d.db, { chave: i.chave, nome: i.nome, desde: agora, motivo: 'não enviar mais (Pedir à IA)', origem: 'manual' });
+    for (const i of itens) await marcarNaoEnviar(this.d.db, novoNaoEnviar({ chave: i.chave, nome: i.nome, motivo: 'não enviar mais (Pedir à IA)', origem: 'manual' }, escolha, this.d.agora()));
     await this.mudarItens(itens.map((i) => i.chave), (i) => ({ ...i, estado: 'nao_enviar', marcado: false, atualizadoEm: agora }));
     return itens.length;
   }

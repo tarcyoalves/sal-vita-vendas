@@ -34,6 +34,8 @@ import {
 import type { DadosLocais } from './App';
 import type { CrmPainel } from './crm';
 import { EditorDeTextos } from './MensagemCobranca';
+import { EscolherBloqueio } from './EscolherBloqueio';
+import { TEXTO_PAUSA_SO_AQUI, type EscolhaBloqueio } from '../shared/bloqueio';
 import { MotorPedido, type PreviaEnvio } from './pedido-motor';
 import { OrientacoesIa } from './OrientacoesIa';
 import { lerPreferencia, salvarPreferencia } from './preferencias';
@@ -223,11 +225,16 @@ export function PedirIa({ db, crm, dados, aoAprovar, ativa }: Props) {
     await recarregar();
   }
 
-  async function naoEnviar(chaves: string[]) {
-    if (chaves.length === 0) return;
-    if (!window.confirm(`Marcar ${chaves.length} contato(s) como "Não enviar mais"? Eles nunca mais recebem mensagem por campanha, cobrança ou reativação neste computador; o CRM confirma logo em seguida (se estiver fora do ar, fica pendente e você pode tentar de novo).`)) return;
-    const n = await motor.naoEnviarMais(chaves);
-    setInfo(textoAoMarcarNaoEnviar(n));
+  // 0.7.68: "Não enviar mais" abre a escolha do prazo (30/60/90 dias, até uma data ou definitivo) antes de marcar.
+  const [bloqueando, setBloqueando] = useState<string[] | null>(null);
+  function naoEnviar(chaves: string[]) {
+    if (chaves.length > 0) setBloqueando(chaves);
+  }
+  async function confirmarNaoEnviar(escolha: EscolhaBloqueio) {
+    const chaves = bloqueando ?? [];
+    setBloqueando(null);
+    const n = await motor.naoEnviarMais(chaves, escolha);
+    setInfo(escolha.prazo.tipo === 'definitivo' ? textoAoMarcarNaoEnviar(n) : `${n} contato(s) em pausa neste computador (${TEXTO_PAUSA_SO_AQUI}).`);
     await recarregar();
   }
 
@@ -305,6 +312,14 @@ export function PedirIa({ db, crm, dados, aoAprovar, ativa }: Props) {
     <section>
       <OrientacoesIa crm={crm} aoSalvar={async (t) => void (await sincronizarOrientacoes(db, t, new Date()))} />
       <AvisoOptOutPendente naoEnviar={dados.naoEnviar} equipe={equipe} aoMudar={recarregar} />
+      {bloqueando && (
+        <EscolherBloqueio
+          titulo='Não enviar mais'
+          alvo={`${bloqueando.length} contato(s). Eles não recebem mensagem por campanha, cobrança, reativação nem Pedir à IA.`}
+          aoConfirmar={confirmarNaoEnviar}
+          aoCancelar={() => setBloqueando(null)}
+        />
+      )}
       <div className="cartao">
         <h3>Pedir à IA</h3>
         <p className="ajuda">

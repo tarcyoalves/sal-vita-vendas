@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { bloqueiosParaFiltro } from '../shared/bloqueio';
 import { guardarAnexos, listarConversasMinhas, salvarCampanha, type Banco } from '../shared/banco';
 import { montarMetadados, validarAnexos } from '../shared/anexos';
 import { CampoAnexos, ListaAnexos } from './Anexos';
@@ -219,7 +220,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     () =>
       aplicarFiltros(dados.contatos, filtros, {
         agora: new Date(),
-        naoEnviar: new Set(dados.naoEnviar.map((n) => n.chave)),
+        ...bloqueiosParaFiltro(dados.naoEnviar, new Date()),
         ultimoEnvioPorChave: ultimoEnvioPorChave(dados.envios),
         contatadoPelaEquipePorChave: daEquipe,
         tagsPorChave,
@@ -297,7 +298,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
       };
       const av = aplicarFiltros(dados.contatos, f, {
         agora,
-        naoEnviar: new Set(dados.naoEnviar.map((n) => n.chave)),
+        ...bloqueiosParaFiltro(dados.naoEnviar, new Date()),
         ultimoEnvioPorChave: ultimoEnvioPorChave(dados.envios),
         contatadoPelaEquipePorChave: daEquipe,
         tagsPorChave,
@@ -444,7 +445,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     const { modelos: mods } = validarModelos(r.textoBase, novasVar);
     const av = comTrava(aplicarFiltros(dados.contatos, filtrosRotina, {
       agora: new Date(),
-      naoEnviar: new Set(dados.naoEnviar.map((n) => n.chave)),
+      ...bloqueiosParaFiltro(dados.naoEnviar, new Date()),
       ultimoEnvioPorChave: ultimoEnvioPorChave(dados.envios),
       contatadoPelaEquipePorChave: daEquipe,
       tagsPorChave,
@@ -528,7 +529,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     const f: Filtros = { ...filtros, incluirSemConversa: true };
     const av = comTrava(aplicarFiltros(dados.contatos, f, {
       agora: new Date(),
-      naoEnviar: new Set(dados.naoEnviar.map((n) => n.chave)),
+      ...bloqueiosParaFiltro(dados.naoEnviar, new Date()),
       ultimoEnvioPorChave: ultimoEnvioPorChave(dados.envios),
       contatadoPelaEquipePorChave: daEquipe,
       tagsPorChave,

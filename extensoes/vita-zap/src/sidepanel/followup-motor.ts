@@ -25,6 +25,7 @@ import {
   salvarConfigFollowup,
   salvarFollowups,
 } from '../shared/banco';
+import { dataLimite, ehPausa, ESCOLHA_DEFINITIVA, novoNaoEnviar, type EscolhaBloqueio } from '../shared/bloqueio';
 import { emObservacao, novaAcao, novaDecisao } from '../shared/automaticos';
 import { type Campanha, novoId } from '../shared/campanha';
 import { FILTROS_PADRAO, ultimoEnvioPorChave } from '../shared/filtros';
@@ -556,12 +557,13 @@ export class MotorFollowup {
   }
 
   /** "Não enviar mais" feito à mão no painel: opt-out + sai das listas de cobrança. */
-  async naoEnviarMais(id: string): Promise<void> {
+  async naoEnviarMais(id: string, escolha: EscolhaBloqueio = ESCOLHA_DEFINITIVA): Promise<void> {
     const f = (await listarFollowups(this.d.db)).find((x) => x.id === id);
     if (!f) return;
     const agora = this.d.agora();
-    await marcarNaoEnviar(this.d.db, { chave: f.chave, nome: f.nome, desde: agora.toISOString(), motivo: 'não enviar mais (follow-up)', origem: 'cobranca' });
-    await this.gravar({ ...f, estado: 'saiu', motivo: 'você marcou "não enviar mais"', cobrancaModelo: null, cobrancaOrigem: null, atualizadoEm: agora.toISOString() });
+    const reg = novoNaoEnviar({ chave: f.chave, nome: f.nome, motivo: 'não enviar mais (follow-up)', origem: 'cobranca' }, escolha, agora);
+    await marcarNaoEnviar(this.d.db, reg);
+    await this.gravar({ ...f, estado: 'saiu', motivo: ehPausa(reg) ? `você pausou o envio até ${dataLimite(reg)}` : 'você marcou "não enviar mais"', cobrancaModelo: null, cobrancaOrigem: null, atualizadoEm: agora.toISOString() });
   }
 
   /** "Conferi: pode voltar a acompanhar" (um 'revisar' que o atendente verificou). Volta a ser lido depois de X dias. */

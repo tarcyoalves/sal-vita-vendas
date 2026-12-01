@@ -6,6 +6,7 @@ import { acharEnvioDaResposta, comResposta, idsParaPodarEnvios, type EnvioDoText
 import { type AcaoIa, type Julgamento, type MarcoOrientacoes, idsAcoesParaPodar, idsParaPodar } from './automaticos';
 import type { AnexoGuardado } from './anexos';
 import type { Campanha } from './campanha';
+import { bloqueioVigente, ehDefinitivo } from './bloqueio';
 import { normalizarConversasMinhas, type ConversaMinha } from './conversa-minha';
 import type { ContatoVarrido } from './contatos';
 import { VERSAO_BACKUP, type Backup, type BackupArquivo, type Envio, type NaoEnviar } from './exportar';
@@ -180,20 +181,44 @@ export function aoMarcarNaoEnviar(fn: () => void): () => void {
   return () => void ouvintesNaoEnviar.delete(fn);
 }
 
-/** `semAvisar`: a própria sincronização com a equipe está gravando (não precisa subir de novo). */
+/**
+ * `semAvisar`: a própria sincronização com a equipe está gravando (não precisa subir de novo).
+ * Definitivo vence pausa: sobre um definitivo nada muda; sobre uma pausa, o definitivo (IA, equipe, "Nunca mais") a substitui; pausa sobre
+ * pausa vale a que termina depois. A pausa nunca avisa a sincronização (não sobe ao CRM).
+ */
 export async function marcarNaoEnviar(db: Banco, item: NaoEnviar, opcoes: { semAvisar?: boolean } = {}): Promise<void> {
   const atual = await db.get('naoEnviar', item.chave);
-  if (atual) return;
+  if (atual) {
+    if (ehDefinitivo(atual)) return;
+    if (!ehDefinitivo(item) && Date.parse(item.ate ?? '') <= Date.parse(atual.ate ?? '')) return;
+  }
   await db.put('naoEnviar', item);
-  if (opcoes.semAvisar !== true) for (const fn of [...ouvintesNaoEnviar]) fn();
+  if (opcoes.semAvisar !== true && ehDefinitivo(item)) for (const fn of [...ouvintesNaoEnviar]) fn();
+}
+
+/** Troca o registro (edição de prazo/observação pela lista). Definitivo novo avisa a sincronização (precisa subir ao CRM). */
+export async function salvarNaoEnviar(db: Banco, item: NaoEnviar): Promise<void> {
+  await db.put('naoEnviar', item);
+  if (ehDefinitivo(item) && item.crm !== true) for (const fn of [...ouvintesNaoEnviar]) fn();
 }
 
 export async function desmarcarNaoEnviar(db: Banco, chave: string): Promise<void> {
   await db.delete('naoEnviar', chave);
 }
 
-export function listarNaoEnviar(db: Banco): Promise<NaoEnviar[]> {
+/** Quem BLOQUEIA agora: os definitivos (inclusive registros antigos) e as pausas ainda vigentes. É o que todo filtro, motor e executor usam. */
+export async function listarNaoEnviar(db: Banco, agora: Date = new Date()): Promise<NaoEnviar[]> {
+  return (await db.getAll('naoEnviar')).filter((n) => bloqueioVigente(n, agora));
+}
+
+/** Todos os registros, inclusive pausas vencidas (a lista da aba Dados e o backup). */
+export function listarNaoEnviarTodos(db: Banco): Promise<NaoEnviar[]> {
   return db.getAll('naoEnviar');
+}
+
+/** Só os definitivos: o que a sincronização com a equipe (CRM) conhece. A pausa vale só neste computador. */
+export async function listarNaoEnviarDefinitivos(db: Banco): Promise<NaoEnviar[]> {
+  return (await db.getAll('naoEnviar')).filter(ehDefinitivo);
 }
 
 // ── Configuração ─────────────────────────────────────────────────────────────
@@ -411,6 +436,9 @@ export async function exportarTudo(db: Banco, agora: Date = new Date(), versaoEx
 
 /** Dois registros "não enviar mais" do mesmo contato: vale o mais recente, e os campos do mais antigo que o novo não tem são mantidos (ex.: marcadores de sincronização). */
 export function mesclarNaoEnviar(existente: NaoEnviar, vindo: NaoEnviar): NaoEnviar {
+  // 0.7.68: o definitivo vence a pausa (restaurar um backup nunca afrouxa um bloqueio); duas pausas: vale a que termina depois.
+  if (ehDefinitivo(existente) !== ehDefinitivo(vindo)) return ehDefinitivo(existente) ? existente : vindo;
+  if (!ehDefinitivo(existente)) return Date.parse(vindo.ate ?? '') > Date.parse(existente.ate ?? '') ? vindo : existente;
   const vindoMaisNovo = vindo.desde > existente.desde;
   return vindoMaisNovo ? { ...existente, ...vindo } : { ...vindo, ...existente };
 }

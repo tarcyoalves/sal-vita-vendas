@@ -1,4 +1,5 @@
 // Painel "Reativação" (v0.7.56): follow-up por inatividade (25/30/40 dias desde a ÚLTIMA conversa).
+import { bloqueiosParaFiltro } from '../shared/bloqueio';
 //
 // A versão web do WhatsApp não guarda as conversas antigas. Para quem está há 25 dias sem conversa, a IA lê a última conversa
 // (só leitura), o resumo vai para o CRM e ela decide: retomar agora (mensagem SUA, pelo mesmo Executor das campanhas), esperar
@@ -10,6 +11,7 @@
 // - Fica sempre montado (como a aba de envio): trocar de aba não interrompe a rodada.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { EscolherBloqueio } from './EscolherBloqueio';
 import { podeEnviar, ROTULO_MODO } from '../shared/automaticos';
 import { type Banco, lerConfigFollowup, listarFollowups } from '../shared/banco';
 import { reativacaoDeveEsperar } from '../shared/fila';
@@ -294,6 +296,8 @@ export function Reativacao({ db, crm, dados, ativa, aoAbrirAutomaticos }: Props)
   };
 
   const acao = (fn: () => Promise<void>) => () => void fn().then(recarregar);
+  // 0.7.68: "Não enviar mais" abre a escolha do prazo.
+  const [bloqueando, setBloqueando] = useState<{ chave: string; nome: string } | null>(null);
 
   if (!visao) return <p className="carregando">Carregando…</p>;
   const { config, listas } = visao;
@@ -304,6 +308,19 @@ export function Reativacao({ db, crm, dados, ativa, aoAbrirAutomaticos }: Props)
 
   return (
     <section>
+      {bloqueando && (
+        <EscolherBloqueio
+          titulo="Não enviar mais"
+          alvo={`${bloqueando.nome}: não recebe campanha, cobrança, reativação nem Pedir à IA.`}
+          aoConfirmar={async (escolha) => {
+            const { chave } = bloqueando;
+            setBloqueando(null);
+            await motor.naoEnviarMais(chave, escolha);
+            await recarregar();
+          }}
+          aoCancelar={() => setBloqueando(null)}
+        />
+      )}
       <p className="ajuda">As <b>Orientações para a IA</b> (aba "Pedir à IA") valem aqui também, sempre abaixo das regras de segurança.</p>
       <div className="cartao">
         <h3>Reativação por inatividade</h3>
@@ -403,7 +420,7 @@ export function Reativacao({ db, crm, dados, ativa, aoAbrirAutomaticos }: Props)
                   <div className="balao">{montarMensagem(r.textoPronto?.modelo ?? '', r.primeiroNome)}</div>
                   <div className="botoes">
                     <button type="button" className="pequeno" onClick={acao(() => motor.tirarDaFila(r.chave))}>Tirar da fila</button>
-                    <button type="button" className="pequeno perigo" onClick={acao(() => motor.naoEnviarMais(r.chave))}>Não enviar mais</button>
+                    <button type="button" className="pequeno perigo" onClick={() => setBloqueando({ chave: r.chave, nome: r.nome })}>Não enviar mais</button>
                   </div>
                 </li>
               ))}
@@ -433,7 +450,7 @@ export function Reativacao({ db, crm, dados, ativa, aoAbrirAutomaticos }: Props)
               <div className="ajuda">{r.motivo ?? r.resumo}</div>
               <div className="botoes">
                 <button type="button" className="pequeno" onClick={acao(() => motor.tirarDaFila(r.chave))}>Resolvido</button>
-                <button type="button" className="pequeno perigo" onClick={acao(() => motor.naoEnviarMais(r.chave))}>Não enviar mais</button>
+                <button type="button" className="pequeno perigo" onClick={() => setBloqueando({ chave: r.chave, nome: r.nome })}>Não enviar mais</button>
               </div>
             </>
           )}
@@ -483,7 +500,7 @@ function executorAtivo(e: EstadoExecutor): boolean {
 function elegiveisAgora(config: ConfigReativacao, dados: DadosLocais, registros: ReadonlyArray<RegistroReativacao>) {
   return candidatosEtapa1(dados.contatos, config, new Map(registros.map((r) => [r.chave, r])), {
     agora: new Date(),
-    naoEnviar: new Set(dados.naoEnviar.map((n) => n.chave)),
+    ...bloqueiosParaFiltro(dados.naoEnviar, new Date()),
     ultimoEnvioPorChave: new Map(Object.entries(ultimoPorChave(dados))),
     contatadoPelaEquipePorChave: contatadoPelaEquipe(),
   });

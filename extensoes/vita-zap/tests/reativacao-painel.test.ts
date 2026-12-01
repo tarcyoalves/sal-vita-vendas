@@ -164,6 +164,7 @@ describe('painel Reativação', () => {
     await salvarReativacoes(db, [reg('CLIENTE Ana', { estado: 'pronto', textoPronto: { etapa: 1, modelo: 'Oi {primeiroNome}, faz tempo. Precisa de sal?', origem: 'meus_textos', assinatura: 'x' } })]);
     await montar();
     await clicar(botao('Não enviar mais'));
+    await clicar(botao('Confirmar')); // 0.7.68: escolhe o prazo (padrão: definitivo)
     expect((await listarNaoEnviar(db)).map((x) => x.chave)).toEqual(['cliente ana']);
     expect((await listarReativacoes(db))[0].estado).toBe('saiu');
     expect(botao('Vai receber hoje (0)')).toBeTruthy();

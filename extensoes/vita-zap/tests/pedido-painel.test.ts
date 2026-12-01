@@ -233,14 +233,14 @@ describe('painel Pedir à IA: resultado para revisão e ações', () => {
     expect(botao('Não enviar mais', linha('CLIENTE Eva')).disabled).toBe(false);
   });
 
-  it('"Não enviar mais" pede confirmação e grava o bloqueio; "Ignorar" só tira da lista; recusar não faz nada', async () => {
+  it('"Não enviar mais" pede o prazo e grava o bloqueio (padrão: definitivo); "Ignorar" só tira da lista; cancelar não faz nada', async () => {
     await seed([item('CLIENTE Ana'), item('CLIENTE Bia')]);
-    const confirmar = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
     await montar();
     await clicar(botao('Não enviar mais', linha('CLIENTE Ana')));
+    await clicar(botao('Cancelar'));
     expect(await listarNaoEnviar(db)).toHaveLength(0);
     await clicar(botao('Não enviar mais', linha('CLIENTE Ana')));
-    expect(confirmar).toHaveBeenCalledTimes(2);
+    await clicar(botao('Confirmar'));
     expect((await listarNaoEnviar(db)).map((x) => x.chave)).toEqual(['cliente ana']);
     await clicar(botao('Ignorar', linha('CLIENTE Bia')));
     const ultimo = (await lerPedidos(db)).ultimo!;

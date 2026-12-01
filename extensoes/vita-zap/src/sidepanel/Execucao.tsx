@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { EscolherBloqueio } from './EscolherBloqueio';
 import type { Banco } from '../shared/banco';
 import { resumo, textoDoItem } from '../shared/campanha';
 import { ehEventoConteudo } from '../shared/mensagens';
@@ -104,6 +105,7 @@ export function Execucao({ db, dados, campanhaId, aoEscolher, aoMudar, crm }: Pr
 
   // O follow-up usa a mesma aba do WhatsApp: uma coisa de cada vez (ver trava-whatsapp.ts).
   const [donoDoWhatsApp, setDonoDoWhatsApp] = useState(donoDaTrava());
+  const [escolhendoPrazo, setEscolhendoPrazo] = useState(false); // 0.7.68: escolha do prazo do "Não enviar mais"
   useEffect(() => assinarTrava(() => setDonoDoWhatsApp(donoDaTrava())), []);
   useEffect(() => {
     if (rodandoAgora) tentarTravar('campanha');
@@ -346,10 +348,21 @@ export function Execucao({ db, dados, campanhaId, aoEscolher, aoMudar, crm }: Pr
             <button type="button" onClick={() => void executor.acao('pulado')}>Pular</button>
             <button type="button" onClick={() => void executor.acao('nao_cliente', 'não é cliente')}>Não é cliente</button>
             <button type="button" onClick={() => void executor.acao('problema', 'marcado como problema por você')}>Problema</button>
-            <button type="button" className="perigo" onClick={() => void executor.acao('nao_enviar', 'não enviar mais')}>
+            <button type="button" className="perigo" onClick={() => setEscolhendoPrazo(true)}>
               Não enviar mais
             </button>
           </div>
+        )}
+        {podeAgir && escolhendoPrazo && (
+          <EscolherBloqueio
+            titulo="Não enviar mais"
+            alvo={`${item.nome}: não recebe campanha, cobrança, reativação nem Pedir à IA.`}
+            aoConfirmar={async (escolha) => {
+              setEscolhendoPrazo(false);
+              await executor.acao('nao_enviar', 'não enviar mais', escolha);
+            }}
+            aoCancelar={() => setEscolhendoPrazo(false)}
+          />
         )}
       </div>
 

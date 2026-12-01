@@ -126,7 +126,7 @@ describe('bloco "ficaram fora por outra regra": agrupamento e travas', () => {
   });
 
   it('NUNCA botão para Não enviar mais, grupo, só número e agendamento (trava)', () => {
-    expect(grupos.find((x) => x.motivo === 'marcado "Não enviar mais"')?.incluivel).toBe(false);
+    expect(grupos.find((x) => x.motivo === 'marcado "Não enviar mais" (definitivo)')?.incluivel).toBe(false);
     expect(grupos.find((x) => x.motivo === 'grupo ou lista de transmissão')?.incluivel).toBe(false);
     expect(grupos.find((x) => x.motivo.startsWith('não salvo na agenda'))?.incluivel).toBe(false);
     expect(podeIncluirMesmoAssim('agendado para 05/12 (o agendamento prevalece)', false)).toBe(false);

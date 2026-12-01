@@ -38,7 +38,7 @@ describe('prévia: o contato da equipe entra no intervalo mínimo entre campanha
     expect(r[0].decisao.motivo).toMatch(/não mostra mensagem sua/);
   });
   it('"não enviar mais" continua vencendo tudo', () => {
-    expect(avaliarContato(contato('Ana'), FILTROS_PADRAO, ctx({ naoEnviar: new Set(['ana']) })).motivo).toBe('marcado "Não enviar mais"');
+    expect(avaliarContato(contato('Ana'), FILTROS_PADRAO, ctx({ naoEnviar: new Set(['ana']) })).motivo).toBe('marcado "Não enviar mais" (definitivo)');
   });
 });
 

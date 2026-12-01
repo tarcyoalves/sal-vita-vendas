@@ -12,11 +12,13 @@ import {
   listarCampanhas,
   listarContatos,
   listarEnvios,
-  listarNaoEnviar,
+  listarNaoEnviarDefinitivos,
+  listarNaoEnviarTodos,
   lerEstadoEquipe,
   marcarNaoEnviar,
   salvarEstadoEquipe,
 } from '../shared/banco';
+import { ehPausa } from '../shared/bloqueio';
 import type { Campanha, ItemCampanha } from '../shared/campanha';
 import { diferencaDias, hojeNoFuso } from '../shared/datas';
 import {
@@ -144,14 +146,14 @@ export async function sincronizarOptOuts(d: DependenciasEquipe, opcoes: { forcar
   }
   if (!r.ok) {
     // Não deu nem para ler o CRM: tudo que ainda não foi confirmado fica PENDENTE (vale aqui), com o motivo à vista.
-    const pendentesLocais = (await listarNaoEnviar(d.db)).filter((n) => n.crm !== true);
+    const pendentesLocais = (await listarNaoEnviarDefinitivos(d.db)).filter((n) => n.crm !== true);
     const mudouMotivo = pendentesLocais.some((n) => estado.falhasOptOut.get(n.chave) !== r.motivo);
     for (const n of pendentesLocais) estado.falhasOptOut.set(n.chave, r.motivo);
     indisponivel(r.motivo);
     if (mudouMotivo) mudou();
     return { ok: false, motivo: r.motivo, pendentes: pendentesLocais.length };
   }
-  const locais = await listarNaoEnviar(d.db);
+  const locais = await listarNaoEnviarDefinitivos(d.db); // a pausa com prazo vale só neste computador: nunca sobe nem é removida por aqui
   const telLocais = new Map<string, string | null>();
   await emGrupos(locais, 100, async (l) => void telLocais.set(l.chave, (await d.telefoneDe(l.nome, l.chave)) ?? null));
 
@@ -219,7 +221,7 @@ export async function sincronizarOptOuts(d: DependenciasEquipe, opcoes: { forcar
 
 async function confirmarNoCrm(db: Banco, chaves: ReadonlyArray<string>): Promise<void> {
   if (chaves.length === 0) return;
-  const porChave = new Map((await listarNaoEnviar(db)).map((n) => [n.chave, n]));
+  const porChave = new Map((await listarNaoEnviarTodos(db)).map((n) => [n.chave, n]));
   const tx = db.transaction('naoEnviar', 'readwrite');
   await Promise.all([
     ...chaves.flatMap((c) => {
@@ -237,8 +239,13 @@ export type ResultadoDesmarcar = { ok: true; mensagem: string } | { ok: false; m
  * no CRM, nada é alterado (avisa); se nunca subiu, sai só daqui.
  */
 export async function desmarcarNaEquipe(d: DependenciasEquipe, chave: string): Promise<ResultadoDesmarcar> {
-  const entrada = (await listarNaoEnviar(d.db)).find((n) => n.chave === chave);
+  const entrada = (await listarNaoEnviarTodos(d.db)).find((n) => n.chave === chave);
   if (!entrada) return { ok: true, mensagem: 'Já não estava na lista.' };
+  if (ehPausa(entrada)) {
+    // Pausa com prazo existe só neste computador: o CRM não a conhece, então não há o que desfazer lá.
+    await desmarcarNaoEnviar(d.db, chave);
+    return { ok: true, mensagem: `${entrada.nome} saiu da lista "Não enviar mais" (era uma pausa com prazo, só deste computador).` };
+  }
   const ref = refDoContato(entrada.nome, await d.telefoneDe(entrada.nome, entrada.chave));
   let r;
   try {

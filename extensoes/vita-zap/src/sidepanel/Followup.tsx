@@ -30,6 +30,7 @@ import { MensagemCobranca } from './MensagemCobranca';
 import { iniciarBatimento, protegerContraFechamento, MOTIVO_PAINEL_FECHADO } from './protecao';
 import { assinarTrava, donoDaTrava, liberar, ROTULO_DONO, tentarTravar } from './trava-whatsapp';
 import { useTrava } from './trava';
+import { EscolherBloqueio } from './EscolherBloqueio';
 import { useEquipe } from './equipe';
 import { pedir } from './whatsapp';
 
@@ -346,6 +347,8 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
   };
 
   const acao = (fn: () => Promise<void>) => () => void fn().then(recarregar);
+  // 0.7.68: "Não enviar mais" abre a escolha do prazo.
+  const [bloqueando, setBloqueando] = useState<{ id: string; nome: string } | null>(null);
 
   if (!visao) return <p className="carregando">Carregando…</p>;
   const { config, listas } = visao;
@@ -354,6 +357,19 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
 
   return (
     <section>
+      {bloqueando && (
+        <EscolherBloqueio
+          titulo="Não enviar mais"
+          alvo={`${bloqueando.nome}: não recebe campanha, cobrança, reativação nem Pedir à IA.`}
+          aoConfirmar={async (escolha) => {
+            const id = bloqueando.id;
+            setBloqueando(null);
+            await motor.naoEnviarMais(id, escolha);
+            await recarregar();
+          }}
+          aoCancelar={() => setBloqueando(null)}
+        />
+      )}
       <p className="ajuda">As <b>Orientações para a IA</b> (aba "Pedir à IA") valem aqui também, sempre abaixo das regras de segurança.</p>
       <div className="cartao">
         <h3>Follow-up com IA</h3>
@@ -466,7 +482,7 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
                     <button type="button" className="pequeno" onClick={acao(() => motor.marcarResolvido(f.id, 'tirado da fila por você'))}>
                       Tirar da fila
                     </button>
-                    <button type="button" className="pequeno perigo" onClick={acao(() => motor.naoEnviarMais(f.id))}>
+                    <button type="button" className="pequeno perigo" onClick={() => setBloqueando({ id: f.id, nome: f.nome })}>
                       Não enviar mais
                     </button>
                   </div>
@@ -524,7 +540,7 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
                       <button type="button" className="pequeno" onClick={acao(() => motor.marcarResolvido(f.id))}>
                         Resolvido
                       </button>
-                      <button type="button" className="pequeno perigo" onClick={acao(() => motor.naoEnviarMais(f.id))}>
+                      <button type="button" className="pequeno perigo" onClick={() => setBloqueando({ id: f.id, nome: f.nome })}>
                         Não enviar mais
                       </button>
                     </div>
