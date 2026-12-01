@@ -44,6 +44,11 @@ export interface Filtros {
    * telefone conhecido tem um dos DDDs. Vazio/ausente = sem filtro de região.
    */
   regiao?: string[];
+  /**
+   * Região rigorosa (0.7.66): com região preenchida, contato sem a UF no nome e sem telefone conhecido fica FORA (motivo claro).
+   * true = comportamento antigo (0.7.63-0.7.65): esse contato vai para "revisar". Ausente/false = rigoroso.
+   */
+  regiaoMostrarIncertos?: boolean;
 }
 
 export const FILTROS_PADRAO: Filtros = {
@@ -155,21 +160,53 @@ interface DecisaoRegiao {
   motivo: string;
 }
 
+/** Motivo de quem não dá para conferir a região: `sem "PR" no nome e sem telefone conhecido para conferir o DDD`. */
+export function motivoRegiaoNaoConferida(ufs: readonly string[]): string {
+  if (ufs.length === 0) return MOTIVO_SEM_TELEFONE_PARA_DDD;
+  return `sem ${ufs.map((u) => `"${u}"`).join(' nem ')} no nome e ${MOTIVO_SEM_TELEFONE_PARA_DDD}`;
+}
+
 /**
  * Filtro de região. Atende se (a) o nome tem a UF como palavra inteira ou (b) o telefone conhecido tem um dos DDDs.
- * Sem UF no nome e sem telefone conhecido: revisar (nunca entra direto, nunca some).
+ * Sem UF no nome e sem telefone conhecido: EXCLUÍDO com motivo claro (0.7.66); com `regiaoMostrarIncertos`: revisar (modo antigo).
  */
-function avaliarRegiao(c: ContatoVarrido, nomeNormalizado: string, filtros: Filtros, ctx: ContextoFiltro): DecisaoRegiao {
+function avaliarRegiao(c: ContatoVarrido, nomeNormalizado: string, filtros: Filtros, ctx: Pick<ContextoFiltro, 'telefonePorChave'>): DecisaoRegiao {
   const r = lerRegiao(filtros.regiao);
   if (regiaoVazia(r)) return { situacao: 'incluido', motivo: '' };
   const palavras = palavrasDoNome(nomeNormalizado);
   const ufNoNome = r.ufs.find((uf) => palavras.includes(uf.toLowerCase()));
   if (ufNoNome) return { situacao: 'incluido', motivo: `UF ${ufNoNome} no nome` };
   const telefone = ctx.telefonePorChave?.get(c.chave);
-  if (!telefone) return { situacao: 'revisar', motivo: MOTIVO_SEM_TELEFONE_PARA_DDD };
+  if (!telefone) {
+    if (filtros.regiaoMostrarIncertos === true) return { situacao: 'revisar', motivo: MOTIVO_SEM_TELEFONE_PARA_DDD };
+    return { situacao: 'excluido', motivo: motivoRegiaoNaoConferida(r.ufs) };
+  }
   const ddd = dddDoTelefone(telefone);
   if (ddd && r.ddds.includes(ddd)) return { situacao: 'incluido', motivo: `DDD ${ddd}` };
   return { situacao: 'excluido', motivo: `fora da região (${ddd ? `DDD ${ddd}` : 'telefone fora do Brasil'})` };
+}
+
+/** Motivo de exclusão pelo NOME ("contém" / "não contém"), ou null se o nome passa. */
+function motivoDeNomeReprovado(c: ContatoVarrido, filtros: Filtros): string | null {
+  const inteira = filtros.palavraInteira === true;
+  for (const termo of filtros.contem) {
+    if (!nomeTemTermo(c.nome, termo, inteira)) return `nome não contém ${descreverTermo(termo, inteira)}`;
+  }
+  for (const termo of filtros.naoContem) {
+    if (normalizarTexto(termo) === '' || (inteira && palavrasDoNome(termo).length === 0)) continue;
+    if (nomeTemTermo(c.nome, termo, inteira)) return `nome contém ${descreverTermo(termo, inteira)}`;
+  }
+  return null;
+}
+
+/**
+ * O contato atende ao nome ("contém"/"não contém") E à região (UF no nome ou DDD conferido; sem filtro de região = atende),
+ * independentemente de qualquer outra regra (não enviar, campanha recente, data, agendamento, tags...). Serve ao bloco da prévia
+ * "Batem com o nome e a região, mas ficaram fora por outra regra". Quem não dá para conferir a região NÃO atende.
+ */
+export function atendeNomeERegiao(c: ContatoVarrido, filtros: Filtros, ctx: Pick<ContextoFiltro, 'telefonePorChave'>): boolean {
+  if (motivoDeNomeReprovado(c, filtros) != null) return false;
+  return avaliarRegiao(c, normalizarTexto(c.nome), filtros, ctx).situacao === 'incluido';
 }
 
 function avaliarSemFiltroDeMensagemMinha(c: ContatoVarrido, filtros: Filtros, ctx: ContextoFiltro): Decisao {
@@ -180,14 +217,9 @@ function avaliarSemFiltroDeMensagemMinha(c: ContatoVarrido, filtros: Filtros, ct
   if (c.pareceGrupo) return { situacao: 'excluido', motivo: 'grupo ou lista de transmissão' };
   if (!filtros.incluirSemConversa && !c.temConversa) return { situacao: 'excluido', motivo: 'sem conversa anterior' };
 
+  const motivoNome = motivoDeNomeReprovado(c, filtros);
+  if (motivoNome) return { situacao: 'excluido', motivo: motivoNome };
   const inteira = filtros.palavraInteira === true;
-  for (const termo of filtros.contem) {
-    if (!nomeTemTermo(c.nome, termo, inteira)) return { situacao: 'excluido', motivo: `nome não contém ${descreverTermo(termo, inteira)}` };
-  }
-  for (const termo of filtros.naoContem) {
-    if (normalizarTexto(termo) === '' || (inteira && palavrasDoNome(termo).length === 0)) continue;
-    if (nomeTemTermo(c.nome, termo, inteira)) return { situacao: 'excluido', motivo: `nome contém ${descreverTermo(termo, inteira)}` };
-  }
 
   const regiao = avaliarRegiao(c, nome, filtros, ctx);
   if (regiao.situacao === 'excluido') return { situacao: 'excluido', motivo: regiao.motivo };

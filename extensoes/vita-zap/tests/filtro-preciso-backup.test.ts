@@ -42,6 +42,18 @@ describe('backup com o filtro de palavra inteira e região', () => {
     expect(c.filtros.regiao).toEqual(['PR', '41', '45']);
   });
 
+  it('0.7.66: ida e volta mantém regiaoMostrarIncertos (opcional; sem ele o backup continua valendo)', async () => {
+    const origem = await abrirBanco(`bk063-${(n += 1)}`);
+    await salvarCampanha(origem, campanha({ ...FILTROS_PADRAO, regiao: ['PR'], regiaoMostrarIncertos: true }));
+    const lido = lerBackup(JSON.stringify(await exportarTudo(origem, AGORA, '0.7.66')));
+    expect(lido.ok).toBe(true);
+    if (!lido.ok) return;
+    const destino = await abrirBanco(`bk063-${(n += 1)}`);
+    await importarTudo(destino, lido.backup, 'mesclar');
+    const [c] = await listarCampanhas(destino);
+    expect(c.filtros.regiaoMostrarIncertos).toBe(true);
+  });
+
   it('backup antigo (filtro sem os campos) é aceito e continua sem eles (comportamento antigo)', async () => {
     const origem = await abrirBanco(`bk063-${(n += 1)}`);
     const antigo: Record<string, unknown> = { ...FILTROS_PADRAO, contem: ['PR'] };

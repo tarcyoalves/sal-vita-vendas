@@ -5,6 +5,7 @@ import { CampoAnexos, ListaAnexos } from './Anexos';
 import { type Campanha, criarItens, type ItemCampanha, novoId, textoDoItem, validarParaAprovar } from '../shared/campanha';
 import { DIAS_SEM_REPETIR, MARCADOR_PRIMEIRO_NOME, MAX_VARIACOES } from '../shared/constantes';
 import { formatarDataBr, lerDataIso, hojeNoFuso, somarDias, diferencaDias } from '../shared/datas';
+import { agruparForaPorOutraRegra, conferirContatos, exigeConfirmacao, formatarDataHoraBr, resumoDaVarredura, TEXTO_NENHUM_CONTATO_VARRIDO } from '../shared/conferir-contato';
 import { aplicarFiltros, type ContatoAvaliado, type Filtros, MOTIVO_SEM_MENSAGEM_MINHA, MOTIVO_SINAL_DESCONHECIDO, temRegistroDoAtendente, ultimoEnvioPorChave } from '../shared/filtros';
 import { separarTermos } from '../shared/nomes';
 import { DDDS_POR_UF, ddsDaUf, incluirDddsDaUf, lerRegiao } from '../shared/regiao';
@@ -45,6 +46,9 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
   // 0.7.63: palavra inteira (ligada por padrão nos filtros NOVOS do painel) e região por UF/DDD.
   const [palavraInteira, setPalavraInteira] = useState(() => lerPreferencia('palavraInteira', '1') !== '0');
   const [regiao, setRegiao] = useState(() => lerPreferencia('regiao', ''));
+  // 0.7.66: região rigorosa por padrão (quem não dá para conferir fica FORA); ligado = mostra esses contatos em "revisar".
+  const [regiaoMostrarIncertos, setRegiaoMostrarIncertos] = useState(() => lerPreferencia('regiaoMostrarIncertos', '0') === '1');
+  const [conferir, setConferir] = useState('');
   const regiaoLida = useMemo(() => lerRegiao(regiao), [regiao]);
   const regiaoItens = useMemo(() => [...regiaoLida.ufs, ...regiaoLida.ddds], [regiaoLida]);
   const [antesDe, setAntesDe] = useState('');
@@ -170,8 +174,9 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
       soComMensagemMinha: soMinha || undefined,
       palavraInteira,
       regiao: regiaoItens.length > 0 ? regiaoItens : undefined,
+      regiaoMostrarIncertos: regiaoMostrarIncertos && regiaoItens.length > 0 ? true : undefined,
     }),
-    [palavraInteira, regiaoItens, contem, naoContem, antesDe, depoisDe, dias, incluirSemConversa, tagsSelecionadas, fasesSelecionadas, aguardandoResposta, soMinha],
+    [palavraInteira, regiaoItens, regiaoMostrarIncertos, contem, naoContem, antesDe, depoisDe, dias, incluirSemConversa, tagsSelecionadas, fasesSelecionadas, aguardandoResposta, soMinha],
   );
 
   // Telefone conhecido por contato (CRM da extensão), só para o filtro de região. Sem região, nem calcula.
@@ -263,6 +268,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
         soComMensagemMinha: false,
         palavraInteira,
         regiao: regiaoItens.length > 0 ? regiaoItens : undefined,
+        regiaoMostrarIncertos: regiaoMostrarIncertos && regiaoItens.length > 0 ? true : undefined,
       };
       const av = aplicarFiltros(dados.contatos, f, {
         agora,
@@ -279,7 +285,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
       res.set(r.id, qtd);
     }
     return res;
-  }, [rotinas, dados, tagsPorChave, fasePorChave, aguardandoPorChave, comRegistroDoAtendente, contem, daEquipe, palavraInteira, regiaoItens, telefonePorChave]);
+  }, [rotinas, dados, tagsPorChave, fasePorChave, aguardandoPorChave, comRegistroDoAtendente, contem, daEquipe, palavraInteira, regiaoItens, regiaoMostrarIncertos, telefonePorChave]);
   const motivoPorChave = useMemo(() => new Map(avaliados.map((a) => [a.contato.chave, a.decisao.motivo])), [avaliados]);
   const contatoPorChave = useMemo(() => new Map(dados.contatos.map((c) => [c.chave, c])), [dados.contatos]);
 
@@ -290,6 +296,25 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
   const incluidos = avaliados.filter((a) => a.decisao.situacao === 'incluido');
   const revisar = avaliados.filter((a) => a.decisao.situacao === 'revisar');
   const excluidos = avaliados.filter((a) => a.decisao.situacao === 'excluido');
+
+  // 0.7.66: quem bate com nome e região mas ficou fora por OUTRA regra (agrupado por motivo) e a busca "Conferir um contato".
+  const chavesComTrava = useMemo(() => new Set([...travas].filter(([, t]) => t.tipo === 'agendado').map(([k]) => k)), [travas]);
+  const foraPorOutraRegra = useMemo(
+    () => agruparForaPorOutraRegra(excluidos, filtros, { telefonePorChave }, chavesComTrava),
+    [avaliados, filtros, telefonePorChave, chavesComTrava],
+  );
+  const totalForaPorOutraRegra = foraPorOutraRegra.reduce((n, g) => n + g.itens.length, 0);
+  const incluiveisForaPorOutraRegra = useMemo(
+    () => new Map(foraPorOutraRegra.filter((g) => g.incluivel).flatMap((g) => g.itens.map((a) => [a.contato.chave, g] as const))),
+    [foraPorOutraRegra],
+  );
+  const resultadoConferir = useMemo(() => conferirContatos(avaliados, conferir), [avaliados, conferir]);
+  const resumoVarredura = useMemo(() => resumoDaVarredura(dados.contatos), [dados.contatos]);
+  const motivosRevisar = useMemo(() => {
+    const contagem = new Map<string, number>();
+    for (const a of revisar) contagem.set(a.decisao.motivo, (contagem.get(a.decisao.motivo) ?? 0) + 1);
+    return Array.from(contagem.entries()).sort((a, b) => b[1] - a[1]);
+  }, [avaliados]);
 
   const motivosExclusao = useMemo(() => {
     const contagem = new Map<string, number>();
@@ -382,6 +407,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
       soComMensagemMinha: false,
       palavraInteira,
       regiao: regiaoItens.length > 0 ? regiaoItens : undefined,
+      regiaoMostrarIncertos: regiaoMostrarIncertos && regiaoItens.length > 0 ? true : undefined,
     };
     const { modelos: mods } = validarModelos(r.textoBase, novasVar);
     const av = comTrava(aplicarFiltros(dados.contatos, filtrosRotina, {
@@ -423,8 +449,11 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
   function incluirManual(chave: string) {
     const a =
       revisar.find((x) => x.contato.chave === chave) ??
-      excluidos.find((x) => x.contato.chave === chave && x.decisao.motivo === MOTIVO_SEM_MENSAGEM_MINHA);
+      excluidos.find((x) => x.contato.chave === chave && x.decisao.motivo === MOTIVO_SEM_MENSAGEM_MINHA) ??
+      incluiveisForaPorOutraRegra.get(chave)?.itens.find((x) => x.contato.chave === chave);
     if (!a || a.contato.duplicado) return;
+    // "Recebeu campanha há X dias" fura o intervalo de segurança entre campanhas: só com confirmação.
+    if (exigeConfirmacao(a.decisao.motivo) && !window.confirm(`${a.contato.nome} ${a.decisao.motivo}. Incluir mesmo assim na campanha, furando o intervalo de segurança entre mensagens?`)) return;
     salvarPreferencia('textoBase', base);
     const baseItens =
       itens ??
@@ -474,6 +503,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
       fasePorChave,
       aguardandoPorChave,
       comRegistroDoAtendente,
+      telefonePorChave,
     }));
     const contatosInc = av.filter((x) => x.decisao.situacao === 'incluido').map((x) => x.contato);
     const contatosRev = av.filter((x) => x.decisao.situacao === 'revisar' && !x.contato.duplicado).map((x) => x.contato);
@@ -870,8 +900,22 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
             </button>
           ))}
         <p className="ajuda" style={{ margin: '0 0 6px' }}>
-          Atende quem tem a UF como palavra no nome (&quot;... SALTO DO LONTRA PR&quot;) ou o DDD no telefone que a extensão já conhece. Sem a UF no nome e sem telefone conhecido, o contato vai para &quot;revisar&quot; (nunca entra sozinho). Vazio = sem filtro de região.
+          Atende quem tem a UF como palavra no nome (&quot;... SALTO DO LONTRA PR&quot;) ou o DDD no telefone que a extensão já conhece. Sem a UF no nome e sem telefone conhecido, o contato fica FORA (o motivo aparece na lista). Vazio = sem filtro de região.
         </p>
+        {regiaoItens.length > 0 && (
+          <label className="check" style={{ margin: '4px 0', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 500 }}>
+            <input
+              type="checkbox"
+              aria-label="Mostrar para revisar quem não dá para conferir a região"
+              checked={regiaoMostrarIncertos}
+              onChange={(e) => {
+                setRegiaoMostrarIncertos(e.target.checked);
+                salvarPreferencia('regiaoMostrarIncertos', e.target.checked ? '1' : '0');
+              }}
+            />
+            <span>Mostrar para revisar quem não dá para conferir a região</span>
+          </label>
+        )}
         <label className="check" style={{ margin: '8px 0', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 500 }}>
           <input
             type="checkbox"
@@ -1086,6 +1130,11 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
         <p className="info">
           {incluidos.length} entram · {revisar.length} para revisar · {excluidos.length} fora
         </p>
+        {motivosRevisar.length > 0 && (
+          <p className="ajuda" style={{ margin: '0 0 4px' }}>
+            Para revisar: {motivosRevisar.map(([motivo, qtd]) => `${qtd} — ${motivo}`).join(' · ')}
+          </p>
+        )}
         {motivosExclusao.length > 0 && (
           <div style={{ marginTop: 8, padding: '8px 10px', background: incluidos.length === 0 ? '#fef2f2' : '#f8fafc', border: `1px solid ${incluidos.length === 0 ? '#fecaca' : '#e2e8f0'}`, borderRadius: 6, fontSize: 12, color: incluidos.length === 0 ? '#991b1b' : '#334155' }}>
             <strong>{incluidos.length === 0 ? `Por que nenhum contato entrou (${excluidos.length} fora):` : `Motivos dos ${excluidos.length} contatos fora da campanha:`}</strong>
@@ -1178,6 +1227,36 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
             )}
           </div>
         )}
+        <div style={{ marginTop: 10, padding: '8px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 12 }}>
+          <label style={{ fontWeight: 600 }}>
+            Conferir um contato
+            <input aria-label="Conferir um contato" value={conferir} onChange={(e) => setConferir(e.target.value)} placeholder="digite parte do nome (mínimo 2 letras)" />
+          </label>
+          <p className="ajuda" style={{ margin: '4px 0' }}>
+            {resumoVarredura.total} contato{resumoVarredura.total === 1 ? ' varrido' : 's varridos'}
+            {resumoVarredura.ultimaVarreduraEm ? ` · última varredura em ${formatarDataHoraBr(resumoVarredura.ultimaVarreduraEm)}` : ''}
+          </p>
+          {resultadoConferir.valida && resultadoConferir.total === 0 && <p className="aviso" style={{ margin: '4px 0' }}>{TEXTO_NENHUM_CONTATO_VARRIDO}</p>}
+          {resultadoConferir.total > 0 && (
+            <>
+              <ul className="lista" aria-label="Resultado da conferência">
+                {resultadoConferir.itens.map((i) => (
+                  <li key={i.chave}>
+                    <b>{i.nome}</b> — <b>{i.rotulo}</b>
+                    <br />
+                    <small>
+                      {i.motivo}
+                      {i.ultimaConversa ? ` · última conversa ${formatarDataBr(i.ultimaConversa)}` : ' · última conversa sem data'}
+                    </small>
+                  </li>
+                ))}
+              </ul>
+              {resultadoConferir.total > resultadoConferir.itens.length && (
+                <p className="ajuda" style={{ margin: '4px 0' }}>Mostrando {resultadoConferir.itens.length} de {resultadoConferir.total}; digite mais letras para afinar.</p>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       <div className="cartao">
@@ -1394,6 +1473,40 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
             ))}
           </ul>
         </details>
+      )}
+
+      {totalForaPorOutraRegra > 0 && (
+        <section className="cartao" aria-label="Batem com o nome e a região, mas ficaram fora por outra regra" style={{ border: '2px solid #f59e0b', background: '#fffbeb' }}>
+          <h3 style={{ margin: '0 0 4px' }}>Batem com o nome e a região, mas ficaram fora por outra regra ({totalForaPorOutraRegra})</h3>
+          <p className="ajuda" style={{ margin: '0 0 6px' }}>
+            Estes contatos têm o nome e a região que você pediu. O motivo de cada um está ao lado. Alguns motivos não permitem incluir (não enviar mais, grupo, só número e agendamento no CRM).
+          </p>
+          {foraPorOutraRegra.map((g) => (
+            <details key={g.motivo + (g.incluivel ? '' : '|x')} open={g.itens.length <= 10} style={{ marginBottom: 6 }}>
+              <summary style={{ cursor: 'pointer', fontSize: 12 }}>
+                <b>{g.itens.length}</b> contato{g.itens.length > 1 ? 's' : ''}: <i>{g.motivo}</i>
+              </summary>
+              <ul className="lista">
+                {g.itens.map((a) => (
+                  <li key={a.contato.chave}>
+                    <div className="lista-topo">
+                      <b>{a.contato.nome}</b>
+                      {g.incluivel && !a.contato.duplicado && (!naPrevia.has(a.contato.chave) || itens?.find((x) => x.chave === a.contato.chave)?.marcado === false) && (
+                        <button type="button" className="pequeno" onClick={() => incluirManual(a.contato.chave)}>
+                          Incluir mesmo assim
+                        </button>
+                      )}
+                    </div>
+                    <small>
+                      {a.decisao.motivo}
+                      {a.contato.ultimaConversa ? ` · última conversa ${formatarDataBr(a.contato.ultimaConversa)}` : ''}
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </section>
       )}
 
       <details className="cartao" open={incluidos.length === 0}>

@@ -117,6 +117,8 @@ const filtrosSchema = z.object({
   // 0.7.63: opcionais, para o backup antigo (sem eles) continuar valendo.
   palavraInteira: z.boolean().optional(),
   regiao: z.array(z.string()).optional(),
+  // 0.7.66: opcional (backup antigo continua valendo). true = quem não dá para conferir a região vai para "revisar".
+  regiaoMostrarIncertos: z.boolean().optional(),
 });
 
 const itemSchema = z.object({

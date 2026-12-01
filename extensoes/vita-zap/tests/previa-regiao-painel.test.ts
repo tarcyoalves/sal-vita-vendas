@@ -105,10 +105,12 @@ describe('painel da Prévia: palavra inteira e região', () => {
     expect(texto()).toContain('nome não contém as palavras "salto do lontra"');
   });
 
-  it('região: UF no nome, DDD com telefone conhecido, fora da região e sem telefone (revisar), com o motivo de cada um', async () => {
+  it('região: UF no nome, DDD com telefone conhecido, fora da região e sem telefone (0.7.66: FORA, antes ia para revisar), com o motivo de cada um', async () => {
     await agir(() => digitar(campo('Nome contém'), 'CLIENTE'));
     await agir(() => digitar(campo('Região (UF'), 'PR, 45'));
-    expect(texto()).toContain('2 entram · 2 para revisar · 1 fora');
+    // 0.7.66: "CLIENTE COMPRAS Silva" e "CLIENTE Sem Telefone" (sem UF e sem telefone) ficam FORA, não em revisar.
+    expect(texto()).toContain('2 entram · 0 para revisar · 3 fora');
+    expect(texto()).toContain('sem "PR" no nome e sem telefone conhecido para conferir o DDD');
     expect(texto()).toContain('fora da região (DDD 11)');
     expect(texto()).toContain('sem telefone conhecido para conferir o DDD');
     await agir(() => botao('Gerar prévia').click());

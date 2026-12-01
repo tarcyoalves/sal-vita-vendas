@@ -1,4 +1,4 @@
-# Vita Zap — extensão do Chrome para o WhatsApp Web (v0.7.65: anexos na campanha, foto ou PDF depois do texto (seção 3.11); v0.7.64: o envio automático nunca confunde "Programar mensagem" com Enviar (seção 3.10); v0.7.63: filtro mais preciso, "Palavra inteira" nos termos do nome e região por UF ou DDD (seção 3.9); v0.7.60: "não enviar mais" e contato registrado compartilhados pela equipe (CRM como fonte), tela Hoje e resultado por texto (seção 3.8); v0.7.59: modo Observação + placar da IA, releitura antes de enviar, prioridade da fila, aviso do histórico sumindo e "O que a IA fez" com Desfazer (seção 3.7); v0.7.56: reativação por inatividade 25/30/40 dias + trava de agendamento do CRM (seção 3.5); v0.7.55: o dono escreve a mensagem de cobrança (seção 3.4); 0.7.54: follow-up com IA no painel; antes, v0.7.36: Bloqueio seguro de tela com vidro embaçado + CRM na barra superior + integração com o CRM Lembretes + campanhas "uma tecla" com envio manual por padrão e envio automático opcional, sem IA)
+# Vita Zap — extensão do Chrome para o WhatsApp Web (v0.7.66: região rigorosa, "Conferir um contato" e bloco "ficaram fora por outra regra" na Prévia (seção 3.12); v0.7.65: anexos na campanha, foto ou PDF depois do texto (seção 3.11); v0.7.64: o envio automático nunca confunde "Programar mensagem" com Enviar (seção 3.10); v0.7.63: filtro mais preciso, "Palavra inteira" nos termos do nome e região por UF ou DDD (seção 3.9); v0.7.60: "não enviar mais" e contato registrado compartilhados pela equipe (CRM como fonte), tela Hoje e resultado por texto (seção 3.8); v0.7.59: modo Observação + placar da IA, releitura antes de enviar, prioridade da fila, aviso do histórico sumindo e "O que a IA fez" com Desfazer (seção 3.7); v0.7.56: reativação por inatividade 25/30/40 dias + trava de agendamento do CRM (seção 3.5); v0.7.55: o dono escreve a mensagem de cobrança (seção 3.4); 0.7.54: follow-up com IA no painel; antes, v0.7.36: Bloqueio seguro de tela com vidro embaçado + CRM na barra superior + integração com o CRM Lembretes + campanhas "uma tecla" com envio manual por padrão e envio automático opcional, sem IA)
 
 Copiloto comercial que vive num **painel lateral** ao lado do WhatsApp Web. Ele acha os
 contatos nas suas conversas, monta a lista, escreve a mensagem e abre cada conversa com o
@@ -696,7 +696,7 @@ extensoes/vita-zap/
 │   │   ├── constantes.ts              política (pisos/tetos)
 │   │   ├── datas.ts                   parser de datas (Fortaleza)
 │   │   ├── nomes.ts, contatos.ts      normalização, dedup
-│   │   ├── filtros.ts, politica.ts, texto.ts, campanha.ts
+│   │   ├── filtros.ts, conferir-contato.ts, politica.ts, texto.ts, campanha.ts
 │   │   ├── banco.ts, exportar.ts      IndexedDB, backup JSON, CSV
 │   │   ├── mensagens.ts               protocolo painel ↔ content (sem "enviar")
 │   │   ├── repositorio.ts             interface única de dados (RepositorioContatos)
@@ -774,7 +774,7 @@ Pedido do dono (contato de exemplo "CLIENTE PENSO SALTO DO LONTRA PR"): contém 
   Ajustes: config nova = ligada, config já salva = antiga) e **Pedir à IA** (caixa "Palavra inteira", ligada por padrão) só
   usam a palavra inteira; **não** têm campo de região.
 - **Limite:** o telefone só vem do CRM da extensão (contato com telefone ou conversa já aberta por telefone). Contato salvo
-  só com nome, sem telefone aprendido, e sem a UF no nome vai para "revisar". Não consulta o CRM Lembretes nem o registro da
+  só com nome, sem telefone aprendido, e sem a UF no nome ficava em "revisar" (a partir da 0.7.66 fica FORA, seção 3.12). Não consulta o CRM Lembretes nem o registro da
   reativação na prévia.
 
 ### 3.10 Envio automático x "Programar mensagem" (v0.7.64)
@@ -849,3 +849,28 @@ Pedido do dono: mandar, além do texto, a foto do produto ou o PDF da tabela/cat
   real do botão Enviar da prévia; se existe botão Enviar dividido/"Programar" na prévia; se a miniatura/nome aparecem como os
   testes supõem; se fechar a prévia pelo X pede confirmação ("Descartar?"); o aspecto da bolha de mídia enviada (a confirmação
   depende de uma mensagem nossa nova com miniatura/ícone de documento/nome); PDF: se o WhatsApp aceita PDF colado do mesmo modo que imagem.
+
+### 3.12 Região rigorosa, "Conferir um contato" e "ficaram fora por outra regra" (v0.7.66)
+
+Queixa do dono: contém `CLIENTE`, palavra inteira, região `PR, 41...46` mostrou "1 marcado (de 39)" com 38 em "revisar" (sem telefone para
+conferir o DDD), e contatos como "Fulano Cliente Cidade Pr" não entraram sem ele ver qual regra os tirou.
+
+- **Região rigorosa (padrão):** com região preenchida, contato sem a UF no nome (palavra inteira) e sem telefone conhecido fica
+  **FORA**, com o motivo `sem "PR" no nome e sem telefone conhecido para conferir o DDD` (só DDDs na região: `sem telefone conhecido
+  para conferir o DDD`). Novo campo opcional `Filtros.regiaoMostrarIncertos` (backup antigo vale; `exportar.ts` aceita) e caixa na
+  Prévia "Mostrar para revisar quem não dá para conferir a região" (desligada por padrão; preferência `vitaZap:regiaoMostrarIncertos`).
+  Ligada = comportamento antigo (vai para "revisar"). Reativação e Pedir à IA não têm região: nada mudou neles. A ordem de avaliação
+  das demais regras e as travas não mudaram.
+- **Conferir um contato (Prévia):** busca por parte do nome (sem acento/caixa, mínimo 2 letras) entre os contatos VARRIDOS; até 20,
+  cada um com Entra/Revisar/Fora, o motivo completo e a data da última conversa. Sem resultado: "Nenhum contato varrido com esse
+  nome. Faça a varredura de novo (role a lista de conversas até o fim)". Mostra também o total varrido e a data/hora da última
+  varredura (a mais recente entre os contatos). Funções puras em `src/shared/conferir-contato.ts` (`conferirContatos`, `resumoDaVarredura`).
+- **"Batem com o nome e a região, mas ficaram fora por outra regra (N)":** bloco acima de "Fora da campanha" com os excluídos que
+  passam em nome e região (`atendeNomeERegiao` em `filtros.ts`: independe das outras regras; sem como conferir a região = não atende),
+  agrupados por motivo. "Incluir mesmo assim" (o mesmo `incluirManual`) só para: sem mensagem sua, recebeu campanha há X dias
+  (pede confirmação), data, tags, fase, aguardando resposta e sem conversa anterior. **Nunca** para: "Não enviar mais" (inclui o
+  opt-out da equipe), grupo/lista de transmissão, só número e agendamento futuro no CRM (trava): só mostram o motivo. Lista branca
+  em `podeIncluirMesmoAssim`: motivo desconhecido não ganha botão.
+- O resumo "X entram · Y para revisar · Z fora" ganhou uma linha com os motivos de "revisar".
+- Correção junto: "Incluir agenda" não passava o telefone conhecido ao filtro (com região, todos caíam fora); agora passa.
+- **Não testado no WhatsApp real** (nada aqui toca o WhatsApp): só testes unitários e do painel com contatos fictícios.

@@ -177,8 +177,8 @@ describe('região no filtro', () => {
       expect(d.situacao).toBe('incluido');
       expect(d.motivo).toContain('UF PR no nome');
     }
-    // PR dentro de COMPRAS não é UF no nome → sem telefone: revisar
-    expect(avaliarContato(contato('CLIENTE COMPRAS'), filtros({ regiao: ['PR'] }), ctx()).situacao).toBe('revisar');
+    // PR dentro de COMPRAS não é UF no nome → sem telefone: FORA (0.7.66; antes ia para revisar)
+    expect(avaliarContato(contato('CLIENTE COMPRAS'), filtros({ regiao: ['PR'] }), ctx()).situacao).toBe('excluido');
   });
 
   it('DDD do telefone conhecido atende (com e sem o 9º dígito); motivo "DDD 45"', () => {
@@ -198,12 +198,33 @@ describe('região no filtro', () => {
     expect(avaliarContato(c, f, ctx({ telefonePorChave: tel(c.chave, '+1 415 555 0100') })).motivo).toBe('fora da região (telefone fora do Brasil)');
   });
 
-  it('sem telefone conhecido (e sem a UF no nome): vai para REVISAR, nunca entra nem some', () => {
-    const d = avaliarContato(contato('CLIENTE Foz'), filtros({ regiao: ['41', '45'] }), ctx());
-    expect(d).toEqual({ situacao: 'revisar', motivo: MOTIVO_SEM_TELEFONE_PARA_DDD });
+  it('0.7.66: sem telefone conhecido (e sem a UF no nome): FORA com motivo claro; só DDDs na região: motivo sem a UF', () => {
+    expect(avaliarContato(contato('CLIENTE Foz'), filtros({ regiao: ['PR', '41', '45'] }), ctx())).toEqual({
+      situacao: 'excluido',
+      motivo: 'sem "PR" no nome e sem telefone conhecido para conferir o DDD',
+    });
+    expect(avaliarContato(contato('CLIENTE Foz'), filtros({ regiao: ['41', '45'] }), ctx())).toEqual({ situacao: 'excluido', motivo: MOTIVO_SEM_TELEFONE_PARA_DDD });
     expect(MOTIVO_SEM_TELEFONE_PARA_DDD).toBe('sem telefone conhecido para conferir o DDD');
     // região só de DDDs e nome com UF: o nome não vale (só vale a UF pedida)
-    expect(avaliarContato(contato(NOME), filtros({ regiao: ['45'] }), ctx()).situacao).toBe('revisar');
+    expect(avaliarContato(contato(NOME), filtros({ regiao: ['45'] }), ctx()).situacao).toBe('excluido');
+  });
+
+  it('0.7.66: regiaoMostrarIncertos ligado volta ao comportamento antigo (revisar, nunca entra nem some)', () => {
+    const f = filtros({ regiao: ['PR', '41'], regiaoMostrarIncertos: true });
+    expect(avaliarContato(contato('CLIENTE Foz'), f, ctx())).toEqual({ situacao: 'revisar', motivo: MOTIVO_SEM_TELEFONE_PARA_DDD });
+    // UF no nome e DDD conferido continuam entrando; DDD de fora continua excluindo
+    expect(avaliarContato(contato(NOME), f, ctx()).situacao).toBe('incluido');
+    const c = contato('CLIENTE Sampa');
+    expect(avaliarContato(c, f, ctx({ telefonePorChave: tel(c.chave, '(11) 98888-7777') })).situacao).toBe('excluido');
+  });
+
+  it('0.7.66: rigoroso — UF no nome entra, DDD conferido entra, DDD de fora exclui', () => {
+    const f = filtros({ regiao: ['PR', '41'] });
+    expect(avaliarContato(contato(NOME), f, ctx()).situacao).toBe('incluido');
+    const a = contato('CLIENTE Curitiba');
+    expect(avaliarContato(a, f, ctx({ telefonePorChave: tel(a.chave, '(41) 99911-2233') })).situacao).toBe('incluido');
+    const b = contato('CLIENTE Sampa');
+    expect(avaliarContato(b, f, ctx({ telefonePorChave: tel(b.chave, '(11) 98888-7777') })).motivo).toBe('fora da região (DDD 11)');
   });
 
   it('região vazia ou ausente: nada muda', () => {
@@ -226,6 +247,12 @@ describe('região no filtro', () => {
     const c = contato('C CLIENTE Sampa');
     const r = aplicarFiltros([c, b, a], filtros({ regiao: ['PR', '45'] }), ctx({ telefonePorChave: tel(c.chave, '(11) 98888-7777') }));
     expect(r.map((x) => [x.contato.nome, x.decisao.situacao])).toEqual([
+      ['A CLIENTE PR', 'incluido'],
+      ['B CLIENTE Foz', 'excluido'], // 0.7.66: sem UF e sem telefone ficava em revisar
+      ['C CLIENTE Sampa', 'excluido'],
+    ]);
+    const modoAntigo = aplicarFiltros([c, b, a], filtros({ regiao: ['PR', '45'], regiaoMostrarIncertos: true }), ctx({ telefonePorChave: tel(c.chave, '(11) 98888-7777') }));
+    expect(modoAntigo.map((x) => [x.contato.nome, x.decisao.situacao])).toEqual([
       ['A CLIENTE PR', 'incluido'],
       ['B CLIENTE Foz', 'revisar'],
       ['C CLIENTE Sampa', 'excluido'],
