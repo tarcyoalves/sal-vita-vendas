@@ -112,7 +112,7 @@ describe('filtro "só contatos com conversa já feita por mim"', () => {
   it('nenhum sinal e cliente por último (ultimaDeMim: false): fica FORA, com o motivo visível', () => {
     const d = avaliarContato(contato('Duda Cliente', { ultimaDeMim: false }), SO_MINHA, ctx());
     expect(d).toEqual({ situacao: 'excluido', motivo: MOTIVO_SEM_MENSAGEM_MINHA });
-    expect(MOTIVO_SEM_MENSAGEM_MINHA).toContain('sem mensagem sua');
+    expect(MOTIVO_SEM_MENSAGEM_MINHA).toContain('não mostra mensagem sua');
   });
 
   it('contato legado da memória (sem ultimaDeMim / undefined): NÃO exclui como sem mensagem sua, entra em revisar', () => {

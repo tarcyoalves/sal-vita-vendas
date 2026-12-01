@@ -35,7 +35,7 @@ describe('prévia: o contato da equipe entra no intervalo mínimo entre campanha
     const c = contato('Ana', { ultimaDeMim: false });
     const r = aplicarFiltros([c], f, ctx({ contatadoPelaEquipePorChave: new Map([['ana', dias(40)]]) }));
     expect(r[0].decisao.situacao).toBe('excluido');
-    expect(r[0].decisao.motivo).toMatch(/sem mensagem sua/);
+    expect(r[0].decisao.motivo).toMatch(/não mostra mensagem sua/);
   });
   it('"não enviar mais" continua vencendo tudo', () => {
     expect(avaliarContato(contato('Ana'), FILTROS_PADRAO, ctx({ naoEnviar: new Set(['ana']) })).motivo).toBe('marcado "Não enviar mais"');

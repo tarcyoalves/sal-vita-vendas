@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { guardarAnexos, salvarCampanha, type Banco } from '../shared/banco';
+import { guardarAnexos, listarConversasMinhas, salvarCampanha, type Banco } from '../shared/banco';
 import { montarMetadados, validarAnexos } from '../shared/anexos';
 import { CampoAnexos, ListaAnexos } from './Anexos';
 import { type Campanha, criarItens, type ItemCampanha, novoId, textoDoItem, validarParaAprovar } from '../shared/campanha';
 import { DIAS_SEM_REPETIR, MARCADOR_PRIMEIRO_NOME, MAX_VARIACOES } from '../shared/constantes';
 import { formatarDataBr, lerDataIso, hojeNoFuso, somarDias, diferencaDias } from '../shared/datas';
 import { agruparForaPorOutraRegra, conferirContatos, exigeConfirmacao, formatarDataHoraBr, resumoDaVarredura, TEXTO_NENHUM_CONTATO_VARRIDO } from '../shared/conferir-contato';
-import { aplicarFiltros, type ContatoAvaliado, type Filtros, MOTIVO_SEM_MENSAGEM_MINHA, MOTIVO_SINAL_DESCONHECIDO, temRegistroDoAtendente, ultimoEnvioPorChave } from '../shared/filtros';
+import { aplicarFiltros, type ContatoAvaliado, ehMotivoSemMensagemMinha, type Filtros, MOTIVO_SEM_MENSAGEM_MINHA, MOTIVO_SINAL_DESCONHECIDO, temRegistroDoAtendente, ultimoEnvioPorChave } from '../shared/filtros';
+import { LIMITE_CONFERENCIA, mapaConversasMinhas, type ConversaMinha } from '../shared/conversa-minha';
 import { separarTermos } from '../shared/nomes';
 import { DDDS_POR_UF, ddsDaUf, incluirDddsDaUf, lerRegiao } from '../shared/regiao';
 import { validarModelos } from '../shared/texto';
@@ -24,6 +25,9 @@ import { useTrava } from './trava';
 import { useEquipe, useVersaoEquipe } from './equipe';
 import { AvisoOptOutPendente } from './SeloOptOut';
 import { contatadoPelaEquipe, indisponibilidadeDaEquipe } from './sincronia-equipe';
+import { conferirConversas, type DependenciasConferir } from './conferir-conversas-motor';
+import { assinarTrava, donoDaTrava, liberar, ROTULO_DONO, tentarTravar } from './trava-whatsapp';
+import { pedir } from './whatsapp';
 
 interface Props {
   db: Banco;
@@ -33,11 +37,13 @@ interface Props {
   aoIrParaVarredura?: () => void;
   /** Os dados locais mudaram por fora (ex.: o "não enviar mais" de outro atendente chegou): recarrega. */
   aoMudar?: () => Promise<void>;
+  /** Só para testes: troca o pedido ao WhatsApp, a pausa e o sorteio da "Conferir nas conversas". */
+  dependenciasConferir?: Partial<Pick<DependenciasConferir, 'pedir' | 'esperar' | 'aleatorio'>>;
 }
 
 const TEXTO_EXEMPLO = `Boa tarde, ${MARCADOR_PRIMEIRO_NOME}, tudo bem? Como estão de sal por aí?`;
 
-export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }: Props) {
+export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, dependenciasConferir }: Props) {
   const hojeBr = new Date().toLocaleDateString('pt-BR');
   const [nome, setNome] = useState(`Campanha ${hojeBr}`);
   const [contem, setContem] = useState(() => lerPreferencia('termo', 'CLIENTE'));
@@ -49,6 +55,24 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
   // 0.7.66: região rigorosa por padrão (quem não dá para conferir fica FORA); ligado = mostra esses contatos em "revisar".
   const [regiaoMostrarIncertos, setRegiaoMostrarIncertos] = useState(() => lerPreferencia('regiaoMostrarIncertos', '0') === '1');
   const [conferir, setConferir] = useState('');
+  // 0.7.67: "conversa minha conferida" (gravada por "Conferir nas conversas") + estado da conferência em andamento.
+  const [conversasMinhas, setConversasMinhas] = useState<ConversaMinha[]>([]);
+  const [progressoConf, setProgressoConf] = useState<{ feitos: number; total: number; nome: string } | null>(null);
+  const [resultadoConf, setResultadoConf] = useState<string | null>(null);
+  const [avisoConf, setAvisoConf] = useState<string | null>(null);
+  const [donoConf, setDonoConf] = useState(donoDaTrava());
+  const pararConfRef = useRef(false);
+  useEffect(() => assinarTrava(() => setDonoConf(donoDaTrava())), []);
+  useEffect(() => {
+    let vivo = true;
+    void listarConversasMinhas(db).then((l) => {
+      if (vivo) setConversasMinhas(l);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [db]);
+  const conversaMinhaPorChave = useMemo(() => mapaConversasMinhas(conversasMinhas), [conversasMinhas]);
   const regiaoLida = useMemo(() => lerRegiao(regiao), [regiao]);
   const regiaoItens = useMemo(() => [...regiaoLida.ufs, ...regiaoLida.ddds], [regiaoLida]);
   const [antesDe, setAntesDe] = useState('');
@@ -203,8 +227,9 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
         aguardandoPorChave,
         comRegistroDoAtendente,
         telefonePorChave,
+        conversaMinhaPorChave,
       }),
-    [dados, filtros, tagsPorChave, fasePorChave, aguardandoPorChave, comRegistroDoAtendente, daEquipe, telefonePorChave],
+    [dados, filtros, tagsPorChave, fasePorChave, aguardandoPorChave, comRegistroDoAtendente, daEquipe, telefonePorChave, conversaMinhaPorChave],
   );
 
   // Trava de agendamento (0.7.56): quem tem agendamento futuro no CRM NÃO entra na campanha (o agendamento prevalece).
@@ -335,9 +360,16 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
     excluidos.length > 0 &&
     excluidos.every((a) => a.decisao.motivo.startsWith('nome não contém') || a.decisao.motivo.startsWith('nome contém'));
   const semMensagemSua = useMemo(
-    () => excluidos.filter((a) => a.decisao.motivo === MOTIVO_SEM_MENSAGEM_MINHA),
+    () => excluidos.filter((a) => ehMotivoSemMensagemMinha(a.decisao.motivo)),
     [excluidos],
   );
+  // Quem a lista não prova nada (motivo ainda NÃO conferido) e pode ter a conversa aberta para ler: o alvo do "Conferir nas conversas".
+  const paraConferir = useMemo(
+    () => excluidos.filter((a) => a.decisao.motivo === MOTIVO_SEM_MENSAGEM_MINHA && !a.contato.duplicado),
+    [excluidos],
+  );
+  const conferindo = progressoConf != null;
+  const bloqueadoConf = donoConf && donoConf !== 'conferencia' ? ROTULO_DONO[donoConf] : null;
   const agendaExcluidos = useMemo(
     () => excluidos.filter((a) => a.decisao.motivo.includes('agenda') || a.decisao.motivo === 'sem conversa anterior'),
     [excluidos],
@@ -449,7 +481,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
   function incluirManual(chave: string) {
     const a =
       revisar.find((x) => x.contato.chave === chave) ??
-      excluidos.find((x) => x.contato.chave === chave && x.decisao.motivo === MOTIVO_SEM_MENSAGEM_MINHA) ??
+      excluidos.find((x) => x.contato.chave === chave && ehMotivoSemMensagemMinha(x.decisao.motivo)) ??
       incluiveisForaPorOutraRegra.get(chave)?.itens.find((x) => x.contato.chave === chave);
     if (!a || a.contato.duplicado) return;
     // "Recebeu campanha há X dias" fura o intervalo de segurança entre campanhas: só com confirmação.
@@ -504,6 +536,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
       aguardandoPorChave,
       comRegistroDoAtendente,
       telefonePorChave,
+      conversaMinhaPorChave,
     }));
     const contatosInc = av.filter((x) => x.decisao.situacao === 'incluido').map((x) => x.contato);
     const contatosRev = av.filter((x) => x.decisao.situacao === 'revisar' && !x.contato.duplicado).map((x) => x.contato);
@@ -512,6 +545,67 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
     setItens([...itensInc, ...itensRev]);
     setAssinaturaPrevia(JSON.stringify({ filtros: f, modelos }));
   }
+
+  /** "Conferir nas conversas": abre (só para LER) a conversa de cada contato e grava se há mensagem nossa. Nada é digitado nem enviado. */
+  async function conferirNasConversas(lista: ContatoAvaliado[]) {
+    const alvo = lista.filter((a) => !a.contato.duplicado).map((a) => ({ chave: a.contato.chave, nome: a.contato.nome }));
+    if (alvo.length === 0 || conferindo) return;
+    const dono0 = donoDaTrava();
+    if (dono0 && dono0 !== 'conferencia') {
+      setAvisoConf(`Agora não: ${ROTULO_DONO[dono0]}.`);
+      return;
+    }
+    if (!tentarTravar('conferencia')) return;
+    pararConfRef.current = false;
+    setAvisoConf(null);
+    setResultadoConf(null);
+    setProgressoConf({ feitos: 0, total: Math.min(alvo.length, LIMITE_CONFERENCIA), nome: '' });
+    try {
+      const r = await conferirConversas(
+        {
+          db,
+          pedir: dependenciasConferir?.pedir ?? pedir,
+          agora: () => new Date(),
+          aleatorio: dependenciasConferir?.aleatorio ?? Math.random,
+          esperar: dependenciasConferir?.esperar ?? ((ms) => new Promise<void>((ok) => setTimeout(ok, ms))),
+        },
+        alvo,
+        { parar: () => pararConfRef.current, aoProgredir: (feitos, total, nome) => setProgressoConf({ feitos, total, nome }) },
+      );
+      setConversasMinhas(await listarConversasMinhas(db));
+      const partes = [`Conferi ${r.conferidas} conversa${r.conferidas === 1 ? '' : 's'}: ${r.comMensagemMinha} com mensagem sua (agora entram ou vão para revisar), ${r.semMensagemMinha} sem.`];
+      if (r.parou) partes.push(r.aviso ? `Parei: ${r.aviso}` : 'Parei a pedido seu.');
+      if (r.restantes > 0) partes.push(`Ficaram ${r.restantes} para a próxima rodada (máximo de ${LIMITE_CONFERENCIA} por vez).`);
+      if (r.falhas.length > 0) partes.push(`Não consegui conferir (ficaram como estavam): ${r.falhas.map((f) => `${f.nome} (${f.motivo})`).join('; ')}`);
+      setResultadoConf(partes.join(' '));
+    } catch (e) {
+      setAvisoConf(e instanceof Error ? e.message : String(e));
+    } finally {
+      setProgressoConf(null);
+      liberar('conferencia');
+    }
+  }
+
+  const botaoConferir = (lista: ContatoAvaliado[], estilo: React.CSSProperties = {}) => {
+    const n = lista.filter((a) => !a.contato.duplicado).length;
+    if (n === 0) return null;
+    return (
+      <button
+        type="button"
+        className="pequeno"
+        style={{ fontSize: 11, padding: '1px 6px', cursor: 'pointer', ...estilo }}
+        disabled={conferindo || bloqueadoConf != null}
+        title={bloqueadoConf ? `Agora não: ${bloqueadoConf}.` : `Abre cada conversa só para ler (no máximo ${LIMITE_CONFERENCIA} por vez) e confere se há mensagem sua. Não escreve nem envia nada.`}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          void conferirNasConversas(lista);
+        }}
+      >
+        Conferir nas conversas ({n})
+      </button>
+    );
+  };
 
   function incluirTodosSemMensagemSua() {
     const alvos = semMensagemSua.filter((a) => !a.contato.duplicado).map((a) => a.contato);
@@ -1130,6 +1224,19 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
         <p className="info">
           {incluidos.length} entram · {revisar.length} para revisar · {excluidos.length} fora
         </p>
+        {progressoConf && (
+          <p role="status" className="aviso" style={{ fontSize: 12, margin: '6px 0', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span>
+              Conferindo {progressoConf.feitos} de {progressoConf.total}
+              {progressoConf.nome ? `: ${progressoConf.nome}` : ''} (só leitura: nada é digitado nem enviado)
+            </span>
+            <button type="button" className="pequeno" onClick={() => (pararConfRef.current = true)}>
+              Parar
+            </button>
+          </p>
+        )}
+        {resultadoConf && <p role="status" className="info" style={{ fontSize: 12, margin: '6px 0' }}>{resultadoConf}</p>}
+        {avisoConf && <p className="aviso" style={{ fontSize: 12, margin: '6px 0' }}>{avisoConf}</p>}
         {motivosRevisar.length > 0 && (
           <p className="ajuda" style={{ margin: '0 0 4px' }}>
             Para revisar: {motivosRevisar.map(([motivo, qtd]) => `${qtd} — ${motivo}`).join(' · ')}
@@ -1162,8 +1269,9 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
                       Limpar filtro de nome
                     </button>
                   )}
-                  {motivo.includes('sem mensagem sua') && (
+                  {ehMotivoSemMensagemMinha(motivo) && (
                     <>
+                      {motivo === MOTIVO_SEM_MENSAGEM_MINHA && botaoConferir(paraConferir, { marginLeft: 6 })}
                       {soMinha && (
                         <button
                           type="button"
@@ -1485,6 +1593,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
             <details key={g.motivo + (g.incluivel ? '' : '|x')} open={g.itens.length <= 10} style={{ marginBottom: 6 }}>
               <summary style={{ cursor: 'pointer', fontSize: 12 }}>
                 <b>{g.itens.length}</b> contato{g.itens.length > 1 ? 's' : ''}: <i>{g.motivo}</i>
+                {g.motivo === MOTIVO_SEM_MENSAGEM_MINHA && <> {botaoConferir(g.itens)}</>}
               </summary>
               <ul className="lista">
                 {g.itens.map((a) => (
@@ -1527,6 +1636,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
                 + Incluir agenda ({agendaExcluidos.length})
               </button>
             )}
+            {paraConferir.length > 0 && botaoConferir(paraConferir, { fontWeight: 600, padding: '2px 8px' })}
             {semMensagemSua.length > 0 && (
             <button
               type="button"
@@ -1548,7 +1658,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar }
             <li key={a.contato.chave}>
               <b>{a.contato.nome}</b> <small>— {a.decisao.motivo}</small>
               {a.contato.ultimaConversa && <small> · {formatarDataBr(a.contato.ultimaConversa)}</small>}
-              {a.decisao.motivo === MOTIVO_SEM_MENSAGEM_MINHA && !a.contato.duplicado && (!naPrevia.has(a.contato.chave) || itens?.find((x) => x.chave === a.contato.chave)?.marcado === false) && (
+              {ehMotivoSemMensagemMinha(a.decisao.motivo) && !a.contato.duplicado && (!naPrevia.has(a.contato.chave) || itens?.find((x) => x.chave === a.contato.chave)?.marcado === false) && (
                 <>
                   {' '}
                   <button type="button" className="pequeno" onClick={() => incluirManual(a.contato.chave)}>

@@ -6,6 +6,7 @@ import { acharEnvioDaResposta, comResposta, idsParaPodarEnvios, type EnvioDoText
 import { type AcaoIa, type Julgamento, type MarcoOrientacoes, idsAcoesParaPodar, idsParaPodar } from './automaticos';
 import type { AnexoGuardado } from './anexos';
 import type { Campanha } from './campanha';
+import { normalizarConversasMinhas, type ConversaMinha } from './conversa-minha';
 import type { ContatoVarrido } from './contatos';
 import { VERSAO_BACKUP, type Backup, type BackupArquivo, type Envio, type NaoEnviar } from './exportar';
 import { normalizarConfigFollowup, type ConfigFollowup, type Followup } from './followup';
@@ -21,7 +22,7 @@ interface EsquemaVitaZap extends DBSchema {
   config: { key: string; value: { id: 'politica'; valor: ConfigPolitica } };
   /** Follow-up (v0.7.54): um registro por contato/campanha de origem (`${campanhaId}:${chave}`). */
   followups: { key: string; value: Followup };
-  followupConfig: { key: string; value: { id: 'followup'; valor: ConfigFollowup } | { id: 'reativacao'; valor: ConfigReativacao } | { id: 'pedidos'; valor: EstadoPedidos } | { id: 'historico'; valor: { avisadoEm: string } } | { id: 'equipe'; valor: EstadoEquipe } | { id: 'aprovacaoPlacar'; valor: MarcoOrientacoes } };
+  followupConfig: { key: string; value: { id: 'followup'; valor: ConfigFollowup } | { id: 'reativacao'; valor: ConfigReativacao } | { id: 'pedidos'; valor: EstadoPedidos } | { id: 'historico'; valor: { avisadoEm: string } } | { id: 'equipe'; valor: EstadoEquipe } | { id: 'aprovacaoPlacar'; valor: MarcoOrientacoes } | { id: 'conversasMinhas'; valor: ConversaMinha[] } };
   /** Reativação por inatividade (v0.7.56): um registro por contato (chave = nome normalizado). */
   reativacoes: { key: string; value: Reativacao };
   /** Modo Observação (v0.7.59): o que a IA faria + o julgamento do dono. Loja nova, aditiva. */
@@ -343,6 +344,28 @@ export async function salvarMarcoOrientacoes(db: Banco, marco: MarcoOrientacoes)
   await db.put('followupConfig', { id: 'aprovacaoPlacar', valor: marco });
 }
 
+// ── "Conversa minha conferida" (v0.7.67) ─────────────────────────────────────
+// Por contato (chave): a conversa aberta tem mensagem nossa? Fica em followupConfig, id 'conversasMinhas': ADITIVO, sem versão nova do banco.
+
+export async function listarConversasMinhas(db: Banco): Promise<ConversaMinha[]> {
+  const r = await db.get('followupConfig', 'conversasMinhas');
+  return normalizarConversasMinhas(r?.id === 'conversasMinhas' ? r.valor : undefined);
+}
+
+/** Grava as conferências (a mais recente de cada chave vence). Uma transação: leitura e escrita sem nada no meio. */
+export async function salvarConversasMinhas(db: Banco, itens: ReadonlyArray<ConversaMinha>): Promise<void> {
+  if (itens.length === 0) return;
+  const tx = db.transaction('followupConfig', 'readwrite');
+  const r = await tx.store.get('conversasMinhas');
+  const mapa = new Map(normalizarConversasMinhas(r?.id === 'conversasMinhas' ? r.valor : undefined).map((c) => [c.chave, c] as const));
+  for (const c of normalizarConversasMinhas(itens)) {
+    const atual = mapa.get(c.chave);
+    if (!atual || c.conferidoEm >= atual.conferidoEm) mapa.set(c.chave, c);
+  }
+  await tx.store.put({ id: 'conversasMinhas', valor: [...mapa.values()] });
+  await tx.done;
+}
+
 // ── Pedir à IA (v0.7.57) ─────────────────────────────────────────────────────
 // Pedidos salvos + o último resultado para revisão. Fica na loja `followupConfig` (id 'pedidos'): sem versão nova do banco.
 
@@ -381,6 +404,7 @@ export async function exportarTudo(db: Banco, agora: Date = new Date(), versaoEx
       julgamentos: await db.getAll('julgamentos'),
       acoesIa: await db.getAll('acoesIa'),
       resultadosTexto: await db.getAll('resultadosTexto'),
+      conversasMinhas: await listarConversasMinhas(db),
     },
   };
 }
@@ -456,6 +480,16 @@ export async function importarTudo(db: Banco, b: Backup, modo: 'mesclar' | 'subs
   if (b.configFollowup) ops.push(cfg.put({ id: 'followup', valor: normalizarConfigFollowup(b.configFollowup) }));
   if (b.configReativacao) ops.push(cfg.put({ id: 'reativacao', valor: normalizarConfigReativacao(b.configReativacao) }));
   if (b.pedidos) ops.push(cfg.put({ id: 'pedidos', valor: normalizarEstadoPedidos(b.pedidos) }));
+  // 0.7.67: conferências de "conversa minha". Mesclar: a mais recente de cada contato vence. Substituir: o backup troca tudo.
+  if (b.conversasMinhas) {
+    const antes = await cfg.get('conversasMinhas');
+    const mapa = new Map(substituir ? [] : normalizarConversasMinhas(antes?.id === 'conversasMinhas' ? antes.valor : undefined).map((c) => [c.chave, c] as const));
+    for (const c of normalizarConversasMinhas(b.conversasMinhas)) {
+      const e = mapa.get(c.chave);
+      if (!e || c.conferidoEm > e.conferidoEm) mapa.set(c.chave, c);
+    }
+    ops.push(cfg.put({ id: 'conversasMinhas', valor: [...mapa.values()] }));
+  }
   await Promise.all([...ops, tx.done]);
 }
 

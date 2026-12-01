@@ -15,6 +15,7 @@ import { varrerLista } from '../src/content/varredura';
 import type { Campanha } from '../src/shared/campanha';
 import { abrirBanco, listarCampanhas, listarContatos, listarEnvios, listarNaoEnviar, registrarEnvio, salvarConfig, salvarContatos, type Banco } from '../src/shared/banco';
 import { deduplicarLinhas, linhasParaContatos, type ContatoVarrido } from '../src/shared/contatos';
+import { MOTIVO_SEM_MENSAGEM_MINHA } from '../src/shared/filtros';
 import { CONFIG_PADRAO } from '../src/shared/politica';
 import type { PedidoConteudo, RespostaConteudo } from '../src/shared/mensagens';
 import { Executor } from '../src/sidepanel/executor';
@@ -241,7 +242,7 @@ const FORA_COM_SO_MINHA: Record<string, string> = {
   'Bruno CLIENTE Lima': 'última conversa posterior a 16/09/2026',
   'Carla CLIENTE Dias': 'última conversa posterior a 16/09/2026',
   'Diego CLIENTE Rocha': 'última conversa posterior a 16/09/2026',
-  'Gil CLIENTE Prado': 'sem mensagem sua (nenhum sinal de conversa feita por você)',
+  'Gil CLIENTE Prado': MOTIVO_SEM_MENSAGEM_MINHA,
   'Igor CLIENTE Pires': 'recebeu campanha há 5 dia(s) (mínimo 14)',
   'Grupo CLIENTES Mossoró': 'grupo ou lista de transmissão',
   'Rafael CLIENTE Mendes': 'sem conversa anterior',

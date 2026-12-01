@@ -91,7 +91,7 @@ describe('painel da Prévia 0.7.66', () => {
     expect(linha('Bruno')?.textContent).toContain('recebeu campanha há 2 dia(s)');
     expect(linha('Carlos')?.textContent).toContain('marcado "Não enviar mais"');
     expect(linha('Davi')?.textContent).toContain('grupo ou lista de transmissão');
-    expect(linha('Elisa')?.textContent).toContain('sem mensagem sua');
+    expect(linha('Elisa')?.textContent).toContain('não mostra mensagem sua');
   });
 
   it('botão "Incluir mesmo assim" só para recebeu-campanha e sem-mensagem-sua; nunca para não enviar mais nem grupo', () => {

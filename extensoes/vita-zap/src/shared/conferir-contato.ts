@@ -2,6 +2,7 @@
 // "Batem com o nome e a região, mas ficaram fora por outra regra".
 
 import type { ContatoVarrido } from './contatos';
+import { PREFIXO_MOTIVO_CONFERIDO } from './conversa-minha';
 import { atendeNomeERegiao, MOTIVO_SEM_MENSAGEM_MINHA, type ContatoAvaliado, type ContextoFiltro, type Filtros, type Situacao } from './filtros';
 import { normalizarTexto } from './nomes';
 import { FUSO } from './constantes';
@@ -57,6 +58,7 @@ export function resumoDaVarredura(contatos: ReadonlyArray<Pick<ContatoVarrido, '
  */
 const PREFIXOS_INCLUIVEIS = [
   MOTIVO_SEM_MENSAGEM_MINHA,
+  PREFIXO_MOTIVO_CONFERIDO,
   'recebeu campanha há',
   'última conversa posterior a',
   'última conversa anterior a',

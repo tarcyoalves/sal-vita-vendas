@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import type { Campanha } from './campanha';
 import type { ContatoVarrido } from './contatos';
+import type { ConversaMinha } from './conversa-minha';
 import type { AcaoIa, Julgamento } from './automaticos';
 import type { ConfigFollowup, Followup } from './followup';
 import type { EstadoPedidos } from './pedido-ia';
@@ -43,6 +44,8 @@ export interface ExtrasBackup {
   julgamentos?: Julgamento[];
   acoesIa?: AcaoIa[];
   resultadosTexto?: EnvioDoTexto[];
+  /** 0.7.67: "conversa minha conferida" por contato. Ausente em backup antigo (a importação não toca nesse dado). */
+  conversasMinhas?: ConversaMinha[];
 }
 
 /** O backup já lido, em forma plana (vale para o formato 1 e para o 2). É o que a importação consome. */
@@ -79,6 +82,7 @@ export interface BackupArquivo {
     julgamentos: Julgamento[];
     acoesIa: AcaoIa[];
     resultadosTexto: EnvioDoTexto[];
+    conversasMinhas: ConversaMinha[];
   };
 }
 
@@ -201,6 +205,8 @@ const backupV1Schema = z.object({ ...baseSchema, versao: z.literal(1), exportado
 const registro = (chave: string) => z.object({ [chave]: z.string().min(1) }).passthrough();
 const objetoOuNulo = z.record(z.string(), z.unknown()).nullable();
 
+const conversaMinhaSchema = z.object({ chave: z.string().min(1), temMensagemMinha: z.boolean(), conferidoEm: iso });
+
 const backupV2Schema = z.object({
   formato: z.literal('vita-zap-backup'),
   versao: z.literal(2),
@@ -220,6 +226,8 @@ const backupV2Schema = z.object({
     julgamentos: z.array(registro('id')),
     acoesIa: z.array(registro('id')),
     resultadosTexto: z.array(registro('id')),
+    // 0.7.67: opcional (backup antigo continua valendo).
+    conversasMinhas: z.array(conversaMinhaSchema).optional(),
   }),
 });
 
@@ -266,6 +274,7 @@ export function lerBackup(texto: string): ResultadoLerBackup {
         julgamentos: como<Julgamento[]>(l.julgamentos),
         acoesIa: como<AcaoIa[]>(l.acoesIa),
         resultadosTexto: como<EnvioDoTexto[]>(l.resultadosTexto),
+        ...(l.conversasMinhas ? { conversasMinhas: l.conversasMinhas } : {}),
       },
     };
   }

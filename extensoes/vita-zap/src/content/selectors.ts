@@ -121,6 +121,12 @@ export const SELETORES = {
     '[data-icon*="check"]',
   ],
 
+  /**
+   * Ícone de MENSAGEM APAGADA na prévia da linha (círculo com barra: "Mensagem apagada"), 0.7.67. NÃO diz quem apagou: só impede que a
+   * prévia vire "o cliente falou por último". NÃO VALIDADO no WhatsApp real (nomes de ícone prováveis; o texto da prévia é o sinal principal).
+   */
+  iconeMensagemApagada: ['[data-icon*="recalled"]', '[data-icon*="deleted"]', '[data-icon="status-ban"]', '[data-icon="msg-ban"]'],
+
   /** Selo de "não lida" da linha (o número dentro dele é a quantidade). */
   seloNaoLida: ['span[aria-label*="não lida"]', 'span[aria-label*="nao lida"]', 'span[aria-label*="unread"]'],
 
@@ -182,6 +188,7 @@ export type ChaveSeletor = keyof typeof SELETORES;
  */
 export const TITULOS_ICONE: Partial<Record<ChaveSeletor, RegExp>> = {
   iconeMinhaMensagem: /^(wds-)?(ic-)?(msg-|status-)?(read|delivered|sent|check|dblcheck|double-check|pending|time|clock)\b/i,
+  iconeMensagemApagada: /^(wds-)?(ic-)?(msg-|status-)?(recalled|deleted|ban|block)\b/i,
   iconeGrupo: /^(wds-)?(ic-)?default-(group|community|broadcast)\b/i,
   linhaArquivadas: /^(wds-)?(ic-)?archived?(-chat)?\b/i,
   microfone: /^(wds-)?(ic-)?(ptt|mic|keyboard-voice)\b/i,

@@ -2,6 +2,7 @@
 
 import type { LinhaBruta } from '../shared/contatos';
 import { pareceRotuloData } from '../shared/datas';
+import { classificarPreviaApagada } from '../shared/previa-apagada';
 import { normalizarTexto } from '../shared/nomes';
 import { limparMarcas } from './dom';
 import { chaveDaConversa, telefoneDoNome, type LeituraConversa } from '../shared/crm-regras';
@@ -63,16 +64,23 @@ export function rotuloDataDaLinha(el: HTMLElement, titulo: HTMLElement): string 
 
 /**
  * A prévia da última mensagem da linha é minha? `true` com ícone de entrega/leitura/relógio (data-icon ou
- * <svg><title>, ver TITULOS_ICONE) ou com o prefixo "Você:"/"You:"; `false` com selo de não lida ou prévia sem
- * esses sinais; `null` sem prévia (contato da agenda, sem conversa).
+ * <svg><title>, ver TITULOS_ICONE), com o prefixo "Você:"/"You:" ou com "Você apagou esta mensagem"/"You deleted this message";
+ * `false` com selo de não lida ou prévia sem esses sinais; `null` sem prévia (contato da agenda, sem conversa) OU com prévia de
+ * mensagem apagada que não diz por quem ("Mensagem apagada", ícone de proibido, 0.7.67): sinal desconhecido, nunca "cliente por último".
  */
 export function ultimaDeMimDaLinha(el: HTMLElement, titulo: HTMLElement): boolean | null {
   if (existeAlgum(el, 'iconeMinhaMensagem')) return true;
+  let apagada = false;
   for (const f of el.querySelectorAll<HTMLElement>('*')) {
     if (f.children.length > 0 || titulo.contains(f) || f.contains(titulo)) continue;
-    if (/^(voc[eê]|you)\s*:/i.test(limparMarcas(f.textContent ?? ''))) return true;
+    const texto = limparMarcas(f.textContent ?? '');
+    if (/^(voc[eê]|you)\s*:/i.test(texto)) return true;
+    const classe = classificarPreviaApagada(texto);
+    if (classe === 'minha') return true;
+    if (classe === 'ambigua') apagada = true;
   }
   if (encontrar(el, 'seloNaoLida')) return false;
+  if (apagada || existeAlgum(el, 'iconeMensagemApagada')) return null;
   return previaDaLinha(el, titulo, rotuloDataDaLinha(el, titulo), null) === '' ? null : false;
 }
 

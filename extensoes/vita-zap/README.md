@@ -1,4 +1,4 @@
-# Vita Zap — extensão do Chrome para o WhatsApp Web (v0.7.66: região rigorosa, "Conferir um contato" e bloco "ficaram fora por outra regra" na Prévia (seção 3.12); v0.7.65: anexos na campanha, foto ou PDF depois do texto (seção 3.11); v0.7.64: o envio automático nunca confunde "Programar mensagem" com Enviar (seção 3.10); v0.7.63: filtro mais preciso, "Palavra inteira" nos termos do nome e região por UF ou DDD (seção 3.9); v0.7.60: "não enviar mais" e contato registrado compartilhados pela equipe (CRM como fonte), tela Hoje e resultado por texto (seção 3.8); v0.7.59: modo Observação + placar da IA, releitura antes de enviar, prioridade da fila, aviso do histórico sumindo e "O que a IA fez" com Desfazer (seção 3.7); v0.7.56: reativação por inatividade 25/30/40 dias + trava de agendamento do CRM (seção 3.5); v0.7.55: o dono escreve a mensagem de cobrança (seção 3.4); 0.7.54: follow-up com IA no painel; antes, v0.7.36: Bloqueio seguro de tela com vidro embaçado + CRM na barra superior + integração com o CRM Lembretes + campanhas "uma tecla" com envio manual por padrão e envio automático opcional, sem IA)
+# Vita Zap — extensão do Chrome para o WhatsApp Web (v0.7.67: "Conferir nas conversas" e prévia de mensagem apagada (seção 3.13); v0.7.66: região rigorosa, "Conferir um contato" e bloco "ficaram fora por outra regra" na Prévia (seção 3.12); v0.7.65: anexos na campanha, foto ou PDF depois do texto (seção 3.11); v0.7.64: o envio automático nunca confunde "Programar mensagem" com Enviar (seção 3.10); v0.7.63: filtro mais preciso, "Palavra inteira" nos termos do nome e região por UF ou DDD (seção 3.9); v0.7.60: "não enviar mais" e contato registrado compartilhados pela equipe (CRM como fonte), tela Hoje e resultado por texto (seção 3.8); v0.7.59: modo Observação + placar da IA, releitura antes de enviar, prioridade da fila, aviso do histórico sumindo e "O que a IA fez" com Desfazer (seção 3.7); v0.7.56: reativação por inatividade 25/30/40 dias + trava de agendamento do CRM (seção 3.5); v0.7.55: o dono escreve a mensagem de cobrança (seção 3.4); 0.7.54: follow-up com IA no painel; antes, v0.7.36: Bloqueio seguro de tela com vidro embaçado + CRM na barra superior + integração com o CRM Lembretes + campanhas "uma tecla" com envio manual por padrão e envio automático opcional, sem IA)
 
 Copiloto comercial que vive num **painel lateral** ao lado do WhatsApp Web. Ele acha os
 contatos nas suas conversas, monta a lista, escreve a mensagem e abre cada conversa com o
@@ -874,3 +874,33 @@ conferir o DDD), e contatos como "Fulano Cliente Cidade Pr" não entraram sem el
 - O resumo "X entram · Y para revisar · Z fora" ganhou uma linha com os motivos de "revisar".
 - Correção junto: "Incluir agenda" não passava o telefone conhecido ao filtro (com região, todos caíam fora); agora passa.
 - **Não testado no WhatsApp real** (nada aqui toca o WhatsApp): só testes unitários e do painel com contatos fictícios.
+
+### 3.13 "Só contatos com conversa já feita por mim": prévia apagada e "Conferir nas conversas" (v0.7.67)
+
+Queixa do dono: com o filtro ligado, contatos com várias mensagens suas ficavam fora com "sem mensagem sua". Causas: (a) a última linha da
+lista era "Mensagem apagada" (ícone de proibido, sem ✓ nem "Você:"); (b) o cliente respondeu por último e a lista só mostra a fala dele.
+
+- **Prévia apagada na varredura** (`src/shared/previa-apagada.ts`, `ultimaDeMimDaLinha` em `content/extrair.ts`): "Você apagou esta
+  mensagem" / "You deleted this message" = `ultimaDeMim: true`. "Mensagem apagada", "Esta mensagem foi apagada", "This message was
+  deleted" e o ícone de apagada (seletor `iconeMensagemApagada`) = `null` (desconhecido: vai para "revisar" com o motivo de sinal
+  desconhecido, como contato sem prévia), nunca mais `false`. **Contatos já varridos:** a varredura não guarda o texto da prévia, então
+  não dá para reclassificar: varra de novo, ou use a conferência abaixo (que serve para os dois casos).
+- **Sinal persistente "conversa minha conferida"** (`src/shared/conversa-minha.ts`): por contato `{ chave, temMensagemMinha, conferidoEm }`,
+  no IndexedDB em `followupConfig`, id `conversasMinhas` (aditivo: sem versão nova do banco). Vai no backup (`lojas.conversasMinhas`, opcional
+  no schema zod; backup antigo vale; ao mesclar a conferência mais recente de cada contato vence). `falouComOContato` aceita `true`
+  (`ContextoFiltro.conversaMinhaPorChave`); o motivo de quem entrou só por isso termina em "mensagem sua conferida na conversa". `false`
+  conferido há menos de 30 dias = FORA com "conferido na conversa em DD/MM: nenhuma mensagem sua"; depois de 30 dias volta a ser conferível.
+- **Conferir nas conversas** (Prévia: no motivo "a lista não mostra mensagem sua", no bloco "ficaram fora por outra regra" e em "Fora da
+  campanha"; motor em `src/sidepanel/conferir-conversas-motor.ts`): até 40 contatos por rodada, progresso "3 de 6" e botão Parar. Usa o
+  MESMO pedido `lerConversa` do follow-up e do Pedir à IA (abre a conversa com identidade estrita, só individual, lê as últimas 40
+  mensagens carregadas; nenhuma rolagem extra) e pergunta se existe ALGUMA mensagem `message-out` (inclusive apagada por nós). Nunca
+  digita, cola, limpa nem envia (teste por espião e por varredura do código). Pausa de 1,5 a 4 s entre conversas (a do follow-up). Usa a
+  trava do WhatsApp (`conferencia`): não roda com campanha, follow-up, reativação ou Pedir à IA trabalhando. Falha ao abrir, identidade
+  divergente, grupo ou conversa sem nenhuma mensagem carregada: o contato fica como estava, com aviso. Erro geral (seletor, WhatsApp
+  fora): para a rodada. Ao terminar a prévia é reavaliada.
+- O motivo antigo virou: `a lista não mostra mensagem sua (o cliente falou por último ou a mensagem foi apagada) — use Conferir nas
+  conversas` (constante `MOTIVO_SEM_MENSAGEM_MINHA`; `ehMotivoSemMensagemMinha` cobre também o "conferido..."). "Incluir mesmo assim" continua.
+- **Limite honesto:** "nenhuma mensagem sua" vale para as mensagens que o WhatsApp tinha carregado ao abrir a conversa (até 40 lidas);
+  uma mensagem sua mais antiga que isso não é vista (por isso a conferência negativa expira em 30 dias e o "Incluir mesmo assim" existe).
+- **Não testado no WhatsApp real:** os seletores/ícones de prévia apagada (`iconeMensagemApagada`) e se a bolha apagada por nós mantém a
+  classe `message-out`. Só HTML sintético.
