@@ -24,6 +24,8 @@ export interface LinhaCliente {
   nome: string;
   telefone?: string;
   fase?: Fase;
+  /** Quando entrou na fase (ISO); ausente em contato anterior à 0.7.70. */
+  faseDesde?: string;
   etiquetas: Etiqueta[];
   notas: number;
   /** Instante estimado da última mensagem (qualquer lado) lida da lista; null se nunca vimos. */
@@ -98,9 +100,12 @@ export function montarClientes(dados: DadosCrm, agora: Date, op: OpcoesClientes 
   ];
 
   for (const { contato, conversa } of candidatos) {
-    if (conversa?.grupo && !op.incluirGrupos) continue;
+    // Quem tem FASE do funil sempre aparece (0.7.70): o dono marcou "Negociando" num contato sem "cliente" no nome
+    // e ele sumia da aba Clientes. Os filtros padrão (sem grupos, só "cliente" no nome) valem para o resto.
+    const temFase = contato?.fase != null;
+    if (conversa?.grupo && !op.incluirGrupos && !temFase) continue;
     // Só contatos de cliente ("cliente" no nome), como a faixa do lead: contato pessoal não entra.
-    if (op.apenasClientes && !ehContatoCliente(contato?.nome ?? conversa?.nome)) continue;
+    if (op.apenasClientes && !temFase && !ehContatoCliente(contato?.nome ?? conversa?.nome)) continue;
     if (op.soComDados && !temDadosDoUsuario(contato, dados.lembretes)) continue;
     const etiquetas = (contato?.etiquetas ?? []).map((id) => etiquetasPorId.get(id)).filter((e): e is Etiqueta => e != null);
     if (op.fase && contato?.fase !== op.fase) continue;
@@ -113,6 +118,7 @@ export function montarClientes(dados: DadosCrm, agora: Date, op: OpcoesClientes 
       nome: contato?.nome ?? conversa?.nome ?? '',
       telefone: contato?.telefone ?? conversa?.telefone,
       fase: contato?.fase,
+      ...(contato?.faseDesde ? { faseDesde: contato.faseDesde } : {}),
       etiquetas,
       notas: contato?.notas.length ?? 0,
       ultimaInteracaoEm: conversa ? instanteDaUltima(conversa) : (contato?.ultimoContatoEm ?? null),
@@ -155,4 +161,53 @@ export function montarClientes(dados: DadosCrm, agora: Date, op: OpcoesClientes 
     }
   });
   return linhas;
+}
+
+// ── Quem está numa fase (aba Hoje) ───────────────────────────────────────────
+
+export interface LinhaNaFase {
+  id: string;
+  nome: string;
+  telefone?: string;
+  /** Dias inteiros desde que entrou na fase; null = não se sabe (contato anterior à 0.7.70). */
+  diasNaFase: number | null;
+  /** Instante estimado da última conversa conhecida (lida da lista); null se nunca vista. */
+  ultimaInteracaoEm: number | null;
+  ultimaInteracaoTexto: string;
+}
+
+export interface FaseListada {
+  total: number;
+  linhas: LinhaNaFase[];
+}
+
+const DIA_MS = 86_400_000;
+
+/**
+ * Contatos numa fase, do que está parado há mais tempo na fase para o mais recente. Quem não tem a data de entrada
+ * ("—") vai depois dos que têm, do mais antigo para o mais novo na última conversa. `limite` corta a lista (o total vem inteiro).
+ */
+export function contatosNaFase(dados: DadosCrm, fase: Fase, agora: Date, limite = 20): FaseListada {
+  const linhas = montarClientes(dados, agora, { incluirGrupos: true, fase });
+  const itens = linhas.map((l) => {
+    const desde = l.faseDesde ? Date.parse(l.faseDesde) : NaN;
+    return { l, desde: Number.isNaN(desde) ? null : desde };
+  });
+  itens.sort((a, b) => {
+    if (a.desde != null && b.desde != null) return a.desde - b.desde || a.l.nome.localeCompare(b.l.nome, 'pt-BR');
+    if (a.desde != null) return -1;
+    if (b.desde != null) return 1;
+    return (a.l.ultimaInteracaoEm ?? Infinity) - (b.l.ultimaInteracaoEm ?? Infinity) || a.l.nome.localeCompare(b.l.nome, 'pt-BR');
+  });
+  return {
+    total: itens.length,
+    linhas: itens.slice(0, limite).map(({ l, desde }) => ({
+      id: l.id,
+      nome: l.nome,
+      telefone: l.telefone,
+      diasNaFase: desde == null ? null : Math.max(0, Math.floor((agora.getTime() - desde) / DIA_MS)),
+      ultimaInteracaoEm: l.ultimaInteracaoEm,
+      ultimaInteracaoTexto: l.ultimaInteracaoTexto,
+    })),
+  };
 }

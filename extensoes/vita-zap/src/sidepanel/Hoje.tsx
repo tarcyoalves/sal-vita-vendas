@@ -6,6 +6,9 @@ import { listarCampanhas, listarContatos, listarEnvios, listarFollowups, listarN
 import { resumirHoje, type AbaDoPainel, type ResumoHoje } from '../shared/hoje';
 import { carregarVisao, aoMudarModo } from './automaticos-motor';
 import { useVersaoEquipe } from './equipe';
+import type { Fase } from '../shared/crm-tipos';
+import type { CrmPainel } from './crm';
+import { NaFase } from './NaFase';
 import { aoMudarSaude, falhaAtualDaIa } from './saude-painel';
 import { contatadoPelaEquipe, indisponibilidadeDaEquipe } from './sincronia-equipe';
 
@@ -17,6 +20,10 @@ interface Props {
   logadoNoCrm: boolean;
   /** Abre a aba do atalho. */
   ir: (aba: AbaDoPainel) => void;
+  /** CRM local (0.7.70): sem ele os blocos "Em negociação" e "Orçamento" não aparecem. */
+  crm?: CrmPainel;
+  /** "Ver todos" de um bloco de fase: abre a aba Clientes já filtrada nessa fase. */
+  verFase?: (fase: Fase) => void;
 }
 
 async function montar(db: Banco, agora: Date, logadoNoCrm: boolean): Promise<ResumoHoje> {
@@ -52,7 +59,7 @@ async function montar(db: Banco, agora: Date, logadoNoCrm: boolean): Promise<Res
   });
 }
 
-export function Hoje({ db, ativa, logadoNoCrm, ir }: Props) {
+export function Hoje({ db, ativa, logadoNoCrm, ir, crm, verFase }: Props) {
   const [resumo, setResumo] = useState<ResumoHoje | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const versaoEquipe = useVersaoEquipe();
@@ -97,6 +104,12 @@ export function Hoje({ db, ativa, logadoNoCrm, ir }: Props) {
             ))}
           </ul>
         </div>
+      )}
+      {crm && (
+        <>
+          <NaFase crm={crm} fase="negociando" titulo="Em negociação" mostrarVazio verTodos={(f) => verFase?.(f)} />
+          <NaFase crm={crm} fase="orcamento" titulo="Orçamento" mostrarVazio={false} verTodos={(f) => verFase?.(f)} />
+        </>
       )}
       {resumo.cartoes.map((c) => (
         <div key={c.id} className="cartao hoje-cartao" aria-label={c.titulo} data-cartao={c.id}>

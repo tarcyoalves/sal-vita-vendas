@@ -114,7 +114,10 @@ export function juntarContatos(dados: DadosCrm, origemId: string, destinoId: str
   o.etiquetas = [...new Set([...o.etiquetas, ...d.etiquetas])];
   o.aliases = [...new Set([...o.aliases, ...d.aliases])];
   o.telefone = o.telefone ?? d.telefone;
-  o.fase = o.fase ?? d.fase;
+  if (!o.fase && d.fase) {
+    o.fase = d.fase;
+    if (d.faseDesde) o.faseDesde = d.faseDesde;
+  }
   if (d.convertidoEm != null) o.convertidoEm = Math.min(o.convertidoEm ?? Infinity, d.convertidoEm);
   if (d.ultimoContatoEm != null) o.ultimoContatoEm = Math.max(o.ultimoContatoEm ?? 0, d.ultimoContatoEm);
   o.criadoEm = Math.min(o.criadoEm, d.criadoEm);
@@ -232,8 +235,13 @@ export function renomearEtiqueta(dados: DadosCrm, etiquetaId: string, nome: stri
 
 /** Define a fase do funil (null tira a fase). "Fechado" marca o instante da conversão. */
 export function definirFase(c: Contato, fase: Fase | null, agora: number): void {
+  // `faseDesde` marca a ENTRADA na fase: trocar de fase recarimba; repetir a mesma fase não mexe; tirar a fase apaga.
+  if (fase && c.fase !== fase) c.faseDesde = new Date(agora).toISOString();
   if (fase) c.fase = fase;
-  else delete c.fase;
+  else {
+    delete c.fase;
+    delete c.faseDesde;
+  }
   if (fase === 'fechado') c.convertidoEm = c.convertidoEm ?? agora;
   else delete c.convertidoEm;
   c.atualizadoEm = agora;

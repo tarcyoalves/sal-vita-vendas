@@ -2,7 +2,7 @@
 // grupos, abas visíveis), guia curto de ajuda e menu da conta. Só mexem na configuração e filtram a lista:
 // nenhum deles envia mensagem.
 
-import { todasAsAbas } from '../../shared/crm-abas';
+import { abaVisivel, todasAsAbas } from '../../shared/crm-abas';
 import { FASES, OPCOES_DIAS, type AbaPersonalizada, type ConfigCrm, type Etiqueta, type Fase } from '../../shared/crm-tipos';
 import { abrirPopover } from './popover';
 import { h } from './ui';
@@ -15,6 +15,8 @@ export interface ContextoAbas {
   escolherDias: (dias: number | null) => void;
   alternarGrupos: () => void;
   alternarAbaVisivel: (id: string) => void;
+  /** Conversas por aba agora (as abas de funil sem conversas ficam escondidas por padrão). */
+  contagens: () => Record<string, number>;
 }
 
 /** "+": cria uma aba que filtra por etiqueta e/ou fase. */
@@ -78,7 +80,7 @@ export function abrirAjustesFiltro(ancora: HTMLElement, ctx: ContextoAbas): void
   const pop = abrirPopover({ ancora, titulo: 'Ajustes de filtro', largura: 330 });
   const render = (): void => {
     const c = ctx.config();
-    const ocultas = new Set(c.abasOcultas ?? []);
+    const contagens = ctx.contagens();
     pop.corpo.replaceChildren(
       h('h5', {}, 'Dias sem resposta (aba Aguardando resposta)'),
       h(
@@ -94,7 +96,7 @@ export function abrirAjustesFiltro(ancora: HTMLElement, ctx: ContextoAbas): void
         h(
           'label',
           { class: 'check' },
-          h('input', { type: 'checkbox', checked: a.id === 'todas' || !ocultas.has(a.id), disabled: a.id === 'todas', onchange: () => { ctx.alternarAbaVisivel(a.id); render(); } }),
+          h('input', { type: 'checkbox', checked: abaVisivel(c, a, contagens), disabled: a.id === 'todas', onchange: () => { ctx.alternarAbaVisivel(a.id); render(); } }),
           a.rotulo,
         ),
       ),
@@ -114,6 +116,7 @@ export function abrirAjuda(ancora: HTMLElement): void {
       h('li', {}, h('strong', {}, 'Abas'), ': filtram a lista de conversas. "Precisa de resposta" = o cliente falou por último; "Aguardando" = você falou por último.'),
       h('li', {}, h('strong', {}, 'Ponto verde'), ': a aba tem conversas novas desde a última vez que você clicou nela.'),
       h('li', {}, h('strong', {}, '+'), ': cria uma aba por etiqueta ou fase. O ícone de ajustes escolhe as abas visíveis, os dias sem resposta e oculta grupos.'),
+      h('li', {}, h('strong', {}, 'Fases do funil'), ': "Negociando" fica sempre na barra; Novo, Orçamento, Fechado e Perdido aparecem quando há conversas nelas. A fase também aparece como selo na conversa e na lista.'),
       h('li', {}, h('strong', {}, 'Respostas rápidas'), ' (raio) e ', h('strong', {}, 'Lembrete'), ' (relógio) também estão na caixa de digitação. Só colam texto ou agendam: quem manda é você, com Enter.'),
       h('li', {}, h('strong', {}, 'Clientes'), ': abre o painel lateral com notas, etiquetas e fases.'),
       h('li', {}, h('strong', {}, 'Conectar ao CRM'), ': liga o CRM Lembretes (se você já está logado no site, não pede senha; fica na aba Dados do painel). Sem conectar tudo funciona só neste computador.'),

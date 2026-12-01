@@ -1,4 +1,4 @@
-# Vita Zap — extensão do Chrome para o WhatsApp Web (v0.7.69: backup automático diário em arquivo, período do follow-up de 21 a 90 dias, "Situação agora" e campanhas guardadas (seção 3.15); v0.7.68: "Não enviar mais" com prazo (seção 3.14); v0.7.67: "Conferir nas conversas" e prévia de mensagem apagada (seção 3.13); v0.7.66: região rigorosa, "Conferir um contato" e bloco "ficaram fora por outra regra" na Prévia (seção 3.12); v0.7.65: anexos na campanha, foto ou PDF depois do texto (seção 3.11); v0.7.64: o envio automático nunca confunde "Programar mensagem" com Enviar (seção 3.10); v0.7.63: filtro mais preciso, "Palavra inteira" nos termos do nome e região por UF ou DDD (seção 3.9); v0.7.60: "não enviar mais" e contato registrado compartilhados pela equipe (CRM como fonte), tela Hoje e resultado por texto (seção 3.8); v0.7.59: modo Observação + placar da IA, releitura antes de enviar, prioridade da fila, aviso do histórico sumindo e "O que a IA fez" com Desfazer (seção 3.7); v0.7.56: reativação por inatividade 25/30/40 dias + trava de agendamento do CRM (seção 3.5); v0.7.55: o dono escreve a mensagem de cobrança (seção 3.4); 0.7.54: follow-up com IA no painel; antes, v0.7.36: Bloqueio seguro de tela com vidro embaçado + CRM na barra superior + integração com o CRM Lembretes + campanhas "uma tecla" com envio manual por padrão e envio automático opcional, sem IA)
+# Vita Zap — extensão do Chrome para o WhatsApp Web (v0.7.70: a fase do funil aparece na lista, no cabeçalho, nas abas, no painel Cliente e na aba Hoje (seção 3.16); v0.7.69: backup automático diário em arquivo, período do follow-up de 21 a 90 dias, "Situação agora" e campanhas guardadas (seção 3.15); v0.7.68: "Não enviar mais" com prazo (seção 3.14); v0.7.67: "Conferir nas conversas" e prévia de mensagem apagada (seção 3.13); v0.7.66: região rigorosa, "Conferir um contato" e bloco "ficaram fora por outra regra" na Prévia (seção 3.12); v0.7.65: anexos na campanha, foto ou PDF depois do texto (seção 3.11); v0.7.64: o envio automático nunca confunde "Programar mensagem" com Enviar (seção 3.10); v0.7.63: filtro mais preciso, "Palavra inteira" nos termos do nome e região por UF ou DDD (seção 3.9); v0.7.60: "não enviar mais" e contato registrado compartilhados pela equipe (CRM como fonte), tela Hoje e resultado por texto (seção 3.8); v0.7.59: modo Observação + placar da IA, releitura antes de enviar, prioridade da fila, aviso do histórico sumindo e "O que a IA fez" com Desfazer (seção 3.7); v0.7.56: reativação por inatividade 25/30/40 dias + trava de agendamento do CRM (seção 3.5); v0.7.55: o dono escreve a mensagem de cobrança (seção 3.4); 0.7.54: follow-up com IA no painel; antes, v0.7.36: Bloqueio seguro de tela com vidro embaçado + CRM na barra superior + integração com o CRM Lembretes + campanhas "uma tecla" com envio manual por padrão e envio automático opcional, sem IA)
 
 Copiloto comercial que vive num **painel lateral** ao lado do WhatsApp Web. Ele acha os
 contatos nas suas conversas, monta a lista, escreve a mensagem e abre cada conversa com o
@@ -89,7 +89,7 @@ flutua por cima com sombra e há um único `console.warn`.
 
 - **Esquerda:** logo "VZ", abas *Todas | Não lidas | Aguardando resposta | Precisa de resposta* com contadores
   (aba ativa verde com sublinhado; ponto verde quando a aba cresceu desde o último clique), abas de funil
-  (Novo, Orçamento, Negociando, Fechado, Perdido; ocultáveis), abas personalizadas criadas no **"+"** (por
+  (Novo, Orçamento, Negociando, Fechado, Perdido; desde a 0.7.70 "Negociando" aparece sempre e as outras só quando têm conversas; ocultáveis), abas personalizadas criadas no **"+"** (por
   etiqueta ou fase) e o ícone de **ajustes** (dias sem resposta 1/3/7/15, ocultar grupos, abas visíveis).
   Rola na horizontal quando não cabe.
 - **Direita:** Respostas rápidas, sino com selo de vencidos (central Vencidos/Hoje/Próximos), Clientes (abre o
@@ -992,3 +992,41 @@ certa; explica em uma frase o que é "julgar" (clicar Acertou/Errou em "O que a 
 **Não testado no Chrome real:** o download automático (`chrome.downloads` com subpasta e `overwrite`; a configuração "Perguntar onde salvar cada arquivo"
 do Chrome pode abrir a janela e o backup falhar por falta de confirmação), o pedido da nova permissão ao recarregar, o ícone/balão de download que o Chrome
 mostra a cada backup, e o comportamento em Windows com antivírus. Só teste unitário com `chrome.downloads` falso.
+
+### 3.16 A fase do funil aparece em todo lugar (v0.7.70)
+
+Queixa do dono: marcou "Negociando" no painel Cliente e "não ficou marcado em lugar algum da extensão para eu ficar sabendo quem estou negociando".
+
+**Onde a fase aparecia antes:** só (1) nos chips do painel Cliente, (2) no filtro e na etiqueta colorida da aba Clientes do painel lateral e (3) numa aba de
+funil da barra superior (que filtra a lista e mostra o contador, mas ficava depois de "Acompanhar" e de "Precisa de resposta", fora da vista numa barra estreita).
+Nada na linha da conversa nem no cabeçalho dela, e o painel Cliente não dizia qual era a fase.
+
+**O que estava quebrado (achado na leitura do código):**
+- A aba Clientes do painel usa `apenasClientes: true` e escondia quem não tem "cliente" no nome (e grupos) **mesmo com fase**: o contato marcado como
+  Negociando simplesmente sumia da lista. Agora **quem tem fase sempre aparece** (`montarClientes`).
+- A gravação em si estava certa: a fase fica no contato pelo **id interno**, então contato sem telefone ("Sem lead no CRM") mantém a fase, é achado pelo nome
+  e entra nos contadores da barra. O que faltava era mostrar.
+
+**O que mudou:**
+1. **Lista de conversas:** selo colorido com o rótulo da fase (cor de `corDaFase`) na linha, junto aos selos "há N dias"/"dispensar" (`content/crm/linha-extra.ts`).
+   Mesma técnica de antes (um host Shadow DOM por linha, refeito só quando a chave dele muda; o selo é "nosso" e não acorda o observador). O selo não captura cliques.
+2. **Cabeçalho da conversa:** selo da fase ao lado dos botões Lembrete/Cliente; clicar abre o painel Cliente.
+3. **Barra superior:** abas do funil com contador. Padrão novo (`abaVisivel`, `shared/crm-abas.ts`): **"Negociando" sempre visível**; Novo/Orçamento/Fechado/Perdido só
+   quando têm conversas. Preferências já salvas valem: aba escondida (`abasOcultas`) continua escondida; ligar uma aba vazia nos Ajustes grava em `abasMostradas`
+   (campo novo e opcional da configuração). A aba ativa nunca some. Quem nunca mexeu passa a ver "Negociando (N)". O contador conta conversas já lidas da lista.
+4. **Painel Cliente:** cabeçalho "Fase: Negociando" ou "Sem fase" + "0 notas · 0 etiquetas"; ao marcar aparece "Fase salva: Negociando", ao desmarcar "Fase removida"; o chip marcado
+   mostra "✓".
+5. **Aba Hoje do painel lateral:** bloco **"Em negociação (N)"** (sempre, com dica quando vazio) e **"Orçamento (N)"** (só se houver): nome, dias na fase, última conversa conhecida e
+   "Abrir conversa" (mesmo mecanismo da aba Clientes: abre e não escreve nem envia). Ordem: **parado há mais tempo na fase primeiro**; sem data de entrada ("—") vão depois.
+   Até 20 por bloco ("Mostrando 20 de N"); "Ver todos na aba Clientes" abre a aba Clientes já filtrada na fase.
+6. **`faseDesde`** (ISO, opcional no contato): carimbado ao **entrar** na fase (trocar recarimba, repetir a mesma não mexe, tirar apaga). Vai no backup do CRM (JSON) e é saneado ao
+   ler (data inválida ou sem fase é descartada). Contatos de antes da 0.7.70 não têm a data e mostram "—" até a próxima mudança de fase.
+
+Nada mudou no envio, nas campanhas, no follow-up nem na reativação. Arquivos: `shared/crm-abas.ts`, `shared/crm-clientes.ts` (`contatosNaFase`), `shared/crm-contatos.ts`,
+`content/crm/{linha-extra,cabecalho,painel-cliente,painel-abas,index,estilo}.ts`, `sidepanel/{NaFase,Hoje,Clientes,App}.tsx`.
+
+**Testes:** `fase-visivel.test.ts` (selo na linha aparece/atualiza/some, cabeçalho, painel Cliente, contadores e visibilidade padrão das abas, preferências salvas) e
+`fase-hoje.test.ts` (`faseDesde`, backup ida e volta, contato sem telefone, Clientes, bloco da aba Hoje: ordem, dias, vazio, limite de 20, abrir, ver todos).
+
+**Não testado no WhatsApp real:** só HTML sintético. A **posição** do selo na linha (canto inferior direito, à esquerda da área do contador de não lidas) e o encaixe do selo no
+cabeçalho dependem do HTML real do WhatsApp e do tamanho da janela; se sobrepuser algo, ajuste `.linha.so-fase` e `.fasebtn` em `content/crm/estilo.ts`.

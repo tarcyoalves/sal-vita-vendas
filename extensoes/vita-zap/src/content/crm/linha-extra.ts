@@ -1,9 +1,12 @@
-// Selo dentro de uma linha da lista: "há N dias" (Aguardando) e botão "Dispensar" (Precisa de resposta).
+// Selo dentro de uma linha da lista: fase do funil (0.7.70), "há N dias" (Aguardando) e botão "Dispensar" (Precisa de resposta).
 // Cada selo é um host Shadow DOM filho da linha; o clique não chega ao WhatsApp (não abre a conversa).
 
+import { corDaFase, rotuloDaFase, type Fase } from '../../shared/crm-tipos';
 import { criarHost, h, isolarCliques, sincronizarTema, type Host } from './ui';
 
 export interface SeloDaLinha {
+  /** Fase do funil do contato: selo colorido com o rótulo (não captura cliques: a conversa abre normalmente). */
+  fase?: Fase;
   idade?: string;
   aoDispensar?: () => void;
 }
@@ -17,14 +20,14 @@ const registros = new WeakMap<HTMLElement, Registro>();
 
 export function anotarLinha(el: HTMLElement, selo: SeloDaLinha | null, chaveConversa: string): void {
   const reg = registros.get(el);
-  if (!selo || (!selo.idade && !selo.aoDispensar)) {
+  if (!selo || (!selo.idade && !selo.aoDispensar && !selo.fase)) {
     if (reg) {
       reg.host.host.remove();
       registros.delete(el);
     }
     return;
   }
-  const chave = `${chaveConversa}|${selo.idade ?? ''}|${selo.aoDispensar ? 'd' : ''}`;
+  const chave = `${chaveConversa}|${selo.idade ?? ''}|${selo.aoDispensar ? 'd' : ''}|${selo.fase ?? ''}`;
   if (reg && reg.host.host.isConnected && reg.chave === chave) return;
   reg?.host.host.remove();
   const host = criarHost('vita-zap-linha');
@@ -36,7 +39,8 @@ export function anotarLinha(el: HTMLElement, selo: SeloDaLinha | null, chaveConv
   host.conteudo.append(
     h(
       'div',
-      { class: 'linha' },
+      { class: `linha${!selo.idade && !dispensar ? ' so-fase' : ''}` },
+      selo.fase ? h('span', { class: 'mini fase-linha', style: `background:${corDaFase(selo.fase)}`, title: `Fase do funil: ${rotuloDaFase(selo.fase)}`, 'data-fase': selo.fase }, rotuloDaFase(selo.fase)) : null,
       selo.idade ? h('span', { class: 'mini idade', title: 'Tempo desde a sua última mensagem' }, selo.idade) : null,
       dispensar ? h('button', { class: 'mini', type: 'button', title: 'Tirar de "Precisa de resposta" até chegar mensagem nova', onclick: () => dispensar() }, 'dispensar') : null,
     ),

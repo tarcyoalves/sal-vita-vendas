@@ -22,7 +22,7 @@ export type Colecao = keyof typeof CHAVES;
 /** Pedido "abrir a conversa e colar o rascunho", gravado pelo service worker/painel e consumido pelo content script. */
 export const CHAVE_ACAO_PENDENTE = 'vz.acaoPendente';
 
-export const CONFIG_PADRAO: ConfigCrm = { aba: 'todas', diasSemResposta: null, filtroEtiquetas: [], barraSuperior: true, ocultarGrupos: false, abasOcultas: [], abasPersonalizadas: [], abasVistas: {} };
+export const CONFIG_PADRAO: ConfigCrm = { aba: 'todas', diasSemResposta: null, filtroEtiquetas: [], barraSuperior: true, ocultarGrupos: false, abasOcultas: [], abasMostradas: [], abasPersonalizadas: [], abasVistas: {} };
 
 export const COLECOES = Object.keys(CHAVES) as Colecao[];
 
@@ -69,7 +69,11 @@ function sanearContato(v: unknown): Contato | null {
   if (ultimo != null) c.ultimoContatoEm = ultimo;
   const convertido = num(o.convertidoEm);
   if (convertido != null) c.convertidoEm = convertido;
-  if (ehFase(o.fase)) c.fase = o.fase;
+  if (ehFase(o.fase)) {
+    c.fase = o.fase;
+    const desde = str(o.faseDesde, 40);
+    if (desde && !Number.isNaN(Date.parse(desde))) c.faseDesde = desde;
+  }
   const ass = str(o.dispensadaAss, 2000);
   if (ass != null) {
     c.dispensadaAss = ass;
@@ -167,6 +171,7 @@ function sanearConfig(v: unknown): ConfigCrm {
     barraSuperior: o?.barraSuperior !== false,
     ocultarGrupos: o?.ocultarGrupos === true,
     abasOcultas: lista(o?.abasOcultas),
+    abasMostradas: lista(o?.abasMostradas),
     abasPersonalizadas: (Array.isArray(o?.abasPersonalizadas) ? o.abasPersonalizadas : []).map(sanearAbaPersonalizada).filter((x): x is AbaPersonalizada => x != null).slice(0, 30),
     abasVistas: vistas,
     ...(pedidoAba && pedidoTs != null ? { pedidoPainel: { aba: pedidoAba, ts: pedidoTs } } : {}),

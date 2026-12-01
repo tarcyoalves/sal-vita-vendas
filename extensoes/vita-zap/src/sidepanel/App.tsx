@@ -3,6 +3,7 @@ import { abrirBanco, aoMarcarNaoEnviar, listarCampanhas, listarContatos, listarE
 import type { Campanha } from '../shared/campanha';
 import type { ContatoVarrido } from '../shared/contatos';
 import type { Envio, NaoEnviar } from '../shared/exportar';
+import type { Fase } from '../shared/crm-tipos';
 import type { EstadoConta } from '../shared/leads';
 import { Acompanhar, resumoDoPainel, rotuloDaAbaAcompanhar, useAcompanhando } from './Acompanhar';
 import { Clientes } from './Clientes';
@@ -40,6 +41,11 @@ export function App() {
   const [erro, setErro] = useState<string | null>(null);
   const [aba, setAba] = useState<Aba>(ABA_INICIAL);
   const crm = useCrm();
+  // "Ver todos" da aba Hoje: a aba Clientes abre já filtrada nessa fase (vale só para essa visita).
+  const [faseClientes, setFaseClientes] = useState<Fase | null>(null);
+  useEffect(() => {
+    if (aba !== 'clientes') setFaseClientes(null);
+  }, [aba]);
   const acompanhando = useAcompanhando(crm);
   const resumoAcomp = resumoDoPainel(acompanhando, crm.agora);
   const pedidoAtendido = useRef(0);
@@ -200,11 +206,11 @@ export function App() {
         <ProvedorResultadosTexto db={db} versao={aba}>
         {/* Sempre montada: o resumo se atualiza sozinho e a troca de aba não perde nada. */}
         <div hidden={aba !== 'hoje'}>
-          <Hoje db={db} ativa={aba === 'hoje'} logadoNoCrm={conta == null || conta.usuario != null} ir={setAba} />
+          <Hoje db={db} ativa={aba === 'hoje'} logadoNoCrm={conta == null || conta.usuario != null} ir={setAba} crm={crm} verFase={(f) => { setFaseClientes(f); setAba('clientes'); }} />
         </div>
         {aba === 'lembretes' && <Lembretes crm={crm} />}
         {aba === 'acompanhar' && <Acompanhar crm={crm} acompanhando={acompanhando} />}
-        {aba === 'clientes' && <Clientes crm={crm} />}
+        {aba === 'clientes' && <Clientes crm={crm} faseInicial={faseClientes} />}
         {aba === 'varredura' && <Varredura db={db} dados={dados} aoMudar={recarregar} aoContinuar={() => setAba('previa')} />}
         {aba === 'previa' && (
           <Previa

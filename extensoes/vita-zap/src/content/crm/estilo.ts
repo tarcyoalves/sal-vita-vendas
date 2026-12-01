@@ -40,11 +40,15 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .linha { position: absolute; right: 8px; bottom: 5px; z-index: 5; display: flex; gap: 4px; }
 .mini { padding: 1px 8px; border-radius: 10px; font-size: 11px; background: var(--fundo2); color: var(--suave); border: 1px solid var(--borda); white-space: nowrap; }
 button.mini:hover { color: var(--verde); border-color: var(--verde); }
+.linha.so-fase { right: 52px; bottom: 6px; pointer-events: none; }
+.mini.fase-linha { pointer-events: none; color: #fff; border-color: transparent; font-weight: 600; font-size: 10.5px; padding: 0 7px; line-height: 16px; }
 .mini.idade { color: var(--aviso); background: var(--aviso-fundo); border-color: transparent; }
 
 /* Botões do cabeçalho e da caixa de digitação */
 .topbtn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; color: var(--suave); position: relative; }
 .topbtn:hover { background: var(--hover); color: var(--verde); }
+.fasebtn { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; margin-right: 4px; border-radius: 12px; border: 0; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.fasebtn:hover { filter: brightness(1.1); }
 .topbtn.ativo { color: var(--verde); }
 .flutuante { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; background: var(--fundo); color: var(--suave); border: 1px solid var(--borda); box-shadow: var(--sombra); font-size: 12px; }
 .flutuante:hover { color: var(--verde); border-color: var(--verde); }

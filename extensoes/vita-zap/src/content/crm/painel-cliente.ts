@@ -4,9 +4,9 @@
 
 import { acharContato, opcoesDeFiltro } from '../../shared/crm-contatos';
 import { chaveDaConversa, classificar, estaDispensada } from '../../shared/crm-regras';
-import { CORES_ETIQUETA, FASES, type Contato, type RefContato } from '../../shared/crm-tipos';
+import { CORES_ETIQUETA, FASES, rotuloDaFase, type Contato, type RefContato } from '../../shared/crm-tipos';
 import type { Estado } from './estado';
-import { abrirPopover } from './popover';
+import { abrirPopover, mostrarAviso } from './popover';
 import { h, icone } from './ui';
 
 export interface ContextoCliente {
@@ -74,8 +74,15 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
             type: 'button',
             style: atual === f.id ? `background:${f.cor}` : `background:var(--fundo2);color:var(--texto);border:1px solid ${f.cor}`,
             'aria-pressed': atual === f.id ? 'true' : 'false',
-            onclick: () => void ctx.estado.fazer((r) => r.definirFase(refAtual(), atual === f.id ? null : f.id)).then(() => redesenhar(renderFase)),
+            onclick: () =>
+              void ctx.estado
+                .fazer((r) => r.definirFase(refAtual(), atual === f.id ? null : f.id))
+                .then(() => {
+                  mostrarAviso(atual === f.id ? 'Fase removida' : `Fase salva: ${f.rotulo}`);
+                  redesenhar(renderFase);
+                }),
           },
+          atual === f.id ? h('span', { 'aria-hidden': 'true' }, '✓ ') : null,
           f.rotulo,
         ),
       ),
@@ -246,10 +253,15 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
     );
   };
 
-  const badge = h('span', { class: 'dica' });
+  const badgeFase = h('strong', { class: 'fase-cabecalho' });
+  const badgeContagem = h('span', { class: 'dica' });
+  const badge = h('div', { class: 'linha2' }, badgeFase, badgeContagem);
   const renderBadge = (): void => {
     const c = contato();
-    badge.textContent = c ? `${c.notas.length} nota${c.notas.length === 1 ? '' : 's'} · ${c.etiquetas.length} etiqueta${c.etiquetas.length === 1 ? '' : 's'}` : '';
+    badgeFase.textContent = c?.fase ? `Fase: ${rotuloDaFase(c.fase)}` : 'Sem fase';
+    const notas = c?.notas.length ?? 0;
+    const etiquetas = c?.etiquetas.length ?? 0;
+    badgeContagem.textContent = `${notas} nota${notas === 1 ? '' : 's'} · ${etiquetas} etiqueta${etiquetas === 1 ? '' : 's'}`;
   };
 
   pop.corpo.append(

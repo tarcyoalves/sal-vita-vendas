@@ -107,10 +107,10 @@ function GerenciarEtiquetas({ crm }: { crm: CrmPainel }) {
   );
 }
 
-export function Clientes({ crm }: { crm: CrmPainel }) {
+export function Clientes({ crm, faseInicial }: { crm: CrmPainel; faseInicial?: Fase | null }) {
   const [busca, setBusca] = useState('');
   const [ordem, setOrdem] = useState<OrdemClientes>('semContato');
-  const [fase, setFase] = useState<Fase | ''>('');
+  const [fase, setFase] = useState<Fase | ''>(faseInicial ?? '');
   const [etiquetaId, setEtiquetaId] = useState('');
   const [soComDados, setSoComDados] = useState(false);
   const [limite, setLimite] = useState(POR_PAGINA);
@@ -216,7 +216,7 @@ export function Clientes({ crm }: { crm: CrmPainel }) {
             <span className="vistas-sub">{vistas} conversas analisadas</span>
           </div>
           <p className="ajuda-curta">
-            Baseado no WhatsApp Web (carrega aos poucos). Grupos e contatos sem &ldquo;cliente&rdquo; ficam de fora.
+            Baseado no WhatsApp Web (carrega aos poucos). Grupos e contatos sem &ldquo;cliente&rdquo; ficam de fora, menos quem tem fase do funil.
           </p>
         </div>
       </div>

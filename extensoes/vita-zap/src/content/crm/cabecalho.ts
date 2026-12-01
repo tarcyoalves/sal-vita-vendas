@@ -1,6 +1,7 @@
 // Botões no cabeçalho da conversa aberta (Lembrete, Cliente). Host em Shadow DOM dentro do
 // <header> do WhatsApp; se o WhatsApp recriar o cabeçalho, o próximo ciclo o coloca de volta.
 
+import { corDaFase, rotuloDaFase, type Fase } from '../../shared/crm-tipos';
 import { criarHost, h, icone, isolarCliques, sincronizarTema } from './ui';
 
 export interface InfoCabecalho {
@@ -11,6 +12,8 @@ export interface InfoCabecalho {
   /** Quantas notas/etiquetas o contato tem (selo no botão Cliente). */
   anotacoes: number;
   vencido: boolean;
+  /** Fase do funil do contato (selo ao lado dos botões; clicar abre o painel Cliente). */
+  fase?: Fase;
 }
 
 export interface AcoesCabecalho {
@@ -50,9 +53,12 @@ export class Cabecalho {
     if (chave === this.chaveRender) return;
     this.chaveRender = chave;
     const selo = (n: number, vencido = false): HTMLElement | null => (n > 0 ? h('span', { class: 'selo', style: vencido ? '' : 'background:var(--verde)' }, String(n)) : null);
-    const botoes = h('div', { style: 'display:flex' });
+    const botoes = h('div', { style: 'display:flex;align-items:center' });
     this.h.conteudo.replaceChildren(botoes);
     botoes.append(
+      ...(info.fase && acoes.abrirCliente
+        ? [h('button', { class: 'fasebtn', type: 'button', style: `background:${corDaFase(info.fase)}`, title: `Fase do funil: ${rotuloDaFase(info.fase)} (clique para abrir o painel Cliente)`, 'data-fase': info.fase, onclick: (e) => acoes.abrirCliente?.(e.currentTarget as HTMLElement) }, rotuloDaFase(info.fase))]
+        : []),
       h(
         'button',
         { class: 'topbtn', type: 'button', title: 'Lembrete de follow-up', onclick: (e) => acoes.abrirLembrete(e.currentTarget as HTMLElement) },

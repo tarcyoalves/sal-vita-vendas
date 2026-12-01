@@ -34,6 +34,12 @@ function botao(raiz: ParentNode, texto: string): HTMLButtonElement {
   return b;
 }
 
+/** Chip de fase no painel (o marcado começa com "✓ "). */
+const chipFase = (rotulo: string): HTMLButtonElement => {
+  const b = [...popover().querySelectorAll<HTMLButtonElement>('button')].find((x) => x.textContent?.trim().replace(/^✓\s*/, '') === rotulo);
+  if (!b) throw new Error(`chip de fase "${rotulo}" não encontrado`);
+  return b;
+};
 const abrirPainelCliente = () => (sombra('vita-zap-cabecalho').querySelector('[title^="Cliente"]') as HTMLButtonElement).click();
 const ana = () => gravadoPorNome(chrome, 'Ana Souza');
 
@@ -61,7 +67,7 @@ describe('painel do cliente no cabeçalho', () => {
     await vi.waitFor(() => expect(ana()?.fase).toBe('negociando'));
     botao(popover(), 'Fechado').click();
     await vi.waitFor(() => expect(ana()?.fase).toBe('fechado'));
-    botao(popover(), 'Fechado').click(); // de novo: tira a fase
+    chipFase('Fechado').click(); // de novo: tira a fase
     await vi.waitFor(() => expect(ana()?.fase).toBeUndefined());
   });
 

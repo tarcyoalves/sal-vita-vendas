@@ -104,7 +104,8 @@ describe('barra superior: aparece e empurra o WhatsApp', () => {
     expect(host.style.position).toBe('fixed');
     expect(host.style.height).toBe('48px');
     expect(rotulos().slice(0, 4)).toEqual(['Todas', 'Não lidas', 'Aguardando resposta', 'Precisa de resposta']);
-    expect(rotulos().slice(4)).toEqual(['Novo', 'Orçamento', 'Negociando', 'Fechado', 'Perdido']);
+    // 0.7.70: "Negociando" sempre; as outras fases só quando têm conversas (aqui só o Fábio está numa fase).
+    expect(rotulos().slice(4)).toEqual(['Negociando']);
     expect(Number(aba('Todas').querySelector('.n')?.textContent)).toBe(6);
     expect(Number(aba('Não lidas').querySelector('.n')?.textContent)).toBe(1);
     expect(Number(aba('Aguardando resposta').querySelector('.n')?.textContent)).toBe(2);
@@ -192,10 +193,11 @@ describe('barra superior: abas', () => {
     const c = await iniciar();
     botaoTopo('Ajustes de filtro').click();
     const ajustes = [...popover().querySelectorAll('label.check')];
-    const perdido = ajustes.find((l) => l.textContent === 'Perdido')?.querySelector('input') as HTMLInputElement;
-    perdido.click();
-    expect(rotulos()).not.toContain('Perdido');
-    expect(c.estado.dados.config.abasOcultas).toEqual(['fase:perdido']);
+    const negociando = ajustes.find((l) => l.textContent === 'Negociando')?.querySelector('input') as HTMLInputElement;
+    expect(negociando.checked).toBe(true);
+    negociando.click();
+    expect(rotulos()).not.toContain('Negociando');
+    expect(c.estado.dados.config.abasOcultas).toEqual(['fase:negociando']);
     const grupos = [...popover().querySelectorAll('label.check')].find((l) => l.textContent?.includes('Ocultar grupos'))?.querySelector('input') as HTMLInputElement;
     grupos.click();
     expect(Number(aba('Todas').querySelector('.n')?.textContent)).toBe(5);

@@ -11,7 +11,7 @@ import { repositorioPadrao } from '../../shared/repositorio-local';
 import type { ItemVisto, RepositorioContatos } from '../../shared/repositorio';
 import type { ConfigCrm, Conversa, PedidoPainel, RefContato } from '../../shared/crm-tipos';
 import { resumoAcompanhando } from '../../shared/crm-acompanhar';
-import { abaEfetiva, abasVisiveis, contarAbas, filtroDaConfig, filtroLigado as haFiltro, idDaPersonalizada, temNovidade, todasAsAbas } from '../../shared/crm-abas';
+import { abaEfetiva, abaVisivel, abasVisiveis, contarAbas, filtroDaConfig, filtroLigado as haFiltro, idDaPersonalizada, temNovidade, todasAsAbas } from '../../shared/crm-abas';
 import { novoId } from '../../shared/crm-store';
 import { normalizarTexto } from '../../shared/nomes';
 import { textoDoCampo } from '../dom';
@@ -251,7 +251,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
     const pendentes = contato ? lembretesDoContato(estado.dados, contato.id) : [];
     cabecalho.atualizar(
       header,
-      { nome: ref.nome, chave: identidade, lembretes: pendentes.length, anotacoes: contato?.notas.length ?? 0, vencido: pendentes.some((l) => l.venceEm <= agora.getTime()) },
+      { nome: ref.nome, chave: identidade, lembretes: pendentes.length, anotacoes: contato?.notas.length ?? 0, vencido: pendentes.some((l) => l.venceEm <= agora.getTime()), ...(contato?.fase ? { fase: contato.fase } : {}) },
       {
         abrirLembrete: (ancora) => (popoverAbertoEm(ancora) ? fecharPopover() : abrirPainelNovoLembrete(ancora, ctxLembretes, ref)),
         abrirCliente: (ancora) => (popoverAbertoEm(ancora) ? fecharPopover() : abrirPainelCliente(ancora, { estado, agora: agoraFn }, ref)),
@@ -326,7 +326,6 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
     abrirPainelNovoLembrete(ancora, ctxLembretes, ref, true);
   }
 
-  const alternarItem = (lista: string[], id: string): string[] => (lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id]);
   const ctxAbas: ContextoAbas = {
     config: () => estado.dados.config,
     etiquetas: () => estado.dados.etiquetas,
@@ -349,10 +348,15 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
     },
     escolherDias: (dias) => mudarConfig({ diasSemResposta: dias }),
     alternarGrupos: () => mudarConfig({ ocultarGrupos: estado.dados.config.ocultarGrupos !== true }),
+    contagens: () => contagensAtuais,
     alternarAbaVisivel: (id) => {
       const c = estado.dados.config;
-      const ocultas = alternarItem(c.abasOcultas ?? [], id);
-      mudarConfig({ abasOcultas: ocultas, aba: ocultas.includes(c.aba) ? 'todas' : c.aba });
+      const def = todasAsAbas(c).find((a) => a.id === id);
+      // Ligar/desligar vale para o que o usuário vê agora (aba de funil sem conversas está escondida por padrão).
+      const visivel = def ? abaVisivel(c, def, contagensAtuais) : !(c.abasOcultas ?? []).includes(id);
+      const ocultas = visivel ? [...new Set([...(c.abasOcultas ?? []), id])] : (c.abasOcultas ?? []).filter((x) => x !== id);
+      const mostradas = visivel ? (c.abasMostradas ?? []).filter((x) => x !== id) : [...new Set([...(c.abasMostradas ?? []), id])];
+      mudarConfig({ abasOcultas: ocultas, abasMostradas: mostradas, aba: ocultas.includes(c.aba) ? 'todas' : c.aba });
     },
   };
 
@@ -435,15 +439,22 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
         leituras.map(({ el, conversa }) => ({ el, mostrar: !filtroLigado || !conversa || passaNoFiltro(conversa, contatoDe(conversa), filtro, agora) })),
         filtroLigado,
       );
+      // Selos por linha: a fase do funil (sempre que o contato tem) e, nas abas Precisa/Aguardando, a idade e o "dispensar".
+      // O selo só é refeito quando a chave dele muda (conversa, fase, idade): um ciclo sem mudança não toca no DOM.
       for (const { el, conversa } of leituras) {
-        if (!conversa || !filtroLigado || (filtro.aba !== 'precisa' && filtro.aba !== 'aguardando')) {
+        if (!conversa) {
           removerSelo(el);
           continue;
         }
-        const k = classificar(conversa, contatoDe(conversa));
+        const contato = contatoDe(conversa);
+        const comIdade = filtroLigado && (filtro.aba === 'precisa' || filtro.aba === 'aguardando');
+        const k = comIdade ? classificar(conversa, contato) : null;
         anotarLinha(
           el,
-          { idade: idadeDaUltima(conversa, agora).texto, aoDispensar: filtro.aba === 'precisa' && k.precisa ? () => dispensar(conversa) : undefined },
+          {
+            ...(contato?.fase ? { fase: contato.fase } : {}),
+            ...(comIdade ? { idade: idadeDaUltima(conversa, agora).texto, aoDispensar: filtro.aba === 'precisa' && k?.precisa ? () => dispensar(conversa) : undefined } : {}),
+          },
           `${conversa.chave}|${conversa.ass}`,
         );
       }
@@ -457,10 +468,10 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
       const vencidos = contarVencidos(dados.lembretes, agora);
       if (barraSuperiorLigada()) {
         topo.garantirNoLugar();
-        const ativa = abaEfetiva(cfg, false, logadoNoCrm());
+        const ativa = abaEfetiva(cfg, false, logadoNoCrm(), contagensAtuais);
         topo.render(
           {
-            abas: abasVisiveis(cfg, logadoNoCrm()).map((a) => {
+            abas: abasVisiveis(cfg, logadoNoCrm(), contagensAtuais).map((a) => {
               const n = contagensAtuais[a.id] ?? 0;
               const salva = cfg.abasVistas?.[a.id];
               const base = salva === undefined ? undefined : Math.min(baseNovidade.get(a.id) ?? salva, salva, n);

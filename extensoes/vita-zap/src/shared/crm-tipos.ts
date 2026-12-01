@@ -62,6 +62,8 @@ export interface Contato {
   /** Nomes (normalizados) pelos quais este contato já foi visto na lista. */
   aliases: string[];
   fase?: Fase;
+  /** Quando o contato entrou na fase atual (ISO). Opcional: contatos de antes da 0.7.70 não têm. */
+  faseDesde?: string;
   /** Ids de Etiqueta. */
   etiquetas: string[];
   notas: Nota[];
@@ -157,6 +159,8 @@ export interface ConfigCrm {
   ocultarGrupos?: boolean;
   /** Ids de abas (fixas ou de funil) que o usuário escondeu. */
   abasOcultas?: string[];
+  /** Abas de funil que o usuário ligou de propósito nos ajustes (aparecem mesmo sem conversas). */
+  abasMostradas?: string[];
   abasPersonalizadas?: AbaPersonalizada[];
   /** Por aba: quantas conversas ela tinha na última vez que o usuário clicou nela (ponto verde = novidade desde então). */
   abasVistas?: Record<string, number>;

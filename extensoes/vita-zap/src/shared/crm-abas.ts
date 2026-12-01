@@ -35,10 +35,23 @@ export function todasAsAbas(config: ConfigCrm): DefAba[] {
   return [...ABAS_FIXAS, ABA_ACOMPANHAR, ...ABAS_DE_FUNIL, ...proprias];
 }
 
-/** "Todas" nunca some: é o caminho de volta ao normal. */
-export function abasVisiveis(config: ConfigCrm, comAcompanhar = true): DefAba[] {
-  const ocultas = new Set(config.abasOcultas ?? []);
-  return todasAsAbas(config).filter((a) => a.id === 'todas' || (!ocultas.has(a.id) && (comAcompanhar || a.id !== ABA_ACOMPANHAR.id)));
+/** Aba de funil que aparece sempre, mesmo sem conversas (é a que o dono usa para ver quem está negociando). */
+export const FASE_SEMPRE_VISIVEL = idDaFase('negociando');
+
+/**
+ * A aba aparece na barra? "Todas" nunca some. Uma aba que o usuário escondeu fica escondida. Sem `contagens` todas as
+ * demais aparecem. Com `contagens`, as abas de funil seguem o padrão (0.7.70): "Negociando" sempre; as outras fases só
+ * com conversas — a não ser que o usuário as tenha ligado de propósito (`abasMostradas`) ou que sejam a aba ativa.
+ */
+export function abaVisivel(config: ConfigCrm, aba: DefAba, contagens?: Readonly<Record<string, number>>): boolean {
+  if (aba.id === 'todas') return true;
+  if ((config.abasOcultas ?? []).includes(aba.id)) return false;
+  if (aba.tipo !== 'funil' || !contagens) return true;
+  return aba.id === FASE_SEMPRE_VISIVEL || (contagens[aba.id] ?? 0) > 0 || (config.abasMostradas ?? []).includes(aba.id) || config.aba === aba.id;
+}
+
+export function abasVisiveis(config: ConfigCrm, comAcompanhar = true, contagens?: Readonly<Record<string, number>>): DefAba[] {
+  return todasAsAbas(config).filter((a) => (comAcompanhar || a.id !== ABA_ACOMPANHAR.id) && abaVisivel(config, a, contagens));
 }
 
 export function personalizadaDaAba(config: ConfigCrm, id: string): AbaPersonalizada | undefined {
@@ -53,9 +66,9 @@ export function itensDaAba(config: ConfigCrm, id: string): string[] | null {
 }
 
 /** A aba ativa de verdade: uma aba apagada ou escondida volta para "Todas". `soFixas` = layout antigo, que só tem as 4 abas fixas. */
-export function abaEfetiva(config: ConfigCrm, soFixas = false, comAcompanhar = true): string {
+export function abaEfetiva(config: ConfigCrm, soFixas = false, comAcompanhar = true, contagens?: Readonly<Record<string, number>>): string {
   const id = config.aba;
-  const visiveis = soFixas ? ABAS_FIXAS : abasVisiveis(config, comAcompanhar);
+  const visiveis = soFixas ? ABAS_FIXAS : abasVisiveis(config, comAcompanhar, contagens);
   return visiveis.some((a) => a.id === id) ? id : 'todas';
 }
 
