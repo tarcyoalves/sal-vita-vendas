@@ -287,6 +287,44 @@ async function ensureZapContatos() {
   await sql`CREATE INDEX IF NOT EXISTS zap_opt_out_remocoes_chave_idx ON zap_opt_out_remocoes(chave)`;
 }
 
+/** Vita Zap funil (02/12/2026): fase do funil por contato, área separada. Só tabelas novas (aditivo, nunca apaga). */
+async function ensureZapFunil() {
+  await sql`
+    CREATE TABLE IF NOT EXISTS zap_funil (
+      id                   SERIAL PRIMARY KEY,
+      chave                TEXT NOT NULL,
+      telefone             TEXT,
+      nome_hash            TEXT NOT NULL,
+      nome                 TEXT,
+      fase                 TEXT,
+      fase_desde           TIMESTAMP NOT NULL DEFAULT now(),
+      responsavel_user_id  INTEGER,
+      atualizado_em        TIMESTAMP NOT NULL DEFAULT now(),
+      atualizado_por       INTEGER,
+      criado_em            TIMESTAMP NOT NULL DEFAULT now()
+    )
+  `;
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS zap_funil_chave_uq ON zap_funil(chave)`;
+  await sql`CREATE INDEX IF NOT EXISTS zap_funil_telefone_idx ON zap_funil(telefone)`;
+  await sql`CREATE INDEX IF NOT EXISTS zap_funil_nome_hash_idx ON zap_funil(nome_hash)`;
+  await sql`CREATE INDEX IF NOT EXISTS zap_funil_resp_atualizado_idx ON zap_funil(responsavel_user_id, atualizado_em)`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS zap_funil_historico (
+      id              SERIAL PRIMARY KEY,
+      funil_id        INTEGER NOT NULL,
+      tipo            TEXT NOT NULL,
+      fase_de         TEXT,
+      fase_para       TEXT,
+      de_user_id      INTEGER,
+      para_user_id    INTEGER,
+      obs             TEXT,
+      autor_user_id   INTEGER NOT NULL,
+      quando          TIMESTAMP NOT NULL DEFAULT now()
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS zap_funil_historico_funil_idx ON zap_funil_historico(funil_id, quando)`;
+}
+
 /** Contador de tentativas de login compartilhado entre instâncias (23/11/2026, lote 2 de revisão). Só tabela nova (aditivo). */
 async function ensureAuthAttempts() {
   await sql`
@@ -323,7 +361,9 @@ async function ensureRecentSchema() {
           to_regclass('public.zap_opt_outs') IS NOT NULL
           AND to_regclass('public.zap_contatos_enviados') IS NOT NULL
           AND to_regclass('public.zap_opt_out_remocoes') IS NOT NULL AS zap_contatos_ok,
-          to_regclass('public.auth_attempts') IS NOT NULL AS auth_attempts_ok`,
+          to_regclass('public.auth_attempts') IS NOT NULL AS auth_attempts_ok,
+          to_regclass('public.zap_funil') IS NOT NULL
+          AND to_regclass('public.zap_funil_historico') IS NOT NULL AS zap_funil_ok`,
     sql`SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'smbi_robot_state'`,
   ]);
@@ -495,11 +535,15 @@ async function ensureRecentSchema() {
   // Contador de tentativas de login (rede de segurança; a migração longa também o cria).
   const authOk = (reg as unknown as Array<{ auth_attempts_ok: boolean }>)[0]?.auth_attempts_ok === true;
   if (!authOk) await ensureAuthAttempts();
+
+  // Funil do Vita Zap (rede de segurança; a migração longa também o cria).
+  const funilOk = (reg as unknown as Array<{ zap_funil_ok: boolean }>)[0]?.zap_funil_ok === true;
+  if (!funilOk) await ensureZapFunil();
 }
 
 // Bump this whenever the migrations below change to force exactly one re-run
 // across all serverless instances. Format: date + optional suffix.
-const SCHEMA_VERSION = '2026-11-23b';
+const SCHEMA_VERSION = '2026-12-02a';
 
 export async function ensureTablesExist() {
   // Antes de tudo (e antes do caminho rápido): garante o que foi criado por último.
@@ -1394,6 +1438,7 @@ export async function ensureTablesExist() {
   await ensureRadarTables();
   await ensureZapContatos();
   await ensureAuthAttempts();
+  await ensureZapFunil();
 
   // Depois do DDL: em banco novo a tabela `users` só existe a partir daqui, e
   // o fast path acima nunca roda na primeira inicialização. Se o bootstrap

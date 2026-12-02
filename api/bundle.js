@@ -51510,10 +51510,12 @@ __export(schema_exports, {
   users: () => users,
   workSessions: () => workSessions,
   zapContatosEnviados: () => zapContatosEnviados,
+  zapFunil: () => zapFunil,
+  zapFunilHistorico: () => zapFunilHistorico,
   zapOptOutRemocoes: () => zapOptOutRemocoes,
   zapOptOuts: () => zapOptOuts
 });
-var appSettings, tags, users, sellers, clients, tasks, reminders, chatMessages, knowledgeDocuments, workSessions, siteOrders, abandonedCarts, automationRuns, coupons, msgTemplates, emailTemplateCategories, emailTemplates, emailCampaigns, emailCampaignRecipients, emailSuppressions, blockedContacts, emailSendCounters, taskDeletionLogs, passwordResetTokens, emailSequences, emailSequenceSteps, emailSequenceEnrollments, emailSequenceSends, emailEvents, automationRules, marketingLists, marketingContacts, companies, contacts, publicSources, consentRecords, suppressionList, auditLogs, fatProducts, fatOrders, smbiOrderEvents, smbiRobotState, smbiClientRegistrations, fatCommissions, fatOrderDeletionLogs, catalogDocuments, catalogImages, catalogSpecs, radarEstablishments, radarEnrichment, radarLeadActions, radarLeadEvents, creditReports, creditQueries, creditSettings, creditReportLinks, adminOrderActions, zapOptOuts, authAttempts, zapOptOutRemocoes, zapContatosEnviados, salesSettings, salesJourneys, salesBatches, salesMessages, salesMessageAttempts, salesEvents, salesExceptions, salesSyncOps, salesOptIns, salesAgentKb, salesAgentConversations, salesAgentMessages, salesHeartbeats, salesCrmEspelho, salesRadarEmailReceita;
+var appSettings, tags, users, sellers, clients, tasks, reminders, chatMessages, knowledgeDocuments, workSessions, siteOrders, abandonedCarts, automationRuns, coupons, msgTemplates, emailTemplateCategories, emailTemplates, emailCampaigns, emailCampaignRecipients, emailSuppressions, blockedContacts, emailSendCounters, taskDeletionLogs, passwordResetTokens, emailSequences, emailSequenceSteps, emailSequenceEnrollments, emailSequenceSends, emailEvents, automationRules, marketingLists, marketingContacts, companies, contacts, publicSources, consentRecords, suppressionList, auditLogs, fatProducts, fatOrders, smbiOrderEvents, smbiRobotState, smbiClientRegistrations, fatCommissions, fatOrderDeletionLogs, catalogDocuments, catalogImages, catalogSpecs, radarEstablishments, radarEnrichment, radarLeadActions, radarLeadEvents, creditReports, creditQueries, creditSettings, creditReportLinks, adminOrderActions, zapOptOuts, authAttempts, zapOptOutRemocoes, zapContatosEnviados, zapFunil, zapFunilHistorico, salesSettings, salesJourneys, salesBatches, salesMessages, salesMessageAttempts, salesEvents, salesExceptions, salesSyncOps, salesOptIns, salesAgentKb, salesAgentConversations, salesAgentMessages, salesHeartbeats, salesCrmEspelho, salesRadarEmailReceita;
 var init_schema2 = __esm({
   "server/db/schema.ts"() {
     "use strict";
@@ -52496,6 +52498,34 @@ var init_schema2 = __esm({
       // o envio mais recente desse tipo para esse contato
       criadoEm: timestamp("criado_em").defaultNow().notNull()
     }, (t5) => ({ chaveTipoUq: uniqueIndex("zap_contatos_enviados_chave_tipo_uq").on(t5.chave, t5.tipo) }));
+    zapFunil = pgTable("zap_funil", {
+      id: serial("id").primaryKey(),
+      chave: text("chave").notNull(),
+      telefone: text("telefone"),
+      nomeHash: text("nome_hash").notNull(),
+      nome: text("nome"),
+      fase: text("fase"),
+      // novo | orcamento | negociando | fechado | perdido | NULL (fora do funil)
+      faseDesde: timestamp("fase_desde").defaultNow().notNull(),
+      responsavelUserId: integer("responsavel_user_id"),
+      atualizadoEm: timestamp("atualizado_em").defaultNow().notNull(),
+      atualizadoPor: integer("atualizado_por"),
+      criadoEm: timestamp("criado_em").defaultNow().notNull()
+    }, (t5) => ({ chaveUq: uniqueIndex("zap_funil_chave_uq").on(t5.chave) }));
+    zapFunilHistorico = pgTable("zap_funil_historico", {
+      id: serial("id").primaryKey(),
+      funilId: integer("funil_id").notNull(),
+      tipo: text("tipo").notNull(),
+      // fase | transferencia
+      faseDe: text("fase_de"),
+      fasePara: text("fase_para"),
+      deUserId: integer("de_user_id"),
+      paraUserId: integer("para_user_id"),
+      obs: text("obs"),
+      // até 200 caracteres; nunca texto de mensagem
+      autorUserId: integer("autor_user_id").notNull(),
+      quando: timestamp("quando").defaultNow().notNull()
+    });
     salesSettings = pgTable("sales_settings", {
       key: text("key").primaryKey(),
       value: jsonb("value").notNull(),
@@ -345308,8 +345338,8 @@ var zapCrmRouter = router({
     }
     if (!tarefa) {
       if (!input.criar) return { ok: false, codigo: "sem_lead", mensagem: "Este contato n\xE3o tem lead no CRM." };
-      const telefone = normalizeBrPhone(input.telefone);
-      if (!telefone) return { ok: false, codigo: "sem_telefone", mensagem: "Sem telefone v\xE1lido para criar o lead no CRM." };
+      const telefone2 = normalizeBrPhone(input.telefone);
+      if (!telefone2) return { ok: false, codigo: "sem_telefone", mensagem: "Sem telefone v\xE1lido para criar o lead no CRM." };
       const vazia = { id: 0, title: input.titulo, notes: null, reminderDate: null, reminderEnabled: null, status: "pending" };
       const plano = planejarRegistro(vazia, input, agora);
       const [criada] = await db.insert(tasks).values({
@@ -345323,7 +345353,7 @@ var zapCrmRouter = router({
         priority: "medium",
         assignedTo: ctx.user.role !== "admin" ? ctx.user.name : void 0,
         status: "pending",
-        phone: telefone
+        phone: telefone2
       }).returning({ id: tasks.id });
       return resultadoDoPlano(criada.id, true, plano);
     }
@@ -345384,7 +345414,7 @@ function chaveTelefone(bruto) {
   const m4 = /^55(\d{2})9(\d{8})$/.exec(d3);
   return m4 ? `55${m4[1]}${m4[2]}` : d3;
 }
-var chaveDoContato = (telefone, nomeHash2) => telefone ?? `n:${nomeHash2}`;
+var chaveDoContato = (telefone2, nomeHash3) => telefone2 ?? `n:${nomeHash3}`;
 function mesmoContato(a5, b3) {
   if (a5.telefone && b3.telefone) return a5.telefone === b3.telefone;
   return a5.nomeHash === b3.nomeHash;
@@ -345561,6 +345591,343 @@ var zapContatosRouter = router({
       consultadoEm: agora,
       dias: input.dias,
       ...optOuts ? { optOuts } : {}
+    };
+  })
+});
+
+// server/routers/zapFunil.ts
+init_drizzle_orm();
+init_dist();
+init_trpc();
+init_db2();
+init_schema2();
+
+// server/lib/zapFunil.ts
+init_zod();
+var FASES_FUNIL = ["novo", "orcamento", "negociando", "fechado", "perdido"];
+var LIMITE_LOTE_FUNIL = 200;
+var LIMITE_LISTA_FUNIL = 2e3;
+var LIMITE_OBS = 200;
+var LIMITE_HISTORICO = 100;
+var LIMITE_HISTORICO_PADRAO = 50;
+var nomeHash2 = external_exports.string().trim().toLowerCase().regex(/^[0-9a-f]{16,64}$/, "hash do nome inv\xE1lido");
+var telefone = external_exports.string().trim().max(40).optional();
+var identidade = { telefone, nomeHash: nomeHash2 };
+var listarFunilInput = external_exports.object({ desde: external_exports.date().optional() }).strict().optional();
+var salvarFunilInput = external_exports.object({
+  itens: external_exports.array(
+    external_exports.object({
+      ...identidade,
+      nome: external_exports.string().trim().max(200).optional(),
+      fase: external_exports.enum(FASES_FUNIL).nullable(),
+      faseDesde: external_exports.date().optional()
+    }).strict()
+  ).min(1).max(LIMITE_LOTE_FUNIL)
+}).strict();
+var transferirFunilInput = external_exports.object({
+  ...identidade,
+  paraUserId: external_exports.number().int().positive(),
+  obs: external_exports.string().trim().max(LIMITE_OBS).optional()
+}).strict();
+var historicoFunilInput = external_exports.object({ ...identidade, limite: external_exports.number().int().min(1).max(LIMITE_HISTORICO).optional() }).strict();
+var ehStaffFunil = (papel) => papel === "admin" || papel === "manager";
+function podeVerLinha(ator, linha) {
+  return ehStaffFunil(ator.papel) || linha.responsavelUserId === ator.id;
+}
+function podeAlterarLinha(ator, linha) {
+  if (ehStaffFunil(ator.papel)) return true;
+  return linha.fase === null || linha.responsavelUserId === null || linha.responsavelUserId === ator.id;
+}
+var motivoJaAcompanhado = (nome) => `j\xE1 \xE9 acompanhado por ${nome?.trim() || "outro atendente"}`;
+function acharLinha(ref, linhas2) {
+  return linhas2.find((l4) => mesmoContato(ref, l4));
+}
+function dataFaseDesde(informada, agora) {
+  if (!informada || !Number.isFinite(informada.getTime())) return agora;
+  return informada.getTime() > agora.getTime() + ENVIO_TOLERANCIA_FUTURO_MS ? agora : informada;
+}
+function planejarSalvar(itens, existentes, ator, nomeDoUsuario, agora) {
+  const estado = existentes.map((l4) => ({ ...l4 }));
+  const novas = /* @__PURE__ */ new Set();
+  const tocadas = /* @__PURE__ */ new Set();
+  const historico = [];
+  const resultados = [];
+  const resp = (l4) => ({
+    responsavelUserId: l4?.responsavelUserId ?? null,
+    responsavelNome: l4?.responsavelUserId != null ? nomeDoUsuario(l4.responsavelUserId) : null
+  });
+  itens.forEach((item, i4) => {
+    const ref = normalizarRef(item);
+    const linha = acharLinha(ref, estado);
+    const nome = item.nome?.trim() || null;
+    if (linha && !podeAlterarLinha(ator, linha)) {
+      resultados.push({ i: i4, status: "recusado", motivo: motivoJaAcompanhado(nomeDoUsuario(linha.responsavelUserId)), fase: linha.fase, faseDesde: linha.faseDesde, ...resp(linha) });
+      return;
+    }
+    if (item.fase === null && (!linha || linha.fase === null)) {
+      resultados.push({ i: i4, status: "ok", fase: null, faseDesde: linha?.faseDesde ?? null, ...resp(linha) });
+      return;
+    }
+    if (!linha) {
+      const nova = {
+        id: null,
+        chave: chaveDoContato(ref.telefone, ref.nomeHash),
+        telefone: ref.telefone,
+        nomeHash: ref.nomeHash,
+        nome,
+        fase: item.fase,
+        faseDesde: dataFaseDesde(item.faseDesde, agora),
+        responsavelUserId: ator.id
+      };
+      estado.push(nova);
+      novas.add(nova);
+      historico.push({ linha: nova, tipo: "fase", faseDe: null, fasePara: item.fase, deUserId: null, paraUserId: ator.id, obs: null });
+      resultados.push({ i: i4, status: "ok", fase: nova.fase, faseDesde: nova.faseDesde, ...resp(nova) });
+      return;
+    }
+    const faseAntes = linha.fase;
+    const livre = faseAntes === null || linha.responsavelUserId === null;
+    if (item.fase === faseAntes && !livre) {
+      resultados.push({ i: i4, status: "ok", fase: linha.fase, faseDesde: linha.faseDesde, ...resp(linha) });
+      return;
+    }
+    const donoAntes = linha.responsavelUserId;
+    linha.fase = item.fase;
+    linha.faseDesde = dataFaseDesde(item.faseDesde, agora);
+    if (nome) linha.nome = nome;
+    if (!linha.telefone && ref.telefone) linha.telefone = ref.telefone;
+    if (item.fase !== null && livre) linha.responsavelUserId = ator.id;
+    tocadas.add(linha);
+    historico.push({ linha, tipo: "fase", faseDe: faseAntes, fasePara: item.fase, deUserId: donoAntes, paraUserId: linha.responsavelUserId, obs: null });
+    resultados.push({ i: i4, status: "ok", fase: linha.fase, faseDesde: linha.faseDesde, ...resp(linha) });
+  });
+  return { resultados, inserir: [...novas], atualizar: [...tocadas].filter((l4) => !novas.has(l4)), historico };
+}
+function filtrarVisiveis(ator, linhas2) {
+  return linhas2.filter((l4) => podeVerLinha(ator, l4));
+}
+function cortarLista(linhas2, limite = LIMITE_LISTA_FUNIL) {
+  return { itens: linhas2.slice(0, limite), truncado: linhas2.length > limite };
+}
+function destinoAtivo(d3) {
+  if (!d3) return false;
+  if (ehStaffFunil(d3.role)) return true;
+  return d3.sellerStatus === "active";
+}
+function validarTransferencia(ator, linha, paraUserId) {
+  if (!linha || linha.fase === null) return "nao_encontrado";
+  if (!ehStaffFunil(ator.papel) && linha.responsavelUserId !== ator.id) return "sem_permissao";
+  if (linha.responsavelUserId === paraUserId) return "mesmo_responsavel";
+  return null;
+}
+
+// server/routers/zapFunil.ts
+var dedup2 = (xs2) => [...new Set(xs2)];
+var MSG_FUNIL_SEM_PERMISSAO = "S\xF3 o respons\xE1vel pelo contato ou um gestor pode transferi-lo.";
+var MSG_FUNIL_NAO_ENCONTRADO = "Contato n\xE3o encontrado no funil.";
+var MSG_FUNIL_DESTINO_INVALIDO = "Destino inv\xE1lido: escolha um atendente ativo.";
+var MSG_FUNIL_MESMO_RESPONSAVEL = "Este contato j\xE1 \xE9 acompanhado por essa pessoa.";
+var colunasLinha = {
+  id: zapFunil.id,
+  chave: zapFunil.chave,
+  telefone: zapFunil.telefone,
+  nomeHash: zapFunil.nomeHash,
+  nome: zapFunil.nome,
+  fase: zapFunil.fase,
+  faseDesde: zapFunil.faseDesde,
+  responsavelUserId: zapFunil.responsavelUserId
+};
+var paraLinha = (r5) => ({ ...r5, fase: r5.fase });
+async function nomesDosUsuarios(ids) {
+  const uniq = dedup2(ids.filter((x2) => typeof x2 === "number"));
+  const mapa = /* @__PURE__ */ new Map();
+  if (uniq.length === 0) return mapa;
+  const rows = await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, uniq));
+  for (const r5 of rows) mapa.set(r5.id, r5.name);
+  return mapa;
+}
+async function linhasDosContatos(refs) {
+  const telefones = dedup2(refs.flatMap((r5) => r5.telefone ? [r5.telefone] : []));
+  const hashes = dedup2(refs.map((r5) => r5.nomeHash));
+  const rows = await db.select(colunasLinha).from(zapFunil).where(or2(...telefones.length > 0 ? [inArray(zapFunil.telefone, telefones)] : [], inArray(zapFunil.nomeHash, hashes))).orderBy(asc(zapFunil.id)).limit(refs.length * 5 + 50);
+  return rows.map(paraLinha);
+}
+var zapFunilRouter = router({
+  /**
+   * Contatos do funil. Atendente: só os dele. Staff: todos (com o nome do responsável).
+   * Sem `desde`: só quem está no funil (fase preenchida). Com `desde`: tudo que mudou desde então, INCLUSIVE quem saiu do funil
+   * (item com `fase: null`) para a extensão apagar do cache. Limite 2000, mais recentes primeiro; `truncado` avisa o corte.
+   */
+  listar: protectedProcedure.input(listarFunilInput).query(async ({ ctx, input }) => {
+    const ator = { id: ctx.user.id, papel: ctx.user.role };
+    const desde = input?.desde;
+    const where = and(
+      ehStaffFunil(ator.papel) ? void 0 : eq(zapFunil.responsavelUserId, ator.id),
+      desde ? gte(zapFunil.atualizadoEm, desde) : isNotNull(zapFunil.fase)
+    );
+    const rows = await db.select({ ...colunasLinha, atualizadoEm: zapFunil.atualizadoEm }).from(zapFunil).where(where).orderBy(desc(zapFunil.atualizadoEm), asc(zapFunil.id)).limit(LIMITE_LISTA_FUNIL + 1);
+    const { itens, truncado } = cortarLista(filtrarVisiveis(ator, rows));
+    const nomes = await nomesDosUsuarios(itens.map((r5) => r5.responsavelUserId));
+    return {
+      itens: itens.map((r5) => ({
+        telefone: r5.telefone,
+        nomeHash: r5.nomeHash,
+        nome: r5.nome,
+        fase: r5.fase,
+        faseDesde: r5.faseDesde,
+        atualizadoEm: r5.atualizadoEm,
+        responsavelUserId: r5.responsavelUserId,
+        responsavelNome: r5.responsavelUserId != null ? nomes.get(r5.responsavelUserId) ?? null : null,
+        meu: r5.responsavelUserId === ator.id
+      })),
+      truncado,
+      consultadoEm: /* @__PURE__ */ new Date()
+    };
+  }),
+  /**
+   * Grava fases em lote (até 200). Resposta por item, na ordem enviada (`i`): ok, ou recusado + motivo
+   * ("já é acompanhado por FULANO" quando o contato é de outro e quem pede é atendente). `fase: null` tira do funil.
+   */
+  salvar: protectedProcedure.input(salvarFunilInput).mutation(async ({ ctx, input }) => {
+    const ator = { id: ctx.user.id, papel: ctx.user.role };
+    const agora = /* @__PURE__ */ new Date();
+    const refs = input.itens.map(normalizarRef);
+    const existentes = await linhasDosContatos(refs);
+    const nomes = await nomesDosUsuarios([ator.id, ...existentes.map((l4) => l4.responsavelUserId)]);
+    const nomeDe = (id2) => nomes.get(id2) ?? null;
+    const plano = planejarSalvar(input.itens, existentes, ator, nomeDe, agora);
+    const resultados = plano.resultados;
+    const recusar = (linha, motivo) => {
+      for (const r5 of resultados) {
+        const ref = refs[r5.i];
+        if (r5.status === "ok" && ref && acharLinha(ref, [linha])) Object.assign(r5, { status: "recusado", motivo });
+      }
+    };
+    const falhou = /* @__PURE__ */ new Set();
+    if (plano.inserir.length > 0) {
+      const criadas = await db.insert(zapFunil).values(plano.inserir.map((l4) => ({
+        chave: l4.chave,
+        telefone: l4.telefone,
+        nomeHash: l4.nomeHash,
+        nome: l4.nome,
+        fase: l4.fase,
+        faseDesde: l4.faseDesde,
+        responsavelUserId: l4.responsavelUserId,
+        atualizadoEm: agora,
+        atualizadoPor: ator.id
+      }))).onConflictDoNothing({ target: zapFunil.chave }).returning({ id: zapFunil.id, chave: zapFunil.chave });
+      const idPorChave = new Map(criadas.map((c4) => [c4.chave, c4.id]));
+      for (const l4 of plano.inserir) {
+        const id2 = idPorChave.get(l4.chave);
+        if (id2 === void 0) {
+          falhou.add(l4);
+          recusar(l4, "este contato acabou de ser marcado por outra pessoa; atualize a lista");
+        } else l4.id = id2;
+      }
+    }
+    const atualizacoes = await Promise.all(plano.atualizar.map(async (l4) => {
+      const dono = ehStaffFunil(ator.papel) ? void 0 : or2(isNull2(zapFunil.fase), isNull2(zapFunil.responsavelUserId), eq(zapFunil.responsavelUserId, ator.id));
+      const feito = await db.update(zapFunil).set({ fase: l4.fase, faseDesde: l4.faseDesde, nome: l4.nome, telefone: l4.telefone, responsavelUserId: l4.responsavelUserId, atualizadoEm: agora, atualizadoPor: ator.id }).where(and(eq(zapFunil.id, l4.id), dono)).returning({ id: zapFunil.id });
+      return { l: l4, ok: feito.length > 0 };
+    }));
+    for (const a5 of atualizacoes) if (!a5.ok) {
+      falhou.add(a5.l);
+      recusar(a5.l, "o contato mudou de respons\xE1vel agora h\xE1 pouco; atualize a lista");
+    }
+    const entradas = plano.historico.filter((h3) => !falhou.has(h3.linha) && h3.linha.id !== null);
+    if (entradas.length > 0) {
+      try {
+        await db.insert(zapFunilHistorico).values(entradas.map((h3) => ({
+          funilId: h3.linha.id,
+          tipo: h3.tipo,
+          faseDe: h3.faseDe,
+          fasePara: h3.fasePara,
+          deUserId: h3.deUserId,
+          paraUserId: h3.paraUserId,
+          obs: h3.obs,
+          autorUserId: ator.id,
+          quando: agora
+        })));
+      } catch (e4) {
+        console.error("[zap-funil] hist\xF3rico falhou:", e4?.message);
+      }
+    }
+    const gravados = plano.inserir.filter((l4) => !falhou.has(l4)).length + atualizacoes.filter((a5) => a5.ok).length;
+    return { itens: resultados, gravados };
+  }),
+  /** Passa o contato para outro atendente ativo (só o responsável atual ou staff). Grava no histórico. */
+  transferir: protectedProcedure.input(transferirFunilInput).mutation(async ({ ctx, input }) => {
+    const ator = { id: ctx.user.id, papel: ctx.user.role };
+    const ref = normalizarRef(input);
+    const linha = acharLinha(ref, await linhasDosContatos([ref]));
+    const erro2 = validarTransferencia(ator, linha, input.paraUserId);
+    if (erro2 === "nao_encontrado" || !linha) throw new TRPCError({ code: "NOT_FOUND", message: MSG_FUNIL_NAO_ENCONTRADO });
+    if (erro2 === "sem_permissao") throw new TRPCError({ code: "FORBIDDEN", message: MSG_FUNIL_SEM_PERMISSAO });
+    if (erro2 === "mesmo_responsavel") throw new TRPCError({ code: "BAD_REQUEST", message: MSG_FUNIL_MESMO_RESPONSAVEL });
+    const [destino] = await db.select({ role: users.role, sellerStatus: sellers.status }).from(users).leftJoin(sellers, eq(sellers.userId, users.id)).where(eq(users.id, input.paraUserId)).limit(1);
+    if (!destinoAtivo(destino)) throw new TRPCError({ code: "BAD_REQUEST", message: MSG_FUNIL_DESTINO_INVALIDO });
+    const agora = /* @__PURE__ */ new Date();
+    const dono = ehStaffFunil(ator.papel) ? void 0 : eq(zapFunil.responsavelUserId, ator.id);
+    const feito = await db.update(zapFunil).set({ responsavelUserId: input.paraUserId, atualizadoEm: agora, atualizadoPor: ator.id }).where(and(eq(zapFunil.id, linha.id), isNotNull(zapFunil.fase), dono)).returning({ id: zapFunil.id });
+    if (feito.length === 0) throw new TRPCError({ code: "CONFLICT", message: "O contato mudou agora h\xE1 pouco; atualize a lista e tente de novo." });
+    try {
+      await db.insert(zapFunilHistorico).values({
+        funilId: linha.id,
+        tipo: "transferencia",
+        faseDe: linha.fase,
+        fasePara: linha.fase,
+        deUserId: linha.responsavelUserId,
+        paraUserId: input.paraUserId,
+        obs: input.obs || null,
+        autorUserId: ator.id,
+        quando: agora
+      });
+    } catch (e4) {
+      console.error("[zap-funil] hist\xF3rico de transfer\xEAncia falhou:", e4?.message);
+    }
+    const nomes = await nomesDosUsuarios([input.paraUserId]);
+    return { ok: true, responsavelUserId: input.paraUserId, responsavelNome: nomes.get(input.paraUserId) ?? null };
+  }),
+  /**
+   * Atendentes que podem receber uma transferência: atendentes ativos e admin/gerente (mínimo: id e nome).
+   * (Os endpoints existentes de atendentes são de gestão; este é só o seletor.)
+   */
+  atendentes: protectedProcedure.query(async () => {
+    const rows = await db.select({ id: users.id, nome: users.name }).from(users).leftJoin(sellers, eq(sellers.userId, users.id)).where(or2(inArray(users.role, ["admin", "manager"]), eq(sellers.status, "active"))).orderBy(asc(users.name)).limit(500);
+    return { itens: rows };
+  }),
+  /** Histórico de um contato, do mais novo ao mais antigo. Mesma visibilidade: atendente só do que é dele; staff de todos. */
+  historico: protectedProcedure.input(historicoFunilInput).query(async ({ ctx, input }) => {
+    const ator = { id: ctx.user.id, papel: ctx.user.role };
+    const ref = normalizarRef(input);
+    const linha = acharLinha(ref, await linhasDosContatos([ref]));
+    if (!linha || !podeVerLinha(ator, linha)) return { itens: [] };
+    const rows = await db.select({
+      tipo: zapFunilHistorico.tipo,
+      faseDe: zapFunilHistorico.faseDe,
+      fasePara: zapFunilHistorico.fasePara,
+      deUserId: zapFunilHistorico.deUserId,
+      paraUserId: zapFunilHistorico.paraUserId,
+      obs: zapFunilHistorico.obs,
+      autorUserId: zapFunilHistorico.autorUserId,
+      quando: zapFunilHistorico.quando
+    }).from(zapFunilHistorico).where(eq(zapFunilHistorico.funilId, linha.id)).orderBy(desc(zapFunilHistorico.quando), desc(zapFunilHistorico.id)).limit(input.limite ?? LIMITE_HISTORICO_PADRAO);
+    const nomes = await nomesDosUsuarios(rows.flatMap((r5) => [r5.deUserId, r5.paraUserId, r5.autorUserId]));
+    const nome = (id2) => id2 != null ? nomes.get(id2) ?? null : null;
+    return {
+      itens: rows.map((r5) => ({
+        tipo: r5.tipo,
+        faseDe: r5.faseDe,
+        fasePara: r5.fasePara,
+        deUserId: r5.deUserId,
+        deNome: nome(r5.deUserId),
+        paraUserId: r5.paraUserId,
+        paraNome: nome(r5.paraUserId),
+        obs: r5.obs,
+        autorUserId: r5.autorUserId,
+        autorNome: nome(r5.autorUserId),
+        quando: r5.quando
+      }))
     };
   })
 });
@@ -351447,6 +351814,7 @@ var appRouter = router({
   // Dados do CRM para a trava de agendamento do Vita Zap (só leitura).
   zapCrm: zapCrmRouter,
   zapContatos: zapContatosRouter,
+  zapFunil: zapFunilRouter,
   // Sal Vita Sales AI (loja Premium, venda B2B da caixa de 10 kg). Namespaces próprios:
   // sales = painel do admin da loja; salesAgent = vendedor virtual (público, com limite);
   // salesPublic = oferta e simulador da página /atacado (público, só leitura).
@@ -351743,6 +352111,42 @@ async function ensureZapContatos() {
   `;
   await sql4`CREATE INDEX IF NOT EXISTS zap_opt_out_remocoes_chave_idx ON zap_opt_out_remocoes(chave)`;
 }
+async function ensureZapFunil() {
+  await sql4`
+    CREATE TABLE IF NOT EXISTS zap_funil (
+      id                   SERIAL PRIMARY KEY,
+      chave                TEXT NOT NULL,
+      telefone             TEXT,
+      nome_hash            TEXT NOT NULL,
+      nome                 TEXT,
+      fase                 TEXT,
+      fase_desde           TIMESTAMP NOT NULL DEFAULT now(),
+      responsavel_user_id  INTEGER,
+      atualizado_em        TIMESTAMP NOT NULL DEFAULT now(),
+      atualizado_por       INTEGER,
+      criado_em            TIMESTAMP NOT NULL DEFAULT now()
+    )
+  `;
+  await sql4`CREATE UNIQUE INDEX IF NOT EXISTS zap_funil_chave_uq ON zap_funil(chave)`;
+  await sql4`CREATE INDEX IF NOT EXISTS zap_funil_telefone_idx ON zap_funil(telefone)`;
+  await sql4`CREATE INDEX IF NOT EXISTS zap_funil_nome_hash_idx ON zap_funil(nome_hash)`;
+  await sql4`CREATE INDEX IF NOT EXISTS zap_funil_resp_atualizado_idx ON zap_funil(responsavel_user_id, atualizado_em)`;
+  await sql4`
+    CREATE TABLE IF NOT EXISTS zap_funil_historico (
+      id              SERIAL PRIMARY KEY,
+      funil_id        INTEGER NOT NULL,
+      tipo            TEXT NOT NULL,
+      fase_de         TEXT,
+      fase_para       TEXT,
+      de_user_id      INTEGER,
+      para_user_id    INTEGER,
+      obs             TEXT,
+      autor_user_id   INTEGER NOT NULL,
+      quando          TIMESTAMP NOT NULL DEFAULT now()
+    )
+  `;
+  await sql4`CREATE INDEX IF NOT EXISTS zap_funil_historico_funil_idx ON zap_funil_historico(funil_id, quando)`;
+}
 async function ensureAuthAttempts() {
   await sql4`
     CREATE TABLE IF NOT EXISTS auth_attempts (
@@ -351777,7 +352181,9 @@ async function ensureRecentSchema() {
           to_regclass('public.zap_opt_outs') IS NOT NULL
           AND to_regclass('public.zap_contatos_enviados') IS NOT NULL
           AND to_regclass('public.zap_opt_out_remocoes') IS NOT NULL AS zap_contatos_ok,
-          to_regclass('public.auth_attempts') IS NOT NULL AS auth_attempts_ok`,
+          to_regclass('public.auth_attempts') IS NOT NULL AS auth_attempts_ok,
+          to_regclass('public.zap_funil') IS NOT NULL
+          AND to_regclass('public.zap_funil_historico') IS NOT NULL AS zap_funil_ok`,
     sql4`SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'smbi_robot_state'`
   ]);
@@ -351932,8 +352338,10 @@ async function ensureRecentSchema() {
   if (!zapContatosOk) await ensureZapContatos();
   const authOk = reg[0]?.auth_attempts_ok === true;
   if (!authOk) await ensureAuthAttempts();
+  const funilOk = reg[0]?.zap_funil_ok === true;
+  if (!funilOk) await ensureZapFunil();
 }
-var SCHEMA_VERSION = "2026-11-23b";
+var SCHEMA_VERSION = "2026-12-02a";
 async function ensureTablesExist() {
   try {
     await ensureRecentSchema();
@@ -352692,6 +353100,7 @@ async function ensureTablesExist() {
   await ensureRadarTables();
   await ensureZapContatos();
   await ensureAuthAttempts();
+  await ensureZapFunil();
   await bootstrapInitialAdminSafe();
   try {
     await sql4`CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT)`;

@@ -1112,6 +1112,36 @@ export const zapContatosEnviados = pgTable('zap_contatos_enviados', {
   criadoEm: timestamp('criado_em').defaultNow().notNull(),
 }, (t) => ({ chaveTipoUq: uniqueIndex('zap_contatos_enviados_chave_tipo_uq').on(t.chave, t.tipo) }));
 
+// ── Vita Zap: funil de vendas por contato (02/12/2026). ÁREA SEPARADA: não liga a tasks/lead/pedido/SMBI, sem valor nem toneladas. ──
+// Identidade do contato = a mesma do opt-out (chave/telefone/nome_hash; ver server/lib/zapContatos.ts). ÚNICO por chave: um contato tem
+// UM responsável (quem marcou primeiro). `fase` NULL = fora do funil (linha mantida; nunca se apaga dado) e o responsável fica livre.
+export const zapFunil = pgTable('zap_funil', {
+  id: serial('id').primaryKey(),
+  chave: text('chave').notNull(),
+  telefone: text('telefone'),
+  nomeHash: text('nome_hash').notNull(),
+  nome: text('nome'),
+  fase: text('fase'), // novo | orcamento | negociando | fechado | perdido | NULL (fora do funil)
+  faseDesde: timestamp('fase_desde').defaultNow().notNull(),
+  responsavelUserId: integer('responsavel_user_id'),
+  atualizadoEm: timestamp('atualizado_em').defaultNow().notNull(),
+  atualizadoPor: integer('atualizado_por'),
+  criadoEm: timestamp('criado_em').defaultNow().notNull(),
+}, (t) => ({ chaveUq: uniqueIndex('zap_funil_chave_uq').on(t.chave) }));
+
+export const zapFunilHistorico = pgTable('zap_funil_historico', {
+  id: serial('id').primaryKey(),
+  funilId: integer('funil_id').notNull(),
+  tipo: text('tipo').notNull(), // fase | transferencia
+  faseDe: text('fase_de'),
+  fasePara: text('fase_para'),
+  deUserId: integer('de_user_id'),
+  paraUserId: integer('para_user_id'),
+  obs: text('obs'), // até 200 caracteres; nunca texto de mensagem
+  autorUserId: integer('autor_user_id').notNull(),
+  quando: timestamp('quando').defaultNow().notNull(),
+});
+
 // ── Sal Vita Sales AI (banco do PREMIUM, ORDERS_DATABASE_URL) ─────────────────────────────────
 // Venda B2B da caixa de 10 kg. Contrato em shared/sales.ts; migração em server/db/salesMigrate.ts.
 // Só acréscimos: nenhuma tabela existente muda. Lead de prospecção reaproveita `companies`/`contacts`

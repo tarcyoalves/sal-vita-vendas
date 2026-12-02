@@ -376,6 +376,13 @@ Mapa técnico, regras e variáveis em **`docs/SALES-AI.md`**. Contrato do Hermes
 desligados). Resend e Brevo **nunca** para prospecção (as políticas proíbem). Painel em
 `premium.salvitarn.com.br/sal-vita-vendas`.
 
+### Funil do Vita Zap no CRM (02/12/2026)
+Área separada (`zap_funil`, `zap_funil_historico`, router `zapFunil`; lógica em `server/lib/zapFunil.ts`): fase do funil
+(novo, orcamento, negociando, fechado, perdido) por contato, um responsável por contato, transferência com histórico.
+Não toca em `tasks`, sem valor/toneladas. **Impacto nos limites (Neon Free):** nenhum cron nem polling; só roda quando a
+extensão chama; poucas queries indexadas por chamada, tabelas pequenas. **O que NÃO foi medido:** compute/latência reais,
+concorrência real e a migração em banco real. Contrato e decisões: `coordenacao/registro/2026-12-02-claude-zap-funil.md`.
+
 ## 6. Pendências — em ordem de urgência
 
 ### 🔴 Só o dono resolve (fora do código)
