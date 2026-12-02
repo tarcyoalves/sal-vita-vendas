@@ -8,6 +8,7 @@ export const ABAS: Array<{ id: Aba; rotulo: string }> = [
   { id: 'acompanhar', rotulo: 'Acompanhar' },
   { id: 'clientes', rotulo: 'Clientes' },
   { id: 'hoje', rotulo: 'Hoje' },
+  { id: 'funil', rotulo: 'Funil' },
   { id: 'varredura', rotulo: '1. Varredura' },
   { id: 'previa', rotulo: '2. Prévia' },
   { id: 'execucao', rotulo: '3. Envio' },
@@ -18,11 +19,11 @@ export const ABAS: Array<{ id: Aba; rotulo: string }> = [
   { id: 'dados', rotulo: 'Dados' },
 ];
 
-/** Linha 1: o CRM. Linhas 2 e 3: campanhas e IA (5 + 4 abas), cada uma com o texto inteiro a 400 px. */
+/** Linha 1: o CRM. Linhas 2 e 3: Hoje, Funil e campanhas; follow-up e IA (5 + 5 abas, no máximo 5 por linha para o texto caber inteiro). */
 export const LINHAS_DE_ABAS: ReadonlyArray<{ classe: string; ids: readonly Aba[] }> = [
   { classe: 'abas-linha abas-linha-crm', ids: ['lembretes', 'acompanhar', 'clientes'] },
-  { classe: 'abas-linha abas-linha-campanha', ids: ['hoje', 'varredura', 'previa', 'execucao', 'followup'] },
-  { classe: 'abas-linha abas-linha-campanha', ids: ['reativacao', 'automaticos', 'pedir', 'dados'] },
+  { classe: 'abas-linha abas-linha-campanha', ids: ['hoje', 'funil', 'varredura', 'previa', 'execucao'] },
+  { classe: 'abas-linha abas-linha-campanha', ids: ['followup', 'reativacao', 'automaticos', 'pedir', 'dados'] },
 ];
 
 /** A aba em que o painel abre. */

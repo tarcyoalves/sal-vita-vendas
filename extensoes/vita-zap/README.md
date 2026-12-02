@@ -1,4 +1,4 @@
-# Vita Zap — extensão do Chrome para o WhatsApp Web (v0.7.70: a fase do funil aparece na lista, no cabeçalho, nas abas, no painel Cliente e na aba Hoje (seção 3.16); v0.7.69: backup automático diário em arquivo, período do follow-up de 21 a 90 dias, "Situação agora" e campanhas guardadas (seção 3.15); v0.7.68: "Não enviar mais" com prazo (seção 3.14); v0.7.67: "Conferir nas conversas" e prévia de mensagem apagada (seção 3.13); v0.7.66: região rigorosa, "Conferir um contato" e bloco "ficaram fora por outra regra" na Prévia (seção 3.12); v0.7.65: anexos na campanha, foto ou PDF depois do texto (seção 3.11); v0.7.64: o envio automático nunca confunde "Programar mensagem" com Enviar (seção 3.10); v0.7.63: filtro mais preciso, "Palavra inteira" nos termos do nome e região por UF ou DDD (seção 3.9); v0.7.60: "não enviar mais" e contato registrado compartilhados pela equipe (CRM como fonte), tela Hoje e resultado por texto (seção 3.8); v0.7.59: modo Observação + placar da IA, releitura antes de enviar, prioridade da fila, aviso do histórico sumindo e "O que a IA fez" com Desfazer (seção 3.7); v0.7.56: reativação por inatividade 25/30/40 dias + trava de agendamento do CRM (seção 3.5); v0.7.55: o dono escreve a mensagem de cobrança (seção 3.4); 0.7.54: follow-up com IA no painel; antes, v0.7.36: Bloqueio seguro de tela com vidro embaçado + CRM na barra superior + integração com o CRM Lembretes + campanhas "uma tecla" com envio manual por padrão e envio automático opcional, sem IA)
+# Vita Zap — extensão do Chrome para o WhatsApp Web (v0.7.71: aba Funil, o quadro por etapa no painel lateral (seção 3.17); v0.7.70: a fase do funil aparece na lista, no cabeçalho, nas abas, no painel Cliente e na aba Hoje (seção 3.16); v0.7.69: backup automático diário em arquivo, período do follow-up de 21 a 90 dias, "Situação agora" e campanhas guardadas (seção 3.15); v0.7.68: "Não enviar mais" com prazo (seção 3.14); v0.7.67: "Conferir nas conversas" e prévia de mensagem apagada (seção 3.13); v0.7.66: região rigorosa, "Conferir um contato" e bloco "ficaram fora por outra regra" na Prévia (seção 3.12); v0.7.65: anexos na campanha, foto ou PDF depois do texto (seção 3.11); v0.7.64: o envio automático nunca confunde "Programar mensagem" com Enviar (seção 3.10); v0.7.63: filtro mais preciso, "Palavra inteira" nos termos do nome e região por UF ou DDD (seção 3.9); v0.7.60: "não enviar mais" e contato registrado compartilhados pela equipe (CRM como fonte), tela Hoje e resultado por texto (seção 3.8); v0.7.59: modo Observação + placar da IA, releitura antes de enviar, prioridade da fila, aviso do histórico sumindo e "O que a IA fez" com Desfazer (seção 3.7); v0.7.56: reativação por inatividade 25/30/40 dias + trava de agendamento do CRM (seção 3.5); v0.7.55: o dono escreve a mensagem de cobrança (seção 3.4); 0.7.54: follow-up com IA no painel; antes, v0.7.36: Bloqueio seguro de tela com vidro embaçado + CRM na barra superior + integração com o CRM Lembretes + campanhas "uma tecla" com envio manual por padrão e envio automático opcional, sem IA)
 
 Copiloto comercial que vive num **painel lateral** ao lado do WhatsApp Web. Ele acha os
 contatos nas suas conversas, monta a lista, escreve a mensagem e abre cada conversa com o
@@ -545,6 +545,11 @@ e `tests/ajuda/whatsapp-web-2026.ts`) e **não visto no WhatsApp real**: os cabe
 texto exato e se existem); em qual elemento fica o `data-id` (o teste usa o filho `conv-msg-<ID>`); o subtítulo do cabeçalho
 da conversa (individual x grupo); o tempo de carga do histórico; `#side input[role="textbox"][data-tab="3"]` ser sempre a busca.
 
+Da v0.7.71, também **não verificado no Chrome real** (só jsdom): o aspecto e a largura das abas das etapas, dos cartões e das cinco abas por linha da barra do painel em 360 px de verdade
+(o CSS usa grade fluida e quebra de linha, sem largura fixa, mas ninguém mediu a olho); o arrastar e soltar de verdade com o mouse (os testes disparam os eventos `dragstart`/`dragover`/`drop`
+à mão) e a rolagem lateral do modo "Ver todas as colunas" num painel largo; o aviso "Desfazer" fixo no pé da tela (`position: sticky`) com a rolagem do painel; o menu "Mover para…" (um
+`<select>` nativo) em cada cartão; "Abrir conversa" levando ao WhatsApp Web real (usa o mesmo mecanismo da aba Clientes, que já era assim).
+
 ## 6.1 Limites conhecidos (campanhas e varredura)
 
 - **Grupo com foto não tem sinal certo na lista.** Sem o ícone padrão, só a prévia "Fulano: texto" denuncia (v0.7.29 manda
@@ -1030,3 +1035,45 @@ Nada mudou no envio, nas campanhas, no follow-up nem na reativação. Arquivos: 
 
 **Não testado no WhatsApp real:** só HTML sintético. A **posição** do selo na linha (canto inferior direito, à esquerda da área do contador de não lidas) e o encaixe do selo no
 cabeçalho dependem do HTML real do WhatsApp e do tamanho da janela; se sobrepuser algo, ajuste `.linha.so-fase` e `.fasebtn` em `content/crm/estilo.ts`.
+
+### 3.17 Aba "Funil": o quadro por etapa (v0.7.71)
+
+Pedido do dono: um **quadro em colunas por etapa** (Novo, Orçamento, Negociando, Fechado, Perdido) com os contatos como cartões. **Sem valor, sem toneladas, sem ligação com pedido, SMBI ou
+lead do CRM:** o quadro só conhece o que já existia no contato (a fase e `faseDesde`, mais a última conversa lida da lista). A sincronização com o servidor fica para a 0.7.72; o código já foi
+preparado (abaixo). Nada de envio, campanha, follow-up ou reativação foi alterado.
+
+**Onde fica:** aba **Funil**, logo depois de "Hoje". Para as abas caberem em até 5 por linha (cada uma com o texto inteiro), a barra ficou: linha 1 Lembretes, Acompanhar, Clientes; linha 2 Hoje, Funil,
+1. Varredura, 2. Prévia, 3. Envio; linha 3 Follow-up, Reativação, Automáticos, Pedir à IA, Dados.
+
+**Desenho para o painel estreito (~360 px).** O padrão é **"Uma etapa por vez"**: no topo as 5 etapas como abas com contador ("Negociando 7"; a grade quebra em duas linhas se faltar largura, nunca
+passa da borda) e, embaixo, **uma só lista de cartões** da etapa escolhida. Não há rolagem lateral nenhuma. O botão **"Ver todas as colunas"** troca para colunas lado a lado (250 px cada) numa faixa que
+rola na horizontal: é para quem abre o painel largo; a escolha fica salva. Só nesse modo os cartões podem ser **arrastados** de uma coluna para outra (HTML5 nativo, sem biblioteca); o menu
+**"Mover para…"** existe em todo cartão, nos dois modos, e é o caminho por teclado (e o único em tela de toque).
+
+**O cartão:** nome; cidade/UF **só se o nome do contato trouxer** ("Ana - Mossoró/RN", "Ana (Mossoró - RN)", "Padaria Sol (RN)"; UF maiúscula e existente; nunca deduzida do telefone nem chutada); "Na etapa:
+N dias" (— sem data, "hoje" no mesmo dia); "Última conversa:" com a data (— se nunca vista na lista); até 2 etiquetas (+N das outras); selos **Lembrete vencido**, **Não enviar mais** e **Em pausa** (pausa
+com prazo ainda valendo; vencida não conta). Ações: **Abrir conversa** (só abre, como nas abas Clientes e Hoje: não escreve rascunho nem envia) e **Mover para…** (as outras 4 etapas + "Tirar do funil").
+
+**Lista:** ordem por coluna **"Parados há mais tempo"** (padrão; sem data de entrada vai por último), "Mais recentes" (pela última conversa) ou "Nome (A–Z)"; **busca** por nome, telefone ou cidade
+(sem diferenciar acento nem maiúscula); filtro **"Só com lembrete vencido"**; 50 cartões por coluna e "Mostrar mais". Os contadores das abas são sempre o total da etapa; com filtro ligado a lista diz
+"Mostrando X de N". Preferências salvas no painel (`vitaZap:funil.*`): etapa, modo, ordem e limiar.
+
+**Resumo no topo:** total no funil e **"N parados há mais de [3 | 7 | 14] dias em Negociando"** (estrito: 7 dias exatos não conta; sem data de entrada não conta; o limiar padrão é 7 e fica salvo), com
+"Ver quem é" (vai para Negociando ordenado por parados). **Coluna vazia** explica: "Para colocar alguém aqui, abra a conversa e marque a fase no botão Cliente, ou use Mover para… em outro cartão."
+
+**Mover e desfazer:** mover recarimba `faseDesde` (mesma regra de `definirFase`), grava no armazenamento local e **atualiza na hora** a aba Hoje, as abas da barra superior, o selo da lista e o cabeçalho
+da conversa (todos já reagiam à mudança do armazenamento desde a 0.7.70). Aparece "Movido para Fechado." com **Desfazer** por **8 segundos**; um novo movimento troca o aviso (desfaz-se só o último).
+Desfazer devolve a etapa, **a data de entrada antiga** e a data de conversão (por isso existe o método novo `restaurarFase` no repositório; refazer com `definirFase` falsearia o "parado há N dias").
+"Tirar do funil" apaga fase e data de entrada (o contato, as notas e as etiquetas ficam) e também tem Desfazer.
+
+**Aba Hoje:** o bloco "Em negociação" ganhou o link **"Abrir o Funil"** (abre a aba já em Negociando).
+
+**API interna para a 0.7.72 (sincronização):** tudo passa por `src/shared/funil.ts`; `sidepanel/Funil.tsx` não chama `definirFase` nem lê `contato.fase` (um teste de código garante).
+- Leitura: `montarFunil({ dados, naoEnviar }, agora)` (pura) → cartões por etapa; mais as puras `agruparPorEtapa`, `ordenarCartoes`, `filtrarCartoes`, `contarParados`, `totalPorEtapa`, `localDoNome`.
+- Gravação: interface **`RepositorioFunil`** = `mover(ref, para)`, `tirar(ref)`, `desfazer(movimento)`; hoje `repositorioFunilLocal(repo)` (por cima de `RepositorioContatos.definirFase` e do novo `restaurarFase`).
+  `MovimentoFunil` guarda o estado de antes (`EstadoFase`: fase, faseDesde, convertidoEm).
+- Para sincronizar: entregar outro `RepositorioFunil` que grave no local e no servidor (e devolva o mesmo `MovimentoFunil`), e fazer `FonteFunil.dados` chegar com a etapa remota já mesclada. A tela só
+  muda a linha que cria o repositório.
+
+**Testes:** `funil-regras.test.ts` (funções puras, `localDoNome`, mover/tirar/desfazer no repositório local) e `funil-painel.test.ts` (estrutura estreita, abas e contadores, cartão e selos, coluna vazia,
+busca/ordem/filtro, limiar, mover/desfazer/8 s/tirar, modo largo com arrastar e soltar, navegação até a aba e o link da aba Hoje, o que muda no armazenamento e na aba Hoje).

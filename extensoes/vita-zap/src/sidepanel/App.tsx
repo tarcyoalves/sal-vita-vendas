@@ -20,6 +20,7 @@ import { Dados } from './Dados';
 import { useEquipe } from './equipe';
 import { Execucao } from './Execucao';
 import { Followup } from './Followup';
+import { Funil } from './Funil';
 import { Hoje } from './Hoje';
 import { Lembretes } from './Lembretes';
 import { PedirIa } from './PedirIa';
@@ -45,6 +46,11 @@ export function App() {
   const [faseClientes, setFaseClientes] = useState<Fase | null>(null);
   useEffect(() => {
     if (aba !== 'clientes') setFaseClientes(null);
+  }, [aba]);
+  // "Abrir o Funil" da aba Hoje: o Funil abre já na etapa do bloco (vale só para essa visita).
+  const [etapaFunil, setEtapaFunil] = useState<Fase | null>(null);
+  useEffect(() => {
+    if (aba !== 'funil') setEtapaFunil(null);
   }, [aba]);
   const acompanhando = useAcompanhando(crm);
   const resumoAcomp = resumoDoPainel(acompanhando, crm.agora);
@@ -206,11 +212,12 @@ export function App() {
         <ProvedorResultadosTexto db={db} versao={aba}>
         {/* Sempre montada: o resumo se atualiza sozinho e a troca de aba não perde nada. */}
         <div hidden={aba !== 'hoje'}>
-          <Hoje db={db} ativa={aba === 'hoje'} logadoNoCrm={conta == null || conta.usuario != null} ir={setAba} crm={crm} verFase={(f) => { setFaseClientes(f); setAba('clientes'); }} />
+          <Hoje db={db} ativa={aba === 'hoje'} logadoNoCrm={conta == null || conta.usuario != null} ir={setAba} crm={crm} verFase={(f) => { setFaseClientes(f); setAba('clientes'); }} abrirFunil={(f) => { setEtapaFunil(f); setAba('funil'); }} />
         </div>
         {aba === 'lembretes' && <Lembretes crm={crm} />}
         {aba === 'acompanhar' && <Acompanhar crm={crm} acompanhando={acompanhando} />}
         {aba === 'clientes' && <Clientes crm={crm} faseInicial={faseClientes} />}
+        {aba === 'funil' && <Funil crm={crm} db={db} etapaInicial={etapaFunil} />}
         {aba === 'varredura' && <Varredura db={db} dados={dados} aoMudar={recarregar} aoContinuar={() => setAba('previa')} />}
         {aba === 'previa' && (
           <Previa

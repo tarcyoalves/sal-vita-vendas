@@ -14,7 +14,7 @@ import { pendentesDeSincronia } from './equipe';
 import type { Envio, NaoEnviar } from './exportar';
 
 /** Abas do painel que a tela Hoje sabe abrir. */
-export type AbaDoPainel = 'lembretes' | 'acompanhar' | 'clientes' | 'hoje' | 'varredura' | 'previa' | 'execucao' | 'followup' | 'reativacao' | 'automaticos' | 'pedir' | 'dados';
+export type AbaDoPainel = 'lembretes' | 'acompanhar' | 'clientes' | 'hoje' | 'funil' | 'varredura' | 'previa' | 'execucao' | 'followup' | 'reativacao' | 'automaticos' | 'pedir' | 'dados';
 
 export interface EntradaHoje {
   agora: Date;

@@ -247,6 +247,28 @@ export function definirFase(c: Contato, fase: Fase | null, agora: number): void 
   c.atualizadoEm = agora;
 }
 
+/** Como estava a fase do contato (para desfazer uma mudança de etapa sem perder a data de entrada nem a de conversão). */
+export interface EstadoFase {
+  fase?: Fase;
+  faseDesde?: string;
+  convertidoEm?: number;
+}
+
+export function estadoDaFase(c: Pick<Contato, 'fase' | 'faseDesde' | 'convertidoEm'>): EstadoFase {
+  return { ...(c.fase ? { fase: c.fase } : {}), ...(c.faseDesde ? { faseDesde: c.faseDesde } : {}), ...(c.convertidoEm != null ? { convertidoEm: c.convertidoEm } : {}) };
+}
+
+/** Volta a fase ao estado guardado (0.7.71, "Desfazer" do Funil): devolve fase, data de entrada e conversão como estavam. */
+export function restaurarFase(c: Contato, antes: EstadoFase, agora: number): void {
+  if (antes.fase) c.fase = antes.fase;
+  else delete c.fase;
+  if (antes.fase && antes.faseDesde) c.faseDesde = antes.faseDesde;
+  else delete c.faseDesde;
+  if (antes.fase === 'fechado') c.convertidoEm = antes.convertidoEm ?? agora;
+  else delete c.convertidoEm;
+  c.atualizadoEm = agora;
+}
+
 export function dispensarContato(c: Contato, assinatura: string, agora: number): void {
   c.dispensadaAss = assinatura;
   c.dispensadaEm = agora;

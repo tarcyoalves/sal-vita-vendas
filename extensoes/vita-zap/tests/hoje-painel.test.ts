@@ -98,8 +98,8 @@ describe('aba Hoje', () => {
 });
 
 describe('barra de abas', () => {
-  it('as três linhas têm os 12 rótulos', () => {
-    expect(LINHAS_DE_ABAS.flatMap((l) => l.ids).map((id) => ABAS.find((a) => a.id === id)?.rotulo)).toEqual(['Lembretes', 'Acompanhar', 'Clientes', 'Hoje', '1. Varredura', '2. Prévia', '3. Envio', 'Follow-up', 'Reativação', 'Automáticos', 'Pedir à IA', 'Dados']);
+  it('as três linhas têm os 13 rótulos', () => {
+    expect(LINHAS_DE_ABAS.flatMap((l) => l.ids).map((id) => ABAS.find((a) => a.id === id)?.rotulo)).toEqual(['Lembretes', 'Acompanhar', 'Clientes', 'Hoje', 'Funil', '1. Varredura', '2. Prévia', '3. Envio', 'Follow-up', 'Reativação', 'Automáticos', 'Pedir à IA', 'Dados']);
   });
 });
 

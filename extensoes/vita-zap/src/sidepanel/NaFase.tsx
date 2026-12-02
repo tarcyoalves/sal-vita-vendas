@@ -22,9 +22,11 @@ interface Props {
   /** Quando não há ninguém: mostra o bloco com esta dica (true) ou não mostra nada (false). */
   mostrarVazio: boolean;
   verTodos: (fase: Fase) => void;
+  /** 0.7.71: mostra o link "Abrir o Funil" (aba Funil, nesta etapa). */
+  abrirFunil?: (fase: Fase) => void;
 }
 
-export function NaFase({ crm, fase, titulo, mostrarVazio, verTodos }: Props) {
+export function NaFase({ crm, fase, titulo, mostrarVazio, verTodos, abrirFunil }: Props) {
   const [msg, setMsg] = useState<string | null>(null);
   if (!crm.dados) return null;
   const { total, linhas } = contatosNaFase(crm.dados, fase, crm.agora, LIMITE_NA_FASE);
@@ -46,6 +48,11 @@ export function NaFase({ crm, fase, titulo, mostrarVazio, verTodos }: Props) {
           <span className="etq etq-fase" style={{ background: corDaFase(fase), marginRight: 6 }} aria-hidden="true">&nbsp;</span>
           {titulo} ({total})
         </h3>
+        {abrirFunil && (
+          <button type="button" className="pequeno funil-link" onClick={() => abrirFunil(fase)}>
+            Abrir o Funil
+          </button>
+        )}
       </div>
       {total === 0 ? (
         <p className="ajuda">Ninguém nesta fase. Para marcar, abra uma conversa no WhatsApp Web e use o painel Cliente (ícone de etiqueta no topo da conversa).</p>

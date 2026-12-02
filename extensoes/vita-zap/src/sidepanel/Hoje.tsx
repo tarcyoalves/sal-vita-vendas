@@ -24,6 +24,8 @@ interface Props {
   crm?: CrmPainel;
   /** "Ver todos" de um bloco de fase: abre a aba Clientes já filtrada nessa fase. */
   verFase?: (fase: Fase) => void;
+  /** 0.7.71: "Abrir o Funil" do bloco "Em negociação": abre a aba Funil já nessa etapa. */
+  abrirFunil?: (fase: Fase) => void;
 }
 
 async function montar(db: Banco, agora: Date, logadoNoCrm: boolean): Promise<ResumoHoje> {
@@ -59,7 +61,7 @@ async function montar(db: Banco, agora: Date, logadoNoCrm: boolean): Promise<Res
   });
 }
 
-export function Hoje({ db, ativa, logadoNoCrm, ir, crm, verFase }: Props) {
+export function Hoje({ db, ativa, logadoNoCrm, ir, crm, verFase, abrirFunil }: Props) {
   const [resumo, setResumo] = useState<ResumoHoje | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const versaoEquipe = useVersaoEquipe();
@@ -107,7 +109,7 @@ export function Hoje({ db, ativa, logadoNoCrm, ir, crm, verFase }: Props) {
       )}
       {crm && (
         <>
-          <NaFase crm={crm} fase="negociando" titulo="Em negociação" mostrarVazio verTodos={(f) => verFase?.(f)} />
+          <NaFase crm={crm} fase="negociando" titulo="Em negociação" mostrarVazio verTodos={(f) => verFase?.(f)} abrirFunil={abrirFunil} />
           <NaFase crm={crm} fase="orcamento" titulo="Orçamento" mostrarVazio={false} verTodos={(f) => verFase?.(f)} />
         </>
       )}

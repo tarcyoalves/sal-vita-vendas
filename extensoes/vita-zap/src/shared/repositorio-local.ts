@@ -11,6 +11,7 @@ import {
   atualizarSeExistir,
   criarEtiqueta as opCriarEtiqueta,
   definirFase as opDefinirFase,
+  restaurarFase as opRestaurarFase,
   dispensarContato,
   editarNota as opEditarNota,
   excluirEtiqueta as opExcluirEtiqueta,
@@ -22,6 +23,7 @@ import {
   telefoneDaRef,
   validarNota,
   vincularContato,
+  type EstadoFase,
 } from './crm-contatos';
 import { exportarJson, lerImportacao, mesclarDados, substituirDados } from './crm-importacao';
 import { adiarLembrete, criarLembrete as opCriarLembrete, type ResultadoLembrete } from './crm-lembretes';
@@ -206,6 +208,13 @@ export class RepositorioLocal implements RepositorioContatos, ArmazemChaves {
 
   definirFase(ref: RefContato, fase: Fase | null): Promise<void> {
     return this.mutar((d) => opDefinirFase(garantirContato(d, ref, this.relogio()), fase, this.relogio()));
+  }
+
+  restaurarFase(ref: RefContato, antes: EstadoFase): Promise<void> {
+    return this.mutar((d) => {
+      const c = acharContato(d, ref);
+      if (c) opRestaurarFase(c, antes, this.relogio());
+    });
   }
 
   criarEtiqueta(nome: string, cor: string): Promise<{ erro: string } | { etiqueta: Etiqueta }> {

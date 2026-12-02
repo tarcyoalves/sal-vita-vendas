@@ -906,3 +906,259 @@ button.pequeno {
   font-weight: 700;
   border-left: 4px solid var(--aviso);
 }
+
+/* ── Funil (0.7.71): quadro por etapa. Padrão: uma etapa por vez, sem rolagem para o lado em 360 px. ── */
+.abas-linha-campanha button {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.funil-topo p {
+  margin: 0 0 6px;
+}
+
+.funil-total {
+  font-size: 14px;
+}
+
+.funil-parados select {
+  display: inline-block;
+  width: auto;
+  padding: 1px 4px;
+  font: inherit;
+}
+
+.funil-controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: flex-end;
+  margin-top: 4px;
+}
+
+.funil-campo {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.funil-vencidos {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.funil-modo {
+  display: flex;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.funil-modo button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 5px 6px;
+  font-size: 12px;
+  background: var(--cartao);
+  color: var(--texto);
+  border: 1px solid var(--borda);
+}
+
+.funil-modo button.ativa {
+  background: var(--azul);
+  border-color: var(--azul);
+  color: #ffffff;
+}
+
+/* Abas das etapas: quebram em 2 linhas quando faltar largura (nunca estouram para o lado). */
+.funil-abas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 5px;
+  margin: 10px 0;
+}
+
+.funil-abas button {
+  min-width: 0;
+  padding: 6px 4px;
+  font-size: 12px;
+  background: var(--cartao);
+  color: var(--texto);
+  border: 1px solid var(--borda);
+  border-bottom-width: 3px;
+}
+
+.funil-abas button.ativa {
+  background: var(--azul-suave);
+  font-weight: 600;
+}
+
+.funil-aba-n {
+  font-weight: 700;
+}
+
+.funil-painel,
+.funil-lista-bloco {
+  min-width: 0;
+}
+
+.funil-cartoes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: none;
+}
+
+.funil-cartao {
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  border-radius: 9px;
+  padding: 9px 10px;
+  margin-bottom: 7px;
+  box-shadow: var(--sombra-sm);
+  min-width: 0;
+}
+
+.funil-cartao[draggable='true'] {
+  cursor: grab;
+}
+
+.funil-cartao-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.funil-nome {
+  font-size: 13px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.funil-local {
+  font-size: 11.5px;
+  color: var(--suave);
+}
+
+.funil-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin: 3px 0;
+}
+
+.funil-selos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 4px;
+  align-items: center;
+  margin: 4px 0;
+}
+
+.funil-selos .etq {
+  margin: 0;
+}
+
+.funil-mais {
+  font-size: 11px;
+  color: var(--suave);
+}
+
+.funil-selo {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  border: 1px solid transparent;
+}
+
+.funil-selo-alerta {
+  background: var(--erro-fundo);
+  color: var(--erro);
+  border-color: var(--erro-borda);
+}
+
+.funil-selo-bloqueio {
+  background: var(--aviso-fundo);
+  color: var(--aviso);
+  border-color: var(--aviso);
+}
+
+.funil-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.funil-mover {
+  flex: 1 1 130px;
+  min-width: 0;
+  padding: 3px 6px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--texto);
+  background: var(--fundo);
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+}
+
+.funil-vazio {
+  padding: 8px 2px;
+}
+
+/* "Ver todas as colunas": colunas lado a lado; só aqui a rolagem para o lado existe (e é escolha de quem abriu). */
+.funil-colunas {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.funil-coluna {
+  flex: 0 0 250px;
+  min-width: 0;
+  background: var(--fundo);
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  padding: 8px;
+}
+
+.funil-coluna.sobre {
+  outline: 2px dashed var(--azul);
+  outline-offset: -2px;
+}
+
+.funil-coluna h3 {
+  margin: 0 0 8px;
+  padding-bottom: 4px;
+  font-size: 13px;
+  border-bottom: 3px solid var(--borda);
+}
+
+.funil-desfazer {
+  position: sticky;
+  bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--texto);
+  color: var(--fundo);
+  font-size: 12.5px;
+  box-shadow: var(--sombra-hover);
+}
+
+.hoje-topo .funil-link {
+  flex-shrink: 0;
+}
