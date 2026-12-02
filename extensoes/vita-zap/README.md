@@ -1,4 +1,4 @@
-# Vita Zap — extensão do Chrome para o WhatsApp Web (v0.7.71: aba Funil, o quadro por etapa no painel lateral (seção 3.17); v0.7.70: a fase do funil aparece na lista, no cabeçalho, nas abas, no painel Cliente e na aba Hoje (seção 3.16); v0.7.69: backup automático diário em arquivo, período do follow-up de 21 a 90 dias, "Situação agora" e campanhas guardadas (seção 3.15); v0.7.68: "Não enviar mais" com prazo (seção 3.14); v0.7.67: "Conferir nas conversas" e prévia de mensagem apagada (seção 3.13); v0.7.66: região rigorosa, "Conferir um contato" e bloco "ficaram fora por outra regra" na Prévia (seção 3.12); v0.7.65: anexos na campanha, foto ou PDF depois do texto (seção 3.11); v0.7.64: o envio automático nunca confunde "Programar mensagem" com Enviar (seção 3.10); v0.7.63: filtro mais preciso, "Palavra inteira" nos termos do nome e região por UF ou DDD (seção 3.9); v0.7.60: "não enviar mais" e contato registrado compartilhados pela equipe (CRM como fonte), tela Hoje e resultado por texto (seção 3.8); v0.7.59: modo Observação + placar da IA, releitura antes de enviar, prioridade da fila, aviso do histórico sumindo e "O que a IA fez" com Desfazer (seção 3.7); v0.7.56: reativação por inatividade 25/30/40 dias + trava de agendamento do CRM (seção 3.5); v0.7.55: o dono escreve a mensagem de cobrança (seção 3.4); 0.7.54: follow-up com IA no painel; antes, v0.7.36: Bloqueio seguro de tela com vidro embaçado + CRM na barra superior + integração com o CRM Lembretes + campanhas "uma tecla" com envio manual por padrão e envio automático opcional, sem IA)
+# Vita Zap — extensão do Chrome para o WhatsApp Web (v0.7.73: relatório da campanha por contato e sugestões com um clique (seção 3.19); v0.7.72: funil sincronizado com o CRM e equipe (seção 3.18); v0.7.71: aba Funil, o quadro por etapa no painel lateral (seção 3.17); v0.7.70: a fase do funil aparece na lista, no cabeçalho, nas abas, no painel Cliente e na aba Hoje (seção 3.16); v0.7.69: backup automático diário em arquivo, período do follow-up de 21 a 90 dias, "Situação agora" e campanhas guardadas (seção 3.15); v0.7.68: "Não enviar mais" com prazo (seção 3.14); v0.7.67: "Conferir nas conversas" e prévia de mensagem apagada (seção 3.13); v0.7.66: região rigorosa, "Conferir um contato" e bloco "ficaram fora por outra regra" na Prévia (seção 3.12); v0.7.65: anexos na campanha, foto ou PDF depois do texto (seção 3.11); v0.7.64: o envio automático nunca confunde "Programar mensagem" com Enviar (seção 3.10); v0.7.63: filtro mais preciso, "Palavra inteira" nos termos do nome e região por UF ou DDD (seção 3.9); v0.7.60: "não enviar mais" e contato registrado compartilhados pela equipe (CRM como fonte), tela Hoje e resultado por texto (seção 3.8); v0.7.59: modo Observação + placar da IA, releitura antes de enviar, prioridade da fila, aviso do histórico sumindo e "O que a IA fez" com Desfazer (seção 3.7); v0.7.56: reativação por inatividade 25/30/40 dias + trava de agendamento do CRM (seção 3.5); v0.7.55: o dono escreve a mensagem de cobrança (seção 3.4); 0.7.54: follow-up com IA no painel; antes, v0.7.36: Bloqueio seguro de tela com vidro embaçado + CRM na barra superior + integração com o CRM Lembretes + campanhas "uma tecla" com envio manual por padrão e envio automático opcional, sem IA)
 
 Copiloto comercial que vive num **painel lateral** ao lado do WhatsApp Web. Ele acha os
 contatos nas suas conversas, monta a lista, escreve a mensagem e abre cada conversa com o
@@ -1154,3 +1154,78 @@ timer/alarme/polling, `zapFunil.` num lugar só, barra superior e service worker
 - **Várias janelas/computadores ao mesmo tempo**: duas gravações simultâneas do mesmo contato em contextos diferentes (painel e WhatsApp) usam o mesmo armazenamento sem trava entre contextos; a janela é
   mínima e o pior caso é uma pendência reenviada (idempotente no servidor), mas não foi testado.
 - **Backup**: a restauração devolve o carimbo e a lista de pendências, mas não recria marcas em contatos que o backup do CRM não tinha; as marcas vêm no backup do CRM (JSON do CRM).
+
+### 3.19 Relatório da campanha por contato e sugestões com um clique (v0.7.73)
+
+Duas funções novas, as duas **só locais**: nenhuma mensagem é enviada por elas, não há varredura nem timer novo, nenhuma chamada nova ao CRM e nenhum dado de cliente vai para serviço de terceiro.
+O envio automático existente não foi ampliado (a única mudança no executor é gravar, junto do registro do envio, se ele saiu "manual" ou "automático").
+
+#### A) Relatório da campanha por contato
+
+**Onde:** aba **Envio** (a tela da campanha escolhida), botão **Relatório** logo acima dos números. Abre e fecha o relatório; ele só lê o que a extensão já guardava.
+
+**O que mostra:** uma linha por contato com a situação em palavras simples:
+- **Preparado (não enviado)**: ainda pendente (inclui "aguardando o CRM", que não abriu nem enviou nada);
+- **Enviado**: com data e hora (Fortaleza) e se foi **manual** ou **automático** ("forma não registrada" nas campanhas anteriores à 0.7.73);
+- **Respondeu**: quando a extensão **observou** uma resposta do cliente; mostra a data da **observação** (não a hora em que o cliente escreveu);
+- **Sem resposta observada**: a leitura olhou a conversa e não viu resposta (com a data em que olhou);
+- **Pulado/Fora**: pulado, "não é cliente" ou "não enviar mais", com o motivo;
+- **Revisar**: pode ter saído ou não foi confirmado, com o motivo. "Problema" (a extensão não conseguiu preparar a mensagem) também aparece aqui, como "problema: ...";
+- **Anexo enviado N de M**: junto da situação, só em campanha com anexos (contato com o texto já enviado e anexos faltando conta como Enviado).
+
+**Legenda fixa** (sempre visível): "A extensão só mostra o que conseguiu observar no WhatsApp Web. 'Sem resposta observada' não garante que o cliente não respondeu." A tela **nunca** diz "lido" nem "entregue".
+
+**Resumo no topo:** total por situação e a **taxa de resposta observada** = Respondeu / enviados (Enviado + Respondeu + Sem resposta observada), com a mesma ressalva. Nada enviado: "Ainda não há mensagem enviada" (sem inventar 0%).
+Filtro por situação, busca por nome (sem diferenciar acento nem maiúscula), **Abrir conversa** (só abre, como nas abas Clientes e Hoje: não escreve rascunho nem envia) e **Exportar CSV**.
+
+**CSV:** link de download no painel (mesmo mecanismo do "Exportar campanhas" da aba Dados; arquivo local, nenhum segundo módulo de `chrome.downloads`). Separador `;`, UTF-8 com BOM (abre com acento certo no Excel), CRLF, aspas/ponto e vírgula/quebra de linha dentro da célula escapados e fórmula do Excel neutralizada.
+Colunas: `nome; situação; enviado em; respondeu em; motivo`, e `telefone` **só** se a extensão conhece o telefone de alguém (vem do CRM local; o relatório não pede telefone a ninguém). Exporta o que está na tela (filtro e busca valem).
+
+**De onde vem o "Respondeu" (e seus limites).** Nada é lido agora: o relatório usa o que o **acompanhamento (follow-up)** já gravou ao ler conversas por ação sua ("Verificar respostas") ou pelo modo automático do follow-up:
+1. o "resultado por texto" (`resultadosTexto.respondeuEm`: a leitura achou resposta do cliente em até 7 dias depois do envio);
+2. o acompanhamento do mesmo contato nessa campanha: a conversa foi classificada como resposta (qualquer classe diferente de "sem resposta"), ou a leitura viu o cliente escrever e você já ter respondido.
+A data mostrada é a de `verificadoEm` (quando a extensão **olhou**). Limites: (a) **sem acompanhamento ligado/rodado não há como saber**: o contato fica "Enviado", nunca "Sem resposta"; (b) "Sem resposta observada" só aparece quando a leitura foi feita depois do disparo e viu a conversa sem resposta (estado de cobrança, cobrança já feita, ou motivo "sem resposta ..."); leitura em dúvida (mensagem do disparo não achada, grupo, falha) **não** conta como nada; (c) a resposta pode ter ocorrido e a extensão não ter lido (conversa não aberta, mensagem apagada); (d) a leitura olha o trecho carregado da conversa; (e) quem respondeu por outro canal não aparece.
+O campo novo `modo` do registro de envio ("manual"/"automático") é o estado do interruptor do envio automático **no instante em que a extensão viu a mensagem sair**; se o interruptor mudou entre colar e enviar, pode estar trocado. Envio confirmado ao reabrir o painel (mensagem "em voo") fica sem `modo`.
+
+**Arquivos:** `shared/relatorio-campanha.ts` (funções puras), `sidepanel/RelatorioCampanha.tsx`, botão em `sidepanel/Execucao.tsx`; `shared/exportar.ts` e `sidepanel/executor.ts` (campo opcional `modo`).
+
+#### B) Sugestões com um clique
+
+**Interruptor geral "Sugestões ligadas": DESLIGADO por padrão.** Desligado, nada é avaliado, nada é lido da tela e nenhum cartão aparece. As **4 regras de exemplo** nascem **desligadas** (nenhuma vale até o dono ligar):
+1. perguntou **preço / valor / cotação** (também "quanto custa", "quanto fica") → sugerir **mover para Orçamento**;
+2. **contato novo** → sugerir **mover para Novo** (a regra aceita trocar a ação por uma etiqueta);
+3. cliente **esperando há 4 h** → sugerir **lembrete em 1 hora**;
+4. **fora do expediente** → sugerir a **resposta rápida de ausência** (a que tiver "ausen" no título ou no atalho; se não existir nenhuma, a sugestão simplesmente não aparece).
+
+**Onde configurar:** aba **Dados**, cartão **Sugestões com um clique** (logo depois de "CRM: backup"; nenhuma aba nova). Tem o interruptor geral com a explicação, o **Expediente** (início, fim e sábado; domingo é sempre fora; padrão 08:00 às 18:00, sábado até 12:00, Fortaleza), a lista de regras (liga/desliga, **Editar**, **Excluir** com confirmação, contagem "aplicada N vez(es) · Agora não N vez(es)") e **Nova regra** em formulário simples **Quando... / Sugerir...**. Até 30 regras.
+
+**Gatilhos (Quando):**
+- **a última mensagem recebida tem certas palavras**: lista separada por vírgula; sem acento, sem diferenciar maiúscula, **palavra inteira** ("valor" não casa com "valores"); aceita expressão ("quanto custa"). Olha a última mensagem **do cliente**, mesmo que você tenha escrito depois;
+- **contato novo**: sem etapa, sem nota, sem etiqueta **e** conversa vista pela primeira vez há menos de **48 h** (a primeira vez em que a conversa foi vista com as sugestões ligadas fica guardada; a janela de 48 h é uma escolha desta versão);
+- **cliente esperando há X horas**: a última mensagem da conversa é do cliente e já passaram X horas (X horas exatas já conta; sem a hora da mensagem legível, não sugere);
+- **fora do expediente**: agora (Fortaleza) fora do horário configurado **e** a última mensagem é do cliente.
+
+**Ações (Sugerir):** **aplicar etiqueta** (cria a etiqueta se não existir), **mover para uma etapa do funil**, **criar lembrete** (daqui a N horas/dias) ou **usar uma resposta rápida** (só **coloca** na caixa o texto que o dono já cadastrou, com o nome resolvido; **nunca gera texto novo** e nunca envia: se a caixa já tem texto, pergunta **Substituir / Adicionar / Cancelar**). Sugestão cuja ação já está feita (já está na etapa, já tem a etiqueta, já tem lembrete pendente) não aparece.
+
+**O cartão:** logo abaixo da faixa do lead (ou do cabeçalho, se não há faixa): "Sugestão: mover para Orçamento (cliente escreveu "preço"). **[Aplicar] [Agora não]**" (a resposta rápida usa **[Usar]**). **No máximo 2** por conversa, na ordem das regras. **"Agora não" silencia aquela regra para aquele contato por 24 h** (fica guardado: vale mesmo se o WhatsApp for recarregado). Aplicar também descansa a regra por 24 h para o contato.
+Cada aplicação deixa uma **nota** no contato: "Sugestão aplicada: mover para Orçamento (cliente escreveu "preço")." e soma no contador da regra. Como a faixa do lead, o cartão só aparece para contatos com "CLIENTE" no nome (padrão do dono) e **não depende de login no CRM**.
+
+**Quando é avaliado:** só quando o cabeçalho da conversa **aberta** é desenhado (o mesmo momento da faixa do lead, num lugar só do código). Lê só as últimas 15 mensagens que o WhatsApp já desenhou na tela. **Não há timer, alarme nem observador novo**: o redesenho acontece pelo ciclo que a extensão já tinha (a cada 30 s e quando a tela muda), então uma conversa deixada aberta pode ganhar o cartão quando as X horas passam. Nenhuma outra conversa é aberta ou lida.
+
+**Etapa:** "mover para..." grava **só aqui** (como o botão de fase do painel Cliente) e deixa a marca de pendente; **não chama o CRM na hora**. A marca sobe com a próxima ação de funil do usuário ou ao abrir a aba Funil (regra da 0.7.72).
+
+**Onde ficam os dados:** regras, interruptor, expediente, silenciadas, contadores e "conversas vistas" ficam na **configuração do CRM local** (`ConfigCrm.sugestoes`, mesmo armazenamento das respostas rápidas, só pelo repositório). **Backup:** o backup completo (formato 2) ganhou a loja **opcional** `sugestoes` (zod opcional; backup antigo continua valendo e a restauração não toca nas sugestões quando o arquivo não as traz). O painel copia as regras para o IndexedDB (espelho) ao salvar, ao exportar e antes de cada backup automático. Restaurar: "mesclar" mantém o que existe (inclusive o interruptor) e acrescenta as regras novas; "substituir" vale o arquivo; em computador que nunca mexeu nas sugestões vale o arquivo inteiro.
+
+**Impacto nos limites:** nenhuma chamada ao CRM, ao servidor ou à IA; nenhuma gravação nova fora da configuração local (uma gravação por conversa na primeira vez em que é vista, e uma por clique).
+
+**Arquivos:** `shared/{sugestoes,sugestoes-backup}.ts`, `content/crm/{sugestoes-conversa,sugestoes-cartao,mensagens-abertas}.ts`, `sidepanel/Sugestoes.tsx` (novos); `shared/{crm-tipos,crm-store,banco,exportar}.ts`, `content/crm/{index,estilo}.ts`, `content/execucao.ts` (só `export` de uma função), `sidepanel/{Dados,App,backup-automatico}.tsx/ts`.
+
+**Testes** (dados fictícios): `relatorio-campanha` (cada situação, resumo e taxa, filtro, busca, CSV), `relatorio-painel` (a tela, Abrir conversa, CSV, botão na aba Envio), `sugestoes-regras` (cada gatilho, palavra inteira, acento, borda das X horas, expediente em Fortaleza, limite de 2, "Agora não" 24 h, mesclagem), `sugestoes-whatsapp` (o cartão no HTML sintético, aplicar cada ação, caixa com texto pergunta antes, nada é enviado), `sugestoes-painel` (a configuração), `sugestoes-backup` (ida e volta, backup antigo, saneamento) e `sugestoes-arquitetura` (varredura de código: sem timer, sem rede, sem CRM, sem clique, sem `chrome.*` nos arquivos novos).
+
+**O que NÃO foi validado**
+- **WhatsApp Web real**: leitura das últimas mensagens (`mensagem`, `textoMensagem`, `data-pre-plain-text`, `.message-out`) para as sugestões só foi vista em HTML **sintético**; se o WhatsApp mudar esses seletores, o cartão simplesmente não aparece (nenhum erro, nenhuma ação). O encaixe visual do cartão abaixo do cabeçalho/faixa e a altura em janela estreita não foram vistos a olho. Colocar texto na caixa usa o mesmo `execCommand('insertText')` das respostas rápidas (também só validado em jsdom).
+- **Fuso e hora das mensagens**: o horário vem do carimbo do WhatsApp ("[10:30, 21/10/2026]") interpretado como Fortaleza (UTC-3); se o computador do atendente mostrar o WhatsApp noutro formato de data, a hora vem vazia e as regras de "esperando há X horas" não disparam.
+- **"Respondeu" no mundo real**: só existe se o acompanhamento (follow-up) já leu a conversa; a taxa depende de ele ter rodado. Não foi comparado com a realidade de nenhuma campanha da Sal Vita; a leitura de resposta em campanha com anexos e o rótulo "manual/automático" em campanhas antigas ficam "não registrado".
+- **Duas janelas ao mesmo tempo**: o painel e o WhatsApp gravam a configuração das sugestões por inteiro (o painel ao editar regras; o WhatsApp ao silenciar/aplicar). Um "Agora não" dado no mesmo segundo em que o dono salva uma regra pode se perder (só some o silêncio de 24 h). Não testado.
+- **Contato novo**: a janela de 48 h e o critério "sem fase, nota, etiqueta" são decisão desta versão, não validados com o uso real; contato que já existia antes de ligar as sugestões também é "novo" nas primeiras 48 h depois de visto.
+- **Chrome real**: a página de configuração (Dados) com o cartão novo e o link de download do CSV (`blob:`) só foram vistos em jsdom.

@@ -795,7 +795,7 @@ export async function consultarEnvio(nome: string, texto: string, idsAntes: stri
 const MAX_MENSAGENS_LIDAS = 40;
 
 /** Autor/carimbo de uma mensagem (data-pre-plain-text, no próprio elemento ou dentro dele). */
-function carimboDaMensagem(el: HTMLElement): string | null {
+export function carimboDaMensagem(el: HTMLElement): string | null {
   const dono = el.hasAttribute('data-pre-plain-text') ? el : el.querySelector<HTMLElement>('[data-pre-plain-text]');
   return lerCarimbo(dono?.getAttribute('data-pre-plain-text'));
 }

@@ -12,6 +12,7 @@ import { normalizarConversasMinhas, type ConversaMinha } from './conversa-minha'
 import type { ContatoVarrido } from './contatos';
 import { VERSAO_BACKUP, type Backup, type BackupArquivo, type Envio, type NaoEnviar } from './exportar';
 import { normalizarEstadoFunil, paraBackup, type EstadoFunilSync } from './funil-remoto';
+import { normalizarConfigSugestoes, type ConfigSugestoes } from './sugestoes';
 import { normalizarConfigFollowup, type ConfigFollowup, type Followup } from './followup';
 import { normalizarEstadoPedidos, type EstadoPedidos } from './pedido-ia';
 import { normalizarConfig, type ConfigPolitica } from './politica';
@@ -25,7 +26,7 @@ interface EsquemaVitaZap extends DBSchema {
   config: { key: string; value: { id: 'politica'; valor: ConfigPolitica } };
   /** Follow-up (v0.7.54): um registro por contato/campanha de origem (`${campanhaId}:${chave}`). */
   followups: { key: string; value: Followup };
-  followupConfig: { key: string; value: { id: 'followup'; valor: ConfigFollowup } | { id: 'reativacao'; valor: ConfigReativacao } | { id: 'pedidos'; valor: EstadoPedidos } | { id: 'historico'; valor: { avisadoEm: string } } | { id: 'equipe'; valor: EstadoEquipe } | { id: 'aprovacaoPlacar'; valor: MarcoOrientacoes } | { id: 'conversasMinhas'; valor: ConversaMinha[] } | { id: 'backupAuto'; valor: EstadoBackupAuto } | { id: 'funil'; valor: EstadoFunilSync } };
+  followupConfig: { key: string; value: { id: 'followup'; valor: ConfigFollowup } | { id: 'reativacao'; valor: ConfigReativacao } | { id: 'pedidos'; valor: EstadoPedidos } | { id: 'historico'; valor: { avisadoEm: string } } | { id: 'equipe'; valor: EstadoEquipe } | { id: 'aprovacaoPlacar'; valor: MarcoOrientacoes } | { id: 'conversasMinhas'; valor: ConversaMinha[] } | { id: 'backupAuto'; valor: EstadoBackupAuto } | { id: 'funil'; valor: EstadoFunilSync } | { id: 'sugestoes'; valor: ConfigSugestoes } };
   /** Reativação por inatividade (v0.7.56): um registro por contato (chave = nome normalizado). */
   reativacoes: { key: string; value: Reativacao };
   /** Modo Observação (v0.7.59): o que a IA faria + o julgamento do dono. Loja nova, aditiva. */
@@ -433,6 +434,7 @@ export async function exportarTudo(db: Banco, agora: Date = new Date(), versaoEx
       resultadosTexto: await db.getAll('resultadosTexto'),
       conversasMinhas: await listarConversasMinhas(db),
       funilSync: paraBackup(await lerEstadoFunil(db)),
+      sugestoes: await lerEspelhoSugestoes(db),
     },
   };
 }
@@ -601,4 +603,15 @@ export async function registrarRespostaDoTexto(db: Banco, alvo: { id?: string; c
   if (!novo) return false;
   await db.put('resultadosTexto', novo);
   return true;
+}
+
+// ── Sugestões com um clique (v0.7.73): cópia (espelho) das regras para o backup. A fonte da verdade é a configuração do CRM local (chrome.storage). ──
+
+export async function lerEspelhoSugestoes(db: Banco): Promise<ConfigSugestoes | null> {
+  const r = await db.get('followupConfig', 'sugestoes');
+  return r?.id === 'sugestoes' ? normalizarConfigSugestoes(r.valor) : null;
+}
+
+export async function salvarEspelhoSugestoes(db: Banco, cfg: ConfigSugestoes): Promise<void> {
+  await db.put('followupConfig', { id: 'sugestoes', valor: normalizarConfigSugestoes(cfg) });
 }

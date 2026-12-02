@@ -17,6 +17,7 @@ import { AnexosDaCampanha, TrocarAnexos } from './Anexos';
 import { resumoDoProgresso } from '../shared/anexos';
 import { assinarTrava, donoDaTrava, liberar, ROTULO_DONO, tentarTravar } from './trava-whatsapp';
 import { lerPreferencia, salvarPreferencia } from './preferencias';
+import { RelatorioCampanha } from './RelatorioCampanha';
 
 interface Props {
   db: Banco;
@@ -106,6 +107,7 @@ export function Execucao({ db, dados, campanhaId, aoEscolher, aoMudar, crm }: Pr
   // O follow-up usa a mesma aba do WhatsApp: uma coisa de cada vez (ver trava-whatsapp.ts).
   const [donoDoWhatsApp, setDonoDoWhatsApp] = useState(donoDaTrava());
   const [escolhendoPrazo, setEscolhendoPrazo] = useState(false); // 0.7.68: escolha do prazo do "Não enviar mais"
+  const [verRelatorio, setVerRelatorio] = useState(false); // 0.7.73: relatório da campanha por contato
   useEffect(() => assinarTrava(() => setDonoDoWhatsApp(donoDaTrava())), []);
   useEffect(() => {
     if (rodandoAgora) tentarTravar('campanha');
@@ -188,6 +190,13 @@ export function Execucao({ db, dados, campanhaId, aoEscolher, aoMudar, crm }: Pr
           ))}
         </select>
       </label>
+
+      <div className="botoes">
+        <button type="button" className={verRelatorio ? 'primario pequeno' : 'pequeno'} aria-pressed={verRelatorio} onClick={() => setVerRelatorio((v) => !v)}>
+          Relatório
+        </button>
+      </div>
+      {verRelatorio && <RelatorioCampanha db={db} campanha={c} envios={dados.envios} crm={crm} />}
 
       <div className="cartao">
         <ul className="numeros">

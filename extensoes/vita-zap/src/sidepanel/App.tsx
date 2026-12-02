@@ -109,7 +109,7 @@ export function App() {
   }, [db]);
 
   // Backup automático: uma vez por dia, na primeira abertura do painel (falha nunca quebra o painel; a aba Dados mostra o erro).
-  useBackupAutomatico(db);
+  useBackupAutomatico(db, crm.repo);
   useEffect(() => {
     if (aba !== 'dados') setDestacarRestauracao(false);
   }, [aba]);

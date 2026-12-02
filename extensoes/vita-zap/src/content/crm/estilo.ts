@@ -94,6 +94,10 @@ textarea.campo { resize: vertical; min-height: 60px; }
 .faixa-titulo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .faixa-nota { color: var(--suave); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .faixa .btn { padding: 3px 10px; font-size: 12px; }
+/* Sugestões com um clique (0.7.73): cartão discreto, no máximo 2 */
+.sug { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 10px; background: var(--fundo2); border: 1px solid var(--borda); border-radius: 8px; font-size: 12.5px; }
+.sug .sug-txt { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.sug .btn { padding: 3px 10px; font-size: 12px; }
 .tag.neutra { background: var(--fundo); color: var(--texto); border: 1px solid var(--borda); }
 .tag.ok { background: var(--verde); }
 .tag.acomp { background: #c77800; font-weight: 600; }

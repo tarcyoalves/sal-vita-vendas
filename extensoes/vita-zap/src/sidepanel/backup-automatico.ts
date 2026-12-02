@@ -5,6 +5,8 @@
 import { useEffect } from 'react';
 import { exportarTudo, lerEstadoBackupAuto, salvarEstadoBackupAuto, type Banco } from '../shared/banco';
 import { fazerBackup, type DepsBackup, type ResultadoBackup } from '../shared/backup-automatico';
+import type { RepositorioContatos } from '../shared/repositorio';
+import { espelharSugestoes } from '../shared/sugestoes-backup';
 import { baixarArquivoJson } from './downloads';
 import { versaoInstalada } from './versao-instalada';
 
@@ -19,31 +21,35 @@ export function aoMudarBackup(fn: () => void): () => void {
   return () => ouvintes.delete(fn);
 }
 
-export function depsDoBackup(db: Banco): DepsBackup {
+/** `repo` (opcional): antes de cada backup as regras das sugestões são copiadas para o arquivo (0.7.73). */
+export function depsDoBackup(db: Banco, repo?: Pick<RepositorioContatos, 'carregar'>): DepsBackup {
   return {
     lerEstado: () => lerEstadoBackupAuto(db),
     salvarEstado: (e) => salvarEstadoBackupAuto(db, e),
-    gerar: (agora) => exportarTudo(db, agora, versaoInstalada()),
+    gerar: async (agora) => {
+      if (repo) await espelharSugestoes(db, repo, agora).catch(() => undefined);
+      return exportarTudo(db, agora, versaoInstalada());
+    },
     baixar: baixarArquivoJson,
   };
 }
 
 /** `forcar` = o botão "Fazer backup agora". Nunca lança. */
-export async function rodarBackup(db: Banco, forcar: boolean, agora: Date = new Date()): Promise<ResultadoBackup> {
-  const r = await fazerBackup(depsDoBackup(db), agora, { forcar });
+export async function rodarBackup(db: Banco, forcar: boolean, agora: Date = new Date(), repo?: Pick<RepositorioContatos, 'carregar'>): Promise<ResultadoBackup> {
+  const r = await fazerBackup(depsDoBackup(db, repo), agora, { forcar });
   if (r.status !== 'pulado') for (const f of [...ouvintes]) f();
   return r;
 }
 
-export function useBackupAutomatico(db: Banco | null): void {
+export function useBackupAutomatico(db: Banco | null, repo?: Pick<RepositorioContatos, 'carregar'>): void {
   useEffect(() => {
     if (!db) return;
-    const tentar = () => void rodarBackup(db, false).catch(() => undefined);
+    const tentar = () => void rodarBackup(db, false, new Date(), repo).catch(() => undefined);
     const primeiro = setTimeout(tentar, ATRASO_INICIAL_MS);
     const periodico = setInterval(tentar, CONFERIR_A_CADA_MS);
     return () => {
       clearTimeout(primeiro);
       clearInterval(periodico);
     };
-  }, [db]);
+  }, [db, repo]);
 }

@@ -5,6 +5,7 @@
 import { normalizarTelefone } from './telefone';
 import { CORES_ETIQUETA, ehFase, type PendenciaFunil, type RecusaFunil, type ResponsavelFunil, type AbaId, type AbaPersonalizada, type AcaoPendente, type ConfigCrm, type Contato, type Conversa, type DadosCrm, type Etiqueta, type Lembrete, type Nota, type RespostaRapida } from './crm-tipos';
 import { novoId } from './id';
+import { normalizarConfigSugestoes } from './sugestoes';
 
 export { novoId };
 
@@ -215,6 +216,7 @@ function sanearConfig(v: unknown): ConfigCrm {
     abasPersonalizadas: (Array.isArray(o?.abasPersonalizadas) ? o.abasPersonalizadas : []).map(sanearAbaPersonalizada).filter((x): x is AbaPersonalizada => x != null).slice(0, 30),
     abasVistas: vistas,
     ...(pedidoAba && pedidoTs != null ? { pedidoPainel: { aba: pedidoAba, ts: pedidoTs } } : {}),
+    ...(o?.sugestoes !== undefined ? { sugestoes: normalizarConfigSugestoes(o.sugestoes) } : {}),
   };
 }
 

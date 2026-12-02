@@ -9,6 +9,8 @@ import { EscolherBloqueio } from './EscolherBloqueio';
 import { INTERVALO_MIN_SEG, TETO_DIARIO_MAXIMO } from '../shared/constantes';
 import { csvDasCampanhas, lerBackup } from '../shared/exportar';
 import { espelharPendencias } from '../shared/funil-sync';
+import { espelharSugestoes, restaurarSugestoes } from '../shared/sugestoes-backup';
+import { Sugestoes } from './Sugestoes';
 import { CONFIG_PADRAO, type ConfigPolitica } from '../shared/politica';
 import type { DadosLocais } from './App';
 import { ContaCrm } from './ContaCrm';
@@ -80,7 +82,7 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
     setMsgBackup(null);
     setFazendoBackup(true);
     try {
-      const r = await rodarBackup(db, true);
+      const r = await rodarBackup(db, true, new Date(), crm.repo);
       if (r.status === 'feito') setMsgBackup({ tipo: 'info', texto: `Backup feito: na pasta Downloads, em ${r.arquivo}.` });
       else if (r.status === 'erro') setMsgBackup({ tipo: 'aviso', texto: `Não consegui fazer o backup: ${r.erro}. Tente "Exportar backup (JSON)", mais abaixo.` });
       else if (r.status === 'pulado' && r.motivo === 'vazio') setMsgBackup({ tipo: 'aviso', texto: MSG_BACKUP_VAZIO });
@@ -153,6 +155,7 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
   async function exportarJson() {
     // 0.7.72: as pendências do funil (o que ainda não subiu ao CRM) entram no backup como estão agora.
     await espelharPendencias(db, crm.repo).catch(() => undefined);
+    await espelharSugestoes(db, crm.repo).catch(() => undefined);
     const b = await exportarTudo(db, new Date(), versaoInstalada());
     setArquivo(prepararArquivo(JSON.stringify(b, null, 2), 'application/json', `vita-zap-backup-${carimbo()}.json`));
   }
@@ -171,6 +174,8 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
     }
     if (modoImport === 'substituir' && !window.confirm('Substituir os dados locais por este backup? A lista "não enviar mais" nunca é apagada: ela sempre é mesclada.')) return;
     await importarTudo(db, r.backup, modoImport);
+    await restaurarSugestoes(db, crm.repo, r.backup.sugestoes, modoImport);
+    await crm.recarregar();
     setCfg(await lerConfig(db));
     await aoMudar();
     const b = r.backup;
@@ -223,6 +228,7 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
       </div>
       <ContaCrm crm={crm} />
       <CrmBackup crm={crm} />
+      <Sugestoes db={db} crm={crm} />
 
       <div className="cartao">
         <h3>Política</h3>

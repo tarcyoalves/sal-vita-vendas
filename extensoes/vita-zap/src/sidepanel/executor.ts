@@ -348,6 +348,8 @@ export class Executor {
       nome: item.nome,
       enviadoEm: agora.toISOString(),
       textoConfere: ev.textoConfere,
+      // 0.7.73: só para o relatório da campanha ("manual" ou "automático"); não muda nada no envio.
+      modo: (this.deps.obterEnvioAutomatico ? this.deps.obterEnvioAutomatico() : this.envioAutomatico) ? 'automatico' : 'manual',
     });
     await this.depoisDoEnvio(item, c, agora.toISOString());
     if (this.temAnexos(c)) {

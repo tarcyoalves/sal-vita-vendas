@@ -11,6 +11,7 @@ import type { EstadoPedidos } from './pedido-ia';
 import type { ConfigPolitica } from './politica';
 import type { ConfigReativacao, Reativacao } from './reativacao';
 import type { EnvioDoTexto } from './resultado-texto';
+import { normalizarConfigSugestoes, type ConfigSugestoes } from './sugestoes';
 
 export interface Envio {
   /** `${campanhaId}:${chave}` — garante um envio por contato por campanha. */
@@ -21,6 +22,8 @@ export interface Envio {
   enviadoEm: string;
   /** O texto que apareceu no chat confere com o texto colado. */
   textoConfere: boolean;
+  /** 0.7.73: como saiu (o envio automático estava ligado ou não). Ausente em envio anterior ou confirmado ao reabrir o painel. */
+  modo?: 'manual' | 'automatico';
 }
 
 export interface NaoEnviar {
@@ -60,6 +63,8 @@ export interface ExtrasBackup {
   conversasMinhas?: ConversaMinha[];
   /** 0.7.72: carimbo da sincronização do funil com o CRM e pendências de envio. Ausente em backup antigo (a importação não toca nesse dado). */
   funilSync?: BackupFunil;
+  /** 0.7.73: regras e estado das sugestões com um clique. Ausente em backup antigo (a restauração não toca nas sugestões). */
+  sugestoes?: ConfigSugestoes;
 }
 
 /** O backup já lido, em forma plana (vale para o formato 1 e para o 2). É o que a importação consome. */
@@ -98,6 +103,8 @@ export interface BackupArquivo {
     resultadosTexto: EnvioDoTexto[];
     conversasMinhas: ConversaMinha[];
     funilSync: BackupFunil;
+    /** 0.7.73: null = nunca configurou as sugestões neste computador. */
+    sugestoes?: ConfigSugestoes | null;
   };
 }
 
@@ -186,6 +193,8 @@ const envioSchema = z.object({
   nome: z.string(),
   enviadoEm: iso,
   textoConfere: z.boolean(),
+  // 0.7.73: opcional (backup antigo continua valendo).
+  modo: z.enum(['manual', 'automatico']).optional(),
 });
 
 const naoEnviarSchema = z.object({
@@ -265,6 +274,8 @@ const backupV2Schema = z.object({
     conversasMinhas: z.array(conversaMinhaSchema).optional(),
     // 0.7.72: opcional (backup antigo continua valendo).
     funilSync: funilSyncSchema.optional(),
+    // 0.7.73: opcional (backup antigo continua valendo). O conteúdo é saneado por normalizarConfigSugestoes.
+    sugestoes: objetoOuNulo.optional(),
   }),
 });
 
@@ -313,6 +324,7 @@ export function lerBackup(texto: string): ResultadoLerBackup {
         resultadosTexto: como<EnvioDoTexto[]>(l.resultadosTexto),
         ...(l.conversasMinhas ? { conversasMinhas: l.conversasMinhas } : {}),
         ...(l.funilSync ? { funilSync: l.funilSync } : {}),
+        ...(l.sugestoes ? { sugestoes: normalizarConfigSugestoes(l.sugestoes) } : {}),
       },
     };
   }

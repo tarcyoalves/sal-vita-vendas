@@ -1,5 +1,7 @@
 // Tipos e constantes do CRM dentro do WhatsApp Web. Tudo local (chrome.storage.local), sem servidor.
 
+import type { ConfigSugestoes } from './sugestoes';
+
 export type Fase = 'novo' | 'orcamento' | 'negociando' | 'fechado' | 'perdido';
 
 export const FASES: ReadonlyArray<{ id: Fase; rotulo: string; cor: string }> = [
@@ -194,6 +196,8 @@ export interface ConfigCrm {
   /** Por aba: quantas conversas ela tinha na última vez que o usuário clicou nela (ponto verde = novidade desde então). */
   abasVistas?: Record<string, number>;
   pedidoPainel?: PedidoPainel;
+  /** 0.7.73: sugestões com um clique (regras, interruptor geral, silenciadas). Ausente = padrão (desligado, com as 4 regras de exemplo desligadas). */
+  sugestoes?: ConfigSugestoes;
 }
 
 export interface DadosCrm {
