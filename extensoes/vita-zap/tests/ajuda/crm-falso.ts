@@ -5,6 +5,7 @@
 import superjson from 'superjson';
 import { executarTrpc, type Transporte } from '../../src/shared/crm-rede';
 import type { ArmazemChaves } from '../../src/shared/leads';
+import { criarFunilFalso, tratarFunil, type FunilFalso } from './funil-falso';
 // O servidor REAL decide o casamento do contato (telefone/hash do nome) e as janelas: o falso usa as mesmas funções (contrato de ponta a ponta).
 import { casarContatados, casarOptOuts, chaveDoContato, normalizarRef, prepararEnvios, type LinhaEnvio, type LinhaOptOut } from '../../../../server/lib/zapContatos';
 
@@ -73,6 +74,10 @@ export interface CrmFalso {
   marcarOptOutsIgnorar: ((nome: string) => boolean) | null;
   /** Chamadas a marcarOptOuts desde que o contador foi zerado. */
   marcarOptOutsChamadas: number;
+  /** Funil da equipe (zapFunil.*, 0.7.72): servidor falso com vários usuários. O usuário do login falso é o id 7 (Ana). */
+  funil: FunilFalso;
+  /** Papel do usuário logado (padrão 'user'; 'admin' ou 'manager' = gestor). */
+  papel: string;
   fetch: typeof fetch;
   transporte: Transporte;
   chamadas(caminho: string): Requisicao[];
@@ -106,6 +111,8 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
     marcarOptOutsFalhaNa: null,
     marcarOptOutsIgnorar: null,
     marcarOptOutsChamadas: 0,
+    funil: criarFunilFalso(),
+    papel: 'user',
     fetch: undefined as unknown as typeof fetch,
     transporte: undefined as unknown as Transporte,
     chamadas: (c) => crm.requisicoes.filter((r) => r.url.pathname === `/api/trpc/${c}`),
@@ -126,13 +133,13 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
     if (caminho === 'auth.login') {
       if (dados?.email !== EMAIL || dados?.password !== SENHA) return erroTrpc(401, 'UNAUTHORIZED', 'Email ou senha inválidos');
       crm.logado = true;
-      return ok({ id: 7, name: 'Ana', email: EMAIL, role: 'user', ...(crm.token ? { token: crm.token } : {}) });
+      return ok({ id: 7, name: 'Ana', email: EMAIL, role: crm.papel, ...(crm.token ? { token: crm.token } : {}) });
     }
     if (caminho === 'auth.logout') {
       crm.logado = false;
       return ok({ success: true });
     }
-    if (caminho === 'auth.me') return ok(crm.logado && !crm.sessaoInvisivel ? { id: 7, name: 'Ana', email: EMAIL, role: 'user', mustChangePassword: false, ...(crm.token ? { token: crm.token } : {}) } : null);
+    if (caminho === 'auth.me') return ok(crm.logado && !crm.sessaoInvisivel ? { id: 7, name: 'Ana', email: EMAIL, role: crm.papel, mustChangePassword: false, ...(crm.token ? { token: crm.token } : {}) } : null);
     if (!crm.logado || crm.sessaoInvisivel) return erroTrpc(401, 'UNAUTHORIZED', 'UNAUTHORIZED');
 
     if (caminho === 'tasks.findForWhatsapp') {
@@ -240,6 +247,10 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
         return ok({ ok: true, taskId: t.id });
       }
       return ok({ ok: false, codigo: 'mudou', mensagem: 'O agendamento já foi alterado ou concluído depois que a IA o criou. Não mexi em nada.' });
+    }
+    if (caminho.startsWith('zapFunil.') && !crm.funil.semProcedure) {
+      const r = tratarFunil(crm.funil, caminho, dados, { id: 7, papel: crm.papel }, new Date(agora()));
+      return r.ok ? ok(r.dados) : erroTrpc(r.status, r.code, r.message);
     }
     if (caminho.startsWith('zapContatos.') && !crm.semZapContatos) {
       const UID = 7;

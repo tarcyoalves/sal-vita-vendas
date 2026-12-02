@@ -67,6 +67,8 @@ export const CHAVES_CRM = {
   agendamentos: 'vz.crm.agendamentos',
   /** "Não enviar mais" da equipe (zapContatos.listarOptOuts): { itens, truncado, em }. Só cache de 5 min. */
   optouts: 'vz.crm.optouts',
+  /** Atendentes que podem receber um contato do funil (zapFunil.atendentes): { em, usuarioId, itens }. Só cache de 1 hora. */
+  funilAtendentes: 'vz.crm.funilAtendentes',
 } as const;
 
 /** Etiqueta do CRM dos clientes prestes a fechar que não podem ser esquecidos (botão "Acompanhar"). */

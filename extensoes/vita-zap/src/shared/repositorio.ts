@@ -16,9 +16,9 @@ import type { ResumoImportacao } from './crm-importacao';
 import type { ResultadoLembrete } from './crm-lembretes';
 import type { Colecao } from './crm-store';
 import type { AcaoPendente, ConfigCrm, Contato, Conversa, DadosCrm, Etiqueta, Fase, Lembrete, RefContato } from './crm-tipos';
-import type { DestinoVinculo, EstadoFase } from './crm-contatos';
+import type { DestinoVinculo, EntradaFunil, EstadoFase, ResumoAplicarFunil } from './crm-contatos';
 
-export type { DestinoVinculo, EstadoFase, RefContato };
+export type { DestinoVinculo, EntradaFunil, EstadoFase, RefContato, ResumoAplicarFunil };
 
 /** O que mudou no armazenamento (por qualquer parte da extensão). */
 export interface EventoRepositorio {
@@ -65,6 +65,8 @@ export interface RepositorioContatos {
   definirFase(ref: RefContato, fase: Fase | null): Promise<void>;
   /** Volta a fase ao estado anterior (fase, data de entrada e conversão): o "Desfazer" do Funil (0.7.71). */
   restaurarFase(ref: RefContato, antes: EstadoFase): Promise<void>;
+  /** Aplica de uma vez o que o CRM respondeu sobre o funil (0.7.72): confirmações, recusas, listagem do servidor, transferências. Uma gravação só. */
+  aplicarFunil(entradas: EntradaFunil[]): Promise<ResumoAplicarFunil>;
   criarEtiqueta(nome: string, cor: string): Promise<{ erro: string } | { etiqueta: Etiqueta }>;
   alternarEtiqueta(ref: RefContato, etiquetaId: string): Promise<boolean>;
   renomearEtiqueta(etiquetaId: string, nome: string, cor: string): Promise<string | null>;

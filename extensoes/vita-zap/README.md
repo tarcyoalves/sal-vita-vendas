@@ -1077,3 +1077,80 @@ Desfazer devolve a etapa, **a data de entrada antiga** e a data de conversão (p
 
 **Testes:** `funil-regras.test.ts` (funções puras, `localDoNome`, mover/tirar/desfazer no repositório local) e `funil-painel.test.ts` (estrutura estreita, abas e contadores, cartão e selos, coluna vazia,
 busca/ordem/filtro, limiar, mover/desfazer/8 s/tirar, modo largo com arrastar e soltar, navegação até a aba e o link da aba Hoje, o que muda no armazenamento e na aba Hoje).
+
+### 3.18 Funil sincronizado com o CRM e equipe (v0.7.72)
+
+Fecha o que a 0.7.71 deixou preparado: o quadro da aba **Funil** passa a conversar com o router `zapFunil` do CRM (já publicado). O quadro continua funcionando **sem** o CRM: tudo grava
+aqui primeiro; o CRM é a segunda gravação. Nada de envio de mensagem, campanha, follow-up ou reativação foi tocado.
+
+**Regras de consumo (inegociáveis):** nenhum polling, nenhum alarme, nenhum timer novo falando com o CRM. Cada chamada nasce de uma ação do usuário (tabela abaixo). Quando o CRM está
+fora do ar, a marcação **não se perde**: fica "pendente de envio" no próprio contato e sobe na próxima ação do usuário ou na próxima abertura da aba.
+
+**Como funciona**
+- **Mover / tirar / desfazer** (aba Funil e botões de fase do painel Cliente no WhatsApp): grava no `chrome.storage` na hora e **junto** marca a pendência (mesma gravação: nunca existe fase mudada
+  sem a marca); em seguida envia `zapFunil.salvar`. Várias mudanças seguidas viram um lote só (as chamadas esperam umas pelas outras e a segunda leva o que sobrou). Lote de até 200.
+- **Recusa** ("já é acompanhado por Fulano"): a marcação local do contato é **revertida** para o último estado confirmado, o motivo aparece num aviso ("O CRM não aceitou: ...") e no
+  cartão/painel Cliente, e o contato passa a mostrar quem é o responsável. **Corrida** ("atualize a lista"): reverte e recarrega a lista do CRM (uma listagem a mais, por ação do usuário).
+- **Primeira sincronização** (ao abrir a aba logado, ou "Atualizar do CRM"): envia todas as fases que só existiam aqui (lotes de 200), recebe os recusados, lista o funil completo e **mescla**.
+  A tela mostra o resumo: "12 enviados ao CRM, 2 já eram de outro atendente, 3 vieram do CRM".
+- **Faixa de estado** no topo da aba: "Sincronizado com o CRM às HH:MM" / "N pendentes de envio" / "CRM indisponível: funcionando só neste computador" (com o motivo) / "Sem login no CRM:
+  o quadro funciona só neste computador" + botão **Atualizar do CRM**. Cada cartão pendente tem o selo "Pendente de envio" (só com login).
+- **Responsável**: "Responsável: você" / "Responsável: Fulano" no cartão, no cabeçalho da conversa (ao lado da fase), na faixa do lead e no painel Cliente (que também diz "Ainda não confirmado pelo CRM").
+- **Transferir** (cartão do funil e painel Cliente): o seletor de atendentes só é buscado ao abrir (e fica guardado por 1 hora), observação opcional até 200 caracteres, confirmação com o
+  nome ("Transferir Ana para Bruno?"). Se o CRM ainda não conhece a marcação do contato, ela é enviada antes. Depois de transferir, o contato **sai do quadro de quem não é gestor** (fica com o
+  novo responsável) com aviso; o gestor continua vendo. Erros do servidor aparecem em português (só o responsável ou gestor pode transferir; destino inválido; contato não está no funil; mudou
+  agora há pouco).
+- **Histórico** (cartão e painel Cliente): mudanças de etapa e transferências (quem, quando, observação). Só vai ao CRM quando é aberto.
+- **Filtro** no topo (só aparece para quem é gestor: papel `admin`/`manager` do login no CRM, ou o CRM mandou algum contato de outro atendente): **Meus** (padrão), **Todos** ou um atendente. No Todos
+  cada cartão mostra o responsável; mover/transferir contato de outro vai direto ao CRM (sem criar contato local) e o servidor decide o que aceita.
+- **Barra superior do WhatsApp**: nenhuma chamada nova; os contadores continuam locais.
+
+**Decisões de mescla e conflito**
+1. **O servidor é a verdade** para fase, data de entrada (`faseDesde`) e responsável. Exceção: o que o usuário mudou aqui e **ainda não subiu** (pendente) não é sobrescrito; a listagem só acontece
+   depois de enviar o pendente, então na prática o CRM já concorda.
+2. **Identidade** = a do "não enviar mais": telefone canônico quando os dois lados têm; senão o hash do nome (inclusive nomes antigos do contato). Mesmo nome com outro telefone **não** é o mesmo contato.
+3. **Contato do CRM sem par local e do usuário** vira cartão (contato local com o nome do servidor). **Sem par local e de outro atendente** (só o gestor recebe) fica num cache à parte e **não cria
+   contato local** (não suja Clientes, Hoje nem a barra superior).
+4. Contato local com fase que o CRM conhecia e que **some de uma listagem completa** perde a fase (saiu do funil ou passou para outro). Listagem **cortada** (limite de 2000) nunca remove ninguém.
+5. Contato com fase que o CRM ainda não conhece é "pendente" mesmo sem marca (sobe na primeira sincronização). Marca só existe em contato já conhecido (`responsavel`).
+6. **Outro usuário entrou no CRM neste computador**: o que o CRM sabia do anterior é esquecido (responsável/pendência) e as fases locais sobem como novas.
+7. Recusa → volta ao último estado **confirmado** (guardado em `pendenteFunil.antes`), nunca ao penúltimo toque do usuário.
+
+**Backup:** o backup completo (formato 2) ganhou o campo **opcional** `lojas.funilSync` (schema zod opcional; backup antigo continua valendo e a importação não toca nesse dado) com o carimbo da
+última sincronização e a lista de pendências (foto tirada ao exportar). A última listagem **não** volta (a próxima abertura da aba confere o CRM) e as listas do CRM (outros atendentes, atendentes) são
+cache e ficam de fora. O backup do CRM (JSON do CRM) leva `responsavel`, `pendenteFunil` e `recusaFunil` de cada contato (saneados ao ler).
+
+**Impacto nos limites (chamadas ao CRM por ação)** — Neon Free: nada periódico; cada chamada abaixo acorda o banco como qualquer outra.
+
+| Ação do usuário | Chamadas ao CRM |
+|---|---|
+| Abrir a aba Funil (tudo em dia, última listagem há menos de 10 min) | 0 |
+| Abrir a aba Funil, última listagem há 10 min ou mais, ou primeira vez | 1 `listar` (+ 1 `salvar` por 200 contatos pendentes, se houver) |
+| "Atualizar do CRM" | 1 `listar` (+ `salvar` se houver pendente) |
+| Mover / tirar / desfazer uma etapa | 1 `salvar` (leva também o que estiver pendente; várias mudanças seguidas = lote) |
+| Recusa por corrida ("atualize a lista") | + 1 `listar` |
+| Mudar a fase no painel Cliente do WhatsApp | 1 `salvar` |
+| Abrir o seletor de Transferir | 0 ou 1 `atendentes` (guardado 1 h) |
+| Confirmar a transferência | 1 `transferir` (+ 1 `salvar` antes, só se a marca do contato ainda não subiu) |
+| Abrir o Histórico | 1 `historico` |
+| Barra superior, lista de conversas, cabeçalho, faixa do lead | 0 (leitura local) |
+
+Cada chamada é registrada em `console.debug` com o motivo (auditoria). Sem login: 0 chamadas.
+
+**Arquivos:** `shared/{funil-remoto,funil-sync,servico-funil}.ts` (novos), `shared/{funil,crm-contatos,crm-store,crm-tipos,crm-clientes,repositorio,repositorio-local,repositorio-crm,leads,servico-crm,crm-rede,crm-remoto,banco,exportar}.ts`,
+`sidepanel/{Funil.tsx,Dados.tsx,estilo.css}`, `content/crm/{cabecalho,faixa-lead,painel-cliente,index,estilo}.ts`.
+
+**Testes** (dados fictícios; o CRM falso `tests/ajuda/funil-falso.ts` segue o contrato do `zapFunil` e usa a mesma identidade do servidor real): `funil-sync-regras` (regras puras, leitura defensiva,
+mescla, pendência, textos), `funil-sync-fluxo` (mover online/offline/lote, recusa, primeira sincronização, saiu do funil, transferir sucesso/FORBIDDEN/destino inválido, histórico, filtro, 10 min,
+atendentes 1 h, troca de usuário, backup ida e volta), `funil-sync-painel` (a aba renderizada), `funil-sync-whatsapp` (cabeçalho, faixa, painel Cliente) e `funil-sync-arquitetura` (varredura: sem
+timer/alarme/polling, `zapFunil.` num lugar só, barra superior e service worker sem chamada nova).
+
+**O que NÃO foi validado**
+- **Contra o CRM real**: tudo foi testado com um CRM **falso** que replica o contrato lido do código em `main` (`server/routers/zapFunil.ts`, `server/lib/zapFunil.ts`). Não foi rodado contra o servidor
+  publicado nem contra o Neon: migração, latência, concorrência real (duas pessoas marcando o mesmo contato no mesmo segundo) e o limite de 2000 itens são só raciocinados.
+- **Papel do gestor**: a extensão trata `admin`, `manager` e `gerente` como gestor (o servidor usa `admin`/`manager`); o nome exato do papel que o CRM devolve em `auth.me` para o gerente não foi conferido.
+- **Chrome e WhatsApp reais**: posição do texto "Responsável: ..." no cabeçalho (ao lado do selo da fase) e a altura do painel Cliente com a seção nova só foram vistas em HTML sintético; confira o encaixe
+  em janela estreita. Seletor de atendentes com muitos nomes (até 500) não foi visto na tela.
+- **Várias janelas/computadores ao mesmo tempo**: duas gravações simultâneas do mesmo contato em contextos diferentes (painel e WhatsApp) usam o mesmo armazenamento sem trava entre contextos; a janela é
+  mínima e o pior caso é uma pendência reenviada (idempotente no servidor), mas não foi testado.
+- **Backup**: a restauração devolve o carimbo e a lista de pendências, mas não recria marcas em contatos que o backup do CRM não tinha; as marcas vêm no backup do CRM (JSON do CRM).

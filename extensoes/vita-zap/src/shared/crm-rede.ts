@@ -88,6 +88,7 @@ export function classificarErro(status: number, corpo: unknown, caminho: string)
     return { ...base, tipo: 'proibido', mensagem: msg ?? 'Sem permissão para esta ação no CRM.' };
   }
   if (codigo === 'NOT_FOUND' || status === 404) return { ...base, tipo: 'nao-encontrado', mensagem: msg ?? 'Não encontrado no CRM.' };
+  if (codigo === 'CONFLICT' || status === 409) return { ...base, tipo: 'servidor', mensagem: msg ?? 'O contato mudou no CRM agora há pouco. Atualize e tente de novo.' };
   if (codigo === 'BAD_REQUEST' || status === 400) return { ...base, tipo: 'validacao', mensagem: msg ?? 'O CRM recusou os dados enviados.' };
   return { ...base, tipo: 'servidor', mensagem: `O CRM respondeu com erro${status ? ` (${status})` : ''}${msg ? `: ${msg}` : '.'}` };
 }

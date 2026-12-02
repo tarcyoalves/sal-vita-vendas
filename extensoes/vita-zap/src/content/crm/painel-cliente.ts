@@ -5,6 +5,8 @@
 import { acharContato, opcoesDeFiltro } from '../../shared/crm-contatos';
 import { chaveDaConversa, classificar, estaDispensada } from '../../shared/crm-regras';
 import { CORES_ETIQUETA, FASES, rotuloDaFase, type Contato, type RefContato } from '../../shared/crm-tipos';
+import { MAX_OBS_TRANSFERENCIA, textoEvento, textoResponsavel, type Atendente, type EventoHistorico } from '../../shared/funil-remoto';
+import { ehGestorCrm, subirPendentes, historicoDoContato, listarAtendentes, repoDoFunil, transferirContato, type DepsFunil } from '../../shared/funil-sync';
 import type { Estado } from './estado';
 import { abrirPopover, mostrarAviso } from './popover';
 import { h, icone } from './ui';
@@ -27,6 +29,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
 
   const secDispensa = h('div', {});
   const secFase = h('div', { class: 'linha2' });
+  const secEquipe = h('div', {});
   const secEtiquetas = h('div', {});
   const secNotas = h('div', {});
   const secTelefone = h('div', {});
@@ -62,6 +65,23 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
     } else secDispensa.replaceChildren();
   };
 
+  // ── Funil sincronizado com o CRM (0.7.72): a fase já foi gravada aqui; agora sobe ao CRM (uma chamada, só por ação do usuário) ──
+  const depFunil = (): DepsFunil | null => {
+    const repo = repoDoFunil(ctx.estado.repo);
+    return repo ? { repo, agora: () => Date.now() } : null;
+  };
+  const subirFaseAoCrm = (): void => {
+    const dep = depFunil();
+    if (!dep) return;
+    void subirPendentes(dep)
+      .then(async (r) => {
+        await ctx.estado.recarregar();
+        if (r.recusados.length > 0) mostrarAviso(`O CRM não aceitou: ${r.recusados[0].motivo}`);
+        redesenhar(renderFase, renderEquipe);
+      })
+      .catch(() => undefined);
+  };
+
   // ── Fase do funil (etiqueta especial) ──
   const renderFase = (): void => {
     const atual = contato()?.fase;
@@ -79,7 +99,8 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
                 .fazer((r) => r.definirFase(refAtual(), atual === f.id ? null : f.id))
                 .then(() => {
                   mostrarAviso(atual === f.id ? 'Fase removida' : `Fase salva: ${f.rotulo}`);
-                  redesenhar(renderFase);
+                  redesenhar(renderFase, renderEquipe);
+                  subirFaseAoCrm();
                 }),
           },
           atual === f.id ? h('span', { 'aria-hidden': 'true' }, '✓ ') : null,
@@ -242,7 +263,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
                   msg.textContent = r.erro;
                   return;
                 }
-                redesenhar(renderTelefone, renderNotas, renderEtiquetas, renderFase, renderDispensa);
+                redesenhar(renderTelefone, renderNotas, renderEtiquetas, renderFase, renderDispensa, renderEquipe);
               })(),
           },
           'Vincular telefone',
@@ -253,15 +274,124 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
     );
   };
 
+  // ── Responsável, transferir e histórico (0.7.72). Só para contato que está no funil e com o serviço do CRM; o seletor e o histórico só vão ao CRM quando abertos. ──
+  let equipeModo: 'fechado' | 'transferir' | 'confirmar' | 'historico' = 'fechado';
+  let atendentes: Atendente[] | null = null;
+  let destinoId = '';
+  let obsTransf = '';
+  let erroEquipe = '';
+  let eventos: EventoHistorico[] | null = null;
+  const renderEquipe = (): void => {
+    const c = contato();
+    const dep = depFunil();
+    if (!dep || !c?.fase) {
+      secEquipe.replaceChildren();
+      return;
+    }
+    const nomeDestino = atendentes?.find((a) => String(a.id) === destinoId)?.nome;
+    const abrirTransferir = (): void => {
+      erroEquipe = '';
+      equipeModo = 'transferir';
+      renderEquipe();
+      if (atendentes) return;
+      void listarAtendentes(dep).then((r) => {
+        if (r.ok) atendentes = r.itens;
+        else erroEquipe = `Não consegui buscar os atendentes: ${r.motivo}.`;
+        redesenhar(renderEquipe);
+      });
+    };
+    const abrirHistorico = (): void => {
+      if (equipeModo === 'historico') {
+        equipeModo = 'fechado';
+        return redesenhar(renderEquipe);
+      }
+      erroEquipe = '';
+      equipeModo = 'historico';
+      eventos = null;
+      redesenhar(renderEquipe);
+      void historicoDoContato(dep, { nome: c.nome, telefone: c.telefone }).then((r) => {
+        if (r.ok) eventos = r.itens;
+        else {
+          eventos = [];
+          erroEquipe = `Não consegui buscar o histórico: ${r.motivo}.`;
+        }
+        redesenhar(renderEquipe);
+      });
+    };
+    const confirmar = (): void => {
+      const destino = atendentes?.find((a) => String(a.id) === destinoId);
+      if (!destino) return;
+      void (async () => {
+        const conta = await dep.repo.conta().catch(() => null);
+        const r = await transferirContato(dep, { contatoId: c.id, nome: c.nome, telefone: c.telefone }, destino, obsTransf, ehGestorCrm(conta?.usuario?.role));
+        await ctx.estado.recarregar();
+        if (!r.ok) {
+          erroEquipe = r.motivo;
+          equipeModo = 'transferir';
+        } else {
+          equipeModo = 'fechado';
+          erroEquipe = '';
+          destinoId = '';
+          obsTransf = '';
+          mostrarAviso(r.mensagem);
+        }
+        redesenhar(renderEquipe, renderFase);
+      })();
+    };
+    const partes: Array<HTMLElement | null> = [
+      h('h5', {}, 'Responsável'),
+      h('div', { class: 'linha2' }, h('span', { class: 'resp-funil' }, textoResponsavel(c.responsavel) ?? 'Ainda não confirmado pelo CRM.'), c.pendenteFunil || !c.responsavel ? h('span', { class: 'dica' }, 'Pendente de envio ao CRM') : null),
+      c.recusaFunil ? h('div', { class: 'msg' }, `O CRM não aceitou: ${c.recusaFunil.motivo}`) : null,
+      h(
+        'div',
+        { class: 'linha2' },
+        h('button', { class: 'btn', type: 'button', onclick: () => (equipeModo === 'transferir' || equipeModo === 'confirmar' ? ((equipeModo = 'fechado'), redesenhar(renderEquipe)) : abrirTransferir()) }, 'Transferir'),
+        h('button', { class: 'btn', type: 'button', onclick: abrirHistorico }, 'Histórico'),
+      ),
+    ];
+    if (equipeModo === 'transferir' || equipeModo === 'confirmar') {
+      const seletor = h(
+        'select',
+        { class: 'campo', 'aria-label': 'Passar para', onchange: (e) => { destinoId = (e.currentTarget as HTMLSelectElement).value; redesenhar(renderEquipe); } },
+        h('option', { value: '' }, atendentes ? 'Escolha o atendente' : 'Buscando atendentes…'),
+        ...(atendentes ?? []).filter((a) => a.id !== c.responsavel?.userId).map((a) => h('option', { value: String(a.id), selected: String(a.id) === destinoId }, a.nome)),
+      );
+      if (equipeModo === 'confirmar') seletor.setAttribute('disabled', '');
+      const campoObs = h('input', { class: 'campo', maxlength: MAX_OBS_TRANSFERENCIA, placeholder: 'Observação (opcional, até 200 letras)', 'aria-label': 'Observação da transferência', value: obsTransf, oninput: (e) => { obsTransf = (e.currentTarget as HTMLInputElement).value; } });
+      if (equipeModo === 'confirmar') campoObs.setAttribute('disabled', '');
+      partes.push(
+        seletor,
+        campoObs,
+        equipeModo === 'transferir'
+          ? h('div', { class: 'linha2' }, h('button', { class: 'btn pri', type: 'button', disabled: !nomeDestino, onclick: () => { equipeModo = 'confirmar'; redesenhar(renderEquipe); } }, 'Transferir…'))
+          : h('div', { class: 'linha2' }, h('span', {}, `Transferir ${c.nome} para ${nomeDestino}?`), h('button', { class: 'btn pri', type: 'button', onclick: confirmar }, 'Confirmar'), h('button', { class: 'btn', type: 'button', onclick: () => { equipeModo = 'transferir'; redesenhar(renderEquipe); } }, 'Voltar')),
+      );
+    }
+    if (equipeModo === 'historico') {
+      partes.push(
+        eventos === null
+          ? h('div', { class: 'dica' }, 'Buscando o histórico…')
+          : eventos.length === 0
+            ? h('div', { class: 'dica' }, erroEquipe ? 'Sem histórico para mostrar.' : 'Nada registrado no CRM para este contato ainda.')
+            : h('div', { class: 'historico-funil' }, ...eventos.map((e) => h('div', { class: 'item' }, h('div', { class: 'txt' }, textoEvento(e, (f) => (f ? rotuloDaFase(f) : 'sem etapa')), h('div', { class: 'dica' }, `${dataCurta(e.quando)}${e.autorNome ? ` por ${e.autorNome}` : ''}${e.obs ? ` · ${e.obs}` : ''}`))))),
+      );
+    }
+    if (erroEquipe) partes.push(h('div', { class: 'msg' }, erroEquipe));
+    secEquipe.replaceChildren(...partes.filter((x): x is HTMLElement => x != null));
+  };
+
   const badgeFase = h('strong', { class: 'fase-cabecalho' });
   const badgeContagem = h('span', { class: 'dica' });
-  const badge = h('div', { class: 'linha2' }, badgeFase, badgeContagem);
+  const badgeResp = h('span', { class: 'dica resp-cabecalho' });
+  const badge = h('div', { class: 'linha2' }, badgeFase, badgeContagem, badgeResp);
   const renderBadge = (): void => {
     const c = contato();
     badgeFase.textContent = c?.fase ? `Fase: ${rotuloDaFase(c.fase)}` : 'Sem fase';
     const notas = c?.notas.length ?? 0;
     const etiquetas = c?.etiquetas.length ?? 0;
     badgeContagem.textContent = `${notas} nota${notas === 1 ? '' : 's'} · ${etiquetas} etiqueta${etiquetas === 1 ? '' : 's'}`;
+    const resp = c?.fase ? textoResponsavel(c.responsavel) : null;
+    badgeResp.textContent = resp ?? '';
   };
 
   pop.corpo.append(
@@ -269,6 +399,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
     secDispensa,
     h('h5', {}, 'Fase do funil'),
     secFase,
+    secEquipe,
     h('h5', {}, 'Etiquetas'),
     secEtiquetas,
     h('h5', {}, 'Notas'),
@@ -282,6 +413,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
   renderBadge();
   renderDispensa();
   renderFase();
+  renderEquipe();
   renderEtiquetas();
   renderNotas();
   renderTelefone();

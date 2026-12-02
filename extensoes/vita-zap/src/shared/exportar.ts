@@ -6,6 +6,7 @@ import type { ContatoVarrido } from './contatos';
 import type { ConversaMinha } from './conversa-minha';
 import type { AcaoIa, Julgamento } from './automaticos';
 import type { ConfigFollowup, Followup } from './followup';
+import type { BackupFunil } from './funil-remoto';
 import type { EstadoPedidos } from './pedido-ia';
 import type { ConfigPolitica } from './politica';
 import type { ConfigReativacao, Reativacao } from './reativacao';
@@ -57,6 +58,8 @@ export interface ExtrasBackup {
   resultadosTexto?: EnvioDoTexto[];
   /** 0.7.67: "conversa minha conferida" por contato. Ausente em backup antigo (a importação não toca nesse dado). */
   conversasMinhas?: ConversaMinha[];
+  /** 0.7.72: carimbo da sincronização do funil com o CRM e pendências de envio. Ausente em backup antigo (a importação não toca nesse dado). */
+  funilSync?: BackupFunil;
 }
 
 /** O backup já lido, em forma plana (vale para o formato 1 e para o 2). É o que a importação consome. */
@@ -94,6 +97,7 @@ export interface BackupArquivo {
     acoesIa: AcaoIa[];
     resultadosTexto: EnvioDoTexto[];
     conversasMinhas: ConversaMinha[];
+    funilSync: BackupFunil;
   };
 }
 
@@ -223,6 +227,21 @@ const objetoOuNulo = z.record(z.string(), z.unknown()).nullable();
 
 const conversaMinhaSchema = z.object({ chave: z.string().min(1), temMensagemMinha: z.boolean(), conferidoEm: iso });
 
+const funilSyncSchema = z.object({
+  sincronizadoEm: z.string().nullable(),
+  listouEm: z.string().nullable(),
+  pendentes: z.array(
+    z.object({
+      contatoId: z.string().min(1),
+      nome: z.string(),
+      telefone: z.string().optional(),
+      fase: z.enum(['novo', 'orcamento', 'negociando', 'fechado', 'perdido']).nullable(),
+      faseDesde: z.string().optional(),
+      desde: z.number(),
+    }),
+  ),
+});
+
 const backupV2Schema = z.object({
   formato: z.literal('vita-zap-backup'),
   versao: z.literal(2),
@@ -244,6 +263,8 @@ const backupV2Schema = z.object({
     resultadosTexto: z.array(registro('id')),
     // 0.7.67: opcional (backup antigo continua valendo).
     conversasMinhas: z.array(conversaMinhaSchema).optional(),
+    // 0.7.72: opcional (backup antigo continua valendo).
+    funilSync: funilSyncSchema.optional(),
   }),
 });
 
@@ -291,6 +312,7 @@ export function lerBackup(texto: string): ResultadoLerBackup {
         acoesIa: como<AcaoIa[]>(l.acoesIa),
         resultadosTexto: como<EnvioDoTexto[]>(l.resultadosTexto),
         ...(l.conversasMinhas ? { conversasMinhas: l.conversasMinhas } : {}),
+        ...(l.funilSync ? { funilSync: l.funilSync } : {}),
       },
     };
   }

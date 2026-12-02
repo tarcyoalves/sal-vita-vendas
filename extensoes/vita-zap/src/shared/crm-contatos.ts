@@ -8,7 +8,7 @@
 import { normalizarTexto } from './nomes';
 import { chaveDoTelefone, normalizarTelefone, telefoneDoNomeExibido } from './telefone';
 import { novoId } from './id';
-import { CORES_ETIQUETA, FASES, type Contato, type DadosCrm, type Etiqueta, type Fase, type Lembrete, type Nota, type RefContato } from './crm-tipos';
+import { CORES_ETIQUETA, FASES, type Contato, type DadosCrm, type Etiqueta, type Fase, type Lembrete, type Nota, type RefContato, type ResponsavelFunil } from './crm-tipos';
 
 export const MAX_NOTA = 2000;
 export const MAX_ETIQUETA = 30;
@@ -233,20 +233,6 @@ export function renomearEtiqueta(dados: DadosCrm, etiquetaId: string, nome: stri
 
 // ── Fase, dispensa, último contato ───────────────────────────────────────────
 
-/** Define a fase do funil (null tira a fase). "Fechado" marca o instante da conversão. */
-export function definirFase(c: Contato, fase: Fase | null, agora: number): void {
-  // `faseDesde` marca a ENTRADA na fase: trocar de fase recarimba; repetir a mesma fase não mexe; tirar a fase apaga.
-  if (fase && c.fase !== fase) c.faseDesde = new Date(agora).toISOString();
-  if (fase) c.fase = fase;
-  else {
-    delete c.fase;
-    delete c.faseDesde;
-  }
-  if (fase === 'fechado') c.convertidoEm = c.convertidoEm ?? agora;
-  else delete c.convertidoEm;
-  c.atualizadoEm = agora;
-}
-
 /** Como estava a fase do contato (para desfazer uma mudança de etapa sem perder a data de entrada nem a de conversão). */
 export interface EstadoFase {
   fase?: Fase;
@@ -258,15 +244,149 @@ export function estadoDaFase(c: Pick<Contato, 'fase' | 'faseDesde' | 'convertido
   return { ...(c.fase ? { fase: c.fase } : {}), ...(c.faseDesde ? { faseDesde: c.faseDesde } : {}), ...(c.convertidoEm != null ? { convertidoEm: c.convertidoEm } : {}) };
 }
 
-/** Volta a fase ao estado guardado (0.7.71, "Desfazer" do Funil): devolve fase, data de entrada e conversão como estavam. */
-export function restaurarFase(c: Contato, antes: EstadoFase, agora: number): void {
-  if (antes.fase) c.fase = antes.fase;
-  else delete c.fase;
-  if (antes.fase && antes.faseDesde) c.faseDesde = antes.faseDesde;
-  else delete c.faseDesde;
-  if (antes.fase === 'fechado') c.convertidoEm = antes.convertidoEm ?? agora;
+/** Mesma fase e mesma data de entrada (a conversão acompanha a fase)? */
+export const mesmaFase = (a: EstadoFase, b: EstadoFase): boolean => (a.fase ?? null) === (b.fase ?? null) && (a.fase ? (a.faseDesde ?? null) === (b.faseDesde ?? null) : true);
+
+/**
+ * 0.7.72: toda mudança FEITA PELO USUÁRIO numa fase de contato que o CRM já conhece fica marcada como "pendente de envio"
+ * (na mesma gravação da fase: nunca há fase mudada sem a marca). Voltar ao último estado confirmado apaga a marca.
+ * Contato que o CRM ainda não conhece (sem `responsavel`) não precisa de marca: a primeira sincronização envia todo mundo com fase.
+ */
+function marcarPendencia(c: Contato, antes: EstadoFase, agora: number): void {
+  delete c.recusaFunil;
+  if (!c.responsavel) return;
+  const base = c.pendenteFunil?.antes ?? antes;
+  if (mesmaFase(estadoDaFase(c), base)) {
+    delete c.pendenteFunil;
+    return;
+  }
+  c.pendenteFunil = { fase: c.fase ?? null, ...(c.fase && c.faseDesde ? { faseDesde: c.faseDesde } : {}), antes: base, desde: c.pendenteFunil?.desde ?? agora };
+}
+
+/** Define a fase do funil (null tira a fase). "Fechado" marca o instante da conversão. */
+export function definirFase(c: Contato, fase: Fase | null, agora: number): void {
+  const antes = estadoDaFase(c);
+  // `faseDesde` marca a ENTRADA na fase: trocar de fase recarimba; repetir a mesma fase não mexe; tirar a fase apaga.
+  if (fase && c.fase !== fase) c.faseDesde = new Date(agora).toISOString();
+  if (fase) c.fase = fase;
+  else {
+    delete c.fase;
+    delete c.faseDesde;
+  }
+  if (fase === 'fechado') c.convertidoEm = c.convertidoEm ?? agora;
   else delete c.convertidoEm;
   c.atualizadoEm = agora;
+  marcarPendencia(c, antes, agora);
+}
+
+/** Volta a fase ao estado guardado (0.7.71, "Desfazer" do Funil): devolve fase, data de entrada e conversão como estavam. */
+export function restaurarFase(c: Contato, antes: EstadoFase, agora: number): void {
+  const estadoAntes = estadoDaFase(c);
+  aplicarEstadoDaFase(c, antes, agora);
+  marcarPendencia(c, estadoAntes, agora);
+}
+
+/** Grava o estado da fase SEM marcar pendência (quem manda é o servidor, ou é uma reversão feita pela sincronização). */
+function aplicarEstadoDaFase(c: Contato, estado: EstadoFase, agora: number, tocar = true): void {
+  if (estado.fase) c.fase = estado.fase;
+  else delete c.fase;
+  if (estado.fase && estado.faseDesde) c.faseDesde = estado.faseDesde;
+  else delete c.faseDesde;
+  if (estado.fase === 'fechado') c.convertidoEm = estado.convertidoEm ?? agora;
+  else delete c.convertidoEm;
+  if (tocar) c.atualizadoEm = agora;
+}
+
+// ── Funil sincronizado com o CRM (0.7.72) ────────────────────────────────────
+
+/** Um resultado da conversa com o CRM, para aplicar de uma vez nos contatos locais (uma gravação só). */
+export type EntradaFunil =
+  /** Estado do SERVIDOR (listagem completa): vence o local, exceto onde há mudança ainda não enviada. `criar`: não há contato local. */
+  | { tipo: 'servidor'; contatoId?: string; criar?: { nome: string; telefone?: string }; fase: Fase | null; faseDesde?: string; responsavel: ResponsavelFunil | null }
+  /** O CRM aceitou o que enviamos (`enviado`). */
+  | { tipo: 'confirmado'; contatoId: string; enviado: EstadoFase; responsavel: ResponsavelFunil | null }
+  /** O CRM recusou o que enviamos: volta ao estado anterior e guarda o motivo. */
+  | { tipo: 'recusado'; contatoId: string; enviado: EstadoFase; antes: EstadoFase; motivo: string; responsavel: ResponsavelFunil | null }
+  /** Transferido para outro responsável. `manterFase` false: o contato sai do quadro deste usuário. */
+  | { tipo: 'transferido'; contatoId: string; responsavel: ResponsavelFunil; manterFase: boolean }
+  /** Sumiu da listagem completa do servidor (não é mais deste usuário ou saiu do funil). */
+  | { tipo: 'limpar'; contatoId: string }
+  /** Outro usuário entrou no CRM neste computador: o que o CRM sabia do usuário anterior não vale (a fase fica; vai ser enviada de novo). */
+  | { tipo: 'esquecer'; contatoId: string };
+
+export interface ResumoAplicarFunil {
+  criados: number;
+  atualizados: number;
+  removidos: number;
+  recusados: number;
+}
+
+/** Aplica as entradas nos dados (em memória). Quem grava é o repositório. */
+export function aplicarFunil(dados: DadosCrm, entradas: ReadonlyArray<EntradaFunil>, agora: number): ResumoAplicarFunil {
+  const r: ResumoAplicarFunil = { criados: 0, atualizados: 0, removidos: 0, recusados: 0 };
+  for (const e of entradas) {
+    let c = e.tipo === 'servidor' && !e.contatoId ? undefined : dados.contatos[(e as { contatoId: string }).contatoId ?? ''];
+    if (e.tipo === 'servidor') {
+      let novo = false;
+      if (!c && e.criar && e.fase) {
+        c = garantirContato(dados, { nome: e.criar.nome, ...(e.criar.telefone ? { telefone: e.criar.telefone } : {}) }, agora);
+        novo = true;
+        r.criados += 1;
+      } else if (!c) continue;
+      else if (c.pendenteFunil) continue; // o que o usuário mudou e ainda não foi enviado vence até ser enviado
+      const antes = JSON.stringify([c.fase, c.responsavel?.userId]);
+      if (e.fase) {
+        const estado: EstadoFase = { fase: e.fase, ...(e.faseDesde ? { faseDesde: e.faseDesde } : c.fase === e.fase && c.faseDesde ? { faseDesde: c.faseDesde } : {}), ...(c.convertidoEm != null ? { convertidoEm: c.convertidoEm } : {}) };
+        aplicarEstadoDaFase(c, estado, agora, false);
+        if (e.responsavel) c.responsavel = e.responsavel;
+        else delete c.responsavel;
+      } else {
+        aplicarEstadoDaFase(c, {}, agora, false);
+        delete c.responsavel;
+      }
+      delete c.recusaFunil;
+      // Conta o que o CRM MUDOU de verdade (etapa ou responsável); só a data de entrada acertada pelo servidor não é novidade.
+      if (!novo && JSON.stringify([c.fase, c.responsavel?.userId]) !== antes) r.atualizados += 1;
+      continue;
+    }
+    if (!c) continue;
+    if (e.tipo === 'confirmado') {
+      if (e.responsavel && e.enviado.fase) c.responsavel = e.responsavel;
+      else if (!e.enviado.fase) delete c.responsavel; // saiu do funil: o contato fica livre
+      const atual = estadoDaFase(c);
+      if (c.pendenteFunil && mesmaFase(atual, { ...(c.pendenteFunil.fase ? { fase: c.pendenteFunil.fase } : {}), ...(c.pendenteFunil.faseDesde ? { faseDesde: c.pendenteFunil.faseDesde } : {}) }) && mesmaFase(atual, e.enviado)) delete c.pendenteFunil;
+      else if (!mesmaFase(atual, e.enviado) && c.responsavel) {
+        // O usuário mudou de novo enquanto a chamada ia: o que vale agora ainda precisa subir.
+        c.pendenteFunil = { fase: c.fase ?? null, ...(c.fase && c.faseDesde ? { faseDesde: c.faseDesde } : {}), antes: e.enviado, desde: c.pendenteFunil?.desde ?? agora };
+      }
+      delete c.recusaFunil;
+    } else if (e.tipo === 'recusado') {
+      r.recusados += 1;
+      if (mesmaFase(estadoDaFase(c), e.enviado)) {
+        aplicarEstadoDaFase(c, e.antes, agora, false);
+        delete c.pendenteFunil;
+      }
+      if (e.responsavel) c.responsavel = e.responsavel;
+      c.recusaFunil = { motivo: e.motivo, em: agora };
+    } else if (e.tipo === 'transferido') {
+      c.responsavel = e.responsavel;
+      if (!e.manterFase) {
+        aplicarEstadoDaFase(c, {}, agora, false);
+        delete c.pendenteFunil;
+      }
+      delete c.recusaFunil;
+    } else if (e.tipo === 'esquecer') {
+      delete c.responsavel;
+      delete c.pendenteFunil;
+      delete c.recusaFunil;
+    } else {
+      if (c.pendenteFunil) continue;
+      aplicarEstadoDaFase(c, {}, agora, false);
+      delete c.responsavel;
+      r.removidos += 1;
+    }
+  }
+  return r;
 }
 
 export function dispensarContato(c: Contato, assinatura: string, agora: number): void {

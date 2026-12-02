@@ -13,7 +13,7 @@ import type { DadosCrm, Lembrete } from './crm-tipos';
 import type { ArmazemChaves, LeadsCRM } from './leads';
 import type { RepositorioContatos } from './repositorio';
 
-export type RepositorioComCrm = RepositorioContatos & LeadsCRM;
+export type RepositorioComCrm = RepositorioContatos & LeadsCRM & ArmazemChaves;
 
 export class RepositorioCRM {
   constructor(

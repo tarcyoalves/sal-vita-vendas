@@ -8,6 +8,7 @@ import {
   acharContato,
   adicionarNota as opAdicionarNota,
   alternarEtiqueta as opAlternarEtiqueta,
+  aplicarFunil as opAplicarFunil,
   atualizarSeExistir,
   criarEtiqueta as opCriarEtiqueta,
   definirFase as opDefinirFase,
@@ -23,7 +24,9 @@ import {
   telefoneDaRef,
   validarNota,
   vincularContato,
+  type EntradaFunil,
   type EstadoFase,
+  type ResumoAplicarFunil,
 } from './crm-contatos';
 import { exportarJson, lerImportacao, mesclarDados, substituirDados } from './crm-importacao';
 import { adiarLembrete, criarLembrete as opCriarLembrete, type ResultadoLembrete } from './crm-lembretes';
@@ -215,6 +218,10 @@ export class RepositorioLocal implements RepositorioContatos, ArmazemChaves {
       const c = acharContato(d, ref);
       if (c) opRestaurarFase(c, antes, this.relogio());
     });
+  }
+
+  aplicarFunil(entradas: EntradaFunil[]): Promise<ResumoAplicarFunil> {
+    return this.mutar((d) => opAplicarFunil(d, entradas, this.relogio()));
   }
 
   criarEtiqueta(nome: string, cor: string): Promise<{ erro: string } | { etiqueta: Etiqueta }> {

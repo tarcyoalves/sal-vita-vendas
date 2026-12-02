@@ -11,6 +11,7 @@ import { bloqueioVigente, ehDefinitivo } from './bloqueio';
 import { normalizarConversasMinhas, type ConversaMinha } from './conversa-minha';
 import type { ContatoVarrido } from './contatos';
 import { VERSAO_BACKUP, type Backup, type BackupArquivo, type Envio, type NaoEnviar } from './exportar';
+import { normalizarEstadoFunil, paraBackup, type EstadoFunilSync } from './funil-remoto';
 import { normalizarConfigFollowup, type ConfigFollowup, type Followup } from './followup';
 import { normalizarEstadoPedidos, type EstadoPedidos } from './pedido-ia';
 import { normalizarConfig, type ConfigPolitica } from './politica';
@@ -24,7 +25,7 @@ interface EsquemaVitaZap extends DBSchema {
   config: { key: string; value: { id: 'politica'; valor: ConfigPolitica } };
   /** Follow-up (v0.7.54): um registro por contato/campanha de origem (`${campanhaId}:${chave}`). */
   followups: { key: string; value: Followup };
-  followupConfig: { key: string; value: { id: 'followup'; valor: ConfigFollowup } | { id: 'reativacao'; valor: ConfigReativacao } | { id: 'pedidos'; valor: EstadoPedidos } | { id: 'historico'; valor: { avisadoEm: string } } | { id: 'equipe'; valor: EstadoEquipe } | { id: 'aprovacaoPlacar'; valor: MarcoOrientacoes } | { id: 'conversasMinhas'; valor: ConversaMinha[] } | { id: 'backupAuto'; valor: EstadoBackupAuto } };
+  followupConfig: { key: string; value: { id: 'followup'; valor: ConfigFollowup } | { id: 'reativacao'; valor: ConfigReativacao } | { id: 'pedidos'; valor: EstadoPedidos } | { id: 'historico'; valor: { avisadoEm: string } } | { id: 'equipe'; valor: EstadoEquipe } | { id: 'aprovacaoPlacar'; valor: MarcoOrientacoes } | { id: 'conversasMinhas'; valor: ConversaMinha[] } | { id: 'backupAuto'; valor: EstadoBackupAuto } | { id: 'funil'; valor: EstadoFunilSync } };
   /** Reativação por inatividade (v0.7.56): um registro por contato (chave = nome normalizado). */
   reativacoes: { key: string; value: Reativacao };
   /** Modo Observação (v0.7.59): o que a IA faria + o julgamento do dono. Loja nova, aditiva. */
@@ -431,6 +432,7 @@ export async function exportarTudo(db: Banco, agora: Date = new Date(), versaoEx
       acoesIa: await db.getAll('acoesIa'),
       resultadosTexto: await db.getAll('resultadosTexto'),
       conversasMinhas: await listarConversasMinhas(db),
+      funilSync: paraBackup(await lerEstadoFunil(db)),
     },
   };
 }
@@ -519,6 +521,20 @@ export async function importarTudo(db: Banco, b: Backup, modo: 'mesclar' | 'subs
     }
     ops.push(cfg.put({ id: 'conversasMinhas', valor: [...mapa.values()] }));
   }
+  // 0.7.72: carimbo da sincronização do funil e pendências. Mesclar: vale o carimbo mais novo e as pendências somam (a mais recente de cada contato vence).
+  // A última listagem NÃO volta: a próxima abertura da aba Funil confere o CRM. Substituir: o backup troca o carimbo e as pendências.
+  if (b.funilSync) {
+    const antes = await cfg.get('funil');
+    const atual = normalizarEstadoFunil(antes?.id === 'funil' ? antes.valor : undefined);
+    const vindo = normalizarEstadoFunil({ ...b.funilSync, listouEm: null });
+    const pend = new Map(substituir ? [] : atual.pendentes.map((p) => [p.contatoId, p] as const));
+    for (const p of vindo.pendentes) {
+      const e = pend.get(p.contatoId);
+      if (!e || p.desde >= e.desde) pend.set(p.contatoId, p);
+    }
+    const carimbo = substituir ? vindo.sincronizadoEm : [atual.sincronizadoEm, vindo.sincronizadoEm].filter((x): x is string => x != null).sort().pop() ?? null;
+    ops.push(cfg.put({ id: 'funil', valor: { ...atual, sincronizadoEm: carimbo, listouEm: null, pendentes: [...pend.values()] } }));
+  }
   await Promise.all([...ops, tx.done]);
 }
 
@@ -532,6 +548,17 @@ export async function lerEstadoEquipe(db: Banco): Promise<EstadoEquipe> {
 
 export async function salvarEstadoEquipe(db: Banco, estado: EstadoEquipe): Promise<void> {
   await db.put('followupConfig', { id: 'equipe', valor: estado });
+}
+
+// ── Funil sincronizado (v0.7.72): carimbo, última listagem, pendências e contatos de outros atendentes. Fica em followupConfig, id 'funil'. ──
+
+export async function lerEstadoFunil(db: Banco): Promise<EstadoFunilSync> {
+  const r = await db.get('followupConfig', 'funil');
+  return normalizarEstadoFunil(r?.id === 'funil' ? r.valor : undefined);
+}
+
+export async function salvarEstadoFunil(db: Banco, estado: EstadoFunilSync): Promise<void> {
+  await db.put('followupConfig', { id: 'funil', valor: normalizarEstadoFunil(estado) });
 }
 
 // ── Backup automático (v0.7.69): estado deste computador (ligado, último backup, último erro). Fica em followupConfig, id 'backupAuto'; NÃO vai no backup. ──

@@ -35,7 +35,7 @@ import {
   type LembreteCrm,
   type UsuarioCrm,
 } from './crm-remoto';
-import type { RefContato } from './crm-tipos';
+import type { RefContato, ResponsavelFunil } from './crm-tipos';
 import { hojeNoFuso, somarDias } from './datas';
 import { novoId } from './id';
 import type { Acompanhamento, ArmazemChaves, EstadoConta, EstadoLead, FalhaFila, LeadsCRM, MotivoAcompanhando, MotivoSync, ResultadoAcao, ResultadoAcompanhando, ResultadoBusca, ResultadoConta, ResultadoLead } from './leads';
@@ -44,6 +44,8 @@ import * as email from './servico-email';
 import * as ia from './servico-ia';
 import * as agendamentos from './servico-agendamentos';
 import * as equipe from './servico-equipe';
+import * as funil from './servico-funil';
+import type { Atendente, EventoHistorico, ItemParaSalvar, ListaRemota, ResultadoItemSalvar } from './funil-remoto';
 import type { RefEquipe } from './equipe';
 import type { AvaliacaoReativacao, ConversaReativacaoParaIa } from './reativacao';
 import type { RefTrava, ResultadoTrava } from './trava-agendamento';
@@ -915,6 +917,38 @@ export class ServicoCrm implements LeadsCRM {
 
   contatadosDaEquipe(refs: RefEquipe[], dias: number, opcoes: { incluirOptOut?: boolean } = {}): Promise<equipe.ResultadoContatadosEquipe> {
     return this.exclusivo('equipe: contatado nos últimos dias', () => equipe.contatadosNosUltimosDias(this.apoioAgendamentos(), refs, dias, opcoes.incluirOptOut === true));
+  }
+
+  // ── Funil da equipe (zapFunil.*, v0.7.72): uma chamada por ação do usuário, nada por timer ──────────────
+
+  private apoioFunil(): funil.ApoioFunil {
+    return {
+      consultar: (c, e) => this.consultar(c, e),
+      alterar: (c, e) => this.alterar(c, e),
+      chamar: (fn) => this.chamar(fn),
+      relogio: () => this.relogio(),
+      usuario: async () => (await this.lerConta()).usuario,
+    };
+  }
+
+  funilListar(): Promise<funil.ResultadoFunil<{ lista: ListaRemota }>> {
+    return this.exclusivo('funil: listar (abrir a aba Funil ou "Atualizar do CRM")', () => funil.listarFunil(this.apoioFunil()));
+  }
+
+  funilSalvar(itens: ItemParaSalvar[]): Promise<funil.ResultadoFunil<{ resultados: ResultadoItemSalvar[] }>> {
+    return this.exclusivo('funil: salvar fases (ação do usuário)', () => funil.salvarFunil(this.apoioFunil(), itens));
+  }
+
+  funilTransferir(pedido: funil.PedidoTransferencia): Promise<funil.ResultadoFunil<{ responsavel: ResponsavelFunil }>> {
+    return this.exclusivo('funil: transferir (ação do usuário)', () => funil.transferirFunil(this.apoioFunil(), pedido));
+  }
+
+  funilAtendentes(): Promise<funil.ResultadoFunil<{ itens: Atendente[] }>> {
+    return this.exclusivo('funil: atendentes (abrir o seletor de transferência)', () => funil.atendentesFunil(this.apoioFunil()));
+  }
+
+  funilHistorico(pedido: { telefone?: string; nomeHash: string; limite?: number }): Promise<funil.ResultadoFunil<{ itens: EventoHistorico[] }>> {
+    return this.exclusivo('funil: histórico (ação do usuário)', () => funil.historicoFunil(this.apoioFunil(), pedido));
   }
 
   // ── Fila ───────────────────────────────────────────────────────────────────

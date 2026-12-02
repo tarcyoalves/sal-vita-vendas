@@ -5,7 +5,7 @@ import { acharNoIndice, criarIndice } from './crm-contatos';
 import { instanteNoFuso } from './crm-lembretes';
 import { ehContatoCliente, idadeDaUltima } from './crm-regras';
 import { normalizarTexto } from './nomes';
-import type { Contato, Conversa, DadosCrm, Etiqueta, Fase, Lembrete } from './crm-tipos';
+import type { Contato, Conversa, DadosCrm, Etiqueta, Fase, Lembrete, ResponsavelFunil } from './crm-tipos';
 
 export type OrdemClientes = 'semContato' | 'recentes' | 'nome' | 'proximoLembrete';
 
@@ -26,6 +26,12 @@ export interface LinhaCliente {
   fase?: Fase;
   /** Quando entrou na fase (ISO); ausente em contato anterior à 0.7.70. */
   faseDesde?: string;
+  /** Quem acompanha no funil do CRM (0.7.72); ausente = o CRM ainda não conhece. */
+  responsavel?: ResponsavelFunil;
+  /** A fase mudou aqui e o CRM ainda não confirmou. */
+  pendenteFunil?: true;
+  /** Motivo da última recusa do CRM a este contato. */
+  recusaFunil?: string;
   etiquetas: Etiqueta[];
   notas: number;
   /** Instante estimado da última mensagem (qualquer lado) lida da lista; null se nunca vimos. */
@@ -119,6 +125,9 @@ export function montarClientes(dados: DadosCrm, agora: Date, op: OpcoesClientes 
       telefone: contato?.telefone ?? conversa?.telefone,
       fase: contato?.fase,
       ...(contato?.faseDesde ? { faseDesde: contato.faseDesde } : {}),
+      ...(contato?.responsavel ? { responsavel: contato.responsavel } : {}),
+      ...(contato?.pendenteFunil ? { pendenteFunil: true as const } : {}),
+      ...(contato?.recusaFunil ? { recusaFunil: contato.recusaFunil.motivo } : {}),
       etiquetas,
       notas: contato?.notas.length ?? 0,
       ultimaInteracaoEm: conversa ? instanteDaUltima(conversa) : (contato?.ultimoContatoEm ?? null),

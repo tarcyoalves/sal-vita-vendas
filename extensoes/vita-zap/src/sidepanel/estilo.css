@@ -1162,3 +1162,89 @@ button.pequeno {
 .hoje-topo .funil-link {
   flex-shrink: 0;
 }
+
+/* 0.7.72: funil sincronizado com o CRM e equipe (responsável, transferir, histórico) */
+.funil-sync {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  margin: 6px 0;
+}
+
+.funil-sync-status,
+.funil-sync-motivo {
+  margin: 0;
+  flex: 1 1 180px;
+  font-size: 12px;
+}
+
+.funil-sync[data-sync='indisponivel'] .funil-sync-status,
+.funil-sync[data-sync='sem-login'] .funil-sync-status {
+  color: var(--aviso);
+}
+
+.funil-resp {
+  display: block;
+  font-weight: 600;
+  color: var(--texto);
+}
+
+.funil-resp[data-meu='nao'] {
+  color: var(--aviso);
+}
+
+.funil-selo-pendente {
+  background: var(--aviso-fundo);
+  color: var(--aviso);
+  border-color: var(--aviso);
+}
+
+.funil-recusa {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+.funil-recusados {
+  margin: 6px 0;
+}
+
+.funil-recusados ul {
+  margin: 4px 0 6px;
+  padding-left: 18px;
+}
+
+.funil-equipe {
+  margin-top: 2px;
+}
+
+.funil-transferir,
+.funil-historico {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+}
+
+.funil-transferir select,
+.funil-transferir input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.funil-confirma {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.funil-historico ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.funil-historico li {
+  margin: 3px 0;
+  font-size: 12px;
+}

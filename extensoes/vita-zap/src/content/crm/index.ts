@@ -5,7 +5,8 @@
 
 import { chaveDaConversa, classificar, diagnosticoDaLeitura, idadeDaUltima, passaNoFiltro, atualizarConversa, ehContatoCliente, type FiltroLista } from '../../shared/crm-regras';
 import { contarVencidos } from '../../shared/crm-lembretes';
-import { acharNoIndice, criarIndice, lembretesDoContato } from '../../shared/crm-contatos';
+import { acharContato, acharNoIndice, criarIndice, lembretesDoContato } from '../../shared/crm-contatos';
+import { textoResponsavel } from '../../shared/funil-remoto';
 import { instanteDaUltima } from '../../shared/crm-clientes';
 import { repositorioPadrao } from '../../shared/repositorio-local';
 import type { ItemVisto, RepositorioContatos } from '../../shared/repositorio';
@@ -181,6 +182,12 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
    * redesenham com o que já está em memória, nunca fazem rede). Sem login, confere de novo a cada 20 s (sem rede)
    * para a faixa aparecer logo depois do login.
    */
+  /** 0.7.72: "Responsável: ..." do contato que está no funil e que o CRM já conhece (leitura local, sem rede). */
+  function textoResponsavelDoContato(ref: RefContato): string | null {
+    const c = acharContato(estado.dados, ref);
+    return c?.fase ? textoResponsavel(c.responsavel) : null;
+  }
+
   function atualizarFaixa(header: HTMLElement | null, ref: RefContato | null, agora: Date): void {
     if (!leads) return;
     // Só contatos com "CLIENTE" no nome (padrão do dono) ganham faixa e consulta ao CRM: contato pessoal
@@ -228,7 +235,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
       email: sobre((a) => lead && abrirEmail(a, ctxLead, lead)),
       escolher: sobre((a) => abrirVincular(a, ctxLead, ref, leadCache.estado?.tipo === 'varios' ? leadCache.estado.candidatos : [])),
     };
-    faixa.atualizar(header, leadCache.estado, agora, acoes);
+    faixa.atualizar(header, leadCache.estado, agora, acoes, textoResponsavelDoContato(ref));
   }
 
   /** Mantém os botões do cabeçalho da conversa aberta (e fecha o painel se a conversa mudou). */
@@ -251,7 +258,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
     const pendentes = contato ? lembretesDoContato(estado.dados, contato.id) : [];
     cabecalho.atualizar(
       header,
-      { nome: ref.nome, chave: identidade, lembretes: pendentes.length, anotacoes: contato?.notas.length ?? 0, vencido: pendentes.some((l) => l.venceEm <= agora.getTime()), ...(contato?.fase ? { fase: contato.fase } : {}) },
+      { nome: ref.nome, chave: identidade, lembretes: pendentes.length, anotacoes: contato?.notas.length ?? 0, vencido: pendentes.some((l) => l.venceEm <= agora.getTime()), ...(contato?.fase ? { fase: contato.fase } : {}), ...(contato?.fase && textoResponsavel(contato.responsavel) ? { responsavel: textoResponsavel(contato.responsavel) as string } : {}) },
       {
         abrirLembrete: (ancora) => (popoverAbertoEm(ancora) ? fecharPopover() : abrirPainelNovoLembrete(ancora, ctxLembretes, ref)),
         abrirCliente: (ancora) => (popoverAbertoEm(ancora) ? fecharPopover() : abrirPainelCliente(ancora, { estado, agora: agoraFn }, ref)),

@@ -4,14 +4,17 @@
 //   LEITURA   montarFunil(fonte, agora)  — função pura: DadosCrm (+ "Não enviar mais") → cartões.
 //   GRAVAÇÃO  RepositorioFunil           — mover / tirar / desfazer (hoje por cima do repositório local do CRM).
 //
-// Plano da 0.7.72 (sincronização com o servidor): trocar `repositorioFunilLocal` por outro `RepositorioFunil` que grave no
-// local E no servidor, e fazer `FonteFunil.dados` vir já com a etapa remota mesclada. A tela e as funções puras não mudam.
+// 0.7.72 (sincronização com o CRM): `repositorioFunilComCrm` envolve o repositório local (grava aqui na hora e envia ao CRM); `FonteFunil.dados` já vem com a
+// etapa e o responsável do CRM mesclados (shared/funil-sync.ts) e `FonteFunil.outros` traz os contatos de outros atendentes (só o gestor). As funções puras
+// continuam as mesmas.
 // SEM valor, SEM toneladas, SEM ligação com pedido/SMBI/lead do CRM: o quadro só conhece fase, faseDesde e a conversa.
 
 import { bloqueioVigente, ehDefinitivo } from './bloqueio';
 import { acharContato, estadoDaFase, type EstadoFase } from './crm-contatos';
 import { montarClientes, type LinhaCliente } from './crm-clientes';
-import { FASES, type DadosCrm, type Etiqueta, type Fase, type RefContato } from './crm-tipos';
+import { FASES, type DadosCrm, type Etiqueta, type Fase, type RefContato, type ResponsavelFunil } from './crm-tipos';
+import type { RefEquipe } from './equipe';
+import type { ItemRemoto } from './funil-remoto';
 import type { NaoEnviar } from './exportar';
 import { chaveContato, normalizarTexto } from './nomes';
 import { UFS_BRASIL } from './regiao';
@@ -50,6 +53,8 @@ export interface FonteFunil {
   dados: DadosCrm;
   /** "Não enviar mais" vigentes (definitivos e pausas ainda valendo) deste computador. */
   naoEnviar: ReadonlyArray<NaoEnviar>;
+  /** 0.7.72: contatos de outros atendentes que só o CRM conhece (o gestor os recebe): viram cartões sem criar contato local. */
+  outros?: ReadonlyArray<ItemRemoto>;
 }
 
 export type SeloEnvio = 'naoEnviar' | 'pausa';
@@ -71,6 +76,16 @@ export interface CartaoFunil {
   maisEtiquetas: number;
   lembreteVencido: boolean;
   envio: SeloEnvio | null;
+  /** 'local' = contato deste computador; 'remoto' = contato de outro atendente que só o CRM conhece (gestor). */
+  origem: 'local' | 'remoto';
+  /** Quem acompanha no CRM; null = o CRM ainda não conhece este contato (só neste computador). */
+  responsavel: ResponsavelFunil | null;
+  /** A etapa mudou aqui e o CRM ainda não confirmou. */
+  pendente: boolean;
+  /** Por que o CRM recusou a última marcação deste contato (some na próxima mudança). */
+  recusa: string | null;
+  /** Identidade no CRM de um cartão remoto (para transferir, mover e ver o histórico). */
+  ref?: RefEquipe;
 }
 
 export type ColunasFunil = Record<Fase, CartaoFunil[]>;
@@ -136,9 +151,74 @@ export function montarFunil(fonte: FonteFunil, agora: Date): ColunasFunil {
       maisEtiquetas: Math.max(0, l.etiquetas.length - MAX_ETIQUETAS_NO_CARTAO),
       lembreteVencido: l.proximoLembrete != null && l.proximoLembrete.venceEm <= agora.getTime(),
       envio: seloDeEnvio(fonte.dados, l, fonte.naoEnviar, agora),
+      origem: 'local',
+      responsavel: l.responsavel ?? null,
+      pendente: l.pendenteFunil === true || (l.responsavel == null && l.fase != null),
+      recusa: l.recusaFunil ?? null,
+    });
+  }
+  for (const o of fonte.outros ?? []) {
+    if (!o.fase) continue;
+    const desde = o.faseDesde ? Date.parse(o.faseDesde) : NaN;
+    colunas[o.fase].push({
+      id: idDoRemoto(o),
+      nome: o.nome || (o.telefone ? `+${o.telefone}` : 'Sem nome'),
+      ...(o.telefone ? { telefone: o.telefone } : {}),
+      etapa: o.fase,
+      local: localDoNome(o.nome),
+      diasNaEtapa: Number.isNaN(desde) ? null : Math.max(0, Math.floor((agora.getTime() - desde) / DIA_MS)),
+      ultimaConversaEm: null,
+      etiquetas: [],
+      maisEtiquetas: 0,
+      lembreteVencido: false,
+      envio: null,
+      origem: 'remoto',
+      responsavel: { userId: o.responsavelUserId, nome: o.responsavelNome, meu: o.meu },
+      pendente: false,
+      recusa: null,
+      ref: { telefone: o.telefone, nomeHash: o.nomeHash },
     });
   }
   return colunas;
+}
+
+/** Id do cartão de um contato que só o CRM conhece. */
+export const idDoRemoto = (o: Pick<ItemRemoto, 'telefone' | 'nomeHash'>): string => `r:${o.telefone ?? ''}|${o.nomeHash}`;
+
+// ── Quem acompanha: filtro "Meus" / "Todos" / por atendente (0.7.72) ─────────
+
+/** 'meus' (padrão), 'todos' (só o gestor) ou `u:<id do atendente>`. */
+export type FiltroResponsavel = string;
+export const FILTRO_MEUS = 'meus';
+export const FILTRO_TODOS = 'todos';
+
+export const ehFiltroResponsavel = (v: unknown): v is FiltroResponsavel => typeof v === 'string' && (v === FILTRO_MEUS || v === FILTRO_TODOS || /^u:\d+$/.test(v));
+
+/** O cartão é meu? Contato que o CRM ainda não conhece (só neste computador) é meu. */
+export const ehMeuCartao = (c: Pick<CartaoFunil, 'origem' | 'responsavel'>): boolean => c.origem === 'local' && (c.responsavel == null || c.responsavel.meu);
+
+export function filtrarPorResponsavel(lista: ReadonlyArray<CartaoFunil>, filtro: FiltroResponsavel, meuId: number | null): CartaoFunil[] {
+  if (filtro === FILTRO_TODOS) return [...lista];
+  const alvo = /^u:(\d+)$/.exec(filtro);
+  if (!alvo) return lista.filter(ehMeuCartao);
+  const id = Number(alvo[1]);
+  return lista.filter((c) => (c.responsavel ? c.responsavel.userId === id || (c.responsavel.meu && meuId === id) : c.origem === 'local' && meuId === id));
+}
+
+export interface OpcaoAtendente {
+  id: number;
+  nome: string;
+}
+
+/** Atendentes que aparecem nos cartões (para o filtro "por atendente"), em ordem alfabética. */
+export function atendentesDosCartoes(lista: ReadonlyArray<CartaoFunil>): OpcaoAtendente[] {
+  const mapa = new Map<number, string>();
+  for (const c of lista) if (c.responsavel?.userId != null) mapa.set(c.responsavel.userId, c.responsavel.nome ?? `Atendente ${c.responsavel.userId}`);
+  return [...mapa].map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' }));
+}
+
+export function cartoesDe(colunas: ColunasFunil): CartaoFunil[] {
+  return ETAPAS.flatMap((e) => colunas[e.id]);
 }
 
 export function agruparPorEtapa(cartoes: ReadonlyArray<CartaoFunil>): ColunasFunil {
@@ -239,4 +319,29 @@ export function repositorioFunilLocal(repo: RepositorioContatos): RepositorioFun
 export function textoDoMovimento(m: MovimentoFunil): string {
   const rotulo = m.para ? ETAPAS.find((e) => e.id === m.para)?.rotulo : null;
   return rotulo ? `Movido para ${rotulo}.` : 'Tirado do funil.';
+}
+
+/**
+ * 0.7.72: o repositório do funil com CRM. Cada mudança (mover, tirar, desfazer) grava LOCAL na hora, junto com a marca "pendente", e em seguida
+ * dispara o envio ao CRM. O envio não segura a tela: `aoEnviar` recebe a promessa dele para mostrar o que o CRM respondeu (aceito, recusado,
+ * indisponível). Se o CRM falhar, a marcação local continua e sobe na próxima ação ou na próxima abertura da aba.
+ */
+export function repositorioFunilComCrm<R>(local: RepositorioFunil, enviar: () => Promise<R>, aoEnviar: (envio: Promise<R>) => void): RepositorioFunil {
+  const disparar = (): void => aoEnviar(enviar());
+  return {
+    async mover(ref, para) {
+      const m = await local.mover(ref, para);
+      if (m) disparar();
+      return m;
+    },
+    async tirar(ref) {
+      const m = await local.tirar(ref);
+      if (m) disparar();
+      return m;
+    },
+    async desfazer(m) {
+      await local.desfazer(m);
+      disparar();
+    },
+  };
 }

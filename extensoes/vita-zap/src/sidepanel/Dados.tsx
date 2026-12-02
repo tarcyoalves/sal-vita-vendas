@@ -8,6 +8,7 @@ import type { NaoEnviar } from '../shared/exportar';
 import { EscolherBloqueio } from './EscolherBloqueio';
 import { INTERVALO_MIN_SEG, TETO_DIARIO_MAXIMO } from '../shared/constantes';
 import { csvDasCampanhas, lerBackup } from '../shared/exportar';
+import { espelharPendencias } from '../shared/funil-sync';
 import { CONFIG_PADRAO, type ConfigPolitica } from '../shared/politica';
 import type { DadosLocais } from './App';
 import { ContaCrm } from './ContaCrm';
@@ -150,6 +151,8 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
   }
 
   async function exportarJson() {
+    // 0.7.72: as pendências do funil (o que ainda não subiu ao CRM) entram no backup como estão agora.
+    await espelharPendencias(db, crm.repo).catch(() => undefined);
     const b = await exportarTudo(db, new Date(), versaoInstalada());
     setArquivo(prepararArquivo(JSON.stringify(b, null, 2), 'application/json', `vita-zap-backup-${carimbo()}.json`));
   }

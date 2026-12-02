@@ -49,6 +49,7 @@ button.mini:hover { color: var(--verde); border-color: var(--verde); }
 .topbtn:hover { background: var(--hover); color: var(--verde); }
 .fasebtn { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; margin-right: 4px; border-radius: 12px; border: 0; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .fasebtn:hover { filter: brightness(1.1); }
+.respfunil { margin-right: 6px; font-size: 11.5px; color: var(--suave); white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 .topbtn.ativo { color: var(--verde); }
 .flutuante { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; background: var(--fundo); color: var(--suave); border: 1px solid var(--borda); box-shadow: var(--sombra); font-size: 12px; }
 .flutuante:hover { color: var(--verde); border-color: var(--verde); }

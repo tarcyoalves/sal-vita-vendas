@@ -14,6 +14,8 @@ export interface InfoCabecalho {
   vencido: boolean;
   /** Fase do funil do contato (selo ao lado dos botões; clicar abre o painel Cliente). */
   fase?: Fase;
+  /** 0.7.72: "Responsável: você" / "Responsável: Fulano" (só quando o CRM conhece o contato). */
+  responsavel?: string;
 }
 
 export interface AcoesCabecalho {
@@ -59,6 +61,7 @@ export class Cabecalho {
       ...(info.fase && acoes.abrirCliente
         ? [h('button', { class: 'fasebtn', type: 'button', style: `background:${corDaFase(info.fase)}`, title: `Fase do funil: ${rotuloDaFase(info.fase)} (clique para abrir o painel Cliente)`, 'data-fase': info.fase, onclick: (e) => acoes.abrirCliente?.(e.currentTarget as HTMLElement) }, rotuloDaFase(info.fase))]
         : []),
+      ...(info.fase && info.responsavel ? [h('span', { class: 'respfunil', title: 'Quem acompanha este contato no funil do CRM' }, info.responsavel)] : []),
       h(
         'button',
         { class: 'topbtn', type: 'button', title: 'Lembrete de follow-up', onclick: (e) => acoes.abrirLembrete(e.currentTarget as HTMLElement) },

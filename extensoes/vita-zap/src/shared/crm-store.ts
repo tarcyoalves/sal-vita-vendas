@@ -3,7 +3,7 @@
 // repositório (repositorio-local.ts): este arquivo não acessa o storage.
 
 import { normalizarTelefone } from './telefone';
-import { CORES_ETIQUETA, ehFase, type AbaId, type AbaPersonalizada, type AcaoPendente, type ConfigCrm, type Contato, type Conversa, type DadosCrm, type Etiqueta, type Lembrete, type Nota, type RespostaRapida } from './crm-tipos';
+import { CORES_ETIQUETA, ehFase, type PendenciaFunil, type RecusaFunil, type ResponsavelFunil, type AbaId, type AbaPersonalizada, type AcaoPendente, type ConfigCrm, type Contato, type Conversa, type DadosCrm, type Etiqueta, type Lembrete, type Nota, type RespostaRapida } from './crm-tipos';
 import { novoId } from './id';
 
 export { novoId };
@@ -53,6 +53,40 @@ function sanearNota(v: unknown): Nota | null {
   return { id, texto, criadaEm, ...(editadaEm != null ? { editadaEm } : {}) };
 }
 
+function sanearResponsavel(v: unknown): ResponsavelFunil | null {
+  const o = obj(v);
+  if (!o || typeof o.meu !== 'boolean') return null;
+  const userId = num(o.userId);
+  const nome = str(o.nome, 200);
+  return { userId, nome: nome && nome.trim() !== '' ? nome : null, meu: o.meu };
+}
+
+function sanearPendencia(v: unknown): PendenciaFunil | null {
+  const o = obj(v);
+  const antes = obj(o?.antes);
+  const desde = num(o?.desde);
+  if (!o || !antes || desde == null) return null;
+  if (o.fase !== null && !ehFase(o.fase)) return null;
+  const dataValida = (x: unknown): string | undefined => (typeof x === 'string' && x.length <= 40 && !Number.isNaN(Date.parse(x)) ? x : undefined);
+  const faseDesde = dataValida(o.faseDesde);
+  const antesFase = ehFase(antes.fase) ? antes.fase : undefined;
+  const antesDesde = antesFase ? dataValida(antes.faseDesde) : undefined;
+  const antesConv = num(antes.convertidoEm);
+  return {
+    fase: o.fase,
+    ...(o.fase && faseDesde ? { faseDesde } : {}),
+    antes: { ...(antesFase ? { fase: antesFase } : {}), ...(antesDesde ? { faseDesde: antesDesde } : {}), ...(antesConv != null ? { convertidoEm: antesConv } : {}) },
+    desde,
+  };
+}
+
+function sanearRecusa(v: unknown): RecusaFunil | null {
+  const o = obj(v);
+  const motivo = str(o?.motivo, 300);
+  const em = num(o?.em);
+  return o && motivo && em != null ? { motivo, em } : null;
+}
+
 function sanearContato(v: unknown): Contato | null {
   const o = obj(v);
   const id = str(o?.id, 80);
@@ -74,6 +108,12 @@ function sanearContato(v: unknown): Contato | null {
     const desde = str(o.faseDesde, 40);
     if (desde && !Number.isNaN(Date.parse(desde))) c.faseDesde = desde;
   }
+  const responsavel = sanearResponsavel(o.responsavel);
+  if (responsavel) c.responsavel = responsavel;
+  const pendencia = responsavel ? sanearPendencia(o.pendenteFunil) : null;
+  if (pendencia) c.pendenteFunil = pendencia;
+  const recusa = sanearRecusa(o.recusaFunil);
+  if (recusa) c.recusaFunil = recusa;
   const ass = str(o.dispensadaAss, 2000);
   if (ass != null) {
     c.dispensadaAss = ass;

@@ -52,7 +52,7 @@ export class FaixaLead {
   }
 
   /** `estado` null (ou sem-login sem erro) = sem faixa. `header` null = nenhuma conversa aberta. */
-  atualizar(header: HTMLElement | null, estado: EstadoLead | null, agora: Date, acoes: AcoesFaixa): void {
+  atualizar(header: HTMLElement | null, estado: EstadoLead | null, agora: Date, acoes: AcoesFaixa, responsavel: string | null = null): void {
     if (!header || !estado || (estado.tipo === 'sem-login' && !estado.erro)) {
       this.remover();
       return;
@@ -63,17 +63,17 @@ export class FaixaLead {
     }
     sincronizarTema(this.h.host);
     // Os tempos relativos ("amanhã 09:00") dependem do dia: entram na chave de redesenho.
-    const chave = JSON.stringify([estado, estado.tipo === 'lead' && estado.lead.lembreteEm ? formatarVencimento(estado.lead.lembreteEm, agora) : '']);
+    const chave = JSON.stringify([estado, estado.tipo === 'lead' && estado.lead.lembreteEm ? formatarVencimento(estado.lead.lembreteEm, agora) : '', responsavel]);
     if (chave === this.chaveRender) return;
     this.chaveRender = chave;
-    this.h.conteudo.replaceChildren(this.montar(estado, agora, acoes));
+    this.h.conteudo.replaceChildren(this.montar(estado, agora, acoes, responsavel));
   }
 
   private botao(rotulo: string, aoClicar: (a: HTMLElement) => void, classe = 'btn'): HTMLButtonElement {
     return h('button', { class: classe, type: 'button', onclick: (e) => aoClicar(e.currentTarget as HTMLElement) }, rotulo);
   }
 
-  private montar(estado: EstadoLead, agora: Date, a: AcoesFaixa): HTMLElement {
+  private montar(estado: EstadoLead, agora: Date, a: AcoesFaixa, responsavel: string | null): HTMLElement {
     const faixa = h('div', { class: 'faixa' });
     if (estado.tipo === 'sem-login' || estado.tipo === 'erro') {
       const erro = estado.erro;
@@ -93,10 +93,10 @@ export class FaixaLead {
       faixa.append(h('span', { class: 'dica' }, `${estado.candidatos.length} leads com este telefone.`), this.botao('Escolher o lead', a.escolher, 'btn pri'));
       return faixa;
     }
-    return this.montarLead(faixa, estado.lead, estado, agora, a);
+    return this.montarLead(faixa, estado.lead, estado, agora, a, responsavel);
   }
 
-  private montarLead(faixa: HTMLElement, lead: LeadCrm, estado: Extract<EstadoLead, { tipo: 'lead' }>, agora: Date, a: AcoesFaixa): HTMLElement {
+  private montarLead(faixa: HTMLElement, lead: LeadCrm, estado: Extract<EstadoLead, { tipo: 'lead' }>, agora: Date, a: AcoesFaixa, responsavel: string | null): HTMLElement {
     const acompanhando = lead.etiquetas.includes(ETIQUETA_ACOMPANHAR);
     const etiquetas = lead.etiquetas.filter((t) => t !== ETIQUETA_ACOMPANHAR); // o selo "Em acompanhamento" já a representa
     const linha1 = h('div', { class: 'faixa-linha' });
@@ -114,6 +114,7 @@ export class FaixaLead {
       linha2.append(h('span', { class: 'dica' }, 'Sem lembrete'));
     }
     if (lead.ultimoContatoEm) linha2.append(h('span', { class: 'dica' }, `Último contato: ${dataCurta(lead.ultimoContatoEm)} (${lead.contatos}x)`));
+    if (responsavel) linha2.append(h('span', { class: 'dica', title: 'Quem acompanha este contato no funil do CRM' }, responsavel));
     linha2.append(this.botao('E-mail', a.email));
     const nota = ultimaNota(lead.notas);
     const linha3 = nota ? h('div', { class: 'faixa-nota', title: lead.notas }, `Notas: ${nota}`) : null;

@@ -15,6 +15,9 @@ import type { RefTrava, ResultadoTrava } from './trava-agendamento';
 import type { ConferenciaIa, ConversaParaPedido, PedidoInterpretado, PlanoPedido } from './pedido-ia';
 import type { EmailDoLead, EnvioApresentacao, PedidoApresentacao, ResultadoEmail } from './servico-email';
 import type { RefEquipe } from './equipe';
+import type { Atendente, EventoHistorico, ItemParaSalvar, ListaRemota, ResultadoItemSalvar } from './funil-remoto';
+import type { PedidoTransferencia, ResultadoFunil } from './servico-funil';
+import type { ResponsavelFunil } from './crm-tipos';
 import type { ItemEnvioEquipe, ItemOptOutEquipe, ResultadoContatadosEquipe, ResultadoOptOutsEquipe, ResultadoSimplesEquipe } from './servico-equipe';
 
 /** Chaves e valores guardados pela integração (só o RepositorioLocal toca em chrome.storage). */
@@ -154,6 +157,15 @@ export interface LeadsCRM {
   /** Quem foi contatado nos últimos N dias por QUALQUER atendente (e, se pedido, quem está em "não enviar mais"). Um resultado por contato. */
   contatadosDaEquipe(refs: RefEquipe[], dias: number, opcoes?: { incluirOptOut?: boolean }): Promise<ResultadoContatadosEquipe>;
 
+  // Funil da equipe (v0.7.72, zapFunil.*): cada método é UMA chamada ao CRM e só por ação do usuário. Nada aqui envia mensagem de WhatsApp.
+  /** Lista completa do funil que o usuário enxerga. */
+  funilListar(): Promise<ResultadoFunil<{ lista: ListaRemota }>>;
+  /** UM lote (até 200) de fases (`fase: null` tira do funil). */
+  funilSalvar(itens: ItemParaSalvar[]): Promise<ResultadoFunil<{ resultados: ResultadoItemSalvar[] }>>;
+  funilTransferir(pedido: PedidoTransferencia): Promise<ResultadoFunil<{ responsavel: ResponsavelFunil }>>;
+  funilAtendentes(): Promise<ResultadoFunil<{ itens: Atendente[] }>>;
+  funilHistorico(pedido: { telefone?: string; nomeHash: string; limite?: number }): Promise<ResultadoFunil<{ itens: EventoHistorico[] }>>;
+
   // "Pedir à IA" e orientações do dono (v0.7.57). Nada aqui envia mensagem de WhatsApp.
   /** Passo 1: o pedido em português vira um plano (zapIa.interpretarPedido). Não lê conversa nenhuma. */
   interpretarPedido(texto: string): Promise<ResultadoIa<PedidoInterpretado>>;
@@ -171,6 +183,7 @@ export const METODOS_LEADS = [
   'classificarRespostas', 'escreverCobranca', 'avaliarReativacao', 'verificarAgendamentos', 'registrarReativacao', 'desfazerAgendamento',
   'interpretarPedido', 'conferirPedido', 'orientacoesIa', 'salvarOrientacoesIa',
   'optOutsDaEquipe', 'marcarOptOutsDaEquipe', 'desmarcarOptOutsDaEquipe', 'registrarEnviosDaEquipe', 'contatadosDaEquipe',
+  'funilListar', 'funilSalvar', 'funilTransferir', 'funilAtendentes', 'funilHistorico',
 ] as const satisfies ReadonlyArray<keyof LeadsCRM>;
 
 export function ehLeadsCRM(r: unknown): r is LeadsCRM {

@@ -52,6 +52,31 @@ export interface RefContato {
   telefone?: string | null;
 }
 
+/** Quem acompanha o contato no funil do CRM (0.7.72). `meu` = é o usuário logado; `userId` null = o servidor não informou. */
+export interface ResponsavelFunil {
+  userId: number | null;
+  nome: string | null;
+  meu: boolean;
+}
+
+/**
+ * Mudança de fase ainda não confirmada pelo CRM (0.7.72). Só existe em contato que o CRM já conhece (`responsavel`):
+ * contato com fase e sem `responsavel` ainda não subiu e vai no próximo envio sem precisar de marca.
+ * `antes` = o último estado confirmado (para reverter se o CRM recusar); `fase`/`faseDesde` = o que deve ir ao CRM.
+ */
+export interface PendenciaFunil {
+  fase: Fase | null;
+  faseDesde?: string;
+  antes: { fase?: Fase; faseDesde?: string; convertidoEm?: number };
+  desde: number;
+}
+
+/** O CRM recusou a marcação deste contato (ex.: "já é acompanhado por Fulano"). Some na próxima mudança de fase. */
+export interface RecusaFunil {
+  motivo: string;
+  em: number;
+}
+
 export interface Contato {
   /** Id interno, opaco e imutável. NÃO é o nome nem o telefone: ambos podem mudar ou ser vinculados depois. */
   id: string;
@@ -64,6 +89,10 @@ export interface Contato {
   fase?: Fase;
   /** Quando o contato entrou na fase atual (ISO). Opcional: contatos de antes da 0.7.70 não têm. */
   faseDesde?: string;
+  /** Quem acompanha no funil do CRM (0.7.72). Ausente: o CRM ainda não conhece este contato. */
+  responsavel?: ResponsavelFunil;
+  pendenteFunil?: PendenciaFunil;
+  recusaFunil?: RecusaFunil;
   /** Ids de Etiqueta. */
   etiquetas: string[];
   notas: Nota[];
