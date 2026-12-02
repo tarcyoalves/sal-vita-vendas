@@ -5715,6 +5715,12 @@ var require_read = __commonJS({
       req._body = true;
       var encoding = opts2.encoding !== null ? opts2.encoding : null;
       var verify = opts2.verify;
+      if (verify && encoding !== null && !iconv.encodingExists(encoding)) {
+        return next(createError(415, 'unsupported charset "' + encoding.toUpperCase() + '"', {
+          charset: encoding.toLowerCase(),
+          type: "charset.unsupported"
+        }));
+      }
       try {
         stream2 = contentstream(req, debug, opts2.inflate);
         length2 = stream2.length;
@@ -5724,12 +5730,6 @@ var require_read = __commonJS({
       }
       opts2.length = length2;
       opts2.encoding = verify ? null : encoding;
-      if (opts2.encoding === null && encoding !== null && !iconv.encodingExists(encoding)) {
-        return next(createError(415, 'unsupported charset "' + encoding.toUpperCase() + '"', {
-          charset: encoding.toLowerCase(),
-          type: "charset.unsupported"
-        }));
-      }
       debug("read body");
       getBody(stream2, opts2, function(error, body) {
         if (error) {
@@ -5750,6 +5750,17 @@ var require_read = __commonJS({
             next(createError(400, _error));
           });
           return;
+        }
+        if (stream2 !== req) {
+          if (typeof req.unpipe === "function") {
+            req.unpipe(stream2);
+          } else {
+            unpipe(req);
+          }
+          stream2.on("error", function() {
+          });
+          destroy(stream2, true);
+          req.resume();
         }
         if (verify) {
           try {
