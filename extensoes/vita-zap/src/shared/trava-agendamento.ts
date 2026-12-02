@@ -60,7 +60,7 @@ export function motivoAgendado(ate: number): string {
 /** Palavras que não distinguem uma pessoa de outra. */
 const NEUTRAS = new Set(['cliente', 'clientes', 'lead', 'de', 'da', 'do', 'dos', 'das', 'e', 'sr', 'sra', 'dona', 'seu']);
 
-function palavras(nome: string): string[] {
+export function palavras(nome: string): string[] {
   return normalizarTexto(nome)
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(/\s+/)
@@ -82,23 +82,35 @@ export function nomesCompativeis(a: string, b: string): boolean {
   return curto.every((p, i) => p === longo[i]);
 }
 
+export interface AchadoNoCrm<T extends { taskId: number; titulo: string; telefone: string | null }> {
+  a: T;
+  como: 'telefone' | 'vinculo' | 'nome';
+}
+
+/**
+ * Quais itens do CRM são deste contato? As três regras da trava, na ordem: telefone, vínculo gravado pela extensão, nome compatível.
+ * A Triagem (0.7.75) usa a MESMA função para "lembrete vencido" e "já agendado", para nunca divergir da trava.
+ */
+export function casarComCrm<T extends { taskId: number; titulo: string; telefone: string | null }>(ref: RefTrava, itens: ReadonlyArray<T>, vinculos: Readonly<Record<string, number>>): Array<AchadoNoCrm<T>> {
+  const tel = ref.telefone ?? null;
+  const taskIds = new Set<number>();
+  for (const k of chavesDoVinculo({ nome: ref.nome, ...(tel ? { telefone: tel } : {}) })) if (typeof vinculos[k] === 'number') taskIds.add(vinculos[k]);
+  const achados: Array<AchadoNoCrm<T>> = [];
+  for (const a of itens) {
+    if (tel && a.telefone && mesmoTelefone(tel, a.telefone)) achados.push({ a, como: 'telefone' });
+    else if (taskIds.has(a.taskId)) achados.push({ a, como: 'vinculo' });
+    else if (nomesCompativeis(ref.nome, a.titulo)) achados.push({ a, como: 'nome' });
+  }
+  return achados;
+}
+
 /**
  * O contato tem agendamento futuro no CRM? Só conta o que ainda é futuro AGORA (a lista pode ter sido consultada há minutos).
  * Vários agendamentos: vale o mais distante (o contato só volta a ser elegível depois de todos).
  */
 export function verificarTrava(ref: RefTrava, lista: ListaAgendamentos | null, vinculos: Readonly<Record<string, number>>, agora: number): ResultadoTrava {
   if (lista === null) return { tipo: 'indisponivel', motivo: 'não consegui consultar os agendamentos do CRM' };
-  const futuros = lista.itens.filter((i) => i.venceEm > agora);
-  const tel = ref.telefone ?? null;
-  const taskIds = new Set<number>();
-  for (const k of chavesDoVinculo({ nome: ref.nome, ...(tel ? { telefone: tel } : {}) })) if (typeof vinculos[k] === 'number') taskIds.add(vinculos[k]);
-
-  const achados: Array<{ a: AgendamentoCrm; como: 'telefone' | 'vinculo' | 'nome' }> = [];
-  for (const a of futuros) {
-    if (tel && a.telefone && mesmoTelefone(tel, a.telefone)) achados.push({ a, como: 'telefone' });
-    else if (taskIds.has(a.taskId)) achados.push({ a, como: 'vinculo' });
-    else if (nomesCompativeis(ref.nome, a.titulo)) achados.push({ a, como: 'nome' });
-  }
+  const achados = casarComCrm(ref, lista.itens.filter((i) => i.venceEm > agora), vinculos);
   if (achados.length > 0) {
     const melhor = achados.reduce((m, x) => (x.a.venceEm > m.a.venceEm ? x : m));
     return { tipo: 'agendado', ate: melhor.a.venceEm, taskId: melhor.a.taskId, titulo: melhor.a.titulo, como: melhor.como, motivo: motivoAgendado(melhor.a.venceEm) };

@@ -118,14 +118,14 @@ describe('o resto continua com as mesmas travas', () => {
     expect(todos.filter((t) => /\.click\s*\(|\.submit\s*\(|requestSubmit/.test(t.codigo)).map((t) => t.caminho)).toEqual(['src/content/envio-humano.ts']);
   });
 
-  it('manifesto: mesmas permissões e mesmos domínios de antes (nada novo para a IA), versão 0.7.74', () => {
+  it('manifesto: mesmas permissões e mesmos domínios de antes (nada novo para a IA), versão 0.7.75 (a atual)', () => {
     const m = JSON.parse(readFileSync(join(RAIZ, 'public/manifest.json'), 'utf8')) as { version: string; host_permissions: string[]; permissions: string[] };
-    expect(m.version).toBe('0.7.74');
+    expect(m.version).toBe('0.7.75');
     expect(m.host_permissions).toEqual(['https://web.whatsapp.com/*', 'https://lembretes.salvitarn.com.br/*']);
     const pkg = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8')) as { version: string };
-    expect(pkg.version).toBe('0.7.74');
+    expect(pkg.version).toBe('0.7.75');
     const lock = JSON.parse(readFileSync(join(RAIZ, 'package-lock.json'), 'utf8')) as { version: string; packages: Record<string, { version: string }> };
-    expect(lock.version).toBe('0.7.74');
-    expect(lock.packages[''].version).toBe('0.7.74');
+    expect(lock.version).toBe('0.7.75');
+    expect(lock.packages[''].version).toBe('0.7.75');
   });
 });

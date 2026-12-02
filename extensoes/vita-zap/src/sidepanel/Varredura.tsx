@@ -7,15 +7,23 @@ import type { DadosLocais } from './App';
 import { lerPreferencia, lerSoComConversaMinha, salvarPreferencia, salvarSoComConversaMinha } from './preferencias';
 import { TEXTO_AJUDA_SO_MINHA } from '../shared/filtros';
 import { pedir } from './whatsapp';
+import type { CrmPainel } from './crm';
+import { lerConfigTriagem } from './preferencias';
+import { resumoDaTriagem, varreduraCompleta } from '../shared/triagem';
+import { atualizarCrmDaTriagem, montarTriagem } from './triagem-motor';
 
 interface Props {
   db: Banco;
   dados: DadosLocais;
   aoMudar: () => Promise<void>;
   aoContinuar: () => void;
+  /** 0.7.75: com o CRM local, o fim da varredura prepara a Triagem (a aba Hoje mostra). */
+  crm?: CrmPainel;
+  /** Abre a aba Hoje (onde está a Triagem). */
+  irParaHoje?: () => void;
 }
 
-export function Varredura({ db, dados, aoMudar, aoContinuar }: Props) {
+export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje }: Props) {
   const [termo, setTermo] = useState(() => lerPreferencia('termo', 'CLIENTE'));
   const [soMinha, setSoMinha] = useState(() => lerSoComConversaMinha());
   const [rodando, setRodando] = useState(false);
@@ -23,6 +31,7 @@ export function Varredura({ db, dados, aoMudar, aoContinuar }: Props) {
   const [progresso, setProgresso] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [avisos, setAvisos] = useState<string[]>([]);
+  const [triagemPronta, setTriagemPronta] = useState<string | null>(null);
 
   useEffect(() => {
     const ouvir = (msg: unknown) => {
@@ -38,6 +47,7 @@ export function Varredura({ db, dados, aoMudar, aoContinuar }: Props) {
     setRodando(true);
     setErro(null);
     setAvisos([]);
+    setTriagemPronta(null);
     setProgresso('começando…');
     salvarPreferencia('termo', termo);
     try {
@@ -55,10 +65,26 @@ export function Varredura({ db, dados, aoMudar, aoContinuar }: Props) {
       await salvarContatos(db, contatos);
       setAvisos([...(v.avisos ?? []), ...(r.avisos ?? [])]);
       await aoMudar();
+      if (crm) await prepararTriagem(crm, varreduraCompleta(r.avisos ?? []));
     } finally {
       setRodando(false);
       setPausando(false);
       setProgresso(null);
+    }
+  }
+
+  /**
+   * Fim da varredura: a ÚNICA consulta ao CRM da triagem (só se a varredura foi completa e há login) e o resumo na tela. Nenhuma
+   * conversa é aberta e nenhuma IA é chamada. Qualquer falha aqui só tira o resumo: a varredura já terminou e está gravada.
+   */
+  async function prepararTriagem(painel: CrmPainel, completa: boolean) {
+    try {
+      if (completa) await atualizarCrmDaTriagem(db, painel.repo, new Date());
+      const m = await montarTriagem(db, painel.repo, lerConfigTriagem(), new Date());
+      const texto = `${resumoDaTriagem(m.resultado.contagens)}${completa ? '' : ' (a varredura não foi até o fim: o CRM não foi consultado)'}`;
+      setTriagemPronta(texto.endsWith('.') ? texto : `${texto}.`);
+    } catch {
+      setTriagemPronta(null);
     }
   }
 
@@ -160,6 +186,16 @@ export function Varredura({ db, dados, aoMudar, aoContinuar }: Props) {
       </div>
       {progresso && <p className="info">{progresso}</p>}
       {erro && <p className="erro">{erro}</p>}
+      {triagemPronta && (
+        <p className="info" role="status" data-triagem-pronta>
+          Triagem pronta: {triagemPronta}{' '}
+          {irParaHoje && (
+            <button type="button" className="pequeno" onClick={irParaHoje}>
+              Ver na aba Hoje
+            </button>
+          )}
+        </p>
+      )}
       {avisos.map((a) => (
         <p key={a} className="aviso">
           {a}

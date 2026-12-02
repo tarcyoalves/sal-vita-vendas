@@ -2,6 +2,7 @@
 // localStorage falhar, o painel funciona igual. Dados de campanha ficam no IndexedDB.
 
 import { mesclarComPadrao, ROTINAS_PADRAO, type Rotina } from '../shared/rotinas';
+import { CONFIG_TRIAGEM_PADRAO, normalizarConfigTriagem, type ConfigTriagem } from '../shared/triagem';
 
 const PREFIXO = 'vitaZap:';
 
@@ -43,4 +44,21 @@ export function lerSoComConversaMinha(): boolean {
 
 export function salvarSoComConversaMinha(ligado: boolean): void {
   salvarPreferencia('soComConversaMinha', ligado ? '1' : '0');
+}
+
+/** Ajustes da Triagem (0.7.75). "Parada depois de N dias" é a MESMA preferência do Funil (`funil.limiar`). Os dois filtros rápidos nascem desligados. */
+export function lerConfigTriagem(): ConfigTriagem {
+  return normalizarConfigTriagem({
+    diasParada: Number(lerPreferencia('funil.limiar', String(CONFIG_TRIAGEM_PADRAO.diasParada))),
+    diasSumido: Number(lerPreferencia('triagem.sumido', String(CONFIG_TRIAGEM_PADRAO.diasSumido))),
+    nome: lerPreferencia('triagem.nome', ''),
+    regiao: lerPreferencia('triagem.regiao', ''),
+  });
+}
+
+export function salvarConfigTriagem(c: ConfigTriagem): void {
+  salvarPreferencia('funil.limiar', String(c.diasParada));
+  salvarPreferencia('triagem.sumido', String(c.diasSumido));
+  salvarPreferencia('triagem.nome', c.nome);
+  salvarPreferencia('triagem.regiao', c.regiao);
 }

@@ -12,6 +12,7 @@ import type { ConfigPolitica } from './politica';
 import type { ConfigReativacao, Reativacao } from './reativacao';
 import type { EnvioDoTexto } from './resultado-texto';
 import { normalizarConfigSugestoes, type ConfigSugestoes } from './sugestoes';
+import type { BackupTriagem } from './triagem-estado';
 
 export interface Envio {
   /** `${campanhaId}:${chave}` — garante um envio por contato por campanha. */
@@ -65,6 +66,8 @@ export interface ExtrasBackup {
   funilSync?: BackupFunil;
   /** 0.7.73: regras e estado das sugestões com um clique. Ausente em backup antigo (a restauração não toca nas sugestões). */
   sugestoes?: ConfigSugestoes;
+  /** 0.7.75: data da última consulta da Triagem ao CRM e resultados da IA (7 dias). Ausente em backup antigo (a importação não toca nesse dado). */
+  triagem?: BackupTriagem;
 }
 
 /** O backup já lido, em forma plana (vale para o formato 1 e para o 2). É o que a importação consome. */
@@ -105,6 +108,8 @@ export interface BackupArquivo {
     funilSync: BackupFunil;
     /** 0.7.73: null = nunca configurou as sugestões neste computador. */
     sugestoes?: ConfigSugestoes | null;
+    /** 0.7.75: resultados da IA da Triagem. */
+    triagem?: BackupTriagem | null;
   };
 }
 
@@ -276,6 +281,8 @@ const backupV2Schema = z.object({
     funilSync: funilSyncSchema.optional(),
     // 0.7.73: opcional (backup antigo continua valendo). O conteúdo é saneado por normalizarConfigSugestoes.
     sugestoes: objetoOuNulo.optional(),
+    // 0.7.75: opcional (backup antigo continua valendo). O conteúdo é saneado ao importar (normalizarEstadoTriagem).
+    triagem: objetoOuNulo.optional(),
   }),
 });
 
@@ -325,6 +332,7 @@ export function lerBackup(texto: string): ResultadoLerBackup {
         ...(l.conversasMinhas ? { conversasMinhas: l.conversasMinhas } : {}),
         ...(l.funilSync ? { funilSync: l.funilSync } : {}),
         ...(l.sugestoes ? { sugestoes: normalizarConfigSugestoes(l.sugestoes) } : {}),
+        ...(l.triagem ? { triagem: como<BackupTriagem>(l.triagem) } : {}),
       },
     };
   }

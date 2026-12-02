@@ -13,6 +13,7 @@ import type { ContatoVarrido } from './contatos';
 import { VERSAO_BACKUP, type Backup, type BackupArquivo, type Envio, type NaoEnviar } from './exportar';
 import { normalizarEstadoFunil, paraBackup, type EstadoFunilSync } from './funil-remoto';
 import { normalizarConfigSugestoes, type ConfigSugestoes } from './sugestoes';
+import { mesclarBackupTriagem, normalizarEstadoTriagem, paraBackupTriagem, type EstadoTriagem } from './triagem-estado';
 import { normalizarConfigFollowup, type ConfigFollowup, type Followup } from './followup';
 import { normalizarEstadoPedidos, type EstadoPedidos } from './pedido-ia';
 import { normalizarConfig, type ConfigPolitica } from './politica';
@@ -26,7 +27,7 @@ interface EsquemaVitaZap extends DBSchema {
   config: { key: string; value: { id: 'politica'; valor: ConfigPolitica } };
   /** Follow-up (v0.7.54): um registro por contato/campanha de origem (`${campanhaId}:${chave}`). */
   followups: { key: string; value: Followup };
-  followupConfig: { key: string; value: { id: 'followup'; valor: ConfigFollowup } | { id: 'reativacao'; valor: ConfigReativacao } | { id: 'pedidos'; valor: EstadoPedidos } | { id: 'historico'; valor: { avisadoEm: string } } | { id: 'equipe'; valor: EstadoEquipe } | { id: 'aprovacaoPlacar'; valor: MarcoOrientacoes } | { id: 'conversasMinhas'; valor: ConversaMinha[] } | { id: 'backupAuto'; valor: EstadoBackupAuto } | { id: 'funil'; valor: EstadoFunilSync } | { id: 'sugestoes'; valor: ConfigSugestoes } };
+  followupConfig: { key: string; value: { id: 'followup'; valor: ConfigFollowup } | { id: 'reativacao'; valor: ConfigReativacao } | { id: 'pedidos'; valor: EstadoPedidos } | { id: 'historico'; valor: { avisadoEm: string } } | { id: 'equipe'; valor: EstadoEquipe } | { id: 'aprovacaoPlacar'; valor: MarcoOrientacoes } | { id: 'conversasMinhas'; valor: ConversaMinha[] } | { id: 'backupAuto'; valor: EstadoBackupAuto } | { id: 'funil'; valor: EstadoFunilSync } | { id: 'sugestoes'; valor: ConfigSugestoes } | { id: 'triagem'; valor: EstadoTriagem } };
   /** Reativação por inatividade (v0.7.56): um registro por contato (chave = nome normalizado). */
   reativacoes: { key: string; value: Reativacao };
   /** Modo Observação (v0.7.59): o que a IA faria + o julgamento do dono. Loja nova, aditiva. */
@@ -435,6 +436,7 @@ export async function exportarTudo(db: Banco, agora: Date = new Date(), versaoEx
       conversasMinhas: await listarConversasMinhas(db),
       funilSync: paraBackup(await lerEstadoFunil(db)),
       sugestoes: await lerEspelhoSugestoes(db),
+      triagem: paraBackupTriagem(await lerEstadoTriagem(db), agora.getTime()),
     },
   };
 }
@@ -537,7 +539,26 @@ export async function importarTudo(db: Banco, b: Backup, modo: 'mesclar' | 'subs
     const carimbo = substituir ? vindo.sincronizadoEm : [atual.sincronizadoEm, vindo.sincronizadoEm].filter((x): x is string => x != null).sort().pop() ?? null;
     ops.push(cfg.put({ id: 'funil', valor: { ...atual, sincronizadoEm: carimbo, listouEm: null, pendentes: [...pend.values()] } }));
   }
+  // 0.7.75: resultados da IA da Triagem (7 dias). Mesclar: o mais recente de cada contato vence. A lista do CRM nunca é trocada. Backup antigo: não toca.
+  if (b.triagem) {
+    const antes = await cfg.get('triagem');
+    const atual = normalizarEstadoTriagem(antes?.id === 'triagem' ? antes.valor : undefined);
+    ops.push(cfg.put({ id: 'triagem', valor: mesclarBackupTriagem(atual, b.triagem, modo, Date.now()) }));
+  }
   await Promise.all([...ops, tx.done]);
+}
+
+// ── Triagem (v0.7.75): última consulta ao CRM e resultados da IA ──────────────
+
+export async function lerEstadoTriagem(db: Banco): Promise<EstadoTriagem> {
+  const r = await db.get('followupConfig', 'triagem');
+  return normalizarEstadoTriagem(r?.id === 'triagem' ? r.valor : undefined);
+}
+
+export async function salvarEstadoTriagem(db: Banco, estado: EstadoTriagem): Promise<EstadoTriagem> {
+  const valor = normalizarEstadoTriagem(estado);
+  await db.put('followupConfig', { id: 'triagem', valor });
+  return valor;
 }
 
 // ── Equipe: estado da sincronização (v0.7.60) ────────────────────────────────

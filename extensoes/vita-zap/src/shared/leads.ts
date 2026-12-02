@@ -19,6 +19,7 @@ import type { Atendente, EventoHistorico, ItemParaSalvar, ListaRemota, Resultado
 import type { PedidoTransferencia, ResultadoFunil } from './servico-funil';
 import type { ResponsavelFunil } from './crm-tipos';
 import type { ResultadoEstadoSugestao, ResultadoSugestao } from './servico-sugestao-resposta';
+import type { PedidoTriagemIa, ResultadoSituacaoLembretes, ResultadoTriagemIa } from './servico-triagem';
 import type { PedidoSugestao } from './sugestao-resposta';
 import type { ItemEnvioEquipe, ItemOptOutEquipe, ResultadoContatadosEquipe, ResultadoOptOutsEquipe, ResultadoSimplesEquipe } from './servico-equipe';
 
@@ -178,6 +179,11 @@ export interface LeadsCRM {
   sugestaoRespostaEstado(opcoes?: { forcar?: boolean }): Promise<ResultadoEstadoSugestao>;
   /** Pede 1 ou 2 textos para a conversa aberta. Só por clique. */
   sugerirResposta(pedido: PedidoSugestao): Promise<ResultadoSugestao>;
+  // Triagem depois da varredura (v0.7.75, zapCrm.situacaoLembretes / zapIa.triarConversa). Nada aqui envia mensagem de WhatsApp.
+  /** UMA consulta ao CRM: lembretes futuros e vencidos dos leads do atendente. Sem login: nenhuma chamada. */
+  situacaoLembretes(): Promise<ResultadoSituacaoLembretes>;
+  /** A IA classifica UMA conversa (só sob pedido). Só devolve texto: nada é enviado, marcado ou agendado. */
+  triarConversa(pedido: PedidoTriagemIa): Promise<ResultadoTriagemIa>;
   /** Orientações fixas do dono (até 1500 caracteres): o serviço as manda em TODA chamada de IA. */
   orientacoesIa(): Promise<string>;
   salvarOrientacoesIa(texto: string): Promise<string>;
@@ -189,6 +195,7 @@ export const METODOS_LEADS = [
   'emailDoLead', 'salvarEmailDoLead', 'modelosEmail', 'sequenciasEmail', 'inscricoesDoLead', 'mandarApresentacao', 'inscreverNaSequencia',
   'classificarRespostas', 'escreverCobranca', 'avaliarReativacao', 'verificarAgendamentos', 'registrarReativacao', 'desfazerAgendamento',
   'interpretarPedido', 'conferirPedido', 'orientacoesIa', 'salvarOrientacoesIa', 'sugestaoRespostaEstado', 'sugerirResposta',
+  'situacaoLembretes', 'triarConversa',
   'optOutsDaEquipe', 'marcarOptOutsDaEquipe', 'desmarcarOptOutsDaEquipe', 'registrarEnviosDaEquipe', 'contatadosDaEquipe',
   'funilListar', 'funilSalvar', 'funilTransferir', 'funilAtendentes', 'funilHistorico',
 ] as const satisfies ReadonlyArray<keyof LeadsCRM>;

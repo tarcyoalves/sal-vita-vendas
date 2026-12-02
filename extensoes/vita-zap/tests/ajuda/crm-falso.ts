@@ -63,6 +63,13 @@ export interface CrmFalso {
    * null = procedures inexistentes (servidor anterior).
    */
   sugestaoResposta: { ligado: boolean; responder: (entrada: Record<string, unknown>) => unknown } | null;
+  /**
+   * Triagem (0.7.75): `responder` devolve o corpo de zapIa.triarConversa ({ok:true, triagem} ou {ok:false, codigo, mensagem}) ou
+   * {erro:{status,codigo,mensagem}}. null = procedure inexistente (servidor anterior).
+   */
+  triagemIa: { responder: (entrada: Record<string, unknown>) => unknown } | null;
+  /** zapCrm.situacaoLembretes não existe (servidor anterior à 0.7.75). */
+  semSituacaoLembretes: boolean;
   /** zapCrm.* não existe (servidor anterior à 0.7.56). */
   semZapCrm: boolean;
   /** O servidor devolve a lista cortada (limite). */
@@ -109,6 +116,8 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
     semProcedureAcompanhando: false,
     zapIa: null,
     sugestaoResposta: null,
+    triagemIa: null,
+    semSituacaoLembretes: false,
     semZapCrm: false,
     agendamentosTruncados: false,
     semZapContatos: false,
@@ -213,6 +222,17 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
       if (!crm.sugestaoResposta.ligado) return erroTrpc(403, 'FORBIDDEN', 'A sugestão de resposta com IA está desligada pelo administrador.');
       const r = crm.sugestaoResposta.responder(dados as Record<string, unknown>) as { erro?: { status: number; codigo: string; mensagem: string } };
       return r.erro ? erroTrpc(r.erro.status, r.erro.codigo, r.erro.mensagem) : ok(r);
+    }
+    if (caminho === 'zapIa.triarConversa' && crm.triagemIa) {
+      const r = crm.triagemIa.responder(dados as Record<string, unknown>) as { erro?: { status: number; codigo: string; mensagem: string } };
+      return r.erro ? erroTrpc(r.erro.status, r.erro.codigo, r.erro.mensagem) : ok(r);
+    }
+    if (caminho === 'zapCrm.situacaoLembretes' && !crm.semZapCrm && !crm.semSituacaoLembretes) {
+      // Espelho do servidor (zapCrm.situacaoLembretes): pendente, lembrete ligado, com telefone; vencido só se não convertido; futuro vale mesmo convertido.
+      const t0 = agora();
+      const linhas = crm.tasks.filter((t) => t.reminderDate && (t.phone ?? '').trim() !== '' && t.reminderEnabled !== false && t.status === 'pending' && (t.reminderDate.getTime() > t0 || !t.convertedAt));
+      const itens = linhas.map((t) => ({ taskId: t.id, titulo: t.title, telefone: (t.phone ?? '').trim(), reminderDate: t.reminderDate, situacao: (t.reminderDate as Date).getTime() > t0 ? 'futuro' : 'vencido' }));
+      return ok({ itens, truncado: crm.agendamentosTruncados, consultadoEm: new Date(t0) });
     }
     if (caminho === 'zapCrm.agendamentosFuturos' && !crm.semZapCrm) {
       // Igual ao servidor: pendente, lembrete ligado (nulo conta como ligado) e data FUTURA, sem teto de antecedência.

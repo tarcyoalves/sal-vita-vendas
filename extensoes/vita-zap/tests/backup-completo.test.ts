@@ -107,7 +107,7 @@ describe('backup completo (formato 2)', () => {
     const b = await exportarTudo(await novoBanco(), AGORA, '9.9.9');
     expect(b).toMatchObject({ formato: 'vita-zap-backup', versao: 2, geradoEm: AGORA.toISOString(), versaoExtensao: '9.9.9' });
     expect(Object.keys(b.lojas).sort()).toEqual(
-      ['acoesIa', 'campanhas', 'config', 'contatos', 'conversasMinhas', 'envios', 'followupConfig', 'followups', 'funilSync', 'julgamentos', 'naoEnviar', 'pedidos', 'reativacaoConfig', 'reativacoes', 'resultadosTexto', 'sugestoes'].sort(),
+      ['acoesIa', 'campanhas', 'config', 'contatos', 'conversasMinhas', 'envios', 'followupConfig', 'followups', 'funilSync', 'julgamentos', 'naoEnviar', 'pedidos', 'reativacaoConfig', 'reativacoes', 'resultadosTexto', 'sugestoes', 'triagem'].sort(),
     );
   });
 

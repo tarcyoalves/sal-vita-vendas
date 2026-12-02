@@ -218,7 +218,7 @@ export function App() {
         {aba === 'acompanhar' && <Acompanhar crm={crm} acompanhando={acompanhando} />}
         {aba === 'clientes' && <Clientes crm={crm} faseInicial={faseClientes} />}
         {aba === 'funil' && <Funil crm={crm} db={db} etapaInicial={etapaFunil} />}
-        {aba === 'varredura' && <Varredura db={db} dados={dados} aoMudar={recarregar} aoContinuar={() => setAba('previa')} />}
+        {aba === 'varredura' && <Varredura db={db} dados={dados} aoMudar={recarregar} aoContinuar={() => setAba('previa')} crm={crm} irParaHoje={() => setAba('hoje')} />}
         {aba === 'previa' && (
           <Previa
             db={db}

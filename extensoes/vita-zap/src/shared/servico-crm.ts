@@ -46,6 +46,7 @@ import * as agendamentos from './servico-agendamentos';
 import * as equipe from './servico-equipe';
 import * as funil from './servico-funil';
 import * as sugestaoIa from './servico-sugestao-resposta';
+import * as triagemCrm from './servico-triagem';
 import type { PedidoSugestao } from './sugestao-resposta';
 import type { Atendente, EventoHistorico, ItemParaSalvar, ListaRemota, ResultadoItemSalvar } from './funil-remoto';
 import type { RefEquipe } from './equipe';
@@ -874,6 +875,28 @@ export class ServicoCrm implements LeadsCRM {
 
   sugerirResposta(pedido: PedidoSugestao): Promise<sugestaoIa.ResultadoSugestao> {
     return this.exclusivo('sugestão de resposta: pedir à IA (clique do usuário)', async () => sugestaoIa.sugerirResposta(await this.apoioSugestao(), pedido));
+  }
+
+  // ── Triagem depois da varredura (v0.7.75): 1 consulta por varredura; a IA só sob pedido ──────────────────
+
+  private async apoioTriagem(): Promise<triagemCrm.ApoioTriagem> {
+    const base = await this.apoioIa();
+    return {
+      orientacoes: base.orientacoes,
+      temLogin: async () => (await this.lerConta()).usuario != null,
+      agora: this.relogio,
+      consultar: (c, e) => this.consultar(c, e),
+      alterar: (c, e) => this.alterar(c, e),
+      chamar: (fn) => this.chamar(fn),
+    };
+  }
+
+  situacaoLembretes(): Promise<triagemCrm.ResultadoSituacaoLembretes> {
+    return this.exclusivo('triagem: situação dos lembretes (fim da varredura ou clique em Atualizar)', async () => triagemCrm.situacaoLembretes(await this.apoioTriagem()));
+  }
+
+  triarConversa(pedido: triagemCrm.PedidoTriagemIa): Promise<triagemCrm.ResultadoTriagemIa> {
+    return this.exclusivo('triagem: a IA analisa uma conversa (clique do usuário)', async () => triagemCrm.triarConversaComIa(await this.apoioTriagem(), pedido));
   }
 
   // ── Pedir à IA e orientações do dono (v0.7.57) ──────────────────────────────
