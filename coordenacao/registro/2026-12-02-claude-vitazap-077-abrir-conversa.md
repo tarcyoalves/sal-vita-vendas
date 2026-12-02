@@ -17,3 +17,7 @@ Nada em `server/`, `client/`, `api/`, `main`.
 - [ ] causa confirmada
 - [ ] correcao + testes
 - [ ] portoes, zip
+
+
+## Encerrado sem alterações (2026-12-02)
+Interrompido a pedido do dono antes de mexer no código. O botão "Abrir conversa" voltou a funcionar depois de o dono recarregar a aba do WhatsApp Web após atualizar a extensão (content script antigo).
