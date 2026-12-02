@@ -6,6 +6,12 @@ import { router, publicProcedure, protectedProcedure, adminProcedure } from '../
 import { db } from '../db';
 import { users, sellers, passwordResetTokens } from '../db/schema';
 import { hashPassword, verifyPassword, signToken, getDummyHash, sessionCookieHeader, clearSessionCookieHeader } from '../auth';
+import {
+  cifrarSegredo, decifrarSegredo, gerarCodigosRecuperacao, gerarSegredoTotp, hashCodigoRecuperacao, otpauthUri, verificarTotp,
+} from '../lib/totp';
+import { validarSegundoFator } from '../lib/totpFluxo';
+import { armazenamentoTotp, contadorTotp, MSG_CODIGO_BLOQUEADO, MSG_CODIGO_INVALIDO, MSG_PRECISA_CODIGO } from '../lib/totpDb';
+import { definirExigirTotpParaAdmins, exigirTotpParaAdmins } from '../lib/totpRequisito';
 import { sendEmail } from '../email/resend';
 import { COOKIE_NAME } from '../../shared/const';
 import { SENHA_MINIMA, SENHA_MINIMA_MSG } from '../../shared/senha';
@@ -35,6 +41,21 @@ function generatePassword(length = 12): string {
 
 const emergencyThrottle = createEmergencyThrottle();
 
+/** Confere o código do 2º fator de um usuário; traduz o resultado em erros tRPC. */
+async function exigirSegundoFator(user: { id: number; totpSecretEnc: string | null; totpLastStep: number | null }, codigo: string) {
+  const r = await validarSegundoFator({ usuario: user, codigo, armazenamento: armazenamentoTotp, contador: contadorTotp(user.id) });
+  if (r.ok) return r;
+  if (r.motivo === 'bloqueado') throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: MSG_CODIGO_BLOQUEADO });
+  throw new TRPCError({ code: 'UNAUTHORIZED', message: MSG_CODIGO_INVALIDO });
+}
+
+function invalidarCacheUsuario(userId: number) {
+  cacheInvalidate(`auth:me:${userId}`);
+  cacheInvalidate(`user:${userId}`);
+}
+
+const CAMPOS_TOTP_LIMPOS = { totpSecretEnc: null, totpEnabledAt: null, totpRecoveryHashes: [] as string[], totpLastStep: null };
+
 // Limites do contador compartilhado (janela de 15 min, ver server/lib/authAttempts.ts). Iguais aos do Express.
 const LOGIN_MAX_IP_EMAIL = 10;
 const LOGIN_MAX_IP = 30;
@@ -53,13 +74,16 @@ export const authRouter = router({
         name: dbUser.name,
         role: dbUser.role,
         mustChangePassword: dbUser.mustChangePassword,
+        // Dupla verificação (só admin usa): o painel mostra o aviso e, com a exigência ligada, leva à tela de segurança.
+        totpEnabled: !!dbUser.totpEnabledAt,
+        mustSetupTotp: ctx.user!.mustSetupTotp,
         token: ctx.token,
       };
     });
   }),
 
   login: publicProcedure
-    .input(z.object({ email: z.string().email(), password: z.string().min(1) }))
+    .input(z.object({ email: z.string().email(), password: z.string().min(1), totpCode: z.string().max(40).optional() }))
     .mutation(async ({ input, ctx }) => {
       // Segunda barreira, compartilhada entre instâncias (a primeira é o limitador em memória do Express).
       // Falha aberta: se o banco do contador cair, o login continua.
@@ -78,7 +102,7 @@ export const authRouter = router({
         await registrarFalhaCompartilhada(crmAttemptsDb, [chavesLogin.ipEmail, chavesLogin.ip]);
         throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Email ou senha inválidos' });
       }
-      await limparCompartilhado(crmAttemptsDb, [chavesLogin.ipEmail]);
+      // (o contador de senha só é zerado depois do segundo fator, mais abaixo)
       // Atendente desativado: antes recebia o cookie e voltava ao login sem aviso
       // (createContext o tratava como deslogado). Avisa só depois de a senha conferir.
       const [seller] = await db.select({ status: sellers.status }).from(sellers)
@@ -86,6 +110,14 @@ export const authRouter = router({
       if (isSellerBlocked(user.role, seller?.status)) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Conta desativada. Fale com o administrador.' });
       }
+      // Dupla verificação: com ela ativa, senha certa NÃO basta. Sem código, devolve "precisa do código"
+      // (PRECONDITION_FAILED) e nenhum cookie é emitido; com código, valida (app ou recuperação) antes de abrir sessão.
+      if (user.totpEnabledAt) {
+        const codigo = input.totpCode?.trim();
+        if (!codigo) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: MSG_PRECISA_CODIGO });
+        await exigirSegundoFator(user, codigo);
+      }
+      await limparCompartilhado(crmAttemptsDb, [chavesLogin.ipEmail]);
       const token = signToken({ id: user.id, email: user.email, name: user.name, role: user.role }, user.passwordHash);
       ctx.res.setHeader('Set-Cookie', sessionCookieHeader(token));
       // login não é bloqueado por restrição de IP (só as chamadas seguintes são) —
@@ -96,6 +128,122 @@ export const authRouter = router({
       await db.update(users).set({ lastLoginIp: ctx.clientIp, lastLoginAt: new Date() })
         .where(eq(users.id, user.id)).catch(() => {});
       return { id: user.id, name: user.name, email: user.email, role: user.role, token };
+    }),
+
+  // ── Dupla verificação (TOTP) — só admin ───────────────────────────────────────
+
+  totpStatus: adminProcedure.query(async ({ ctx }) => {
+    const [u] = await db.select({
+      enabledAt: users.totpEnabledAt, secret: users.totpSecretEnc, rec: users.totpRecoveryHashes,
+    }).from(users).where(eq(users.id, ctx.user.id));
+    return {
+      enabled: !!u?.enabledAt,
+      enabledAt: u?.enabledAt ?? null,
+      pendingSetup: !!u?.secret && !u?.enabledAt,
+      recoveryCodesLeft: u?.enabledAt ? (u.rec?.length ?? 0) : 0,
+      requiredForAdmins: await exigirTotpParaAdmins(),
+    };
+  }),
+
+  /** Passo 1: confirma a senha e gera o segredo (ainda NÃO vale como dupla verificação). */
+  totpSetupStart: adminProcedure
+    .input(z.object({ password: z.string().min(1) }))
+    .mutation(async ({ input, ctx }) => {
+      const [user] = await db.select().from(users).where(eq(users.id, ctx.user.id));
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND', message: 'Usuário não encontrado' });
+      if (user.totpEnabledAt) throw new TRPCError({ code: 'BAD_REQUEST', message: 'A dupla verificação já está ativa.' });
+      const contador = contadorTotp(user.id);
+      if (await contador.bloqueado()) throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: MSG_CODIGO_BLOQUEADO });
+      if (!verifyPassword(input.password, user.passwordHash)) {
+        await contador.falhar();
+        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Senha incorreta' });
+      }
+      const secret = gerarSegredoTotp();
+      await db.update(users)
+        .set({ ...CAMPOS_TOTP_LIMPOS, totpSecretEnc: cifrarSegredo(secret, user.id) })
+        .where(eq(users.id, user.id));
+      return { secret, otpauthUri: otpauthUri(secret, user.email) };
+    }),
+
+  /** Passo 2: confere o primeiro código do app, liga a dupla verificação e mostra os 8 códigos de recuperação UMA vez. */
+  totpSetupConfirm: adminProcedure
+    .input(z.object({ code: z.string().min(1).max(40) }))
+    .mutation(async ({ input, ctx }) => {
+      const [user] = await db.select().from(users).where(eq(users.id, ctx.user.id));
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND', message: 'Usuário não encontrado' });
+      if (user.totpEnabledAt) throw new TRPCError({ code: 'BAD_REQUEST', message: 'A dupla verificação já está ativa.' });
+      if (!user.totpSecretEnc) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Comece a ativação de novo (passo 1).' });
+      const contador = contadorTotp(user.id);
+      if (await contador.bloqueado()) throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: MSG_CODIGO_BLOQUEADO });
+      let segredo: string;
+      try { segredo = decifrarSegredo(user.totpSecretEnc, user.id); }
+      catch { throw new TRPCError({ code: 'BAD_REQUEST', message: 'Comece a ativação de novo (passo 1).' }); }
+      const r = verificarTotp(segredo, input.code);
+      if (!r.ok) {
+        await contador.falhar();
+        throw new TRPCError({ code: 'BAD_REQUEST', message: MSG_CODIGO_INVALIDO });
+      }
+      const codes = gerarCodigosRecuperacao();
+      const [ativado] = await db.update(users)
+        .set({ totpEnabledAt: new Date(), totpRecoveryHashes: codes.map(hashCodigoRecuperacao), totpLastStep: r.passo })
+        .where(and(eq(users.id, user.id), isNull(users.totpEnabledAt)))
+        .returning({ id: users.id });
+      if (!ativado) throw new TRPCError({ code: 'BAD_REQUEST', message: 'A dupla verificação já está ativa.' });
+      await contador.limpar();
+      invalidarCacheUsuario(user.id);
+      console.info(`[auth] dupla verificação ativada (usuário ${user.id})`);
+      return { recoveryCodes: codes };
+    }),
+
+  /** Desligar exige senha E um código válido (app ou recuperação). */
+  totpDisable: adminProcedure
+    .input(z.object({ password: z.string().min(1), code: z.string().min(1).max(40) }))
+    .mutation(async ({ input, ctx }) => {
+      const [user] = await db.select().from(users).where(eq(users.id, ctx.user.id));
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND', message: 'Usuário não encontrado' });
+      if (!user.totpEnabledAt) throw new TRPCError({ code: 'BAD_REQUEST', message: 'A dupla verificação não está ativa.' });
+      const contador = contadorTotp(user.id);
+      if (await contador.bloqueado()) throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: MSG_CODIGO_BLOQUEADO });
+      if (!verifyPassword(input.password, user.passwordHash)) {
+        await contador.falhar();
+        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Senha incorreta' });
+      }
+      await exigirSegundoFator(user, input.code);
+      await db.update(users).set(CAMPOS_TOTP_LIMPOS).where(eq(users.id, user.id));
+      invalidarCacheUsuario(user.id);
+      console.info(`[auth] dupla verificação desligada (usuário ${user.id})`);
+      return { ok: true };
+    }),
+
+  /** Gera 8 códigos novos (os antigos deixam de valer). Exige um código válido. */
+  totpRegenerateRecovery: adminProcedure
+    .input(z.object({ code: z.string().min(1).max(40) }))
+    .mutation(async ({ input, ctx }) => {
+      const [user] = await db.select().from(users).where(eq(users.id, ctx.user.id));
+      if (!user?.totpEnabledAt) throw new TRPCError({ code: 'BAD_REQUEST', message: 'A dupla verificação não está ativa.' });
+      await exigirSegundoFator(user, input.code);
+      const codes = gerarCodigosRecuperacao();
+      await db.update(users).set({ totpRecoveryHashes: codes.map(hashCodigoRecuperacao) }).where(eq(users.id, user.id));
+      invalidarCacheUsuario(user.id);
+      return { recoveryCodes: codes };
+    }),
+
+  /** "Exigir dupla verificação para admins". Só liga quem já ativou a sua (senão trancaria a si mesmo). */
+  totpSetRequired: adminProcedure
+    .input(z.object({ required: z.boolean() }))
+    .mutation(async ({ input, ctx }) => {
+      if (input.required) {
+        const [u] = await db.select({ enabledAt: users.totpEnabledAt }).from(users).where(eq(users.id, ctx.user.id));
+        if (!u?.enabledAt) {
+          throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Ative primeiro a sua própria dupla verificação; só então dá para exigir dos outros admins.' });
+        }
+      }
+      await definirExigirTotpParaAdmins(input.required);
+      // O gate fica no cache de 30 s de cada usuário: zera o de todos para valer já.
+      cacheInvalidate('user:');
+      cacheInvalidate('auth:me:');
+      console.info(`[auth] exigir dupla verificação para admins: ${input.required} (por usuário ${ctx.user.id})`);
+      return { required: input.required };
     }),
 
   logout: publicProcedure.mutation(({ ctx }) => {
@@ -160,7 +308,7 @@ export const authRouter = router({
     }),
 
   emergencyReset: publicProcedure
-    .input(z.object({ email: z.string().email(), secret: z.string().min(1) }))
+    .input(z.object({ email: z.string().email(), secret: z.string().min(1), desligarDuplaVerificacao: z.boolean().optional() }))
     .mutation(async ({ input, ctx }) => {
       const ip = getClientIp(ctx.req);
       if (emergencyThrottle.isBlocked(ip, input.email)) {
@@ -196,12 +344,14 @@ export const authRouter = router({
 
       emergencyThrottle.succeed(ip, input.email);
       const generated = generatePassword();
+      // Perdeu o celular do autenticador e os códigos de recuperação? Com este pedido explícito, a recuperação de
+      // emergência (que exige ADMIN_RESET_SECRET) também desliga a dupla verificação deste admin.
+      const desligarTotp = input.desligarDuplaVerificacao === true;
       await db.update(users)
-        .set({ passwordHash: hashPassword(generated), mustChangePassword: true })
+        .set({ passwordHash: hashPassword(generated), mustChangePassword: true, ...(desligarTotp ? CAMPOS_TOTP_LIMPOS : {}) })
         .where(eq(users.id, user.id));
-      cacheInvalidate(`auth:me:${user.id}`);
-      cacheInvalidate(`user:${user.id}`);
-      return { name: user.name, generatedPassword: generated };
+      invalidarCacheUsuario(user.id);
+      return { name: user.name, generatedPassword: generated, duplaVerificacaoDesligada: desligarTotp && !!user.totpEnabledAt };
     }),
 
   requestPasswordReset: publicProcedure

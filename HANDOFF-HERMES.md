@@ -779,7 +779,8 @@ Referência para saber o que existe — **os valores ficam só na Vercel**:
 
 - **Núcleo:** `DATABASE_URL`, `ORDERS_DATABASE_URL`, `JWT_SECRET`, `NODE_ENV`,
   `PUBLIC_APP_URL`, `ALLOWED_ORIGIN`, `ALLOWED_ORIGINS`, `CRON_SECRET`,
-  `ADMIN_RESET_SECRET`
+  `ADMIN_RESET_SECRET`, `TOTP_ENC_KEY` (opcional: cifra o segredo da dupla verificação do admin; sem ela
+  deriva de `JWT_SECRET`)
 - **Admin inicial (opcional):** `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_NAME`,
   `INITIAL_ADMIN_PASSWORD` — sem nenhuma das três, o bootstrap fica desligado
   (é o estado atual). Preenchimento parcial é registrado no log e ignorado.

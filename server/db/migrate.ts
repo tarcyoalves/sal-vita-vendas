@@ -338,7 +338,7 @@ async function ensureAuthAttempts() {
 }
 
 async function ensureRecentSchema() {
-  const [cols, reg, robotCols] = await Promise.all([
+  const [cols, reg, robotCols, userCols] = await Promise.all([
     sql`SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'fat_orders'`,
     sql`SELECT
@@ -366,6 +366,8 @@ async function ensureRecentSchema() {
           AND to_regclass('public.zap_funil_historico') IS NOT NULL AS zap_funil_ok`,
     sql`SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'smbi_robot_state'`,
+    sql`SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'users'`,
   ]);
 
   // fat_orders só é criada pela migração longa; se ainda não existe, não há o que corrigir aqui.
@@ -406,6 +408,14 @@ async function ensureRecentSchema() {
     if (!have.has('credito_liberado_por')) await sql`ALTER TABLE fat_orders ADD COLUMN IF NOT EXISTS credito_liberado_por TEXT`;
     if (!have.has('credito_liberado_em')) await sql`ALTER TABLE fat_orders ADD COLUMN IF NOT EXISTS credito_liberado_em TEXT`;
     if (!have.has('credito_liberado_motivo')) await sql`ALTER TABLE fat_orders ADD COLUMN IF NOT EXISTS credito_liberado_motivo TEXT`;
+  }
+  // Dupla verificação (TOTP): sem estas colunas TODA consulta em users falha (o Drizzle seleciona todas).
+  const userHave = new Set((userCols as unknown as Array<{ column_name: string }>).map((c) => c.column_name));
+  if (userHave.size > 0) {
+    if (!userHave.has('totp_secret_enc')) await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret_enc TEXT`;
+    if (!userHave.has('totp_enabled_at')) await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled_at TIMESTAMP`;
+    if (!userHave.has('totp_recovery_hashes')) await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_recovery_hashes TEXT[] NOT NULL DEFAULT '{}'`;
+    if (!userHave.has('totp_last_step')) await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT`;
   }
   const creditoOk = (reg as unknown as Array<{ credito_ok: boolean }>)[0]?.credito_ok === true;
   if (!creditoOk) await ensureCreditTables();
@@ -543,7 +553,7 @@ async function ensureRecentSchema() {
 
 // Bump this whenever the migrations below change to force exactly one re-run
 // across all serverless instances. Format: date + optional suffix.
-const SCHEMA_VERSION = '2026-12-02a';
+const SCHEMA_VERSION = '2026-12-02b';
 
 export async function ensureTablesExist() {
   // Antes de tudo (e antes do caminho rápido): garante o que foi criado por último.
@@ -1044,6 +1054,11 @@ export async function ensureTablesExist() {
   await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS allowed_ips TEXT[] NOT NULL DEFAULT '{}'`;
   await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_ip TEXT`;
   await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMP`;
+  // ── Dupla verificação (TOTP) do admin — ver server/lib/totp.ts ──────────────
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret_enc TEXT`;
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled_at TIMESTAMP`;
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_recovery_hashes TEXT[] NOT NULL DEFAULT '{}'`;
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT`;
 
   // ── Confirmação manual de e-mail — só e-mails confirmados entram em disparo ─
   // Default FALSE: todos os e-mails existentes (importados) começam não-confirmados.

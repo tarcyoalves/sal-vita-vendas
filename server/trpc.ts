@@ -11,7 +11,9 @@ import { users, sellers } from './db/schema';
 import { eq } from 'drizzle-orm';
 import { cached, cacheInvalidate } from './lib/cache';
 import { getClientIp } from './lib/clientIp';
-import { canProceed, isSellerBlocked } from './lib/authGate';
+import { bloqueioDeAcesso, isSellerBlocked } from './lib/authGate';
+import { precisaAtivarTotp } from './lib/totpFluxo';
+import { exigirTotpParaAdmins } from './lib/totpRequisito';
 
 export function invalidateUserCache(userId: number) {
   cacheInvalidate(`user:${userId}`);
@@ -69,7 +71,7 @@ export async function createContext({ req, res }: CreateExpressContextOptions) {
   const bearerToken = typeof authHeader === 'string' && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined;
   const skipCrmUser = premiumAdmin !== null && isPremiumOnlyRequest(req.originalUrl ?? req.url);
   const token = skipCrmUser ? undefined : (getCookieFromRequest(req.headers.cookie, COOKIE_NAME) || bearerToken);
-  let user: { id: number; email: string; name: string; role: string; mustChangePassword: boolean } | null = null;
+  let user: { id: number; email: string; name: string; role: string; mustChangePassword: boolean; mustSetupTotp: boolean } | null = null;
 
   if (token) {
     try {
@@ -83,6 +85,7 @@ export async function createContext({ req, res }: CreateExpressContextOptions) {
             id: users.id, email: users.email, name: users.name, role: users.role,
             ipRestrictionEnabled: users.ipRestrictionEnabled, allowedIps: users.allowedIps,
             mustChangePassword: users.mustChangePassword, passwordHash: users.passwordHash,
+            totpEnabledAt: users.totpEnabledAt,
           })
           .from(users)
           .where(eq(users.id, decoded.id));
@@ -92,7 +95,10 @@ export async function createContext({ req, res }: CreateExpressContextOptions) {
           .where(eq(sellers.userId, row.id)).limit(1);
         // No cache fica só o pv (impressão digital da senha), nunca o hash.
         const { passwordHash, ...rest } = row;
-        return { ...rest, pv: currentPasswordVersion(passwordHash), sellerInactive: isSellerBlocked(row.role, seller?.status) };
+        // Admin sem dupla verificação com a exigência ligada: só alcança a tela de segurança (authGate).
+        // A leitura da exigência só acontece para admin e entra no mesmo cache de 30 s.
+        const mustSetupTotp = row.role === 'admin' ? precisaAtivarTotp(row.role, rest.totpEnabledAt, await exigirTotpParaAdmins()) : false;
+        return { ...rest, mustSetupTotp, pv: currentPasswordVersion(passwordHash), sellerInactive: isSellerBlocked(row.role, seller?.status) };
       };
       let dbUser = await cached(`user:${decoded.id}`, 30_000, loadUser);
       // Troca de senha em outra instância: o cache local (30 s) ainda tem o pv antigo.
@@ -105,7 +111,7 @@ export async function createContext({ req, res }: CreateExpressContextOptions) {
       if (dbUser && !dbUser.sellerInactive) {
         const base = {
           id: dbUser.id, email: dbUser.email, name: dbUser.name, role: dbUser.role,
-          mustChangePassword: dbUser.mustChangePassword,
+          mustChangePassword: dbUser.mustChangePassword, mustSetupTotp: dbUser.mustSetupTotp,
         };
         if (dbUser.ipRestrictionEnabled && dbUser.allowedIps.length > 0 && dbUser.role !== 'admin') {
           const clientIp = getClientIp(req);
@@ -142,8 +148,9 @@ export const protectedProcedure = t.procedure.use(({ ctx, next, path }) => {
   if (!ctx.user) {
     throw new TRPCError({ code: 'UNAUTHORIZED', message: UNAUTHED_ERR_MSG });
   }
-  if (!canProceed(ctx.user, path)) {
-    throw new TRPCError({ code: 'FORBIDDEN', message: 'Troque a senha para continuar' });
+  const bloqueio = bloqueioDeAcesso(ctx.user, path);
+  if (bloqueio) {
+    throw new TRPCError({ code: 'FORBIDDEN', message: bloqueio });
   }
   return next({ ctx: { ...ctx, user: ctx.user } });
 });
@@ -179,9 +186,8 @@ function storeProcedure(roles: readonly string[], forbiddenMessage: string) {
     }
     // Transição: usuário do CRM com papel autorizado continua entrando.
     if (!ctx.user) throw new TRPCError({ code: 'UNAUTHORIZED', message: UNAUTHED_ERR_MSG });
-    if (!canProceed(ctx.user, path)) {
-      throw new TRPCError({ code: 'FORBIDDEN', message: 'Troque a senha para continuar' });
-    }
+    const bloqueio = bloqueioDeAcesso(ctx.user, path);
+    if (bloqueio) throw new TRPCError({ code: 'FORBIDDEN', message: bloqueio });
     if (!roles.includes(ctx.user.role)) throw new TRPCError({ code: 'FORBIDDEN', message: forbiddenMessage });
     const actor: StoreActor = { kind: 'crm', email: ctx.user.email, name: ctx.user.name, id: ctx.user.id };
     return next({ ctx: { ...ctx, actor } });

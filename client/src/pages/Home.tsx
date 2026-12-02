@@ -45,12 +45,16 @@ export default function Home() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Dupla verificação: a senha certa devolve 'precisa do código' (PRECONDITION_FAILED); o 2º passo reenvia com o código.
+  const [pedirCodigo, setPedirCodigo] = useState(false);
+  const [totpCode, setTotpCode] = useState('');
+  const [desligarTotp, setDesligarTotp] = useState(false);
 
   const [showRecovery, setShowRecovery] = useState(false);
   const [recoveryMode, setRecoveryMode] = useState<'email' | 'secret'>('email');
   const [recoveryEmail, setRecoveryEmail] = useState('');
   const [recoverySecret, setRecoverySecret] = useState('');
-  const [recoveryResult, setRecoveryResult] = useState<{ name: string; generatedPassword: string } | null>(null);
+  const [recoveryResult, setRecoveryResult] = useState<{ name: string; generatedPassword: string; duplaVerificacaoDesligada?: boolean } | null>(null);
   const [emailSent, setEmailSent] = useState(false);
   const [recovering, setRecovering] = useState(false);
 
@@ -89,10 +93,16 @@ export default function Home() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await loginMutation.mutateAsync({ email, password });
+      await loginMutation.mutateAsync({ email, password, ...(pedirCodigo ? { totpCode: totpCode.trim() } : {}) });
       await utils.auth.me.invalidate();
     } catch (err: any) {
-      toast.error(err?.message ?? 'Erro ao fazer login');
+      if (err?.data?.code === 'PRECONDITION_FAILED') {
+        setPedirCodigo(true);
+        setTotpCode('');
+      } else {
+        if (pedirCodigo) setTotpCode('');
+        toast.error(err?.message ?? 'Erro ao fazer login');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -154,7 +164,28 @@ export default function Home() {
               />
             </div>
 
-            {loginMutation.isError && (
+            {pedirCodigo && (
+              <div className="space-y-1.5">
+                <Label htmlFor="login-totp">Código de verificação</Label>
+                <Input
+                  id="login-totp"
+                  inputMode="text"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  value={totpCode}
+                  onChange={e => setTotpCode(e.target.value)}
+                  placeholder="6 dígitos do aplicativo"
+                  maxLength={20}
+                  required
+                />
+                <p className="text-xs text-slate-500">Abra o aplicativo autenticador e digite o código. Perdeu o celular? Digite um código de recuperação (XXXXX-XXXXX).</p>
+                <button type="button" onClick={() => { setPedirCodigo(false); setTotpCode(''); loginMutation.reset(); }} className="text-xs font-medium text-brand-700 hover:underline py-1">
+                  Voltar
+                </button>
+              </div>
+            )}
+
+            {loginMutation.isError && !pedirCodigo && (
               <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
                 {loginMutation.error?.message || 'Não foi possível entrar. Confira o e-mail e a senha.'}
               </p>
@@ -278,6 +309,7 @@ export default function Home() {
                   <p className="select-all text-base font-semibold text-amber-800">{recoveryResult.generatedPassword}</p>
                 </div>
                 <p className="text-sm text-slate-500">Anote esta senha — ela não será exibida novamente.</p>
+                {recoveryResult.duplaVerificacaoDesligada && <p className="text-sm text-slate-700">A dupla verificação deste administrador foi desligada. Ative de novo em Segurança da conta.</p>}
                 <Button onClick={() => { setShowRecovery(false); setRecoveryResult(null); }} className="w-full">
                   Fechar e fazer login
                 </Button>
@@ -288,7 +320,7 @@ export default function Home() {
                   e.preventDefault();
                   setRecovering(true);
                   try {
-                    const res = await emergencyResetMutation.mutateAsync({ email: recoveryEmail, secret: recoverySecret });
+                    const res = await emergencyResetMutation.mutateAsync({ email: recoveryEmail, secret: recoverySecret, desligarDuplaVerificacao: desligarTotp });
                     setRecoveryResult(res);
                   } catch (err: any) {
                     toast.error(err?.message ?? 'Erro na recuperação');
@@ -305,6 +337,10 @@ export default function Home() {
                 <Field id="sec-key" label="Chave secreta">
                   <Input id="sec-key" type="password" value={recoverySecret} onChange={e => setRecoverySecret(e.target.value)} required placeholder="Chave secreta do servidor" />
                 </Field>
+                <label className="flex items-start gap-2 text-sm text-slate-600">
+                  <input type="checkbox" className="mt-1" checked={desligarTotp} onChange={e => setDesligarTotp(e.target.checked)} />
+                  Perdi o celular do autenticador: desligar também a dupla verificação deste administrador.
+                </label>
                 <Button type="submit" disabled={recovering} className="w-full">
                   {recovering ? 'Verificando...' : 'Redefinir senha'}
                 </Button>

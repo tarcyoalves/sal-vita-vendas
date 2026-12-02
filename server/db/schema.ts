@@ -33,6 +33,14 @@ export const users = pgTable('users', {
   // por restrição de IP, então isso é capturado mesmo se o usuário estiver restrito).
   lastLoginIp: text('last_login_ip'),
   lastLoginAt: timestamp('last_login_at'),
+  // Dupla verificação (TOTP) — só admin usa. totp_secret_enc é o segredo CIFRADO (AES-256-GCM, ver
+  // server/lib/totp.ts); fica preenchido já durante a ativação, mas a dupla só vale quando
+  // totp_enabled_at não é nulo. totp_recovery_hashes guarda HMACs dos códigos de recuperação (nunca o código).
+  // totp_last_step é o último passo de 30 s aceito (anti-reuso do mesmo código).
+  totpSecretEnc: text('totp_secret_enc'),
+  totpEnabledAt: timestamp('totp_enabled_at'),
+  totpRecoveryHashes: text('totp_recovery_hashes').array().default([]).notNull(),
+  totpLastStep: bigint('totp_last_step', { mode: 'number' }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 

@@ -564,6 +564,15 @@ export default function AdminDashboard() {
 
   return (
     <Page>
+      {user?.role === 'admin' && user.totpEnabled === false && (
+        <div role="alert" className="flex flex-col gap-2 rounded-lg border border-red-300 bg-red-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-red-900">Ative a dupla verificação</p>
+            <p className="text-sm text-red-800">Sua conta de administrador está protegida só pela senha. Quem descobrir a senha entra em tudo: clientes, pedidos e faturamento. Leva 2 minutos.</p>
+          </div>
+          <Button size="sm" className="shrink-0" onClick={() => setLocation('/seguranca')}>Ativar agora</Button>
+        </div>
+      )}
       <PageHeader
         title="Dashboard"
         description={`${firstName ? `Olá, ${firstName}. ` : ''}${overdue.length > 0

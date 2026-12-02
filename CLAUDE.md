@@ -84,7 +84,8 @@ Configuradas no painel Vercel (Settings → Environment Variables):
 |----------|-----------|
 | `DATABASE_URL` | Connection string Neon PostgreSQL |
 | `JWT_SECRET` | Segredo JWT (string longa aleatória) |
-| `ADMIN_RESET_SECRET` | Chave para recuperação de emergência de senha admin |
+| `ADMIN_RESET_SECRET` | Chave para recuperação de emergência de senha admin (e, com a caixa marcada, desliga a dupla verificação do admin) |
+| `TOTP_ENC_KEY` | Opcional. Chave que cifra o segredo da dupla verificação; sem ela deriva de `JWT_SECRET` |
 | `ORDERS_DATABASE_URL` | Banco do Premium (em produção o servidor recusa subir sem ela) |
 | `CRON_SECRET` | Autenticação dos crons |
 | `GROQ_API_KEY` | Groq (IA principal) |

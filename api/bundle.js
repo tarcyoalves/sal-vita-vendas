@@ -34140,12 +34140,12 @@ var require_jwa = __commonJS({
       };
     }
     var bufferEqual;
-    var timingSafeEqual5 = "timingSafeEqual" in crypto13 ? function timingSafeEqual6(a5, b3) {
+    var timingSafeEqual6 = "timingSafeEqual" in crypto13 ? function timingSafeEqual7(a5, b3) {
       if (a5.byteLength !== b3.byteLength) {
         return false;
       }
       return crypto13.timingSafeEqual(a5, b3);
-    } : function timingSafeEqual6(a5, b3) {
+    } : function timingSafeEqual7(a5, b3) {
       if (!bufferEqual) {
         bufferEqual = require_buffer_equal_constant_time();
       }
@@ -34154,7 +34154,7 @@ var require_jwa = __commonJS({
     function createHmacVerifier(bits) {
       return function verify(thing, signature, secret2) {
         var computedSig = createHmacSigner(bits)(thing, secret2);
-        return timingSafeEqual5(Buffer4.from(signature), Buffer4.from(computedSig));
+        return timingSafeEqual6(Buffer4.from(signature), Buffer4.from(computedSig));
       };
     }
     function createKeySigner(bits) {
@@ -51557,6 +51557,14 @@ var init_schema2 = __esm({
       // por restrição de IP, então isso é capturado mesmo se o usuário estiver restrito).
       lastLoginIp: text("last_login_ip"),
       lastLoginAt: timestamp("last_login_at"),
+      // Dupla verificação (TOTP) — só admin usa. totp_secret_enc é o segredo CIFRADO (AES-256-GCM, ver
+      // server/lib/totp.ts); fica preenchido já durante a ativação, mas a dupla só vale quando
+      // totp_enabled_at não é nulo. totp_recovery_hashes guarda HMACs dos códigos de recuperação (nunca o código).
+      // totp_last_step é o último passo de 30 s aceito (anti-reuso do mesmo código).
+      totpSecretEnc: text("totp_secret_enc"),
+      totpEnabledAt: timestamp("totp_enabled_at"),
+      totpRecoveryHashes: text("totp_recovery_hashes").array().default([]).notNull(),
+      totpLastStep: bigint("totp_last_step", { mode: "number" }),
       createdAt: timestamp("created_at").defaultNow().notNull()
     });
     sellers = pgTable("sellers", {
@@ -52878,11 +52886,12 @@ var init_clientIp = __esm({
 function isSellerBlocked(role, sellerStatus) {
   return role !== "admin" && sellerStatus === "inactive";
 }
-function canProceed(user, path2) {
-  if (!user.mustChangePassword) return true;
-  return MUST_CHANGE_PASSWORD_ALLOWED.has(path2);
+function bloqueioDeAcesso(user, path2) {
+  if (user.mustChangePassword && !MUST_CHANGE_PASSWORD_ALLOWED.has(path2)) return MSG_TROQUE_SENHA;
+  if (user.mustSetupTotp && !MUST_SETUP_TOTP_ALLOWED.has(path2)) return MSG_ATIVE_TOTP;
+  return null;
 }
-var MUST_CHANGE_PASSWORD_ALLOWED;
+var MUST_CHANGE_PASSWORD_ALLOWED, MUST_SETUP_TOTP_ALLOWED, MSG_TROQUE_SENHA, MSG_ATIVE_TOTP;
 var init_authGate = __esm({
   "server/lib/authGate.ts"() {
     "use strict";
@@ -52892,6 +52901,202 @@ var init_authGate = __esm({
       "auth.changePassword",
       "auth.forceChangePassword"
     ]);
+    MUST_SETUP_TOTP_ALLOWED = /* @__PURE__ */ new Set([
+      "auth.me",
+      "auth.logout",
+      "auth.changePassword",
+      "auth.forceChangePassword",
+      "auth.totpStatus",
+      "auth.totpSetupStart",
+      "auth.totpSetupConfirm"
+    ]);
+    MSG_TROQUE_SENHA = "Troque a senha para continuar";
+    MSG_ATIVE_TOTP = "Ative a dupla verifica\xE7\xE3o para continuar (Seguran\xE7a da conta)";
+  }
+});
+
+// server/lib/totp.ts
+function base32Codificar(bytes) {
+  let bits = 0, valor2 = 0, saida = "";
+  for (const b3 of bytes) {
+    valor2 = valor2 << 8 | b3;
+    bits += 8;
+    while (bits >= 5) {
+      saida += ALFABETO_BASE32[valor2 >>> bits - 5 & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) saida += ALFABETO_BASE32[valor2 << 5 - bits & 31];
+  return saida;
+}
+function base32Decodificar(texto3) {
+  const limpo = texto3.toUpperCase().replace(/[\s=-]/g, "");
+  let bits = 0, valor2 = 0;
+  const saida = [];
+  for (const c4 of limpo) {
+    const i4 = ALFABETO_BASE32.indexOf(c4);
+    if (i4 < 0) throw new Error("base32 inv\xE1lido");
+    valor2 = valor2 << 5 | i4;
+    bits += 5;
+    if (bits >= 8) {
+      saida.push(valor2 >>> bits - 8 & 255);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(saida);
+}
+function gerarSegredoTotp() {
+  return base32Codificar((0, import_node_crypto2.randomBytes)(20));
+}
+function hotp(segredo, contador2, digitos2 = 6, algoritmo = "sha1") {
+  const msg = Buffer.alloc(8);
+  msg.writeBigUInt64BE(BigInt(contador2));
+  const h3 = (0, import_node_crypto2.createHmac)(algoritmo, segredo).update(msg).digest();
+  const off = h3[h3.length - 1] & 15;
+  const bin = (h3[off] & 127) << 24 | h3[off + 1] << 16 | h3[off + 2] << 8 | h3[off + 3];
+  return String(bin % 10 ** digitos2).padStart(digitos2, "0");
+}
+function passoDe(agoraMs, passoSeg = PASSO_SEGUNDOS) {
+  return Math.floor(agoraMs / 1e3 / passoSeg);
+}
+function iguais(a5, b3) {
+  const x2 = Buffer.from(a5), y4 = Buffer.from(b3);
+  return x2.length === y4.length && (0, import_node_crypto2.timingSafeEqual)(x2, y4);
+}
+function verificarTotp(segredoBase32, codigo, opts2 = {}) {
+  const limpo = codigo.replace(/\s/g, "");
+  if (!/^\d{6}$/.test(limpo)) return { ok: false, motivo: "invalido" };
+  const segredo = base32Decodificar(segredoBase32);
+  const atual = passoDe(opts2.agora ?? Date.now());
+  const janela = opts2.janela ?? 1;
+  let achado = null;
+  for (let p4 = atual - janela; p4 <= atual + janela; p4++) {
+    if (p4 < 0) continue;
+    if (iguais(hotp(segredo, p4), limpo)) achado = p4;
+  }
+  if (achado === null) return { ok: false, motivo: "invalido" };
+  if (opts2.ultimoPasso != null && achado <= opts2.ultimoPasso) return { ok: false, motivo: "reutilizado" };
+  return { ok: true, passo: achado };
+}
+function otpauthUri(segredoBase32, conta, emissor = "Sal Vita CRM") {
+  const rotulo = `${encodeURIComponent(emissor)}:${encodeURIComponent(conta)}`;
+  const q = new URLSearchParams({ secret: segredoBase32, issuer: emissor, algorithm: "SHA1", digits: "6", period: String(PASSO_SEGUNDOS) });
+  return `otpauth://totp/${rotulo}?${q.toString()}`;
+}
+function chaveDerivada(info) {
+  const ikm = process.env.TOTP_ENC_KEY || process.env.JWT_SECRET;
+  if (!ikm) throw new Error("JWT_SECRET (ou TOTP_ENC_KEY) \xE9 necess\xE1ria para a dupla verifica\xE7\xE3o");
+  return Buffer.from((0, import_node_crypto2.hkdfSync)("sha256", ikm, Buffer.alloc(0), info, 32));
+}
+function cifrarSegredo(segredoBase32, userId) {
+  const iv = (0, import_node_crypto2.randomBytes)(12);
+  const c4 = (0, import_node_crypto2.createCipheriv)("aes-256-gcm", chaveDerivada("sal-vita/totp/segredo/v1"), iv);
+  c4.setAAD(Buffer.from(`totp:${userId}`));
+  const ct = Buffer.concat([c4.update(segredoBase32, "utf8"), c4.final()]);
+  return `v1.${b64(iv)}.${b64(c4.getAuthTag())}.${b64(ct)}`;
+}
+function decifrarSegredo(cifrado, userId) {
+  const [v4, iv, tag, ct] = cifrado.split(".");
+  if (v4 !== "v1" || !iv || !tag || !ct) throw new Error("segredo TOTP em formato desconhecido");
+  const d3 = (0, import_node_crypto2.createDecipheriv)("aes-256-gcm", chaveDerivada("sal-vita/totp/segredo/v1"), Buffer.from(iv, "base64url"));
+  d3.setAAD(Buffer.from(`totp:${userId}`));
+  d3.setAuthTag(Buffer.from(tag, "base64url"));
+  return Buffer.concat([d3.update(Buffer.from(ct, "base64url")), d3.final()]).toString("utf8");
+}
+function gerarCodigosRecuperacao(qtd2 = QTD_CODIGOS_RECUPERACAO) {
+  return Array.from({ length: qtd2 }, () => {
+    const s4 = Array.from({ length: 10 }, () => ALFABETO_RECUPERACAO[(0, import_node_crypto2.randomInt)(ALFABETO_RECUPERACAO.length)]).join("");
+    return `${s4.slice(0, 5)}-${s4.slice(5)}`;
+  });
+}
+function normalizarCodigoRecuperacao(texto3) {
+  return texto3.toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+function hashCodigoRecuperacao(codigo) {
+  return (0, import_node_crypto2.createHmac)("sha256", chaveDerivada("sal-vita/totp/recuperacao/v1")).update(normalizarCodigoRecuperacao(codigo)).digest("hex");
+}
+function tipoDoCodigo(texto3) {
+  const n5 = normalizarCodigoRecuperacao(texto3);
+  if (/^\d{6}$/.test(n5)) return "totp";
+  if (/^[A-Z2-9]{10}$/.test(n5)) return "recuperacao";
+  return "invalido";
+}
+var import_node_crypto2, ALFABETO_BASE32, PASSO_SEGUNDOS, b64, ALFABETO_RECUPERACAO, QTD_CODIGOS_RECUPERACAO;
+var init_totp = __esm({
+  "server/lib/totp.ts"() {
+    "use strict";
+    import_node_crypto2 = require("node:crypto");
+    ALFABETO_BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    PASSO_SEGUNDOS = 30;
+    b64 = (b3) => b3.toString("base64url");
+    ALFABETO_RECUPERACAO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    QTD_CODIGOS_RECUPERACAO = 8;
+  }
+});
+
+// server/lib/totpFluxo.ts
+async function validarSegundoFator(args) {
+  const { usuario, codigo, armazenamento, contador: contador2 } = args;
+  if (await contador2.bloqueado()) return { ok: false, motivo: "bloqueado" };
+  const recusar = async () => {
+    await contador2.falhar();
+    return { ok: false, motivo: "invalido" };
+  };
+  const tipo = tipoDoCodigo(codigo);
+  if (tipo === "totp") {
+    if (!usuario.totpSecretEnc) return recusar();
+    let segredo;
+    try {
+      segredo = decifrarSegredo(usuario.totpSecretEnc, usuario.id);
+    } catch {
+      return recusar();
+    }
+    const r5 = verificarTotp(segredo, codigo, { agora: args.agora, ultimoPasso: usuario.totpLastStep });
+    if (!r5.ok) return recusar();
+    if (!await armazenamento.consumirPasso(usuario.id, r5.passo)) return recusar();
+    await contador2.limpar();
+    return { ok: true, via: "totp" };
+  }
+  if (tipo === "recuperacao") {
+    if (!await armazenamento.consumirRecuperacao(usuario.id, hashCodigoRecuperacao(codigo))) return recusar();
+    await contador2.limpar();
+    return { ok: true, via: "recuperacao" };
+  }
+  return recusar();
+}
+function precisaAtivarTotp(role, totpEnabledAt, exigirAdmins) {
+  return role === "admin" && exigirAdmins && !totpEnabledAt;
+}
+var TOTP_MAX_FALHAS;
+var init_totpFluxo = __esm({
+  "server/lib/totpFluxo.ts"() {
+    "use strict";
+    init_totp();
+    TOTP_MAX_FALHAS = 5;
+  }
+});
+
+// server/lib/totpRequisito.ts
+async function exigirTotpParaAdmins() {
+  return cached(CACHE, 3e4, async () => {
+    const [row] = await db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, CHAVE_EXIGIR_TOTP));
+    return row?.value === "true";
+  });
+}
+async function definirExigirTotpParaAdmins(ligado) {
+  await db.insert(appSettings).values({ key: CHAVE_EXIGIR_TOTP, value: String(ligado) }).onConflictDoUpdate({ target: appSettings.key, set: { value: String(ligado), updatedAt: /* @__PURE__ */ new Date() } });
+  cacheInvalidate(CACHE);
+}
+var CHAVE_EXIGIR_TOTP, CACHE;
+var init_totpRequisito = __esm({
+  "server/lib/totpRequisito.ts"() {
+    "use strict";
+    init_drizzle_orm();
+    init_db2();
+    init_schema2();
+    init_cache2();
+    CHAVE_EXIGIR_TOTP = "require_admin_totp";
+    CACHE = "totp:exigir-admins";
   }
 });
 
@@ -52953,12 +53158,14 @@ async function createContext({ req, res }) {
           ipRestrictionEnabled: users.ipRestrictionEnabled,
           allowedIps: users.allowedIps,
           mustChangePassword: users.mustChangePassword,
-          passwordHash: users.passwordHash
+          passwordHash: users.passwordHash,
+          totpEnabledAt: users.totpEnabledAt
         }).from(users).where(eq(users.id, decoded.id));
         if (!row) return null;
         const [seller] = await db.select({ status: sellers.status }).from(sellers).where(eq(sellers.userId, row.id)).limit(1);
         const { passwordHash, ...rest } = row;
-        return { ...rest, pv: currentPasswordVersion(passwordHash), sellerInactive: isSellerBlocked(row.role, seller?.status) };
+        const mustSetupTotp = row.role === "admin" ? precisaAtivarTotp(row.role, rest.totpEnabledAt, await exigirTotpParaAdmins()) : false;
+        return { ...rest, mustSetupTotp, pv: currentPasswordVersion(passwordHash), sellerInactive: isSellerBlocked(row.role, seller?.status) };
       };
       let dbUser = await cached(`user:${decoded.id}`, 3e4, loadUser);
       if (dbUser && !tokenMatchesPassword(decoded, dbUser.pv)) {
@@ -52972,7 +53179,8 @@ async function createContext({ req, res }) {
           email: dbUser.email,
           name: dbUser.name,
           role: dbUser.role,
-          mustChangePassword: dbUser.mustChangePassword
+          mustChangePassword: dbUser.mustChangePassword,
+          mustSetupTotp: dbUser.mustSetupTotp
         };
         if (dbUser.ipRestrictionEnabled && dbUser.allowedIps.length > 0 && dbUser.role !== "admin") {
           const clientIp = getClientIp(req);
@@ -52994,9 +53202,8 @@ function storeProcedure(roles, forbiddenMessage) {
       return next({ ctx: { ...ctx, actor: actor2 } });
     }
     if (!ctx.user) throw new TRPCError({ code: "UNAUTHORIZED", message: UNAUTHED_ERR_MSG });
-    if (!canProceed(ctx.user, path2)) {
-      throw new TRPCError({ code: "FORBIDDEN", message: "Troque a senha para continuar" });
-    }
+    const bloqueio = bloqueioDeAcesso(ctx.user, path2);
+    if (bloqueio) throw new TRPCError({ code: "FORBIDDEN", message: bloqueio });
     if (!roles.includes(ctx.user.role)) throw new TRPCError({ code: "FORBIDDEN", message: forbiddenMessage });
     const actor = { kind: "crm", email: ctx.user.email, name: ctx.user.name, id: ctx.user.id };
     return next({ ctx: { ...ctx, actor } });
@@ -53019,6 +53226,8 @@ var init_trpc = __esm({
     init_cache2();
     init_clientIp();
     init_authGate();
+    init_totpFluxo();
+    init_totpRequisito();
     t = initTRPC.context().create({
       transformer: dist_default,
       // Erro de banco (Drizzle/Neon) traz SQL e parâmetros na mensagem: troca por texto seguro antes de ir à tela.
@@ -53034,8 +53243,9 @@ var init_trpc = __esm({
       if (!ctx.user) {
         throw new TRPCError({ code: "UNAUTHORIZED", message: UNAUTHED_ERR_MSG });
       }
-      if (!canProceed(ctx.user, path2)) {
-        throw new TRPCError({ code: "FORBIDDEN", message: "Troque a senha para continuar" });
+      const bloqueio = bloqueioDeAcesso(ctx.user, path2);
+      if (bloqueio) {
+        throw new TRPCError({ code: "FORBIDDEN", message: bloqueio });
       }
       return next({ ctx: { ...ctx, user: ctx.user } });
     });
@@ -72858,46 +73068,46 @@ var require_base64_js = __commonJS({
     var len;
     revLookup["-".charCodeAt(0)] = 62;
     revLookup["_".charCodeAt(0)] = 63;
-    function getLens(b64) {
-      var len2 = b64.length;
+    function getLens(b642) {
+      var len2 = b642.length;
       if (len2 % 4 > 0) {
         throw new Error("Invalid string. Length must be a multiple of 4");
       }
-      var validLen = b64.indexOf("=");
+      var validLen = b642.indexOf("=");
       if (validLen === -1) validLen = len2;
       var placeHoldersLen = validLen === len2 ? 0 : 4 - validLen % 4;
       return [validLen, placeHoldersLen];
     }
-    function byteLength2(b64) {
-      var lens = getLens(b64);
+    function byteLength2(b642) {
+      var lens = getLens(b642);
       var validLen = lens[0];
       var placeHoldersLen = lens[1];
       return (validLen + placeHoldersLen) * 3 / 4 - placeHoldersLen;
     }
-    function _byteLength(b64, validLen, placeHoldersLen) {
+    function _byteLength(b642, validLen, placeHoldersLen) {
       return (validLen + placeHoldersLen) * 3 / 4 - placeHoldersLen;
     }
-    function toByteArray(b64) {
+    function toByteArray(b642) {
       var tmp;
-      var lens = getLens(b64);
+      var lens = getLens(b642);
       var validLen = lens[0];
       var placeHoldersLen = lens[1];
-      var arr = new Arr(_byteLength(b64, validLen, placeHoldersLen));
+      var arr = new Arr(_byteLength(b642, validLen, placeHoldersLen));
       var curByte = 0;
       var len2 = placeHoldersLen > 0 ? validLen - 4 : validLen;
       var i5;
       for (i5 = 0; i5 < len2; i5 += 4) {
-        tmp = revLookup[b64.charCodeAt(i5)] << 18 | revLookup[b64.charCodeAt(i5 + 1)] << 12 | revLookup[b64.charCodeAt(i5 + 2)] << 6 | revLookup[b64.charCodeAt(i5 + 3)];
+        tmp = revLookup[b642.charCodeAt(i5)] << 18 | revLookup[b642.charCodeAt(i5 + 1)] << 12 | revLookup[b642.charCodeAt(i5 + 2)] << 6 | revLookup[b642.charCodeAt(i5 + 3)];
         arr[curByte++] = tmp >> 16 & 255;
         arr[curByte++] = tmp >> 8 & 255;
         arr[curByte++] = tmp & 255;
       }
       if (placeHoldersLen === 2) {
-        tmp = revLookup[b64.charCodeAt(i5)] << 2 | revLookup[b64.charCodeAt(i5 + 1)] >> 4;
+        tmp = revLookup[b642.charCodeAt(i5)] << 2 | revLookup[b642.charCodeAt(i5 + 1)] >> 4;
         arr[curByte++] = tmp & 255;
       }
       if (placeHoldersLen === 1) {
-        tmp = revLookup[b64.charCodeAt(i5)] << 10 | revLookup[b64.charCodeAt(i5 + 1)] << 4 | revLookup[b64.charCodeAt(i5 + 2)] >> 2;
+        tmp = revLookup[b642.charCodeAt(i5)] << 10 | revLookup[b642.charCodeAt(i5 + 1)] << 4 | revLookup[b642.charCodeAt(i5 + 2)] >> 2;
         arr[curByte++] = tmp >> 8 & 255;
         arr[curByte++] = tmp & 255;
       }
@@ -200223,30 +200433,30 @@ var require_b64 = __commonJS({
         if (code < LOWER + 26)
           return code - LOWER + 26;
       }
-      function b64ToByteArray(b64) {
+      function b64ToByteArray(b642) {
         var i4, j, l4, tmp, placeHolders, arr;
-        if (b64.length % 4 > 0) {
+        if (b642.length % 4 > 0) {
           throw new Error("Invalid string. Length must be a multiple of 4");
         }
-        var len = b64.length;
-        placeHolders = "=" === b64.charAt(len - 2) ? 2 : "=" === b64.charAt(len - 1) ? 1 : 0;
-        arr = new Arr(b64.length * 3 / 4 - placeHolders);
-        l4 = placeHolders > 0 ? b64.length - 4 : b64.length;
+        var len = b642.length;
+        placeHolders = "=" === b642.charAt(len - 2) ? 2 : "=" === b642.charAt(len - 1) ? 1 : 0;
+        arr = new Arr(b642.length * 3 / 4 - placeHolders);
+        l4 = placeHolders > 0 ? b642.length - 4 : b642.length;
         var L = 0;
         function push(v4) {
           arr[L++] = v4;
         }
         for (i4 = 0, j = 0; i4 < l4; i4 += 4, j += 3) {
-          tmp = decode2(b64.charAt(i4)) << 18 | decode2(b64.charAt(i4 + 1)) << 12 | decode2(b64.charAt(i4 + 2)) << 6 | decode2(b64.charAt(i4 + 3));
+          tmp = decode2(b642.charAt(i4)) << 18 | decode2(b642.charAt(i4 + 1)) << 12 | decode2(b642.charAt(i4 + 2)) << 6 | decode2(b642.charAt(i4 + 3));
           push((tmp & 16711680) >> 16);
           push((tmp & 65280) >> 8);
           push(tmp & 255);
         }
         if (placeHolders === 2) {
-          tmp = decode2(b64.charAt(i4)) << 2 | decode2(b64.charAt(i4 + 1)) >> 4;
+          tmp = decode2(b642.charAt(i4)) << 2 | decode2(b642.charAt(i4 + 1)) >> 4;
           push(tmp & 255);
         } else if (placeHolders === 1) {
-          tmp = decode2(b64.charAt(i4)) << 10 | decode2(b64.charAt(i4 + 1)) << 4 | decode2(b64.charAt(i4 + 2)) >> 2;
+          tmp = decode2(b642.charAt(i4)) << 10 | decode2(b642.charAt(i4 + 1)) << 4 | decode2(b642.charAt(i4 + 2)) >> 2;
           push(tmp >> 8 & 255);
           push(tmp & 255);
         }
@@ -208754,7 +208964,7 @@ var require_utils5 = __commonJS({
     exports2.createHasher = createHasher2;
     exports2.createOptHasher = createOptHasher;
     exports2.createXOFer = createXOFer;
-    exports2.randomBytes = randomBytes7;
+    exports2.randomBytes = randomBytes8;
     var crypto_1 = require_cryptoNode();
     function isBytes3(a5) {
       return a5 instanceof Uint8Array || ArrayBuffer.isView(a5) && a5.constructor.name === "Uint8Array";
@@ -208952,7 +209162,7 @@ var require_utils5 = __commonJS({
     exports2.wrapConstructor = createHasher2;
     exports2.wrapConstructorWithOpts = createOptHasher;
     exports2.wrapXOFConstructorWithOpts = createXOFer;
-    function randomBytes7(bytesLength = 32) {
+    function randomBytes8(bytesLength = 32) {
       if (crypto_1.crypto && typeof crypto_1.crypto.getRandomValues === "function") {
         return crypto_1.crypto.getRandomValues(new Uint8Array(bytesLength));
       }
@@ -227843,8 +228053,8 @@ var require_pdfkit_browser = __commonJS({
       }
       return out;
     };
-    var fromBase64 = (b64) => {
-      const binary = atob(b64);
+    var fromBase64 = (b642) => {
+      const binary = atob(b642);
       const out = new Uint8Array(binary.length);
       for (let i4 = 0; i4 < binary.length; i4++) {
         out[i4] = binary.charCodeAt(i4);
@@ -229101,7 +229311,7 @@ var require_pdfkit_browser = __commonJS({
       }
       return output;
     }
-    function randomBytes7(length2) {
+    function randomBytes8(length2) {
       const bytes = new Uint8Array(length2);
       globalThis.crypto.getRandomValues(bytes);
       return bytes;
@@ -229206,7 +229416,7 @@ var require_pdfkit_browser = __commonJS({
         return md5Hash2(infoStr);
       }
       static generateRandomWordArray(bytes) {
-        return randomBytes7(bytes);
+        return randomBytes8(bytes);
       }
       static create(document2, options = {}) {
         if (!options.ownerPassword && !options.userPassword) {
@@ -238640,78 +238850,14 @@ init_trpc();
 init_db2();
 init_schema2();
 init_auth();
-init_resend();
+init_totp();
+init_totpFluxo();
 
-// shared/senha.ts
-var SENHA_MINIMA = 10;
-var SENHA_MINIMA_MSG = `M\xEDnimo ${SENHA_MINIMA} caracteres`;
-
-// server/lib/tempoUniforme.ts
-async function comTempoMinimo(minMs, fn, agora = Date.now, dormir = (ms4) => new Promise((r5) => setTimeout(r5, ms4))) {
-  const inicio = agora();
-  const completar = async () => {
-    const falta = minMs - (agora() - inicio);
-    if (falta > 0) await dormir(falta);
-  };
-  try {
-    const r5 = await fn();
-    await completar();
-    return r5;
-  } catch (e4) {
-    await completar();
-    throw e4;
-  }
-}
-
-// server/routers/auth.ts
-init_authGate();
-init_cache2();
-init_safeEqual();
-
-// server/lib/userEmail.ts
+// server/lib/totpDb.ts
 init_drizzle_orm();
-function normalizeEmail(email) {
-  return email.trim().toLowerCase();
-}
-function emailEquals(column, email) {
-  return sql`lower(${column}) = ${normalizeEmail(email)}`;
-}
-
-// server/routers/auth.ts
-init_clientIp();
-
-// server/lib/emergencyThrottle.ts
-function createEmergencyThrottle(now = Date.now) {
-  const map = /* @__PURE__ */ new Map();
-  const keys = (ip, email) => {
-    const e4 = email.trim().toLowerCase();
-    return e4 ? [`ip:${ip}|${e4}`, `email:${e4}`] : ["global"];
-  };
-  return {
-    isBlocked(ip, email) {
-      return keys(ip, email).some((k3) => (map.get(k3)?.blockedUntil ?? 0) > now());
-    },
-    fail(ip, email) {
-      for (const k3 of keys(ip, email)) {
-        const prev = map.get(k3) ?? { count: 0, blockedUntil: 0 };
-        prev.count++;
-        prev.blockedUntil = now() + Math.min(prev.count * 3e4, 3e5);
-        map.set(k3, prev);
-      }
-    },
-    // Só zera a chave IP+e-mail: o contador do e-mail sobrevive a um acerto, como antes.
-    succeed(ip, email) {
-      map.delete(keys(ip, email)[0]);
-    }
-  };
-}
-
-// server/lib/resetToken.ts
-var import_node_crypto2 = require("node:crypto");
-var PREFIXO_HASH_RESET = "sha256:";
-function hashResetToken(token) {
-  return PREFIXO_HASH_RESET + (0, import_node_crypto2.createHash)("sha256").update(token, "utf8").digest("hex");
-}
+init_dist();
+init_db2();
+init_schema2();
 
 // server/lib/authAttempts.ts
 var import_node_crypto3 = require("node:crypto");
@@ -238793,6 +238939,108 @@ async function limparCompartilhado(getDb, chaves) {
 var crmAttemptsDb = async () => (await Promise.resolve().then(() => (init_db2(), db_exports))).db;
 var lojaAttemptsDb = async () => (await Promise.resolve().then(() => (init_ordersDb(), ordersDb_exports))).ordersDb;
 
+// server/lib/totpDb.ts
+init_totpFluxo();
+var armazenamentoTotp = {
+  async consumirPasso(userId, passo) {
+    const r5 = await db.update(users).set({ totpLastStep: passo }).where(and(eq(users.id, userId), or2(isNull2(users.totpLastStep), lt(users.totpLastStep, passo)))).returning({ id: users.id });
+    return r5.length === 1;
+  },
+  async consumirRecuperacao(userId, hash) {
+    const r5 = await db.update(users).set({ totpRecoveryHashes: sql`array_remove(${users.totpRecoveryHashes}, ${hash})` }).where(and(eq(users.id, userId), sql`${hash} = ANY(${users.totpRecoveryHashes})`)).returning({ id: users.id });
+    return r5.length === 1;
+  }
+};
+function contadorTotp(userId) {
+  const chave = chaveHash("totp:user", String(userId));
+  const trad = (p4) => p4.catch((e4) => {
+    throw e4 instanceof ContadorIndisponivel ? new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Verifica\xE7\xE3o indispon\xEDvel no momento. Tente novamente em instantes." }) : e4;
+  });
+  return {
+    bloqueado: () => trad(bloqueadoCompartilhado(crmAttemptsDb, [{ chave, max: TOTP_MAX_FALHAS }], { falhaFechada: true })),
+    falhar: () => trad(registrarFalhaCompartilhada(crmAttemptsDb, [chave], { falhaFechada: true })),
+    limpar: () => limparCompartilhado(crmAttemptsDb, [chave])
+  };
+}
+var MSG_CODIGO_BLOQUEADO = "Muitas tentativas com c\xF3digo errado. Tente novamente em 15 minutos.";
+var MSG_CODIGO_INVALIDO = "C\xF3digo inv\xE1lido. Confira o c\xF3digo do aplicativo (ele muda a cada 30 segundos) ou use um c\xF3digo de recupera\xE7\xE3o.";
+var MSG_PRECISA_CODIGO = "Digite o c\xF3digo de 6 d\xEDgitos do aplicativo autenticador (dupla verifica\xE7\xE3o).";
+
+// server/routers/auth.ts
+init_totpRequisito();
+init_resend();
+
+// shared/senha.ts
+var SENHA_MINIMA = 10;
+var SENHA_MINIMA_MSG = `M\xEDnimo ${SENHA_MINIMA} caracteres`;
+
+// server/lib/tempoUniforme.ts
+async function comTempoMinimo(minMs, fn, agora = Date.now, dormir = (ms4) => new Promise((r5) => setTimeout(r5, ms4))) {
+  const inicio = agora();
+  const completar = async () => {
+    const falta = minMs - (agora() - inicio);
+    if (falta > 0) await dormir(falta);
+  };
+  try {
+    const r5 = await fn();
+    await completar();
+    return r5;
+  } catch (e4) {
+    await completar();
+    throw e4;
+  }
+}
+
+// server/routers/auth.ts
+init_authGate();
+init_cache2();
+init_safeEqual();
+
+// server/lib/userEmail.ts
+init_drizzle_orm();
+function normalizeEmail(email) {
+  return email.trim().toLowerCase();
+}
+function emailEquals(column, email) {
+  return sql`lower(${column}) = ${normalizeEmail(email)}`;
+}
+
+// server/routers/auth.ts
+init_clientIp();
+
+// server/lib/emergencyThrottle.ts
+function createEmergencyThrottle(now = Date.now) {
+  const map = /* @__PURE__ */ new Map();
+  const keys = (ip, email) => {
+    const e4 = email.trim().toLowerCase();
+    return e4 ? [`ip:${ip}|${e4}`, `email:${e4}`] : ["global"];
+  };
+  return {
+    isBlocked(ip, email) {
+      return keys(ip, email).some((k3) => (map.get(k3)?.blockedUntil ?? 0) > now());
+    },
+    fail(ip, email) {
+      for (const k3 of keys(ip, email)) {
+        const prev = map.get(k3) ?? { count: 0, blockedUntil: 0 };
+        prev.count++;
+        prev.blockedUntil = now() + Math.min(prev.count * 3e4, 3e5);
+        map.set(k3, prev);
+      }
+    },
+    // Só zera a chave IP+e-mail: o contador do e-mail sobrevive a um acerto, como antes.
+    succeed(ip, email) {
+      map.delete(keys(ip, email)[0]);
+    }
+  };
+}
+
+// server/lib/resetToken.ts
+var import_node_crypto4 = require("node:crypto");
+var PREFIXO_HASH_RESET = "sha256:";
+function hashResetToken(token) {
+  return PREFIXO_HASH_RESET + (0, import_node_crypto4.createHash)("sha256").update(token, "utf8").digest("hex");
+}
+
 // server/routers/auth.ts
 var RESET_TEMPO_MINIMO_MS = 1500;
 function escapeHtml2(s4) {
@@ -238803,6 +239051,17 @@ function generatePassword(length2 = 12) {
   return Array.from({ length: length2 }, () => chars[(0, import_crypto4.randomInt)(chars.length)]).join("");
 }
 var emergencyThrottle = createEmergencyThrottle();
+async function exigirSegundoFator(user, codigo) {
+  const r5 = await validarSegundoFator({ usuario: user, codigo, armazenamento: armazenamentoTotp, contador: contadorTotp(user.id) });
+  if (r5.ok) return r5;
+  if (r5.motivo === "bloqueado") throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: MSG_CODIGO_BLOQUEADO });
+  throw new TRPCError({ code: "UNAUTHORIZED", message: MSG_CODIGO_INVALIDO });
+}
+function invalidarCacheUsuario(userId) {
+  cacheInvalidate(`auth:me:${userId}`);
+  cacheInvalidate(`user:${userId}`);
+}
+var CAMPOS_TOTP_LIMPOS = { totpSecretEnc: null, totpEnabledAt: null, totpRecoveryHashes: [], totpLastStep: null };
 var LOGIN_MAX_IP_EMAIL = 10;
 var LOGIN_MAX_IP = 30;
 var EMERGENCIA_MAX_IP_EMAIL = 5;
@@ -238819,11 +239078,14 @@ var authRouter = router({
         name: dbUser.name,
         role: dbUser.role,
         mustChangePassword: dbUser.mustChangePassword,
+        // Dupla verificação (só admin usa): o painel mostra o aviso e, com a exigência ligada, leva à tela de segurança.
+        totpEnabled: !!dbUser.totpEnabledAt,
+        mustSetupTotp: ctx.user.mustSetupTotp,
         token: ctx.token
       };
     });
   }),
-  login: publicProcedure.input(external_exports.object({ email: external_exports.string().email(), password: external_exports.string().min(1) })).mutation(async ({ input, ctx }) => {
+  login: publicProcedure.input(external_exports.object({ email: external_exports.string().email(), password: external_exports.string().min(1), totpCode: external_exports.string().max(40).optional() })).mutation(async ({ input, ctx }) => {
     const chavesLogin = {
       ipEmail: chaveHash("login:ipemail", ctx.clientIp, input.email),
       ip: chaveHash("login:ip", ctx.clientIp)
@@ -238837,16 +239099,119 @@ var authRouter = router({
       await registrarFalhaCompartilhada(crmAttemptsDb, [chavesLogin.ipEmail, chavesLogin.ip]);
       throw new TRPCError({ code: "UNAUTHORIZED", message: "Email ou senha inv\xE1lidos" });
     }
-    await limparCompartilhado(crmAttemptsDb, [chavesLogin.ipEmail]);
     const [seller] = await db.select({ status: sellers.status }).from(sellers).where(eq(sellers.userId, user.id)).limit(1);
     if (isSellerBlocked(user.role, seller?.status)) {
       throw new TRPCError({ code: "FORBIDDEN", message: "Conta desativada. Fale com o administrador." });
     }
+    if (user.totpEnabledAt) {
+      const codigo = input.totpCode?.trim();
+      if (!codigo) throw new TRPCError({ code: "PRECONDITION_FAILED", message: MSG_PRECISA_CODIGO });
+      await exigirSegundoFator(user, codigo);
+    }
+    await limparCompartilhado(crmAttemptsDb, [chavesLogin.ipEmail]);
     const token = signToken({ id: user.id, email: user.email, name: user.name, role: user.role }, user.passwordHash);
     ctx.res.setHeader("Set-Cookie", sessionCookieHeader(token));
     await db.update(users).set({ lastLoginIp: ctx.clientIp, lastLoginAt: /* @__PURE__ */ new Date() }).where(eq(users.id, user.id)).catch(() => {
     });
     return { id: user.id, name: user.name, email: user.email, role: user.role, token };
+  }),
+  // ── Dupla verificação (TOTP) — só admin ───────────────────────────────────────
+  totpStatus: adminProcedure.query(async ({ ctx }) => {
+    const [u4] = await db.select({
+      enabledAt: users.totpEnabledAt,
+      secret: users.totpSecretEnc,
+      rec: users.totpRecoveryHashes
+    }).from(users).where(eq(users.id, ctx.user.id));
+    return {
+      enabled: !!u4?.enabledAt,
+      enabledAt: u4?.enabledAt ?? null,
+      pendingSetup: !!u4?.secret && !u4?.enabledAt,
+      recoveryCodesLeft: u4?.enabledAt ? u4.rec?.length ?? 0 : 0,
+      requiredForAdmins: await exigirTotpParaAdmins()
+    };
+  }),
+  /** Passo 1: confirma a senha e gera o segredo (ainda NÃO vale como dupla verificação). */
+  totpSetupStart: adminProcedure.input(external_exports.object({ password: external_exports.string().min(1) })).mutation(async ({ input, ctx }) => {
+    const [user] = await db.select().from(users).where(eq(users.id, ctx.user.id));
+    if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "Usu\xE1rio n\xE3o encontrado" });
+    if (user.totpEnabledAt) throw new TRPCError({ code: "BAD_REQUEST", message: "A dupla verifica\xE7\xE3o j\xE1 est\xE1 ativa." });
+    const contador2 = contadorTotp(user.id);
+    if (await contador2.bloqueado()) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: MSG_CODIGO_BLOQUEADO });
+    if (!verifyPassword(input.password, user.passwordHash)) {
+      await contador2.falhar();
+      throw new TRPCError({ code: "UNAUTHORIZED", message: "Senha incorreta" });
+    }
+    const secret2 = gerarSegredoTotp();
+    await db.update(users).set({ ...CAMPOS_TOTP_LIMPOS, totpSecretEnc: cifrarSegredo(secret2, user.id) }).where(eq(users.id, user.id));
+    return { secret: secret2, otpauthUri: otpauthUri(secret2, user.email) };
+  }),
+  /** Passo 2: confere o primeiro código do app, liga a dupla verificação e mostra os 8 códigos de recuperação UMA vez. */
+  totpSetupConfirm: adminProcedure.input(external_exports.object({ code: external_exports.string().min(1).max(40) })).mutation(async ({ input, ctx }) => {
+    const [user] = await db.select().from(users).where(eq(users.id, ctx.user.id));
+    if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "Usu\xE1rio n\xE3o encontrado" });
+    if (user.totpEnabledAt) throw new TRPCError({ code: "BAD_REQUEST", message: "A dupla verifica\xE7\xE3o j\xE1 est\xE1 ativa." });
+    if (!user.totpSecretEnc) throw new TRPCError({ code: "BAD_REQUEST", message: "Comece a ativa\xE7\xE3o de novo (passo 1)." });
+    const contador2 = contadorTotp(user.id);
+    if (await contador2.bloqueado()) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: MSG_CODIGO_BLOQUEADO });
+    let segredo;
+    try {
+      segredo = decifrarSegredo(user.totpSecretEnc, user.id);
+    } catch {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Comece a ativa\xE7\xE3o de novo (passo 1)." });
+    }
+    const r5 = verificarTotp(segredo, input.code);
+    if (!r5.ok) {
+      await contador2.falhar();
+      throw new TRPCError({ code: "BAD_REQUEST", message: MSG_CODIGO_INVALIDO });
+    }
+    const codes = gerarCodigosRecuperacao();
+    const [ativado] = await db.update(users).set({ totpEnabledAt: /* @__PURE__ */ new Date(), totpRecoveryHashes: codes.map(hashCodigoRecuperacao), totpLastStep: r5.passo }).where(and(eq(users.id, user.id), isNull2(users.totpEnabledAt))).returning({ id: users.id });
+    if (!ativado) throw new TRPCError({ code: "BAD_REQUEST", message: "A dupla verifica\xE7\xE3o j\xE1 est\xE1 ativa." });
+    await contador2.limpar();
+    invalidarCacheUsuario(user.id);
+    console.info(`[auth] dupla verifica\xE7\xE3o ativada (usu\xE1rio ${user.id})`);
+    return { recoveryCodes: codes };
+  }),
+  /** Desligar exige senha E um código válido (app ou recuperação). */
+  totpDisable: adminProcedure.input(external_exports.object({ password: external_exports.string().min(1), code: external_exports.string().min(1).max(40) })).mutation(async ({ input, ctx }) => {
+    const [user] = await db.select().from(users).where(eq(users.id, ctx.user.id));
+    if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "Usu\xE1rio n\xE3o encontrado" });
+    if (!user.totpEnabledAt) throw new TRPCError({ code: "BAD_REQUEST", message: "A dupla verifica\xE7\xE3o n\xE3o est\xE1 ativa." });
+    const contador2 = contadorTotp(user.id);
+    if (await contador2.bloqueado()) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: MSG_CODIGO_BLOQUEADO });
+    if (!verifyPassword(input.password, user.passwordHash)) {
+      await contador2.falhar();
+      throw new TRPCError({ code: "UNAUTHORIZED", message: "Senha incorreta" });
+    }
+    await exigirSegundoFator(user, input.code);
+    await db.update(users).set(CAMPOS_TOTP_LIMPOS).where(eq(users.id, user.id));
+    invalidarCacheUsuario(user.id);
+    console.info(`[auth] dupla verifica\xE7\xE3o desligada (usu\xE1rio ${user.id})`);
+    return { ok: true };
+  }),
+  /** Gera 8 códigos novos (os antigos deixam de valer). Exige um código válido. */
+  totpRegenerateRecovery: adminProcedure.input(external_exports.object({ code: external_exports.string().min(1).max(40) })).mutation(async ({ input, ctx }) => {
+    const [user] = await db.select().from(users).where(eq(users.id, ctx.user.id));
+    if (!user?.totpEnabledAt) throw new TRPCError({ code: "BAD_REQUEST", message: "A dupla verifica\xE7\xE3o n\xE3o est\xE1 ativa." });
+    await exigirSegundoFator(user, input.code);
+    const codes = gerarCodigosRecuperacao();
+    await db.update(users).set({ totpRecoveryHashes: codes.map(hashCodigoRecuperacao) }).where(eq(users.id, user.id));
+    invalidarCacheUsuario(user.id);
+    return { recoveryCodes: codes };
+  }),
+  /** "Exigir dupla verificação para admins". Só liga quem já ativou a sua (senão trancaria a si mesmo). */
+  totpSetRequired: adminProcedure.input(external_exports.object({ required: external_exports.boolean() })).mutation(async ({ input, ctx }) => {
+    if (input.required) {
+      const [u4] = await db.select({ enabledAt: users.totpEnabledAt }).from(users).where(eq(users.id, ctx.user.id));
+      if (!u4?.enabledAt) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Ative primeiro a sua pr\xF3pria dupla verifica\xE7\xE3o; s\xF3 ent\xE3o d\xE1 para exigir dos outros admins." });
+      }
+    }
+    await definirExigirTotpParaAdmins(input.required);
+    cacheInvalidate("user:");
+    cacheInvalidate("auth:me:");
+    console.info(`[auth] exigir dupla verifica\xE7\xE3o para admins: ${input.required} (por usu\xE1rio ${ctx.user.id})`);
+    return { required: input.required };
   }),
   logout: publicProcedure.mutation(({ ctx }) => {
     ctx.res.setHeader("Set-Cookie", clearSessionCookieHeader());
@@ -238891,7 +239256,7 @@ var authRouter = router({
     cacheInvalidate(`user:${input.userId}`);
     return { name: user.name, email: user.email, generatedPassword: generated };
   }),
-  emergencyReset: publicProcedure.input(external_exports.object({ email: external_exports.string().email(), secret: external_exports.string().min(1) })).mutation(async ({ input, ctx }) => {
+  emergencyReset: publicProcedure.input(external_exports.object({ email: external_exports.string().email(), secret: external_exports.string().min(1), desligarDuplaVerificacao: external_exports.boolean().optional() })).mutation(async ({ input, ctx }) => {
     const ip = getClientIp(ctx.req);
     if (emergencyThrottle.isBlocked(ip, input.email)) {
       throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Muitas tentativas. Tente novamente em alguns minutos." });
@@ -238925,10 +239290,10 @@ var authRouter = router({
     }
     emergencyThrottle.succeed(ip, input.email);
     const generated = generatePassword();
-    await db.update(users).set({ passwordHash: hashPassword(generated), mustChangePassword: true }).where(eq(users.id, user.id));
-    cacheInvalidate(`auth:me:${user.id}`);
-    cacheInvalidate(`user:${user.id}`);
-    return { name: user.name, generatedPassword: generated };
+    const desligarTotp = input.desligarDuplaVerificacao === true;
+    await db.update(users).set({ passwordHash: hashPassword(generated), mustChangePassword: true, ...desligarTotp ? CAMPOS_TOTP_LIMPOS : {} }).where(eq(users.id, user.id));
+    invalidarCacheUsuario(user.id);
+    return { name: user.name, generatedPassword: generated, duplaVerificacaoDesligada: desligarTotp && !!user.totpEnabledAt };
   }),
   requestPasswordReset: publicProcedure.input(external_exports.object({ email: external_exports.string().email() })).mutation(({ input }) => comTempoMinimo(RESET_TEMPO_MINIMO_MS, async () => {
     const [user] = await db.select().from(users).where(emailEquals(users.email, input.email));
@@ -242218,15 +242583,15 @@ var OPCOES_FUSO_BR = { timeZone: FUSO_BR };
 var diaBrCompacto = (d3) => new Intl.DateTimeFormat("en-CA", { timeZone: FUSO_BR, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(d3)).replace(/-/g, "");
 
 // server/lib/rescheduleToken.ts
-var import_node_crypto4 = require("node:crypto");
+var import_node_crypto5 = require("node:crypto");
 var REAGENDAMENTO_TOKEN_TTL_MS = 5 * 60 * 1e3;
 function assinatura(lote, expiraEm2, requisicao, segredo) {
   const ids = [...lote.taskIds].sort((a5, b3) => a5 - b3).join(",");
   const dados = ["reschedule_tasks", lote.userId, lote.sellerId, lote.perDay, lote.startHour, ids, expiraEm2, requisicao].join("|");
-  return (0, import_node_crypto4.createHmac)("sha256", segredo).update(dados).digest("hex");
+  return (0, import_node_crypto5.createHmac)("sha256", segredo).update(dados).digest("hex");
 }
 function novaRequisicaoId() {
-  return (0, import_node_crypto4.randomBytes)(6).toString("hex");
+  return (0, import_node_crypto5.randomBytes)(6).toString("hex");
 }
 function emitirTokenReagendamento(lote, requisicao, segredo, agora = Date.now()) {
   const expiraEm2 = agora + REAGENDAMENTO_TOKEN_TTL_MS;
@@ -242241,7 +242606,7 @@ function verificarTokenReagendamento(token, lote, requisicaoAtual, segredo, agor
   if (!Number.isFinite(expiraEm2) || !/^[0-9a-f]{64}$/.test(mac) || !/^[0-9a-f]{1,32}$/.test(requisicao)) return { ok: false, motivo: "FORMATO" };
   const esperado = Buffer.from(assinatura(lote, expiraEm2, requisicao, segredo), "hex");
   const recebido = Buffer.from(mac, "hex");
-  if (esperado.length !== recebido.length || !(0, import_node_crypto4.timingSafeEqual)(esperado, recebido)) return { ok: false, motivo: "INVALIDO" };
+  if (esperado.length !== recebido.length || !(0, import_node_crypto5.timingSafeEqual)(esperado, recebido)) return { ok: false, motivo: "INVALIDO" };
   if (agora > expiraEm2) return { ok: false, motivo: "EXPIRADO" };
   if (requisicao === requisicaoAtual) return { ok: false, motivo: "MESMA_REQUISICAO" };
   return { ok: true };
@@ -265881,7 +266246,7 @@ function rc4(data2, key) {
   }
   return output;
 }
-function randomBytes4(length2) {
+function randomBytes5(length2) {
   const bytes = new Uint8Array(length2);
   globalThis.crypto.getRandomValues(bytes);
   return bytes;
@@ -266211,7 +266576,7 @@ var PDFSecurity = class _PDFSecurity {
     return Buffer.from(md5Hash(infoStr));
   }
   static generateRandomWordArray(bytes) {
-    return randomBytes4(bytes);
+    return randomBytes5(bytes);
   }
   static create(document2, options) {
     if (options === void 0) {
@@ -339206,9 +339571,9 @@ var MAX_FILE_BYTES = 2.5 * 1024 * 1024;
 var ownerType = external_exports.enum(["product", "company"]);
 function dataUrlBytes(dataUrl) {
   const comma = dataUrl.indexOf(",");
-  const b64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
-  const padding = b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0;
-  return Math.floor(b64.length * 3 / 4) - padding;
+  const b642 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
+  const padding = b642.endsWith("==") ? 2 : b642.endsWith("=") ? 1 : 0;
+  return Math.floor(b642.length * 3 / 4) - padding;
 }
 function assertDataUrl(value2, label) {
   if (!value2.startsWith("data:")) {
@@ -346623,7 +346988,7 @@ init_ordersDb();
 init_schema2();
 
 // server/lib/sales/ciclo.ts
-var import_node_crypto7 = require("node:crypto");
+var import_node_crypto8 = require("node:crypto");
 init_drizzle_orm();
 init_ordersDb();
 init_db2();
@@ -347457,7 +347822,7 @@ function estadoPermiteProspeccao(estado, passo) {
 }
 
 // server/lib/sales/mensagem.ts
-var import_node_crypto5 = require("node:crypto");
+var import_node_crypto6 = require("node:crypto");
 
 // server/lib/sales/conteudo.ts
 function normalizarTexto(s4) {
@@ -347534,14 +347899,14 @@ ${corpo2}`);
   return { ok: true, assunto, corpo: corpo2, contentHash: hashConteudo(assunto, corpo2) };
 }
 function hashConteudo(assunto, corpo2) {
-  return (0, import_node_crypto5.createHash)("sha256").update(`${assunto}
+  return (0, import_node_crypto6.createHash)("sha256").update(`${assunto}
 
 ${corpo2}`).digest("hex");
 }
 function montarMessageId(logicalKey, contentHash, canal) {
   const dominio = canal.dominio?.trim().toLowerCase();
   if (!dominio || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(dominio)) return null;
-  const local = (0, import_node_crypto5.createHash)("sha256").update(`${logicalKey}:${contentHash}`).digest("hex").slice(0, 32);
+  const local = (0, import_node_crypto6.createHash)("sha256").update(`${logicalKey}:${contentHash}`).digest("hex").slice(0, 32);
   return `<sv.${local}@${dominio}>`;
 }
 function chaveLogicaProspeccao(journeyId, passo, loteId) {
@@ -347617,18 +347982,18 @@ function linkDescadastroNoCorpo(corpo2) {
 }
 
 // server/lib/sales/despacho.ts
-var import_node_crypto6 = require("node:crypto");
+var import_node_crypto7 = require("node:crypto");
 function novoToken() {
-  return (0, import_node_crypto6.randomBytes)(24).toString("base64url");
+  return (0, import_node_crypto7.randomBytes)(24).toString("base64url");
 }
 function hashToken(token) {
-  return (0, import_node_crypto6.createHash)("sha256").update(token).digest("hex");
+  return (0, import_node_crypto7.createHash)("sha256").update(token).digest("hex");
 }
 function tokenConfere(token, hashGravado) {
   if (!hashGravado) return false;
   const a5 = Buffer.from(hashToken(token), "hex");
   const b3 = Buffer.from(hashGravado, "hex");
-  return a5.length === b3.length && (0, import_node_crypto6.timingSafeEqual)(a5, b3);
+  return a5.length === b3.length && (0, import_node_crypto7.timingSafeEqual)(a5, b3);
 }
 function modoPermiteDespacho(modo, aprovada, segmentosEmpresa, segmentosValidados) {
   switch (modo) {
@@ -349196,7 +349561,7 @@ var ORCAMENTO_MS = 45e3;
 var ORCAMENTO_PONTE_MS = 22e3;
 var MAX_TENTATIVAS_SAIDA = 5;
 async function adquirirLease(por2, agora) {
-  const token = (0, import_node_crypto7.randomBytes)(12).toString("hex");
+  const token = (0, import_node_crypto8.randomBytes)(12).toString("hex");
   const v4 = JSON.stringify({ token, ate: new Date(agora.getTime() + LEASE_MS).toISOString(), por: por2 });
   const r5 = await ordersDb.execute(sql`
     INSERT INTO sales_settings (key, value, updated_at, updated_by) VALUES (${CHAVE_LEASE}, ${v4}::jsonb, now(), ${por2})
@@ -351041,7 +351406,7 @@ init_zod();
 init_trpc();
 
 // server/lib/sales/agente/servico.ts
-var import_node_crypto9 = require("node:crypto");
+var import_node_crypto10 = require("node:crypto");
 init_drizzle_orm();
 init_ordersDb();
 init_schema2();
@@ -351516,7 +351881,7 @@ async function produtoCaixa() {
 }
 
 // server/lib/sales/agente/limites.ts
-var import_node_crypto8 = require("node:crypto");
+var import_node_crypto9 = require("node:crypto");
 var RETENCAO_DIAS = 90;
 var BLOQUEIOS_PARA_ESCALAR = 2;
 var MAX_MENSAGENS_VISITANTE_DIA = 30;
@@ -351551,7 +351916,7 @@ function expiraEm(agora) {
   return new Date(agora.getTime() + RETENCAO_DIAS * 864e5);
 }
 function hashVisitante(ip, userAgent, segredo) {
-  return (0, import_node_crypto8.createHmac)("sha256", segredo).update(`${ip}|${userAgent.slice(0, 300)}`).digest("hex").slice(0, 40);
+  return (0, import_node_crypto9.createHmac)("sha256", segredo).update(`${ip}|${userAgent.slice(0, 300)}`).digest("hex").slice(0, 40);
 }
 function consentimentoDaInterface(flag) {
   return flag === true;
@@ -351944,7 +352309,7 @@ async function conversar(entrada, meta, agora = /* @__PURE__ */ new Date(), deps
   const existente = await carregarConversa(entrada.conversationId, visitorHash, agora);
   const limite = decidirLimites(s4.agente, existente ? existente.messageCount : null, 0);
   if (!limite.permitido) return formulario(existente?.id ?? idEntrada);
-  const conversaId = existente?.id ?? (0, import_node_crypto9.randomUUID)();
+  const conversaId = existente?.id ?? (0, import_node_crypto10.randomUUID)();
   if (existente) {
     if (await contarMensagem(conversaId, visitorHash, s4.agente, agora) === null) return formulario(conversaId);
   } else if (!await criarConversaComCota(conversaId, visitorHash, s4.agente, agora)) {
@@ -352513,7 +352878,7 @@ async function ensureAuthAttempts() {
   await sql4`CREATE INDEX IF NOT EXISTS auth_attempts_janela_idx ON auth_attempts(janela_inicio)`;
 }
 async function ensureRecentSchema() {
-  const [cols, reg, robotCols] = await Promise.all([
+  const [cols, reg, robotCols, userCols] = await Promise.all([
     sql4`SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'fat_orders'`,
     sql4`SELECT
@@ -352540,7 +352905,9 @@ async function ensureRecentSchema() {
           to_regclass('public.zap_funil') IS NOT NULL
           AND to_regclass('public.zap_funil_historico') IS NOT NULL AS zap_funil_ok`,
     sql4`SELECT column_name FROM information_schema.columns
-        WHERE table_schema = 'public' AND table_name = 'smbi_robot_state'`
+        WHERE table_schema = 'public' AND table_name = 'smbi_robot_state'`,
+    sql4`SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'users'`
   ]);
   const have = new Set(cols.map((c4) => c4.column_name));
   if (have.size > 0) {
@@ -352578,6 +352945,13 @@ async function ensureRecentSchema() {
     if (!have.has("credito_liberado_por")) await sql4`ALTER TABLE fat_orders ADD COLUMN IF NOT EXISTS credito_liberado_por TEXT`;
     if (!have.has("credito_liberado_em")) await sql4`ALTER TABLE fat_orders ADD COLUMN IF NOT EXISTS credito_liberado_em TEXT`;
     if (!have.has("credito_liberado_motivo")) await sql4`ALTER TABLE fat_orders ADD COLUMN IF NOT EXISTS credito_liberado_motivo TEXT`;
+  }
+  const userHave = new Set(userCols.map((c4) => c4.column_name));
+  if (userHave.size > 0) {
+    if (!userHave.has("totp_secret_enc")) await sql4`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret_enc TEXT`;
+    if (!userHave.has("totp_enabled_at")) await sql4`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled_at TIMESTAMP`;
+    if (!userHave.has("totp_recovery_hashes")) await sql4`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_recovery_hashes TEXT[] NOT NULL DEFAULT '{}'`;
+    if (!userHave.has("totp_last_step")) await sql4`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT`;
   }
   const creditoOk = reg[0]?.credito_ok === true;
   if (!creditoOk) await ensureCreditTables();
@@ -352696,7 +353070,7 @@ async function ensureRecentSchema() {
   const funilOk = reg[0]?.zap_funil_ok === true;
   if (!funilOk) await ensureZapFunil();
 }
-var SCHEMA_VERSION = "2026-12-02a";
+var SCHEMA_VERSION = "2026-12-02b";
 async function ensureTablesExist() {
   try {
     await ensureRecentSchema();
@@ -353107,6 +353481,10 @@ async function ensureTablesExist() {
   await sql4`ALTER TABLE users ADD COLUMN IF NOT EXISTS allowed_ips TEXT[] NOT NULL DEFAULT '{}'`;
   await sql4`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_ip TEXT`;
   await sql4`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMP`;
+  await sql4`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret_enc TEXT`;
+  await sql4`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled_at TIMESTAMP`;
+  await sql4`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_recovery_hashes TEXT[] NOT NULL DEFAULT '{}'`;
+  await sql4`ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT`;
   await sql4`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS email_confirmed    BOOLEAN NOT NULL DEFAULT FALSE`;
   await sql4`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS email_confirmed_at TIMESTAMP`;
   await sql4`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS email_confirmed_by TEXT`;
