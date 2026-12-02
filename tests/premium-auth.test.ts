@@ -47,7 +47,8 @@ beforeEach(() => {
   dbCalls.select.mockClear();
 });
 
-describe('premiumAuth.login', () => {
+// PBKDF2 com 310.000 iterações é lento na máquina de build da Vercel: 5 s padrão estourou.
+describe('premiumAuth.login', { timeout: 30_000 }, () => {
   it('aceita a credencial certa, emite cookie próprio e não toca no banco', async () => {
     const { res, p } = login('  DONO@loja.example ', SENHA);
     expect(await p).toEqual({ email: EMAIL, role: 'admin' });
