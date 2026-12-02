@@ -376,6 +376,31 @@ Mapa técnico, regras e variáveis em **`docs/SALES-AI.md`**. Contrato do Hermes
 desligados). Resend e Brevo **nunca** para prospecção (as políticas proíbem). Painel em
 `premium.salvitarn.com.br/sal-vita-vendas`.
 
+### Segurança do CRM: CSP em vigor, dependências e dupla verificação do admin (02/12/2026)
+Registro: `coordenacao/registro/2026-12-02-claude-seguranca-crm.md`. Só o CRM; loja Premium e Vita Zap intactos.
+- **CSP em vigor no host `lembretes.salvitarn.com.br`** (rota própria em `vercel.json`, com `has` de host): `default-src 'self'`;
+  scripts só `'self'` + hash sha256 dos 2 scripts inline de `client/index.html`; estilos `'unsafe-inline'` + `fonts.googleapis.com`;
+  fontes `fonts.gstatic.com`; imagens `https:` (URLs de imagem digitadas pelo usuário no editor de e-mail e na assinatura) + `data:` +
+  `blob:`; `connect-src 'self'` + `fonts.googleapis.com` (cache do service worker). Mais uma Report-Only estrita ao lado.
+  O host premium segue com a CSP mínima de antes. `tests/csp-crm.test.ts` trava a política e varre os domínios do cliente: domínio
+  novo no código sem classificação reprova o build. **Só valem os cabeçalhos dentro de `routes`** (o bloco `headers` é ignorado).
+  Mudou o script inline de `client/index.html`? O teste manda atualizar o hash em `vercel.json`.
+- **Dependências:** `npm audit --omit=dev` de 7 achados (1 crítico, 4 altos, 2 moderados) para 2 altos (zod e openai, ver pendências).
+  `tar`, `glob` e `minimatch` (só via `@capacitor/cli`, sem uso em produção) travados por `overrides` nas primeiras versões corrigidas.
+- **Dupla verificação (TOTP, RFC 6238) para admin**, sem dependência nova (`server/lib/totp.ts`, fluxo em `totpFluxo.ts`, banco em
+  `totpDb.ts`). Colunas novas em `users`: `totp_secret_enc` (AES-256-GCM; chave de `TOTP_ENC_KEY` se existir, senão derivada de
+  `JWT_SECRET`), `totp_enabled_at`, `totp_recovery_hashes` (HMAC de 8 códigos), `totp_last_step` (anti-reuso). Tela **Segurança da
+  conta** (`/seguranca`, menu do admin), aviso vermelho no Dashboard enquanto o admin não ativar, e a chave "Exigir dupla verificação
+  para administradores" (`app_settings.require_admin_totp`, **desligada**): ligada, admin sem TOTP só alcança `/seguranca`
+  (`server/lib/authGate.ts`). Login: `auth.login` com senha certa e TOTP ativo responde `PRECONDITION_FAILED` e NÃO emite cookie; o
+  2º passo reenvia `auth.login` com `totpCode` (código do app ou de recuperação). 5 erros (por usuário, janela de 15 min, tabela
+  `auth_attempts`, falha fechada) bloqueiam. Mesmo código não vale duas vezes. **Emergência:** `auth.emergencyReset` aceita
+  `desligarDuplaVerificacao: true` (caixa na tela "Chave secreta") e desliga o TOTP do admin junto com a redefinição de senha.
+  Se `JWT_SECRET`/`TOTP_ENC_KEY` mudar depois de ativar, o segredo cifrado deixa de abrir: use um código de recuperação ou a
+  emergência. **Vita Zap:** a extensão não foi alterada. Atendente (TOTP é só admin) entra como sempre. Admin com TOTP não consegue
+  o login com senha dentro da extensão (ela mostra a mensagem do servidor, erro 412): deve entrar no site e usar "Conectar" na
+  extensão, que reaproveita o cookie da sessão (`conectarPelaSessao`).
+
 ### Funil do Vita Zap no CRM (02/12/2026)
 Área separada (`zap_funil`, `zap_funil_historico`, router `zapFunil`; lógica em `server/lib/zapFunil.ts`): fase do funil
 (novo, orcamento, negociando, fechado, perdido) por contato, um responsável por contato, transferência com histórico.
@@ -463,6 +488,14 @@ concorrência real e a migração em banco real. Contrato e decisões: `coordena
    Validar a lista de CNAEs em `shared/radar.ts` (o 4789-0/04 traz pet shop).
 
 ### 🟠 Código, ainda aberto
+*(02/12/2026, segurança do CRM)* **a) zod e openai com falha conhecida em produção** (`npm audit --omit=dev`, 2 altos): zod só
+   é corrigido a partir da 4.6.6 (salto de major; a última 3.x, 3.25.76, continua afetada) e o `openai` aparece só por depender dele.
+   Decidir a migração para zod 4 (muda mensagens e alguns tipos) e `openai` 5+/7 em tarefa própria, com testes dos routers.
+   **b) Segredos de webhook (Brevo e monitoramento) ainda na URL:** mover para cabeçalho exige mudar o painel do Brevo junto; não feito.
+   **c) Posse das tarefas por nome do atendente:** trocar para o id do atendente (migração e backfill); não feito.
+   **d) Ligar "Exigir dupla verificação":** o dono precisa primeiro ativar a própria (Segurança da conta) e só depois ligar a chave.
+   **e) Não testado em navegador real:** CSP em vigor (ver o console do Chrome em login, tarefas, e-mail marketing, documentos, PWA),
+   leitura do QR por aplicativo autenticador real e o fluxo de login com TOTP na produção.
 *Reconferido no código em 07/10/2026 (auditoria da loja Premium). Itens resolvidos
 saíram desta lista e estão no registro `coordenacao/registro/2026-10-07-claude-auditoria-loja-premium.md`.*
 
