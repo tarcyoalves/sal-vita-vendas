@@ -511,6 +511,19 @@ saíram desta lista e estão no registro `coordenacao/registro/2026-10-07-claude
     campanhas, atalhos de reagendamento 30d/45d/60d, tags do CRM, busca limpa de contatos e pausa na varredura).
     v0.7.45: segurança P0 (restrição de optional_host_permissions), teto de 5.000 contatos únicos na varredura e proteção de homônimos sem telefone.
     Publicada no site do CRM em /vita-zap. Plano: docs/PLANO-CAMPANHAS-WHATSAPP.md.
+12a. **Vita Zap: sugestão de resposta com IA, lado servidor** *(02/12/2026)* — `zapIa.sugerirResposta` (logado),
+    `zapIa.estadoSugestaoResposta` (logado) e `zapIa.definirSugestaoResposta` (admin). **Desligada por padrão**: o interruptor é a
+    linha `zap_ia_sugestao_resposta` em `app_settings` (sem tabela nem coluna nova; sem linha = desligado), ligado no card
+    "Vita Zap: sugestão de resposta com IA" em `/ai-settings`. A IA só devolve 1–2 textos (até 400 caracteres); nada envia. Máscara de
+    CPF/CNPJ/telefone/e-mail/PIX/dígitos longos no servidor (`server/lib/zapIaResposta.ts`), trava `textoSugeridoSeguro` + regras extras
+    (sem número+unidade ou promessa que não esteja na conversa), conteúdo nunca logado. Limite 60 pedidos/dia por usuário.
+    **Impacto nos limites:** cada clique em "Sugerir resposta"/"Outra" = 1 chamada à cadeia de IA (≤ ~400 tokens de saída, prompt de
+    ~1–2 mil tokens); 60/dia/usuário × atendentes ativos é o teto, e só gasta se o admin ligar e o atendente ativar. O contador do
+    limite é em memória por instância serverless (zera no cold start e não é compartilhado entre instâncias): é freio, não garantia.
+    Prazo total 25 s (8 s por provedor). Sem tabela de uso de IA no sistema: só uma linha `[ZAP_IA_SUGESTAO]` nos logs da Vercel
+    (usuário, dia, tamanho enviado, provedor; nunca conteúdo). Leitura do interruptor = 1 `SELECT` em `app_settings` por chamada.
+    **O que NÃO foi medido:** qualidade/tom das sugestões com IA real, taxa de sugestões reprovadas pela trava, latência real da
+    cadeia, consumo real de cota dos provedores, comportamento do contador com várias instâncias.
 
 ### 🔵 Operacional
 12. Pedidos com PIX inline (sem `mpPreferenceId`) não aparecem em `listOrders`.

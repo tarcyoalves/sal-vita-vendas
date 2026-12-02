@@ -95,6 +95,8 @@ provedor são configuráveis por env (`GROQ_MODEL`, `CEREBRAS_MODEL`, `GEMINI_MO
 - **Modelo por tarefa:** `suggestSalesApproach` (saída curta) usa um modelo pequeno/rápido no Groq (`llama-3.1-8b-instant`, sobrescrevível via `SUGGEST_MODEL`) em vez do modelo grande usado na análise de atendentes.
 - **Tokens máximos:** 8.000 (análise), 1.200 (copy de e-mail), 1.000/900/700 (chat), 150 (sugestão).
 
+- **Vita Zap, sugestão de resposta (opcional, desligada por padrão):** 1 chamada por pedido, máx. 60 pedidos/dia por usuário (contador em memória por instância serverless: freio, não garantia), prazo total 25 s. O admin liga/desliga em `/ai-settings`.
+
 #### O que estoura:
 1. **Muitos atendentes usando o Chat IA ao mesmo tempo.**
 2. **Clicar "Analisar" repetidamente** ou ter uma base enorme de tarefas.

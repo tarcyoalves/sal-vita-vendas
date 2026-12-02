@@ -68,6 +68,12 @@ export default function AiSettings() {
   const [testStatus, setTestStatus] = useState<Record<string, AIConfig>>({});
   const testConnectionMutation = trpc.ai.testConnection.useMutation();
   const listModelsMutation = trpc.ai.listModels.useMutation();
+  // Vita Zap: interruptor da sugestão de resposta com IA (desligada por padrão; só o admin altera).
+  const utils = trpc.useUtils();
+  const sugestaoResposta = trpc.zapIa.estadoSugestaoResposta.useQuery();
+  const definirSugestaoResposta = trpc.zapIa.definirSugestaoResposta.useMutation({
+    onSuccess: () => utils.zapIa.estadoSugestaoResposta.invalidate(),
+  });
   const [availableModels, setAvailableModels] = useState<{ id: string; contextLength: number | null; ownedBy: string | null }[] | null>(null);
 
   if (authLoading) {
@@ -323,6 +329,33 @@ export default function AiSettings() {
               </li>
             ))}
           </ul>
+        )}
+      </Panel>
+
+      <Panel>
+        <PanelHeader title="Vita Zap: sugestão de resposta com IA" />
+        <div className="flex flex-col gap-3 p-4 text-sm text-slate-700 sm:flex-row sm:items-center sm:justify-between">
+          <p className="max-w-xl text-slate-500">
+            Quando ligada, cada atendente que ativar a opção na extensão pode pedir uma sugestão de texto para a conversa aberta.
+            Um trecho recente da conversa, sem CPF, CNPJ, telefone nem e-mail, vai para a IA. A IA só sugere: nada é enviado sozinho.
+            Fica desligada até você ligar aqui.
+          </p>
+          <div className="flex shrink-0 items-center gap-3">
+            <Badge variant={sugestaoResposta.data?.ligado ? "success" : "default"}>
+              {sugestaoResposta.isLoading ? "Carregando" : sugestaoResposta.data?.ligado ? "Ligada" : "Desligada"}
+            </Badge>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={sugestaoResposta.isLoading || definirSugestaoResposta.isPending}
+              onClick={() => definirSugestaoResposta.mutate({ ligado: !sugestaoResposta.data?.ligado })}
+            >
+              {sugestaoResposta.data?.ligado ? "Desligar" : "Ligar"}
+            </Button>
+          </div>
+        </div>
+        {definirSugestaoResposta.error && (
+          <p className="border-t border-slate-200 px-4 py-3 text-xs text-red-700">{definirSugestaoResposta.error.message}</p>
         )}
       </Panel>
 

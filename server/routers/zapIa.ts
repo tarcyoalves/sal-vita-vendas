@@ -1,7 +1,12 @@
 // IA do follow-up do Vita Zap (extensão do WhatsApp Web). Mesma autenticação que a extensão já usa com o CRM:
 // cookie de sessão (ou Bearer) do atendente → `protectedProcedure`, com a origem da extensão liberada no csrfGuard.
 // Lógica e prompts em server/lib/zapIa.ts. Sem tabela nova, sem log do conteúdo das mensagens.
-import { router, protectedProcedure } from '../trpc';
+import { z } from 'zod';
+import { TRPCError } from '@trpc/server';
+import { eq } from 'drizzle-orm';
+import { router, protectedProcedure, adminProcedure } from '../trpc';
+import { db } from '../db';
+import { appSettings } from '../db/schema';
 import { spDateStr } from '../lib/tz';
 import {
   ContadorDiario,
@@ -28,17 +33,35 @@ import {
   type AvaliacaoReativacao,
   type Classificacao,
 } from '../lib/zapIa';
+import {
+  CHAVE_SUGESTAO_RESPOSTA,
+  LIMITE_DIARIO_SUGESTOES_RESPOSTA,
+  MSG_SUGESTAO_DESLIGADA,
+  MSG_SUGESTAO_INSEGURA,
+  SugestaoInsegura,
+  gerarSugestoesResposta,
+  respostaInputSchema,
+  sugestaoRespostaLigada,
+} from '../lib/zapIaResposta';
 
 const classificacoesDoDia = new ContadorDiario(LIMITE_DIARIO_CLASSIFICACOES);
 const cobrancasDoDia = new ContadorDiario(LIMITE_DIARIO_COBRANCAS);
 const reativacoesDoDia = new ContadorDiario(LIMITE_DIARIO_REATIVACOES);
 const pedidosDoDia = new ContadorDiario(LIMITE_DIARIO_PEDIDOS);
 const conferenciasDoDia = new ContadorDiario(LIMITE_DIARIO_CONFERENCIAS);
+const sugestoesRespostaDoDia = new ContadorDiario(LIMITE_DIARIO_SUGESTOES_RESPOSTA);
 
 export type ZapIaFalha = { ok: false; codigo: 'ia_indisponivel' | 'limite_diario' | 'texto_invalido'; mensagem: string };
 
 const MSG_IA_FORA = 'A IA está indisponível agora. Tente de novo mais tarde; nada foi enviado.';
 const MSG_LIMITE = 'Limite diário de uso da IA atingido para o seu usuário. Volta a liberar amanhã.';
+
+
+/** Interruptor do admin da sugestão de resposta: lê a linha única em app_settings. Ausente = desligado. */
+async function sugestaoRespostaEstaLigada(): Promise<boolean> {
+  const [linha] = await db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, CHAVE_SUGESTAO_RESPOSTA));
+  return sugestaoRespostaLigada(linha?.value);
+}
 
 export const zapIaRouter = router({
   /**
@@ -148,6 +171,43 @@ export const zapIaRouter = router({
     }
     const semCota = fora.map((c) => fallbackConferencia(c.ref, 'limite diário da IA atingido'));
     return { ok: true as const, itens: [...itens, ...semCota], restantesHoje: conferenciasDoDia.restante(ctx.user.id, hoje) };
+  }),
+
+  /**
+   * Sugestão de resposta com IA (Vita Zap 0.7.74). OPCIONAL e DESLIGADA por padrão: só responde se o admin ligou
+   * (`definirSugestaoResposta`). A IA só devolve texto; nada é enviado. Sem ferramentas, prazo total de 25 s.
+   * Entrada: {mensagens:[{de:'cliente'|'nos', texto<=600}] (1 a 12), primeiroNome?<=40, orientacoes?<=1500, estilo?<=600}.
+   * Saída: {sugestoes: string[1..2]} (até 400 caracteres cada). Erros (TRPCError, mensagem em português):
+   *   FORBIDDEN (desligada pelo admin), TOO_MANY_REQUESTS (60 pedidos/dia por usuário), SERVICE_UNAVAILABLE (IA fora do ar
+   *   ou prazo), UNPROCESSABLE_CONTENT (nenhuma sugestão passou na trava de termos proibidos).
+   * Privacidade: CPF/CNPJ/telefone/e-mail/PIX/dígitos longos são mascarados aqui também; o conteúdo nunca é logado.
+   */
+  sugerirResposta: protectedProcedure.input(respostaInputSchema).mutation(async ({ ctx, input }) => {
+    if (!(await sugestaoRespostaEstaLigada())) throw new TRPCError({ code: 'FORBIDDEN', message: MSG_SUGESTAO_DESLIGADA });
+    const hoje = spDateStr();
+    if (sugestoesRespostaDoDia.consumir(ctx.user.id, hoje, 1) === 0) throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: MSG_LIMITE });
+    try {
+      const r = await gerarSugestoesResposta(input);
+      // Só consumo: nenhum trecho de mensagem, nome ou orientação vai ao log. Não há tabela de uso de IA no sistema.
+      console.info(`[ZAP_IA_SUGESTAO] usuario=${ctx.user.id} dia=${hoje} enviado=${r.tamanhoEnviado} sugestoes=${r.sugestoes.length} provedor=${r.provedor}`);
+      return { sugestoes: r.sugestoes };
+    } catch (e) {
+      if (e instanceof SugestaoInsegura) throw new TRPCError({ code: 'UNPROCESSABLE_CONTENT', message: MSG_SUGESTAO_INSEGURA });
+      throw new TRPCError({ code: 'SERVICE_UNAVAILABLE', message: MSG_IA_FORA });
+    }
+  }),
+
+  /** Qualquer usuário logado: a sugestão de resposta está ligada pelo admin? A extensão consulta no máximo 1 vez por hora. */
+  estadoSugestaoResposta: protectedProcedure.query(async () => ({ ligado: await sugestaoRespostaEstaLigada() })),
+
+  /** Só admin: liga/desliga a sugestão de resposta para todos os atendentes. Nasce desligada (sem linha = desligado). */
+  definirSugestaoResposta: adminProcedure.input(z.object({ ligado: z.boolean() })).mutation(async ({ input }) => {
+    const valor = String(input.ligado);
+    await db
+      .insert(appSettings)
+      .values({ key: CHAVE_SUGESTAO_RESPOSTA, value: valor, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: appSettings.key, set: { value: valor, updatedAt: new Date() } });
+    return { ligado: input.ligado };
   }),
 });
 
