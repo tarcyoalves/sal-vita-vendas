@@ -114,7 +114,8 @@ export interface LeadsCRM {
   registrarContatoNoLead(ref: RefContato, texto: string): Promise<ResultadoAcao>;
   reagendar(ref: RefContato, em: number): Promise<ResultadoAcao>;
   alterarEtiquetas(ref: RefContato, mudanca: { adicionar?: string[]; remover?: string[] }): Promise<ResultadoAcao>;
-  catalogoTags(): Promise<{ ok: true; tags: Array<{ id: number; name: string; color: string }> } | { ok: false; erro: ErroCrm }>;
+  /** Catálogo de etiquetas do CRM: 1 h em cache; sem login, o último guardado (0.7.76). `forcar` consulta o CRM. */
+  catalogoTags(opcoes?: { forcar?: boolean }): Promise<{ ok: true; tags: Array<{ id: number; name: string; color: string }> } | { ok: false; erro: ErroCrm }>;
   marcarConvertido(ref: RefContato, valor?: number): Promise<ResultadoAcao>;
   /** Como registrarContatoNoLead, mas pela task (a aba Acompanhar do painel não tem a conversa aberta). */
   registrarContatoNaTask(taskId: number, texto: string): Promise<ResultadoAcao>;

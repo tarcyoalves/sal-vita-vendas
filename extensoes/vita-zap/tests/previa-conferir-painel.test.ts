@@ -71,6 +71,7 @@ async function agir(fn: () => void) {
 }
 const texto = () => (el.textContent ?? '').replace(/\s+/g, ' ');
 const bloco = () => el.querySelector('section[aria-label^="Batem com o nome e a região"]') as HTMLElement | null;
+const linhaRevisar = (nome: string) => [...el.querySelectorAll('li')].find((l) => (l.textContent ?? '').includes(nome) && (l.textContent ?? '').includes('lista mostrava'));
 const linha = (nome: string) => [...(bloco()?.querySelectorAll('li') ?? [])].find((l) => (l.textContent ?? '').includes(nome));
 
 describe('painel da Prévia 0.7.66', () => {
@@ -78,7 +79,8 @@ describe('painel da Prévia 0.7.66', () => {
     await agir(() => digitar(campo('Nome contém'), 'CLIENTE'));
     await agir(() => digitar(campo('Região (UF'), 'PR, 41, 42, 43, 44, 45, 46'));
     expect(campo('Mostrar para revisar quem não dá para conferir a região').checked).toBe(false);
-    expect(texto()).toContain('0 para revisar');
+    // 0.7.76: Elisa (o cliente respondeu por último) agora é "a conferir" (revisar), não mais fora; Fabio segue FORA pela região.
+    expect(texto()).toContain('1 para revisar');
     expect(texto()).toContain('sem "PR" no nome e sem telefone conhecido para conferir o DDD');
     expect(texto()).toContain('Fabio Cliente Sem Estado');
   });
@@ -86,18 +88,19 @@ describe('painel da Prévia 0.7.66', () => {
   it('o bloco lista só quem bate com nome e região (Fabio não), com o motivo de cada um', () => {
     const b = bloco();
     expect(b).not.toBeNull();
-    expect(b!.textContent).toContain('Batem com o nome e a região, mas ficaram fora por outra regra (4)');
+    expect(b!.textContent).toContain('Batem com o nome e a região, mas ficaram fora por outra regra (3)');
     expect(b!.textContent).not.toContain('Fabio');
+    expect(b!.textContent).not.toContain('Elisa'); // a conferir: está em "revisar", não é exclusão
     expect(linha('Bruno')?.textContent).toContain('recebeu campanha há 2 dia(s)');
     expect(linha('Carlos')?.textContent).toContain('marcado "Não enviar mais"');
     expect(linha('Davi')?.textContent).toContain('grupo ou lista de transmissão');
-    expect(linha('Elisa')?.textContent).toContain('não mostra mensagem sua');
   });
 
-  it('botão "Incluir mesmo assim" só para recebeu-campanha e sem-mensagem-sua; nunca para não enviar mais nem grupo', () => {
+  it('botão "Incluir mesmo assim" só para recebeu-campanha (e, na lista "revisar", para o "a conferir"); nunca para não enviar mais nem grupo', () => {
     const tem = (nome: string) => [...(linha(nome)?.querySelectorAll('button') ?? [])].some((b) => (b.textContent ?? '').includes('Incluir mesmo assim'));
     expect(tem('Bruno')).toBe(true);
-    expect(tem('Elisa')).toBe(true);
+    expect(linhaRevisar('Elisa')?.textContent).toContain('a conferir');
+    expect([...(linhaRevisar('Elisa')?.querySelectorAll('button') ?? [])].some((b) => (b.textContent ?? '').includes('Incluir mesmo assim'))).toBe(true);
     expect(tem('Carlos')).toBe(false);
     expect(tem('Davi')).toBe(false);
   });
@@ -114,12 +117,11 @@ describe('painel da Prévia 0.7.66', () => {
     confirmar.mockRestore();
   });
 
-  it('"sem mensagem sua" inclui direto, sem confirmação', async () => {
+  it('"a conferir" inclui direto, sem confirmação', async () => {
     const confirmar = vi.spyOn(window, 'confirm');
-    const btn = [...(linha('Elisa')?.querySelectorAll('button') ?? [])].find((b) => (b.textContent ?? '').includes('Incluir mesmo assim'));
+    const btn = [...(linhaRevisar('Elisa')?.querySelectorAll('button') ?? [])].find((b) => (b.textContent ?? '').includes('Incluir mesmo assim'));
     await agir(() => btn!.click());
     expect(confirmar).not.toHaveBeenCalled();
-    expect([...(linha('Elisa')?.querySelectorAll('button') ?? [])]).toHaveLength(0);
     confirmar.mockRestore();
   });
 
@@ -144,11 +146,11 @@ describe('painel da Prévia 0.7.66', () => {
 
   it('ligar "Mostrar para revisar quem não dá para conferir a região" devolve o contato a "revisar" e salva a preferência', async () => {
     await agir(() => campo('Mostrar para revisar quem não dá para conferir a região').click());
-    expect(texto()).toContain('1 para revisar');
+    expect(texto()).toContain('2 para revisar');
     expect(localStorage.getItem('vitaZap:regiaoMostrarIncertos')).toBe('1');
-    expect(texto()).toContain('Para revisar: 1 — sem telefone conhecido para conferir o DDD');
+    expect(texto()).toContain('1 — sem telefone conhecido para conferir o DDD');
     await agir(() => campo('Mostrar para revisar quem não dá para conferir a região').click());
-    expect(texto()).toContain('0 para revisar');
+    expect(texto()).toContain('1 para revisar');
     expect(localStorage.getItem('vitaZap:regiaoMostrarIncertos')).toBe('0');
   });
 });

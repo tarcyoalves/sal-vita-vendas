@@ -30,12 +30,15 @@ describe('prévia: o contato da equipe entra no intervalo mínimo entre campanha
     const f = { ...FILTROS_PADRAO, excluirContatadosHaDias: 30 };
     expect(avaliarContato(contato('Ana'), f, ctx({ contatadoPelaEquipePorChave: new Map([['ana', dias(20)]]) })).situacao).toBe('excluido');
   });
-  it('NÃO conta como "falei com o contato" (filtro "só com mensagem minha" continua dependendo do envio local)', () => {
+  it('0.7.76: conta como sinal extra de "já falaram com o contato" (entra, com o motivo "entrou: contatado pela equipe"); sem ele, vai para "a conferir"', () => {
     const f = { ...FILTROS_PADRAO, soComMensagemMinha: true };
     const c = contato('Ana', { ultimaDeMim: false });
     const r = aplicarFiltros([c], f, ctx({ contatadoPelaEquipePorChave: new Map([['ana', dias(40)]]) }));
-    expect(r[0].decisao.situacao).toBe('excluido');
-    expect(r[0].decisao.motivo).toMatch(/não mostra mensagem sua/);
+    expect(r[0].decisao.situacao).toBe('incluido');
+    expect(r[0].decisao.motivo).toContain('entrou: contatado pela equipe');
+    const sem = aplicarFiltros([c], f, ctx());
+    expect(sem[0].decisao).toMatchObject({ situacao: 'revisar' });
+    expect(sem[0].decisao.motivo).toMatch(/não mostra mensagem sua/);
   });
   it('"não enviar mais" continua vencendo tudo', () => {
     expect(avaliarContato(contato('Ana'), FILTROS_PADRAO, ctx({ naoEnviar: new Set(['ana']) })).motivo).toBe('marcado "Não enviar mais" (definitivo)');

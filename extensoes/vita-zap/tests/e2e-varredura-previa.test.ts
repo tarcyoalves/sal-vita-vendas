@@ -242,7 +242,6 @@ const FORA_COM_SO_MINHA: Record<string, string> = {
   'Bruno CLIENTE Lima': 'última conversa posterior a 16/09/2026',
   'Carla CLIENTE Dias': 'última conversa posterior a 16/09/2026',
   'Diego CLIENTE Rocha': 'última conversa posterior a 16/09/2026',
-  'Gil CLIENTE Prado': MOTIVO_SEM_MENSAGEM_MINHA,
   'Igor CLIENTE Pires': 'recebeu campanha há 5 dia(s) (mínimo 14)',
   'Grupo CLIENTES Mossoró': 'grupo ou lista de transmissão',
   'Rafael CLIENTE Mendes': 'sem conversa anterior',
@@ -279,11 +278,13 @@ describe('2. prévia com os filtros do dono', () => {
     await agir(() => digitar(campo('Última conversa até o dia'), '2026-09-16'));
     expect(campo('Excluir quem recebeu campanha').value).toBe('14');
 
-    expect(placar()).toEqual({ entram: 4, revisar: 3, fora: Object.keys(FORA_COM_SO_MINHA).length });
+    // 0.7.76: Gil (o cliente respondeu por último) deixou de ser FORA: vai para "revisar" como "a conferir".
+    expect(placar()).toEqual({ entram: 4, revisar: 4, fora: Object.keys(FORA_COM_SO_MINHA).length });
     const fora = motivos('Fora da campanha');
     for (const [nome, motivo] of Object.entries(FORA_COM_SO_MINHA)) expect([nome, fora.get(nome)]).toEqual([nome, motivo]);
     const rev = motivos('Revisar');
-    expect([...rev.keys()].sort()).toEqual(['Atacado CLIENTE VIP', 'Marcos CLIENTE Alves', 'Paula CLIENTE Reis']);
+    expect([...rev.keys()].sort()).toEqual(['Atacado CLIENTE VIP', 'Gil CLIENTE Prado', 'Marcos CLIENTE Alves', 'Paula CLIENTE Reis']);
+    expect(rev.get('Gil CLIENTE Prado')).toBe(MOTIVO_SEM_MENSAGEM_MINHA);
     expect(rev.get('Marcos CLIENTE Alves')).toBe('mais de uma conversa com este nome');
     expect(rev.get('Atacado CLIENTE VIP')).toMatch(/pode ser grupo/);
     for (const nome of NOMES_ENTRAM_COM_SO_MINHA) expect(fora.has(nome) || rev.has(nome)).toBe(false);
@@ -302,17 +303,17 @@ describe('2. prévia com os filtros do dono', () => {
     await agir(() => botao('Gerar prévia').click());
     const itens = itensDaPrevia();
     expect(itens.filter((i) => i.marcado).map((i) => i.nome)).toEqual(NOMES_ENTRAM_COM_SO_MINHA);
-    expect(itens.filter((i) => !i.marcado).map((i) => i.nome)).toEqual(['Atacado CLIENTE VIP']);
+    expect(itens.filter((i) => !i.marcado).map((i) => i.nome).sort()).toEqual(['Atacado CLIENTE VIP', 'Gil CLIENTE Prado']); // revisar entra DESMARCADO
     expect(itens.map((i) => i.nome)).not.toContain('Marcos CLIENTE Alves'); // sem como saber qual conversa abrir
     expect(itens.map((i) => i.nome)).not.toContain('Paula CLIENTE Reis');
     expect(itens.find((i) => i.nome === 'Elisa CLIENTE Matos')?.texto).toBe('Boa tarde, Elisa, tudo bem? Como estão de sal por aí?');
   });
 
-  it('com "só conversa minha" DESMARCADO entra também quem respondeu por último (Gil), e só ele a mais', async () => {
+  it('com "só conversa minha" DESMARCADO entra também quem respondeu por último (Gil), e só ele a mais (sai de "revisar")', async () => {
     const caixaMinha = rotulo('Só contatos com conversa já feita por mim').querySelector('input') as HTMLInputElement;
     await agir(() => caixaMinha.click());
     expect(caixaMinha.checked).toBe(false);
-    expect(placar()).toEqual({ entram: 5, revisar: 3, fora: Object.keys(FORA_COM_SO_MINHA).length - 1 });
+    expect(placar()).toEqual({ entram: 5, revisar: 3, fora: Object.keys(FORA_COM_SO_MINHA).length });
     const fora = motivos('Fora da campanha');
     expect(fora.has('Gil CLIENTE Prado')).toBe(false);
     expect(botao('Gerar prévia').disabled).toBe(false);

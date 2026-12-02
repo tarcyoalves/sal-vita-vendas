@@ -5,6 +5,10 @@
 import { acharContato, opcoesDeFiltro } from '../../shared/crm-contatos';
 import { chaveDaConversa, classificar, estaDispensada } from '../../shared/crm-regras';
 import { CORES_ETIQUETA, FASES, rotuloDaFase, type Contato, type RefContato } from '../../shared/crm-tipos';
+import type { LeadCrm } from '../../shared/crm-remoto';
+import { ehReservada, idDoCrm, nomesDasEtiquetas, paraLevarAoLead, registrarPendencia, totalPendente, unirCatalogo, type ItemCatalogo, type TagDoCrm } from '../../shared/etiquetas-crm';
+import type { LeadsCRM } from '../../shared/leads';
+import { normalizarTexto } from '../../shared/nomes';
 import { MAX_OBS_TRANSFERENCIA, textoEvento, textoResponsavel, type Atendente, type EventoHistorico } from '../../shared/funil-remoto';
 import { ehGestorCrm, subirPendentes, historicoDoContato, listarAtendentes, repoDoFunil, transferirContato, type DepsFunil } from '../../shared/funil-sync';
 import type { Estado } from './estado';
@@ -14,6 +18,8 @@ import { h, icone } from './ui';
 export interface ContextoCliente {
   estado: Estado;
   agora: () => Date;
+  /** 0.7.76: o serviço do CRM (só existe com o repositório com CRM). Sem ele, as etiquetas são só locais. */
+  leads?: LeadsCRM | null;
 }
 
 function dataCurta(ms: number): string {
@@ -31,6 +37,8 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
   const secFase = h('div', { class: 'linha2' });
   const secEquipe = h('div', {});
   const secEtiquetas = h('div', {});
+  const secChips = h('div', { class: 'linha2', 'data-etiquetas-marcadas': '' });
+  const secOferta = h('div', {});
   const secNotas = h('div', {});
   const secTelefone = h('div', {});
   const msgNota = h('div', { class: 'msg' });
@@ -110,7 +118,102 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
     );
   };
 
-  // ── Etiquetas ──
+  // ── Etiquetas (0.7.76): as locais e as do CRM juntas, com marcação múltipla ──
+  // O catálogo do CRM só é buscado AQUI, ao abrir o painel (o serviço guarda por 1 h; sem login devolve o último guardado). O lead vem do
+  // cache/vínculo que a faixa já usa (no máximo 1 consulta, que a faixa também faria). Marcar ou desmarcar grava no contato e, havendo lead
+  // vinculado, manda ao lead pelo MESMO caminho do botão "Etiquetas"/"Acompanhar" da faixa (leads.alterarEtiquetas -> tasks.update).
+  let catalogoCrm: TagDoCrm[] = [];
+  let leadDaConversa: LeadCrm | null = null;
+  let buscaEtiqueta = '';
+  let msgEtiquetas = '';
+  let ofertaDispensada = false;
+  let enviandoAoLead = false;
+
+  const nomeDaEtiquetaLocal = (id: string): string | undefined => dados().etiquetas.find((e) => e.id === id)?.nome;
+
+  const renderChips = (): void => {
+    const marcadas = (contato()?.etiquetas ?? []).map((id) => dados().etiquetas.find((e) => e.id === id)).filter((e): e is NonNullable<typeof e> => e != null);
+    secChips.replaceChildren(...marcadas.map((e) => h('span', { class: 'tag', style: `background:${e.cor}`, 'data-chip-etiqueta': e.nome }, e.nome)));
+  };
+
+  /** Guarda o que o lead deve ter (ANTES de enviar: se a aba fechar no meio, a próxima ação reenvia) e manda numa chamada só. */
+  const mandarPendencias = async (): Promise<void> => {
+    const pend = contato()?.etiquetasPendentes;
+    if (!ctx.leads || !leadDaConversa || !pend || enviandoAoLead) return;
+    enviandoAoLead = true;
+    let r: Awaited<ReturnType<LeadsCRM['alterarEtiquetas']>> | null = null;
+    let motivo = '';
+    try {
+      r = await ctx.leads.alterarEtiquetas(refAtual(), { adicionar: pend.adicionar, remover: pend.remover });
+    } catch (e) {
+      motivo = e instanceof Error ? e.message : String(e);
+    }
+    enviandoAoLead = false;
+    if (r && (r.ok || r.guardado)) {
+      // Chegou ao CRM, ou o serviço guardou na fila dele (que reenvia sozinho quando a conexão ou a sessão voltarem): nada fica pendente aqui.
+      await ctx.estado.fazer((repo) => repo.definirPendenciaEtiquetas(refAtual(), null));
+      if (r.ok) leadDaConversa = r.lead;
+      msgEtiquetas = r.ok ? (r.pendente ? 'Sem conexão: guardei e envio ao lead quando voltar.' : 'Etiquetas enviadas ao lead no CRM.') : 'Guardei para mandar ao lead quando a sessão do CRM voltar.';
+      return;
+    }
+    if (r && !r.ok) motivo = r.erro.mensagem;
+    msgEtiquetas = `Não consegui mandar ao lead no CRM${motivo ? ` (${motivo})` : ''}. Fica pendente de envio; tento de novo na sua próxima ação.`;
+  };
+
+  /** Contato COM lead vinculado: registra o desejo e envia. Sem lead (ou etiqueta reservada do CRM): fica só no contato local. */
+  const levarAoLead = async (mudancas: Array<{ nome: string; ligada: boolean }>): Promise<void> => {
+    if (!ctx.leads || !leadDaConversa) return;
+    let pend = contato()?.etiquetasPendentes;
+    for (const m of mudancas) if (!ehReservada(m.nome)) pend = registrarPendencia(pend, m.nome, m.ligada);
+    if (!pend) return;
+    await ctx.estado.fazer((repo) => repo.definirPendenciaEtiquetas(refAtual(), pend ?? null));
+    await mandarPendencias();
+  };
+
+  const alternar = async (item: ItemCatalogo): Promise<void> => {
+    msgEtiquetas = '';
+    let localId = item.localId;
+    if (!localId) {
+      const tag = catalogoCrm.find((t) => `crm:${idDoCrm(t.id) ?? t.id}` === item.chave) ?? { id: item.crmId ?? 0, name: item.nome, color: item.cor };
+      localId = (await ctx.estado.fazer((repo) => repo.garantirEtiquetaDoCrm(tag))).id;
+    }
+    const id = localId;
+    const ligada = await ctx.estado.fazer((repo) => repo.alternarEtiqueta(refAtual(), id));
+    await levarAoLead([{ nome: nomeDaEtiquetaLocal(id) ?? item.nome, ligada }]);
+    redesenhar(renderChips, renderEtiquetas, renderOferta);
+  };
+
+  const renderOferta = (): void => {
+    const c = contato();
+    const pend = c?.etiquetasPendentes;
+    const partes: HTMLElement[] = [];
+    if (totalPendente(pend) > 0) {
+      partes.push(
+        h(
+          'div',
+          { class: 'linha2', 'data-pendente-etiquetas': '' },
+          h('span', { class: 'dica' }, `Pendente de envio ao CRM: ${totalPendente(pend)} etiqueta${totalPendente(pend) === 1 ? '' : 's'}.`),
+          leadDaConversa ? h('button', { class: 'btn', type: 'button', onclick: () => void mandarPendencias().then(() => redesenhar(renderOferta, renderEtiquetas)) }, 'Mandar agora') : null,
+        ),
+      );
+    }
+    if (leadDaConversa && !ofertaDispensada) {
+      const faltam = paraLevarAoLead(nomesDasEtiquetas(c, dados().etiquetas), leadDaConversa.etiquetas).filter((n) => !(pend?.adicionar ?? []).some((p) => normalizarTexto(p) === normalizarTexto(n)));
+      if (faltam.length > 0) {
+        partes.push(
+          h(
+            'div',
+            { class: 'linha2', 'data-oferta-lead': '' },
+            h('span', {}, `Levar ${faltam.length === 1 ? 'a etiqueta' : `as ${faltam.length} etiquetas`} deste contato para o lead do CRM?`),
+            h('button', { class: 'btn pri', type: 'button', onclick: () => void levarAoLead(faltam.map((nome) => ({ nome, ligada: true }))).then(() => redesenhar(renderOferta, renderEtiquetas)) }, 'Levar para o lead'),
+            h('button', { class: 'btn', type: 'button', onclick: () => { ofertaDispensada = true; redesenhar(renderOferta); } }, 'Agora não'),
+          ),
+        );
+      }
+    }
+    secOferta.replaceChildren(...partes);
+  };
+
   const renderEtiquetas = (): void => {
     const marcadas = new Set(contato()?.etiquetas ?? []);
     const nomeNova = h('input', { class: 'campo', placeholder: 'Nome da etiqueta', maxlength: 30, 'aria-label': 'Nome da nova etiqueta' });
@@ -125,27 +228,35 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
       );
     };
     pintar();
-    const lista = dados().etiquetas;
+    const q = normalizarTexto(buscaEtiqueta);
+    const catalogo = unirCatalogo(dados().etiquetas, catalogoCrm);
+    const itens = catalogo.filter((i) => q === '' || normalizarTexto(i.nome).includes(q));
+    const busca = h('input', { class: 'campo', placeholder: 'Buscar etiquetas', 'aria-label': 'Buscar etiquetas', value: buscaEtiqueta });
+    busca.addEventListener('input', () => {
+      buscaEtiqueta = busca.value;
+      redesenhar(renderEtiquetas);
+      secEtiquetas.querySelector('input')?.focus();
+    });
     secEtiquetas.replaceChildren(
+      busca,
       h(
         'div',
-        { class: 'linha2' },
-        ...(lista.length === 0 ? [h('span', { class: 'dica' }, 'Nenhuma etiqueta criada ainda.')] : []),
-        ...lista.map((e) =>
+        { class: 'eti-lista', 'data-lista-etiquetas': '' },
+        ...(catalogo.length === 0 ? [h('span', { class: 'dica' }, 'Nenhuma etiqueta criada ainda.')] : itens.length === 0 ? [h('span', { class: 'dica' }, 'Sem resultados')] : []),
+        ...itens.map((i) =>
           h(
-            'button',
-            {
-              class: marcadas.has(e.id) ? 'tag' : 'tag fora',
-              type: 'button',
-              style: marcadas.has(e.id) ? `background:${e.cor}` : `border-color:${e.cor}`,
-              'aria-pressed': marcadas.has(e.id) ? 'true' : 'false',
-              onclick: () => void ctx.estado.fazer((r) => r.alternarEtiqueta(refAtual(), e.id)).then(() => redesenhar(renderEtiquetas)),
-            },
-            e.nome,
+            'label',
+            { class: 'eti-linha', 'data-etiqueta': i.nome },
+            h('input', { type: 'checkbox', checked: i.localId != null && marcadas.has(i.localId), 'aria-label': i.nome, onchange: () => void alternar(i) }),
+            h('span', { class: 'eti-cor', style: `background:${i.cor}` }),
+            h('span', {}, i.nome),
+            i.doCrm ? h('span', { class: 'dica', title: 'Etiqueta do CRM' }, 'CRM') : null,
           ),
         ),
-        h('button', { class: 'btn', type: 'button', onclick: () => { criandoEtiqueta = !criandoEtiqueta; redesenhar(renderEtiquetas); } }, icone('mais', 12), ' Nova'),
       ),
+      h('div', { class: 'dica' }, leadDaConversa ? 'Este contato tem lead no CRM: marcar ou desmarcar aqui também muda as etiquetas do lead.' : 'As etiquetas ficam guardadas neste computador. Quando o contato tiver lead no CRM, elas também vão para o lead.'),
+      ...(msgEtiquetas ? [h('div', { class: 'msg', 'data-msg-etiquetas': '' }, msgEtiquetas)] : []),
+      h('div', { class: 'linha2' }, h('button', { class: 'btn', type: 'button', onclick: () => { criandoEtiqueta = !criandoEtiqueta; redesenhar(renderEtiquetas); } }, icone('mais', 12), ' Nova')),
       ...(criandoEtiqueta
         ? [
             h(
@@ -168,9 +279,10 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
                           msg.textContent = r.erro;
                           return;
                         }
-                        await ctx.estado.fazer((repo) => repo.alternarEtiqueta(refAtual(), r.etiqueta.id));
+                        const ligada = await ctx.estado.fazer((repo) => repo.alternarEtiqueta(refAtual(), r.etiqueta.id));
+                        await levarAoLead([{ nome: r.etiqueta.nome, ligada }]);
                         criandoEtiqueta = false;
-                        redesenhar(renderEtiquetas);
+                        redesenhar(renderChips, renderEtiquetas, renderOferta);
                       })(),
                   },
                   'Criar e aplicar',
@@ -181,6 +293,29 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
           ]
         : []),
     );
+  };
+
+  /** Ao abrir: catálogo do CRM (cache de 1 h), o lead da conversa (cache/vínculo) e o que ficou pendente de uma ação anterior. */
+  const prepararEtiquetasDoCrm = async (): Promise<void> => {
+    const servico = ctx.leads;
+    if (!servico) return;
+    try {
+      const r = await servico.catalogoTags();
+      if (r?.ok && Array.isArray(r.tags)) {
+        catalogoCrm = r.tags;
+        await ctx.estado.fazer((repo) => repo.sincronizarEtiquetasCrm(r.tags));
+      }
+    } catch {
+      // sem catálogo: só as etiquetas locais
+    }
+    try {
+      const e = await servico.leadDoContato(refAtual());
+      leadDaConversa = e.tipo === 'lead' ? e.lead : null;
+    } catch {
+      leadDaConversa = null;
+    }
+    await mandarPendencias();
+    redesenhar(renderChips, renderEtiquetas, renderOferta);
   };
 
   // ── Notas ──
@@ -263,7 +398,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
                   msg.textContent = r.erro;
                   return;
                 }
-                redesenhar(renderTelefone, renderNotas, renderEtiquetas, renderFase, renderDispensa, renderEquipe);
+                redesenhar(renderTelefone, renderNotas, renderChips, renderEtiquetas, renderFase, renderDispensa, renderEquipe);
               })(),
           },
           'Vincular telefone',
@@ -396,11 +531,13 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
 
   pop.corpo.append(
     badge,
+    secChips,
     secDispensa,
     h('h5', {}, 'Fase do funil'),
     secFase,
     secEquipe,
     h('h5', {}, 'Etiquetas'),
+    secOferta,
     secEtiquetas,
     h('h5', {}, 'Notas'),
     campoNota,
@@ -414,16 +551,21 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
   renderDispensa();
   renderFase();
   renderEquipe();
+  renderChips();
+  renderOferta();
   renderEtiquetas();
   renderNotas();
   renderTelefone();
   pop.reposicionar();
+  void prepararEtiquetasDoCrm();
 }
 
 // ── Chip "Etiquetas" da barra: filtro por etiqueta/fase ──────────────────────
 
 export interface ContextoFiltroEtiquetas {
   estado: Estado;
+  /** 0.7.76: com o serviço do CRM, as etiquetas do CRM (cache de 1 h) entram no filtro junto com as locais. */
+  leads?: LeadsCRM | null;
   marcadas: () => string[];
   aoMudar: (ids: string[]) => void;
 }
@@ -432,10 +574,11 @@ export function abrirFiltroEtiquetas(ancora: HTMLElement, ctx: ContextoFiltroEti
   const pop = abrirPopover({ ancora, titulo: 'Filtrar por etiqueta', largura: 300 });
   const busca = h('input', { class: 'campo', placeholder: 'Buscar etiquetas', 'aria-label': 'Buscar etiquetas' });
   const lista = h('div', {});
+  let catalogoCrm: TagDoCrm[] = [];
 
   const render = (): void => {
     const marcadas = new Set(ctx.marcadas());
-    const opcoes = opcoesDeFiltro(ctx.estado.dados, busca.value);
+    const opcoes = opcoesDeFiltro(ctx.estado.dados, busca.value, catalogoCrm);
     lista.replaceChildren(
       ...(opcoes.length === 0 ? [h('div', { class: 'vazio' }, 'Sem resultados')] : []),
       h(
@@ -449,7 +592,7 @@ export function abrirFiltroEtiquetas(ancora: HTMLElement, ctx: ContextoFiltroEti
               type: 'button',
               style: marcadas.has(o.id) ? `background:${o.cor}` : `border-color:${o.cor}`,
               'aria-pressed': marcadas.has(o.id) ? 'true' : 'false',
-              title: o.tipo === 'fase' ? 'Fase do funil' : 'Etiqueta',
+              title: o.tipo === 'fase' ? 'Fase do funil' : o.semContatos ? 'Etiqueta do CRM (nenhum contato daqui tem ainda)' : o.doCrm ? 'Etiqueta do CRM' : 'Etiqueta',
               onclick: () => {
                 const proximas = marcadas.has(o.id) ? [...marcadas].filter((x) => x !== o.id) : [...marcadas, o.id];
                 ctx.aoMudar(proximas);
@@ -465,6 +608,12 @@ export function abrirFiltroEtiquetas(ancora: HTMLElement, ctx: ContextoFiltroEti
     pop.reposicionar();
   };
   busca.addEventListener('input', render);
-  pop.corpo.append(busca, lista, h('div', { class: 'dica' }, 'Mostra só as conversas de contatos com alguma das marcas escolhidas. Crie etiquetas no painel do cliente (cabeçalho da conversa).'));
+  pop.corpo.append(busca, lista, h('div', { class: 'dica' }, 'Mostra só as conversas de contatos com alguma das marcas escolhidas (basta uma). Marque etiquetas no painel do cliente (cabeçalho da conversa).'));
   render();
+  void ctx.leads?.catalogoTags().then((r) => {
+    if (r?.ok && Array.isArray(r.tags)) {
+      catalogoCrm = r.tags;
+      render();
+    }
+  }).catch(() => undefined);
 }

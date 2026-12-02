@@ -127,12 +127,12 @@ describe('Cenário do Dono: varredura com termo CLIENTE, sem ultimaDeMim e data 
     expect(erros).toHaveLength(0);
   });
 
-  it('só exclui como sem mensagem sua se ultimaDeMim for estritamente false e sem CRM/envio', () => {
+  it('só marca "a conferir" (revisar, 0.7.76) se ultimaDeMim for estritamente false e sem CRM/envio', () => {
     const contatoFalse = criarContato('Carlos CLIENTE', { ultimaDeMim: false });
     const contatoUndef = criarContato('Carlos CLIENTE', { ultimaDeMim: undefined });
     const filtros: Filtros = { ...FILTROS_PADRAO, soComMensagemMinha: true };
 
-    expect(aplicarFiltros([contatoFalse], filtros, ctx)[0].decisao.situacao).toBe('excluido');
+    expect(aplicarFiltros([contatoFalse], filtros, ctx)[0].decisao.situacao).toBe('revisar');
     expect(aplicarFiltros([contatoFalse], filtros, ctx)[0].decisao.motivo).toBe(MOTIVO_SEM_MENSAGEM_MINHA);
 
     expect(aplicarFiltros([contatoUndef], filtros, ctx)[0].decisao.situacao).toBe('revisar');

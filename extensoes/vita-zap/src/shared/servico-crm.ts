@@ -64,6 +64,9 @@ export const MINIMO_LEMBRETES_MS = 60 * 60_000;
 /** Quanto tempo o lead guardado vale ao abrir a conversa, antes de consultar o CRM de novo. */
 export const VALIDADE_LEAD_MS = 30 * 60_000;
 const MAX_BUSCAS = 200;
+/** Catálogo de etiquetas do CRM: vale 1 hora (0.7.76). */
+export const VALIDADE_CATALOGO_TAGS_MS = 60 * 60_000;
+const CHAVE_CATALOGO_TAGS_EM = 'vz.crm.catalogoTagsEm';
 /** Etiquetas que o próprio CRM gerencia (conversão e e-mail confirmado): a extensão não mexe. */
 const ETIQUETAS_RESERVADAS = ['ativo', 'Email Confirmado'];
 
@@ -726,10 +729,19 @@ export class ServicoCrm implements LeadsCRM {
     });
   }
 
-  async catalogoTags(): Promise<{ ok: true; tags: Array<{ id: number; name: string; color: string }> } | { ok: false; erro: ErroCrm }> {
+  /**
+   * Catálogo de etiquetas do CRM (tags.list). 0.7.76: vale 1 hora em cache (`forcar` ignora); sem login devolve o último catálogo guardado, sem rede.
+   * Só é chamado quando o usuário abre um painel de etiquetas (painel do cliente, etiquetas do lead, prévia): nunca por timer.
+   */
+  async catalogoTags(opcoes: { forcar?: boolean } = {}): Promise<{ ok: true; tags: Array<{ id: number; name: string; color: string }> } | { ok: false; erro: ErroCrm }> {
     const c = await this.lerConta();
     const cache = (await this.arm.lerChave<Array<{ id: number; name: string; color: string }>>('vz.crm.catalogoTags')) ?? [];
     if (!c.usuario) return { ok: true, tags: cache };
+    const consultadoEm = (await this.arm.lerChave<number>(CHAVE_CATALOGO_TAGS_EM)) ?? 0;
+    if (!opcoes.forcar && cache.length > 0 && this.relogio() >= consultadoEm && this.relogio() - consultadoEm < VALIDADE_CATALOGO_TAGS_MS) {
+      this.semConsulta('catálogo de etiquetas com menos de 1 h');
+      return { ok: true, tags: cache };
+    }
     const r = await this.chamar(() => this.consultar<Array<{ id: number; name: string; color: string }>>('tags.list'));
     if (!r.ok) {
       if (cache.length > 0) return { ok: true, tags: cache };
@@ -743,6 +755,7 @@ export class ServicoCrm implements LeadsCRM {
     }
     if (tags.length > 0) {
       await this.arm.gravarChave('vz.crm.catalogoTags', tags);
+      await this.arm.gravarChave(CHAVE_CATALOGO_TAGS_EM, this.relogio());
     }
     return { ok: true, tags };
   }

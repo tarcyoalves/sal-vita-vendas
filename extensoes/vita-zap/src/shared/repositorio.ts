@@ -15,7 +15,8 @@
 import type { ResumoImportacao } from './crm-importacao';
 import type { ResultadoLembrete } from './crm-lembretes';
 import type { Colecao } from './crm-store';
-import type { AcaoPendente, ConfigCrm, Contato, Conversa, DadosCrm, Etiqueta, Fase, Lembrete, RefContato } from './crm-tipos';
+import type { AcaoPendente, ConfigCrm, Contato, Conversa, DadosCrm, Etiqueta, Fase, Lembrete, PendenciaEtiquetas, RefContato } from './crm-tipos';
+import type { TagDoCrm } from './etiquetas-crm';
 import type { DestinoVinculo, EntradaFunil, EstadoFase, ResumoAplicarFunil } from './crm-contatos';
 
 export type { DestinoVinculo, EntradaFunil, EstadoFase, RefContato, ResumoAplicarFunil };
@@ -67,7 +68,14 @@ export interface RepositorioContatos {
   restaurarFase(ref: RefContato, antes: EstadoFase): Promise<void>;
   /** Aplica de uma vez o que o CRM respondeu sobre o funil (0.7.72): confirmações, recusas, listagem do servidor, transferências. Uma gravação só. */
   aplicarFunil(entradas: EntradaFunil[]): Promise<ResumoAplicarFunil>;
-  criarEtiqueta(nome: string, cor: string): Promise<{ erro: string } | { etiqueta: Etiqueta }>;
+  /** `crmId`: cria a etiqueta como espelho de uma do CRM Lembretes (0.7.76). */
+  criarEtiqueta(nome: string, cor: string, crmId?: number): Promise<{ erro: string } | { etiqueta: Etiqueta }>;
+  /** 0.7.76: põe o catálogo do CRM (tags.list) em dia nas etiquetas locais: renomeou no CRM, vale o nome novo (casa por id). Devolve true se mudou. */
+  sincronizarEtiquetasCrm(tags: ReadonlyArray<TagDoCrm>): Promise<boolean>;
+  /** 0.7.76: a etiqueta local desta etiqueta do CRM (por id ou nome); cria se não houver. */
+  garantirEtiquetaDoCrm(tag: TagDoCrm): Promise<Etiqueta>;
+  /** 0.7.76: o que ainda não chegou ao lead do CRM (null limpa). */
+  definirPendenciaEtiquetas(ref: RefContato, pendencia: PendenciaEtiquetas | null): Promise<void>;
   alternarEtiqueta(ref: RefContato, etiquetaId: string): Promise<boolean>;
   renomearEtiqueta(etiquetaId: string, nome: string, cor: string): Promise<string | null>;
   excluirEtiqueta(etiquetaId: string): Promise<void>;

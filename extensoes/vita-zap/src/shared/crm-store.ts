@@ -3,7 +3,7 @@
 // repositório (repositorio-local.ts): este arquivo não acessa o storage.
 
 import { normalizarTelefone } from './telefone';
-import { CORES_ETIQUETA, ehFase, type PendenciaFunil, type RecusaFunil, type ResponsavelFunil, type AbaId, type AbaPersonalizada, type AcaoPendente, type ConfigCrm, type Contato, type Conversa, type DadosCrm, type Etiqueta, type Lembrete, type Nota, type RespostaRapida } from './crm-tipos';
+import { CORES_ETIQUETA, ehFase, type PendenciaEtiquetas, type PendenciaFunil, type RecusaFunil, type ResponsavelFunil, type AbaId, type AbaPersonalizada, type AcaoPendente, type ConfigCrm, type Contato, type Conversa, type DadosCrm, type Etiqueta, type Lembrete, type Nota, type RespostaRapida } from './crm-tipos';
 import { novoId } from './id';
 import { normalizarConfigSugestoes } from './sugestoes';
 
@@ -115,6 +115,8 @@ function sanearContato(v: unknown): Contato | null {
   if (pendencia) c.pendenteFunil = pendencia;
   const recusa = sanearRecusa(o.recusaFunil);
   if (recusa) c.recusaFunil = recusa;
+  const pendEtq = sanearPendenciaEtiquetas(o.etiquetasPendentes);
+  if (pendEtq) c.etiquetasPendentes = pendEtq;
   const ass = str(o.dispensadaAss, 2000);
   if (ass != null) {
     c.dispensadaAss = ass;
@@ -156,7 +158,17 @@ function sanearEtiqueta(v: unknown): Etiqueta | null {
   const nome = str(o?.nome, 60);
   if (!o || !id || !nome) return null;
   const cor = str(o.cor, 20);
-  return { id, nome, cor: cor && /^#[0-9a-f]{3,8}$/i.test(cor) ? cor : CORES_ETIQUETA[0] };
+  const crmId = num(o.crmId);
+  return { id, nome, cor: cor && /^#[0-9a-f]{3,8}$/i.test(cor) ? cor : CORES_ETIQUETA[0], ...(crmId != null && Number.isInteger(crmId) && crmId > 0 ? { crmId } : {}) };
+}
+
+function sanearPendenciaEtiquetas(v: unknown): PendenciaEtiquetas | null {
+  const o = obj(v);
+  if (!o) return null;
+  const nomes = (x: unknown): string[] => [...new Set((Array.isArray(x) ? x : []).filter((n): n is string => typeof n === 'string' && n.trim() !== '').map((n) => n.trim().slice(0, 40)))].slice(0, 50);
+  const adicionar = nomes(o.adicionar);
+  const remover = nomes(o.remover).filter((n) => !adicionar.includes(n));
+  return adicionar.length + remover.length > 0 ? { adicionar, remover } : null;
 }
 
 function sanearLembrete(v: unknown): Lembrete | null {

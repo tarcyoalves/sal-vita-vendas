@@ -8,6 +8,7 @@
 import { normalizarTexto } from './nomes';
 import { chaveDoTelefone, normalizarTelefone, telefoneDoNomeExibido } from './telefone';
 import { novoId } from './id';
+import { unirCatalogo, type TagDoCrm } from './etiquetas-crm';
 import { CORES_ETIQUETA, FASES, type Contato, type DadosCrm, type Etiqueta, type Fase, type Lembrete, type Nota, type RefContato, type ResponsavelFunil } from './crm-tipos';
 
 export const MAX_NOTA = 2000;
@@ -112,6 +113,11 @@ export function juntarContatos(dados: DadosCrm, origemId: string, destinoId: str
   for (const n of [...o.notas, ...d.notas]) if (!notas.has(n.id)) notas.set(n.id, n);
   o.notas = [...notas.values()].sort((a, b) => b.criadaEm - a.criadaEm);
   o.etiquetas = [...new Set([...o.etiquetas, ...d.etiquetas])];
+  if (d.etiquetasPendentes) {
+    const adicionar = [...new Set([...(o.etiquetasPendentes?.adicionar ?? []), ...d.etiquetasPendentes.adicionar])];
+    const remover = [...new Set([...(o.etiquetasPendentes?.remover ?? []), ...d.etiquetasPendentes.remover])].filter((n) => !adicionar.includes(n));
+    o.etiquetasPendentes = { adicionar, remover };
+  }
   o.aliases = [...new Set([...o.aliases, ...d.aliases])];
   o.telefone = o.telefone ?? d.telefone;
   if (!o.fase && d.fase) {
@@ -195,12 +201,12 @@ export function excluirNota(c: Contato, notaId: string, agora: number): void {
 // ── Etiquetas ────────────────────────────────────────────────────────────────
 
 /** Cria a etiqueta. Erro (texto) se o nome é vazio, comprido ou repetido (sem diferenciar maiúscula/acento). */
-export function criarEtiqueta(dados: DadosCrm, nome: string, cor: string, id = novoId()): { erro: string } | { etiqueta: Etiqueta } {
+export function criarEtiqueta(dados: DadosCrm, nome: string, cor: string, id = novoId(), crmId?: number): { erro: string } | { etiqueta: Etiqueta } {
   const n = nome.trim();
   if (n === '') return { erro: 'Dê um nome à etiqueta.' };
   if (n.length > MAX_ETIQUETA) return { erro: `O nome passa de ${MAX_ETIQUETA} caracteres.` };
   if (dados.etiquetas.some((e) => normalizarTexto(e.nome) === normalizarTexto(n))) return { erro: 'Já existe uma etiqueta com esse nome.' };
-  const etiqueta: Etiqueta = { id, nome: n, cor: (CORES_ETIQUETA as readonly string[]).includes(cor) || /^#[0-9a-f]{6}$/i.test(cor) ? cor : CORES_ETIQUETA[0] };
+  const etiqueta: Etiqueta = { id, nome: n, cor: (CORES_ETIQUETA as readonly string[]).includes(cor) || /^#[0-9a-f]{6}$/i.test(cor) ? cor : CORES_ETIQUETA[0], ...(crmId != null && crmId > 0 ? { crmId } : {}) };
   dados.etiquetas.push(etiqueta);
   return { etiqueta };
 }
@@ -414,9 +420,10 @@ export function lembretesDoContato(dados: DadosCrm, contatoId: string): Lembrete
 }
 
 /** Itens do filtro: as fases primeiro ("fase:<id>") e depois as etiquetas, com o texto de busca aplicado. */
-export function opcoesDeFiltro(dados: DadosCrm, busca: string): Array<{ id: string; rotulo: string; cor: string; tipo: 'fase' | 'etiqueta' }> {
+export function opcoesDeFiltro(dados: DadosCrm, busca: string, crm: ReadonlyArray<TagDoCrm> = []): Array<{ id: string; rotulo: string; cor: string; tipo: 'fase' | 'etiqueta'; doCrm?: boolean; semContatos?: boolean }> {
   const q = normalizarTexto(busca);
   const fases = FASES.map((f) => ({ id: `fase:${f.id}`, rotulo: f.rotulo, cor: f.cor, tipo: 'fase' as const }));
-  const etiquetas = dados.etiquetas.map((e) => ({ id: e.id, rotulo: e.nome, cor: e.cor, tipo: 'etiqueta' as const }));
+  // 0.7.76: as etiquetas do CRM entram junto com as locais (a que espelha uma do CRM aparece uma vez, com o nome atual do CRM).
+  const etiquetas = unirCatalogo(dados.etiquetas, crm).map((i) => ({ id: i.localId ?? i.chave, rotulo: i.nome, cor: i.cor, tipo: 'etiqueta' as const, ...(i.doCrm ? { doCrm: true } : {}), ...(i.localId ? {} : { semContatos: true }) }));
   return [...fases, ...etiquetas].filter((o) => q === '' || normalizarTexto(o.rotulo).includes(q));
 }

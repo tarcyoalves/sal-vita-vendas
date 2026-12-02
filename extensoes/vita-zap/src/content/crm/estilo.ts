@@ -42,6 +42,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 button.mini:hover { color: var(--verde); border-color: var(--verde); }
 .linha.so-fase { right: 52px; bottom: 6px; pointer-events: none; }
 .mini.fase-linha { pointer-events: none; color: #fff; border-color: transparent; font-weight: 600; font-size: 10.5px; padding: 0 7px; line-height: 16px; }
+.mini.etiqueta-linha { pointer-events: none; color: #fff; border-color: transparent; font-size: 10.5px; padding: 0 7px; line-height: 16px; max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
+.mini.etiqueta-mais { pointer-events: none; font-size: 10.5px; padding: 0 6px; line-height: 16px; }
 .mini.idade { color: var(--aviso); background: var(--aviso-fundo); border-color: transparent; }
 
 /* Botões do cabeçalho e da caixa de digitação */
@@ -83,6 +85,9 @@ textarea.campo { resize: vertical; min-height: 60px; }
 .tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 12px; color: #fff; font-size: 11.5px; line-height: 18px; }
 .tag.fora { background: var(--fundo2) !important; color: var(--suave); border: 1px dashed var(--borda); }
 .vazio { padding: 14px 4px; text-align: center; color: var(--suave); }
+.eti-lista { max-height: 168px; overflow-y: auto; margin: 4px 0; }
+.eti-linha { display: flex; align-items: center; gap: 7px; padding: 3px 2px; cursor: pointer; font-size: 12.5px; }
+.eti-cor { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .cores { display: flex; gap: 5px; margin: 4px 0; }
 .cor { width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent; }
 .cor.sel { border-color: var(--texto); }

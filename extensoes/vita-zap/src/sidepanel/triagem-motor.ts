@@ -20,6 +20,8 @@ import { prepararMensagens } from '../shared/sugestao-resposta';
 import { triar, type ConfigTriagem, type ItemTriagem, type ResultadoTriagem } from '../shared/triagem';
 import { escolherParaAnalisar, MAX_ANALISE, podarIa, type EstadoTriagem, type ResultadoIaContato } from '../shared/triagem-estado';
 import { falhaDaIa, iaFuncionou } from './saude-painel';
+import { relacaoComOContato } from '../shared/filtros';
+import { contextoDeSinais } from './sinais-da-conversa';
 
 /** Erros que valem para o WhatsApp todo (não só para esta conversa): a análise para. */
 const ERROS_GERAIS: ReadonlySet<CodigoErro> = new Set<CodigoErro>(['seletor', 'nao_pronto', 'ocupado', 'interno']);
@@ -57,10 +59,13 @@ export async function montarTriagem(db: Banco, repo: Pick<RepositorioContatos, '
     listarContatos(db),
     listarNaoEnviarTodos(db),
     lerEstadoTriagem(db),
-    repo.carregar(['contatos', 'lembretes']) as Promise<DadosCrm>,
+    repo.carregar(['contatos', 'lembretes', 'etiquetas']) as Promise<DadosCrm>,
     repo.lerChave<Record<string, number>>(CHAVES_CRM.vinculos).then((v) => v ?? {}),
   ]);
-  const resultado = triar(contatos, { agora, config, naoEnviar, dadosCrm, crm: estado.crm, vinculos });
+  // 0.7.76: "já falei / nunca falei / a conferir" pelos sinais (lista, envios, registro, conferência, lead no CRM por telefone, equipe). Só leitura local.
+  const sinais = await contextoDeSinais({ db, repo, dadosCrm, agora }, contatos).catch(() => null);
+  const relacaoPorChave = sinais ? new Map(contatos.map((c) => [c.chave, relacaoComOContato(c, sinais)] as const)) : undefined;
+  const resultado = triar(contatos, { agora, config, naoEnviar, dadosCrm, crm: estado.crm, vinculos, ...(relacaoPorChave ? { relacaoPorChave } : {}) });
   return { resultado, estado, temContatos: contatos.length > 0 };
 }
 

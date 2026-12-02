@@ -7,7 +7,7 @@ import { type Campanha, criarItens, type ItemCampanha, novoId, textoDoItem, vali
 import { DIAS_SEM_REPETIR, MARCADOR_PRIMEIRO_NOME, MAX_VARIACOES } from '../shared/constantes';
 import { formatarDataBr, lerDataIso, hojeNoFuso, somarDias, diferencaDias } from '../shared/datas';
 import { agruparForaPorOutraRegra, conferirContatos, exigeConfirmacao, formatarDataHoraBr, resumoDaVarredura, TEXTO_NENHUM_CONTATO_VARRIDO } from '../shared/conferir-contato';
-import { aplicarFiltros, type ContatoAvaliado, ehMotivoSemMensagemMinha, type Filtros, MOTIVO_SEM_MENSAGEM_MINHA, MOTIVO_SINAL_DESCONHECIDO, temRegistroDoAtendente, ultimoEnvioPorChave } from '../shared/filtros';
+import { aplicarFiltros, type ContatoAvaliado, ehMotivoAConferir, ehMotivoSemMensagemMinha, type Filtros, MOTIVO_SEM_MENSAGEM_MINHA, MOTIVO_SINAL_DESCONHECIDO, temRegistroDoAtendente, ultimoEnvioPorChave } from '../shared/filtros';
 import { LIMITE_CONFERENCIA, mapaConversasMinhas, type ConversaMinha } from '../shared/conversa-minha';
 import { separarTermos } from '../shared/nomes';
 import { DDDS_POR_UF, ddsDaUf, incluirDddsDaUf, lerRegiao } from '../shared/regiao';
@@ -16,11 +16,16 @@ import type { DadosLocais } from './App';
 import { carregarRotinasSalvas, lerPreferencia, lerSoComConversaMinha, salvarPreferencia, salvarRotinas, salvarSoComConversaMinha } from './preferencias';
 import type { CrmPainel } from './crm';
 import { acharContato } from '../shared/crm-contatos';
-import { telefonesConhecidosPorChave } from '../shared/crm-telefone-conhecido';
+import { contatoIdsPorChave, telefonesConhecidosPorChave } from '../shared/crm-telefone-conhecido';
+import { chavesComLeadNoCrm, lerFontesDeLead, SEM_FONTES_DE_LEAD } from '../shared/sinais-lead';
+import { lerEstadoTriagem } from '../shared/banco';
+import { ConferenciaAuto } from './ConferenciaAuto';
+import { conferirAutomaticamente, useConferenciaAuto } from './conferencia-automatica';
 import { CORES_ETIQUETA, FASES, type Fase } from '../shared/crm-tipos';
 import { chaveDaConversa } from '../shared/crm-regras';
 import { novaRotina, type Rotina } from '../shared/rotinas';
 import { normalizarTexto } from '../shared/nomes';
+import { unirCatalogo } from '../shared/etiquetas-crm';
 import type { ResultadoTrava } from '../shared/trava-agendamento';
 import { useTrava } from './trava';
 import { useEquipe, useVersaoEquipe } from './equipe';
@@ -74,6 +79,22 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     };
   }, [db]);
   const conversaMinhaPorChave = useMemo(() => mapaConversasMinhas(conversasMinhas), [conversasMinhas]);
+  // 0.7.76: quem tem lead no CRM por telefone (ou vínculo gravado) conta como "já falei": só leitura do que a extensão já guardou (nenhuma chamada ao CRM).
+  const [leadNoCrmPorChave, setLeadNoCrmPorChave] = useState<ReadonlySet<string>>(() => new Set());
+  const autoConf = useConferenciaAuto();
+  useEffect(() => {
+    let vivo = true;
+    void (async () => {
+      const armazem = crm?.repo;
+      const fontes = armazem?.lerChave ? await lerFontesDeLead(armazem, (await lerEstadoTriagem(db).catch(() => null))?.crm ?? null).catch(() => SEM_FONTES_DE_LEAD) : SEM_FONTES_DE_LEAD;
+      const tel = telefonesConhecidosPorChave(crm?.dados, dados.contatos);
+      const conjunto = chavesComLeadNoCrm(dados.contatos, tel, contatoIdsPorChave(crm?.dados, dados.contatos), fontes);
+      if (vivo) setLeadNoCrmPorChave(conjunto);
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [db, crm?.repo, crm?.dados, dados.contatos, autoConf.rodando]);
   const regiaoLida = useMemo(() => lerRegiao(regiao), [regiao]);
   const regiaoItens = useMemo(() => [...regiaoLida.ufs, ...regiaoLida.ddds], [regiaoLida]);
   const [antesDe, setAntesDe] = useState('');
@@ -104,6 +125,8 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     void crm?.repo?.catalogoTags?.().then((r) => {
       if (r?.ok && Array.isArray(r.tags) && r.tags.length > 0) {
         setTagsCrmRemotas(r.tags.map((t) => ({ id: t.id, nome: t.name, cor: t.color || '#6366f1' })));
+        // Renomeou no CRM: as etiquetas locais que espelham a do CRM ganham o nome novo (casa por id).
+        void crm?.fazer((rep) => rep.sincronizarEtiquetasCrm(r.tags)).catch(() => undefined);
       }
     }).catch(() => undefined);
   }, [crm?.repo]);
@@ -162,18 +185,8 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
       }
     }
 
-    const catalogoMapa = new Map<string, { id: string; nome: string; cor: string; contagem: number }>();
-    for (const e of etiquetasCrm) {
-      const k = normalizarTexto(e.nome);
-      catalogoMapa.set(k, { id: e.id, nome: e.nome, cor: e.cor, contagem: contagemPorTag.get(k) ?? 0 });
-    }
-    for (const rem of tagsCrmRemotas) {
-      const k = normalizarTexto(rem.nome);
-      if (!catalogoMapa.has(k)) {
-        catalogoMapa.set(k, { id: String(rem.id), nome: rem.nome, cor: rem.cor, contagem: contagemPorTag.get(k) ?? 0 });
-      }
-    }
-    const catalogo = Array.from(catalogoMapa.values());
+    // 0.7.76: um catálogo só (locais + CRM): a etiqueta local que espelha uma do CRM aparece uma vez, com o nome atual do CRM.
+    const catalogo = unirCatalogo(etiquetasCrm, tagsCrmRemotas.map((t) => ({ id: t.id, name: t.nome, color: t.cor }))).map((i) => ({ id: i.localId ?? i.chave, nome: i.nome, cor: i.cor, contagem: contagemPorTag.get(normalizarTexto(i.nome)) ?? 0 }));
 
     return {
       tagsPorChave: mapaNorm,
@@ -229,8 +242,9 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
         comRegistroDoAtendente,
         telefonePorChave,
         conversaMinhaPorChave,
+        leadNoCrmPorChave,
       }),
-    [dados, filtros, tagsPorChave, fasePorChave, aguardandoPorChave, comRegistroDoAtendente, daEquipe, telefonePorChave, conversaMinhaPorChave],
+    [dados, filtros, tagsPorChave, fasePorChave, aguardandoPorChave, comRegistroDoAtendente, daEquipe, telefonePorChave, conversaMinhaPorChave, leadNoCrmPorChave],
   );
 
   // Trava de agendamento (0.7.56): quem tem agendamento futuro no CRM NÃO entra na campanha (o agendamento prevalece).
@@ -364,12 +378,13 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     () => excluidos.filter((a) => ehMotivoSemMensagemMinha(a.decisao.motivo)),
     [excluidos],
   );
-  // Quem a lista não prova nada (motivo ainda NÃO conferido) e pode ter a conversa aberta para ler: o alvo do "Conferir nas conversas".
+  // Quem a lista não prova nada (motivo "a conferir", ainda NÃO conferido) e pode ter a conversa aberta para ler: o alvo do "Conferir nas conversas".
+  // 0.7.76: esses contatos agora ficam em "revisar" (não mais fora); só a conferência negativa válida deixa o contato fora.
   const paraConferir = useMemo(
-    () => excluidos.filter((a) => a.decisao.motivo === MOTIVO_SEM_MENSAGEM_MINHA && !a.contato.duplicado),
-    [excluidos],
+    () => [...revisar, ...excluidos].filter((a) => ehMotivoAConferir(a.decisao.motivo) && !a.contato.duplicado),
+    [avaliados],
   );
-  const conferindo = progressoConf != null;
+  const conferindo = progressoConf != null || autoConf.rodando;
   const bloqueadoConf = donoConf && donoConf !== 'conferencia' ? ROTULO_DONO[donoConf] : null;
   const agendaExcluidos = useMemo(
     () => excluidos.filter((a) => a.decisao.motivo.includes('agenda') || a.decisao.motivo === 'sem conversa anterior'),
@@ -538,6 +553,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
       comRegistroDoAtendente,
       telefonePorChave,
       conversaMinhaPorChave,
+      leadNoCrmPorChave,
     }));
     const contatosInc = av.filter((x) => x.decisao.situacao === 'incluido').map((x) => x.contato);
     const contatosRev = av.filter((x) => x.decisao.situacao === 'revisar' && !x.contato.duplicado).map((x) => x.contato);
@@ -585,6 +601,26 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
       setProgressoConf(null);
       liberar('conferencia');
     }
+  }
+
+  /** "Conferir os próximos N" da conferência automática: o mesmo motor, só leitura, até 60 por vez. */
+  async function conferirProximos() {
+    await conferirAutomaticamente(
+      {
+        db,
+        repo: crm?.repo ?? null,
+        dadosCrm: crm?.dados ?? null,
+        pedir: dependenciasConferir?.pedir ?? pedir,
+        agora: () => new Date(),
+        aleatorio: dependenciasConferir?.aleatorio ?? Math.random,
+        esperar: dependenciasConferir?.esperar ?? ((ms) => new Promise<void>((ok) => setTimeout(ok, ms))),
+        aoTerminar: async () => {
+          setConversasMinhas(await listarConversasMinhas(db));
+          await aoMudar?.();
+        },
+      },
+      'proximos',
+    );
   }
 
   const botaoConferir = (lista: ContatoAvaliado[], estilo: React.CSSProperties = {}) => {
@@ -1238,9 +1274,14 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
         )}
         {resultadoConf && <p role="status" className="info" style={{ fontSize: 12, margin: '6px 0' }}>{resultadoConf}</p>}
         {avisoConf && <p className="aviso" style={{ fontSize: 12, margin: '6px 0' }}>{avisoConf}</p>}
+        <ConferenciaAuto
+          aoConferirProximos={() => void conferirProximos()}
+          bloqueio={donoConf && donoConf !== 'conferencia' ? ROTULO_DONO[donoConf] : null}
+        />
         {motivosRevisar.length > 0 && (
           <p className="ajuda" style={{ margin: '0 0 4px' }}>
             Para revisar: {motivosRevisar.map(([motivo, qtd]) => `${qtd} — ${motivo}`).join(' · ')}
+            {paraConferir.length > 0 && <> {botaoConferir(paraConferir, { marginLeft: 6 })}</>}
           </p>
         )}
         {motivosExclusao.length > 0 && (

@@ -62,3 +62,12 @@ export function salvarConfigTriagem(c: ConfigTriagem): void {
   salvarPreferencia('triagem.nome', c.nome);
   salvarPreferencia('triagem.regiao', c.regiao);
 }
+
+/** "Conferir automaticamente depois da varredura" (0.7.76): ligado por padrão; só vira desligado se o usuário desmarcar. */
+export function lerConferirAutomaticamente(): boolean {
+  return lerPreferencia('conferirAuto', '1') !== '0';
+}
+
+export function salvarConferirAutomaticamente(ligado: boolean): void {
+  salvarPreferencia('conferirAuto', ligado ? '1' : '0');
+}

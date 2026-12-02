@@ -109,10 +109,11 @@ describe('filtro "só contatos com conversa já feita por mim"', () => {
     expect(temRegistroDoAtendente({ notas: [], fase: undefined, convertidoEm: undefined })).toBe(false);
   });
 
-  it('nenhum sinal e cliente por último (ultimaDeMim: false): fica FORA, com o motivo visível', () => {
+  it('nenhum sinal e cliente por último (ultimaDeMim: false): 0.7.76 vai para REVISAR com o motivo "a conferir" (não mais fora)', () => {
     const d = avaliarContato(contato('Duda Cliente', { ultimaDeMim: false }), SO_MINHA, ctx());
-    expect(d).toEqual({ situacao: 'excluido', motivo: MOTIVO_SEM_MENSAGEM_MINHA });
+    expect(d).toEqual({ situacao: 'revisar', motivo: MOTIVO_SEM_MENSAGEM_MINHA });
     expect(MOTIVO_SEM_MENSAGEM_MINHA).toContain('não mostra mensagem sua');
+    expect(MOTIVO_SEM_MENSAGEM_MINHA.startsWith('a conferir')).toBe(true);
   });
 
   it('contato legado da memória (sem ultimaDeMim / undefined): NÃO exclui como sem mensagem sua, entra em revisar', () => {
@@ -132,24 +133,24 @@ describe('filtro "só contatos com conversa já feita por mim"', () => {
   it('também tira da lista "revisar" (data incerta) quem não tem sinal, mas não esconde outras exclusões', () => {
     const f = filtros({ soComMensagemMinha: true, ultimaConversaAntesDe: '2026-10-01' });
     const incerto = contato('Eva Cliente', { ultimaConversa: null, revisarData: 'sem data', ultimaDeMim: false });
-    expect(avaliarContato(incerto, f, ctx()).motivo).toBe(MOTIVO_SEM_MENSAGEM_MINHA);
+    expect(avaliarContato(incerto, f, ctx()).motivo).toBe('data da última conversa incerta (sem data)'); // revisar por outra regra: mantém o motivo
     expect(avaliarContato({ ...incerto, ultimaDeMim: true }, f, ctx()).situacao).toBe('revisar');
     // grupo continua com o motivo próprio
     expect(avaliarContato(contato('Grupo', { pareceGrupo: true }), SO_MINHA, ctx()).motivo).toMatch(/grupo/);
   });
 
-  it('na prévia, os que não passam aparecem como excluídos (e o filtro desmarcado os devolve)', () => {
+  it('na prévia, os que não passam aparecem em "revisar" (a conferir) (e o filtro desmarcado os devolve)', () => {
     const lista = [contato('Ana Cliente', { ultimaDeMim: true }), contato('Bia Cliente', { ultimaDeMim: false })];
     const com = aplicarFiltros(lista, SO_MINHA, ctx());
     expect(com.map((a) => [a.contato.nome, a.decisao.situacao])).toEqual([
       ['Ana Cliente', 'incluido'],
-      ['Bia Cliente', 'excluido'],
+      ['Bia Cliente', 'revisar'],
     ]);
     const sem = aplicarFiltros(lista, filtros(), ctx());
     expect(sem.every((a) => a.decisao.situacao === 'incluido')).toBe(true);
   });
 
-  it('falouComOContato: só os três sinais contam', () => {
+  it('falouComOContato: os sinais de casa contam (e, desde a 0.7.76, os extras: lead no CRM por telefone, equipe, conferência)', () => {
     const c = contato('Fabi Cliente', { ultimaDeMim: false });
     expect(falouComOContato(c, ctx())).toBe(false);
     expect(falouComOContato({ ...c, ultimaDeMim: true }, ctx())).toBe(true);

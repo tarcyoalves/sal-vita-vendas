@@ -44,7 +44,7 @@ import { consultaDeAtalho } from '../../shared/crm-modelos';
 import { abrirFiltroEtiquetas, abrirPainelCliente } from './painel-cliente';
 import { abrirCentral, abrirPainelNovoLembrete, type ContextoLembretes } from './painel-lembrete';
 import { fecharPopover, mostrarAviso, popoverAbertoEm } from './popover';
-import { anotarLinha, removerSelo } from './linha-extra';
+import { anotarLinha, removerSelo, seloDeEtiquetas } from './linha-extra';
 import { rolarELer } from './rolagem';
 import { avisarUmaVez } from './ui';
 import { BloqueioTelaCrm } from './bloqueio-tela';
@@ -273,7 +273,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
       { nome: ref.nome, chave: identidade, lembretes: pendentes.length, anotacoes: contato?.notas.length ?? 0, vencido: pendentes.some((l) => l.venceEm <= agora.getTime()), ...(contato?.fase ? { fase: contato.fase } : {}), ...(contato?.fase && textoResponsavel(contato.responsavel) ? { responsavel: textoResponsavel(contato.responsavel) as string } : {}) },
       {
         abrirLembrete: (ancora) => (popoverAbertoEm(ancora) ? fecharPopover() : abrirPainelNovoLembrete(ancora, ctxLembretes, ref)),
-        abrirCliente: (ancora) => (popoverAbertoEm(ancora) ? fecharPopover() : abrirPainelCliente(ancora, { estado, agora: agoraFn }, ref)),
+        abrirCliente: (ancora) => (popoverAbertoEm(ancora) ? fecharPopover() : abrirPainelCliente(ancora, { estado, agora: agoraFn, leads }, ref)),
       },
     );
   }
@@ -472,6 +472,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
           el,
           {
             ...(contato?.fase ? { fase: contato.fase } : {}),
+            ...seloDeEtiquetas(contato, dados.etiquetas),
             ...(comIdade ? { idade: idadeDaUltima(conversa, agora).texto, aoDispensar: filtro.aba === 'precisa' && k?.precisa ? () => dispensar(conversa) : undefined } : {}),
           },
           `${conversa.chave}|${conversa.ass}`,
@@ -537,7 +538,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
           abrirEtiquetas: (ancora) =>
             popoverAbertoEm(ancora)
               ? fecharPopover()
-              : abrirFiltroEtiquetas(ancora, { estado, marcadas: () => estado.dados.config.filtroEtiquetas, aoMudar: (ids) => mudarConfig({ filtroEtiquetas: ids }) }),
+              : abrirFiltroEtiquetas(ancora, { estado, leads, marcadas: () => estado.dados.config.filtroEtiquetas, aoMudar: (ids) => mudarConfig({ filtroEtiquetas: ids }) }),
           abrirLembretes: (ancora) => (popoverAbertoEm(ancora) ? fecharPopover() : abrirCentral(ancora, ctxLembretes)),
           lerLista: () => void lerListaToda(),
         },

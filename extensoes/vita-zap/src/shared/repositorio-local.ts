@@ -32,7 +32,8 @@ import { exportarJson, lerImportacao, mesclarDados, substituirDados } from './cr
 import { adiarLembrete, criarLembrete as opCriarLembrete, type ResultadoLembrete } from './crm-lembretes';
 import { excluirResposta as opExcluirResposta, MODELOS_INICIAIS, salvarResposta as opSalvarResposta } from './crm-modelos';
 import { CHAVE_ACAO_PENDENTE, CHAVES, COLECOES, CONFIG_PADRAO, dadosVazios, ehAcaoPendente, novoId, sanearDados, type Colecao } from './crm-store';
-import type { AcaoPendente, ConfigCrm, Contato, Conversa, DadosCrm, Etiqueta, Fase, Lembrete, RefContato } from './crm-tipos';
+import type { AcaoPendente, ConfigCrm, Contato, Conversa, DadosCrm, Etiqueta, Fase, Lembrete, PendenciaEtiquetas, RefContato } from './crm-tipos';
+import { garantirEtiquetaDoCrm, sincronizarCatalogo, type TagDoCrm } from './etiquetas-crm';
 import { PREFIXO_CHAVES_CRM } from './crm-remoto';
 import { criarProxyLeads } from './crm-transporte';
 import type { ArmazemChaves, LeadsCRM } from './leads';
@@ -224,8 +225,26 @@ export class RepositorioLocal implements RepositorioContatos, ArmazemChaves {
     return this.mutar((d) => opAplicarFunil(d, entradas, this.relogio()));
   }
 
-  criarEtiqueta(nome: string, cor: string): Promise<{ erro: string } | { etiqueta: Etiqueta }> {
-    return this.mutar((d) => opCriarEtiqueta(d, nome, cor));
+  criarEtiqueta(nome: string, cor: string, crmId?: number): Promise<{ erro: string } | { etiqueta: Etiqueta }> {
+    return this.mutar((d) => opCriarEtiqueta(d, nome, cor, undefined, crmId));
+  }
+
+  sincronizarEtiquetasCrm(tags: ReadonlyArray<TagDoCrm>): Promise<boolean> {
+    return this.mutar((d) => sincronizarCatalogo(d, tags));
+  }
+
+  garantirEtiquetaDoCrm(tag: TagDoCrm): Promise<Etiqueta> {
+    return this.mutar((d) => ({ ...garantirEtiquetaDoCrm(d, tag) }));
+  }
+
+  definirPendenciaEtiquetas(ref: RefContato, pendencia: PendenciaEtiquetas | null): Promise<void> {
+    return this.mutar((d) => {
+      const c = acharContato(d, ref);
+      if (!c && !pendencia) return;
+      const alvo = c ?? garantirContato(d, ref, this.relogio());
+      if (pendencia && pendencia.adicionar.length + pendencia.remover.length > 0) alvo.etiquetasPendentes = pendencia;
+      else delete alvo.etiquetasPendentes;
+    });
   }
 
   alternarEtiqueta(ref: RefContato, etiquetaId: string): Promise<boolean> {

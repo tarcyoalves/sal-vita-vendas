@@ -122,7 +122,9 @@ describe('bloco "ficaram fora por outra regra": agrupamento e travas', () => {
   it('botão só para os motivos liberados; "recebeu campanha" pede confirmação', () => {
     const por = (m: string) => grupos.find((x) => x.motivo.includes(m));
     expect(por('já recebeu campanha')).toMatchObject({ incluivel: true, confirmar: true });
-    expect(grupos.find((x) => x.motivo === MOTIVO_SEM_MENSAGEM_MINHA)).toMatchObject({ incluivel: true, confirmar: false });
+    // 0.7.76: "a conferir" deixou de ser FORA (é revisar), então não aparece mais neste bloco de excluídos.
+    expect(grupos.find((x) => x.motivo === MOTIVO_SEM_MENSAGEM_MINHA)).toBeUndefined();
+    expect(av.some((x) => x.decisao.situacao === 'revisar' && x.decisao.motivo === MOTIVO_SEM_MENSAGEM_MINHA)).toBe(true);
   });
 
   it('NUNCA botão para Não enviar mais, grupo, só número e agendamento (trava)', () => {

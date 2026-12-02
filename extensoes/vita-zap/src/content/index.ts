@@ -59,7 +59,7 @@ async function tratar(pedido: PedidoConteudo): Promise<RespostaConteudo> {
     case 'consultarEnvio':
       return consultarEnvio(pedido.nome, pedido.texto, pedido.idsAntes);
     case 'lerConversa':
-      return lerConversa(pedido.nome);
+      return lerConversa(pedido.nome, pedido.conferir === true);
     case 'verificar':
       return verificar();
     case 'pararObservacao':

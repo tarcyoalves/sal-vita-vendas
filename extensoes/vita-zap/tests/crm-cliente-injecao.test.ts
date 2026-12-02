@@ -75,7 +75,7 @@ describe('painel do cliente no cabeçalho', () => {
     await iniciar();
     abrirPainelCliente();
     botao(popover(), 'Nova').click();
-    const nome = popover().querySelector('input') as HTMLInputElement;
+    const nome = popover().querySelector('input[aria-label="Nome da nova etiqueta"]') as HTMLInputElement;
     nome.value = 'Cliente fiel';
     (popover().querySelector('.cor[title="#8e24aa"]') as HTMLButtonElement).click();
     botao(popover(), 'Criar e aplicar').click();
@@ -83,13 +83,14 @@ describe('painel do cliente no cabeçalho', () => {
     const [e] = chrome.dados.get('vz.etiquetas') as Etiqueta[];
     expect(e).toMatchObject({ nome: 'Cliente fiel', cor: '#8e24aa' });
     expect(ana()?.etiquetas).toEqual([e.id]);
-    // a etiqueta aparece como chip colorido (marcada)
-    const chip = botao(popover(), 'Cliente fiel');
-    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    // 0.7.76: a etiqueta marcada aparece como chip colorido no topo do painel e como caixa de seleção marcada na lista
+    const chip = popover().querySelector('[data-chip-etiqueta="Cliente fiel"]') as HTMLElement;
     expect(chip.getAttribute('style')).toContain('#8e24aa');
+    const caixa = popover().querySelector('[data-etiqueta="Cliente fiel"] input[type="checkbox"]') as HTMLInputElement;
+    expect(caixa.hasAttribute('checked')).toBe(true);
     // outra com o mesmo nome: erro, nada criado
     botao(popover(), 'Nova').click();
-    (popover().querySelector('input') as HTMLInputElement).value = 'cliente FIEL';
+    (popover().querySelector('input[aria-label="Nome da nova etiqueta"]') as HTMLInputElement).value = 'cliente FIEL';
     botao(popover(), 'Criar e aplicar').click();
     await vi.waitFor(() => expect(popover().textContent).toContain('Já existe uma etiqueta'));
     expect((chrome.dados.get('vz.etiquetas') as Etiqueta[]).length).toBe(1);

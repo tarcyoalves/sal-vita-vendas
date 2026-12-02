@@ -110,10 +110,10 @@ describe('falouComOContato e o motivo com "conversa minha conferida"', () => {
     expect(d.motivo).not.toBe(MOTIVO_SEM_MENSAGEM_MINHA);
   });
 
-  it('false conferido há 30 dias ou mais: a conferência expirou e o motivo volta a pedir conferência', () => {
+  it('false conferido há 30 dias ou mais: a conferência expirou e o contato volta a "revisar" como "a conferir"', () => {
     const c = contato('Fabi Cliente');
     const d = avaliarContato(c, so, ctx({ conversaMinhaPorChave: mapa(sinal(c, false, '2026-10-30T12:00:00.000Z')) }));
-    expect(d).toEqual({ situacao: 'excluido', motivo: MOTIVO_SEM_MENSAGEM_MINHA });
+    expect(d).toEqual({ situacao: 'revisar', motivo: MOTIVO_SEM_MENSAGEM_MINHA });
   });
 
   it('a constante nova pede a conferência e o botão "Incluir mesmo assim" segue permitido', async () => {
@@ -251,7 +251,7 @@ describe('Conferir nas conversas (motor)', () => {
     expect(await listarConversasMinhas(db)).toHaveLength(1);
   });
 
-  it('progresso "3 de 6", pausa humana entre conversas (1,5 a 4 s, a do follow-up) e limite de 40 por rodada', async () => {
+  it('progresso "3 de 6", pausa entre conversas (0,8 a 2 s, só da conferência) e limite de 40 por rodada', async () => {
     const progresso: string[] = [];
     const pausas: number[] = [];
     const nomes = Array.from({ length: 45 }, (_, i) => `Cli ${i}`);
@@ -265,7 +265,7 @@ describe('Conferir nas conversas (motor)', () => {
     expect(r).toMatchObject({ conferidas: 40, restantes: 5 });
     expect(progresso[2]).toBe('3 de 40');
     expect(pausas).toHaveLength(39);
-    expect(pausas.every((p) => p >= 1500 && p < 4000)).toBe(true);
+    expect(pausas.every((p) => p >= 800 && p < 2000)).toBe(true);
     expect(pedidos).toHaveLength(0);
   });
 });
@@ -317,7 +317,7 @@ describe('reavaliação depois de conferir', () => {
   it('quem tem mensagem sua passa a entrar; quem não tem fica fora com a data; o resto não muda', async () => {
     const lista = [contato('Ana Cliente'), contato('Bia Cliente'), contato('Caio Cliente', { ultimaDeMim: true })];
     const antes = aplicarFiltros(lista, so, ctx());
-    expect(antes.filter((a) => a.decisao.situacao === 'excluido').map((a) => a.contato.nome).sort()).toEqual(['Ana Cliente', 'Bia Cliente']);
+    expect(antes.filter((a) => a.decisao.situacao === 'revisar').map((a) => a.contato.nome).sort()).toEqual(['Ana Cliente', 'Bia Cliente']);
     const { d } = deps();
     await rodar(conferirConversas(d, alvo('Ana Cliente', 'Bia Cliente')));
     const depois = aplicarFiltros(lista, so, ctx({ conversaMinhaPorChave: mapa(...(await listarConversasMinhas(db))) }));

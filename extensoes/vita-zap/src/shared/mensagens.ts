@@ -28,7 +28,15 @@ export type PedidoConteudo =
    * Follow-up: abre a conversa de `nome` (identidade estrita, só individual) e devolve as últimas mensagens lidas.
    * Só leitura: não escreve na caixa nem clica em nada além de abrir a conversa pela busca.
    */
-  | { tipo: 'lerConversa'; nome: string }
+  | {
+      tipo: 'lerConversa';
+      nome: string;
+      /**
+       * 0.7.76, só a "Conferir nas conversas": espera até mais 3 s as mensagens aparecerem e PARA de ler na primeira mensagem nossa (lendo do fim
+       * para o começo): devolve só as mensagens até ela. Ausente/false = leitura de sempre (as últimas 40).
+       */
+      conferir?: boolean;
+    }
   /** Diagnóstico (0.7.64): rótulo/ícone/data-testid/título svg dos botões do rodapé, sem texto de mensagem. Volta em `avisos`. */
   | { tipo: 'diagnosticarRodape' }
   /**

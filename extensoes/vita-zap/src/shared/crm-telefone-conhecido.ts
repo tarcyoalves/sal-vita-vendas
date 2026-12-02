@@ -28,3 +28,15 @@ export function telefonesConhecidosPorChave(dados: DadosCrm | null | undefined, 
   }
   return mapa;
 }
+
+/** Id interno do contato do CRM da extensão por chave de contato varrido (só quem já existe lá). Serve ao casamento por vínculo `id:`. */
+export function contatoIdsPorChave(dados: DadosCrm | null | undefined, contatos: ReadonlyArray<{ chave: string; nome: string }>): Map<string, string> {
+  const mapa = new Map<string, string>();
+  if (!dados) return mapa;
+  const indice = criarIndice(dados);
+  for (const c of contatos) {
+    const achado = acharNoIndice(indice, { nome: c.nome });
+    if (achado) mapa.set(c.chave, achado.id);
+  }
+  return mapa;
+}

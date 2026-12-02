@@ -367,7 +367,16 @@ export function Triagem({ db, crm, ativa, esperar }: Props) {
                             {' · '}
                             <span>Última conversa: {dataCurta(i.ultimaConversa)}</span>
                             {i.marcas.length > 0 && <span> · Também: {i.marcas.map((m) => ROTULO_GRUPO[m].toLowerCase()).join(', ')}</span>}
+                            {i.relacao === 'nunca-falei' && i.grupo !== 'emDia' && <span data-nunca-falou> · Você nunca falou com este contato (conferido na conversa)</span>}
                           </div>
+                          {(i.etiquetas?.length ?? 0) > 0 && (
+                            <div className="funil-selos" data-triagem-etiquetas>
+                              {i.etiquetas?.map((e) => (
+                                <span key={e.nome} className="etq" style={{ background: e.cor }}>{e.nome}</span>
+                              ))}
+                              {(i.maisEtiquetas ?? 0) > 0 && <span className="funil-mais" title="Há mais etiquetas neste contato">+{i.maisEtiquetas}</span>}
+                            </div>
+                          )}
                           {vigente && vigente.estado !== 'ignorado' && vigente.ia && (
                             <div className="cartao" data-ia={vigente.estado} style={{ margin: '4px 0' }}>
                               <p style={{ margin: 0 }}><b>O cliente quer:</b> {vigente.ia.intencao}</p>

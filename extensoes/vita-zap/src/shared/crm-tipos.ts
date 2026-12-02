@@ -97,6 +97,8 @@ export interface Contato {
   recusaFunil?: RecusaFunil;
   /** Ids de Etiqueta. */
   etiquetas: string[];
+  /** Etiquetas que ainda não chegaram ao lead do CRM (0.7.76). Ausente = nada pendente. */
+  etiquetasPendentes?: PendenciaEtiquetas;
   notas: Nota[];
   /** Assinatura da conversa no momento em que foi dispensada de "Precisa de resposta". */
   dispensadaAss?: string;
@@ -138,6 +140,17 @@ export interface Etiqueta {
   id: string;
   nome: string;
   cor: string;
+  /** 0.7.76: id da etiqueta no CRM Lembretes (tags.list), quando esta etiqueta local espelha uma do CRM. Casa por id mesmo se o CRM renomear. */
+  crmId?: number;
+}
+
+/**
+ * 0.7.76: etiquetas (NOMES) de um contato COM lead vinculado que ainda não chegaram ao lead no CRM. É o resultado desejado, não uma fila de
+ * eventos: `adicionar` = devem estar no lead; `remover` = devem sair dele. Reenviado na próxima ação do usuário (sem timer).
+ */
+export interface PendenciaEtiquetas {
+  adicionar: string[];
+  remover: string[];
 }
 
 export interface Lembrete {

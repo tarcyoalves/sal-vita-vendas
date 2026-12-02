@@ -19,8 +19,14 @@ export const LIMITE_CONFERENCIA = 40;
 /** Prefixo do motivo "conferido na conversa em DD/MM: nenhuma mensagem sua". */
 export const PREFIXO_MOTIVO_CONFERIDO = 'conferido na conversa em ';
 
-/** Sufixo do motivo de quem tem mensagem sua conferida (junto das demais partes do motivo: "contém ...; ..."). */
-export const PARTE_MOTIVO_CONFERIDA = 'mensagem sua conferida na conversa';
+/** Máximo de conversas lidas pela conferência AUTOMÁTICA depois da varredura (0.7.76); a manual continua em `LIMITE_CONFERENCIA`. */
+export const LIMITE_CONFERENCIA_AUTOMATICA = 60;
+
+/** Começo da parte do motivo de quem entrou só por um sinal extra (junto das demais partes: "contém ...; entrou: tem lead no CRM"). */
+export const PARTE_MOTIVO_ENTROU = 'entrou: ';
+
+/** Compat (0.7.67): quem só tem conferência positiva ganha "entrou: conferido na conversa em DD/MM". */
+export const PARTE_MOTIVO_CONFERIDA = 'entrou: conferido na conversa';
 
 export function ehConversaMinha(v: unknown): v is ConversaMinha {
   const o = v as Partial<ConversaMinha> | null;

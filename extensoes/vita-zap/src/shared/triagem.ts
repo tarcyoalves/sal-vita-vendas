@@ -23,7 +23,8 @@ import { chavesDoVinculo, ehLembreteCrm } from './crm-remoto';
 import { rotuloDaFase, type DadosCrm, type Fase } from './crm-tipos';
 import { diferencaDias, formatarDataBr, hojeNoFuso, type DataIso } from './datas';
 import type { NaoEnviar } from './exportar';
-import { atendeNomeERegiao, FILTROS_PADRAO } from './filtros';
+import { atendeNomeERegiao, FILTROS_PADRAO, type RelacaoComContato } from './filtros';
+import { resumoDeEtiquetas } from './etiquetas-crm';
 import { casarComCrm, palavras, type RefTrava } from './trava-agendamento';
 
 export type GrupoTriagem = 'esperando' | 'vencido' | 'parada' | 'agendado' | 'sumido' | 'emDia' | 'naoEnviar';
@@ -125,6 +126,11 @@ export interface ItemTriagem {
   telefone?: string;
   /** A última mensagem da lista é do cliente (provado; false = não sabido). */
   ultimaDoCliente: boolean;
+  /** 0.7.76: "já falei" / "nunca falei" (conferido na conversa) / "a conferir", pelos sinais da extensão. Ausente = a triagem não recebeu os sinais. */
+  relacao?: RelacaoComContato;
+  /** 0.7.76: até 2 etiquetas do contato (as do CRM e as locais, juntas) e quantas sobram. */
+  etiquetas?: Array<{ nome: string; cor: string }>;
+  maisEtiquetas?: number;
 }
 
 export interface ResultadoTriagem {
@@ -142,11 +148,13 @@ export interface ContextoTriagem {
   config: ConfigTriagem;
   naoEnviar: ReadonlyArray<NaoEnviar>;
   /** CRM local da extensão (fase, telefone, lembretes locais). null = ainda não carregado. */
-  dadosCrm: Pick<DadosCrm, 'contatos' | 'lembretes'> | null;
+  dadosCrm: (Pick<DadosCrm, 'contatos' | 'lembretes'> & Partial<Pick<DadosCrm, 'etiquetas'>>) | null;
   /** Última consulta ao CRM (null = sem login, falhou ou nunca consultou). */
   crm: SnapshotCrm | null;
   /** chave do vínculo (id:/tel:/nome:) → taskId, gravado pela extensão. */
   vinculos: Readonly<Record<string, number>>;
+  /** 0.7.76: por chave, o que os sinais dizem sobre "já falei com este contato" (ver `relacaoComOContato`). Ausente = não se sabe: tudo como antes. */
+  relacaoPorChave?: ReadonlyMap<string, RelacaoComContato>;
 }
 
 const zerar = (): Record<GrupoTriagem, number> => ({ esperando: 0, vencido: 0, parada: 0, agendado: 0, sumido: 0, emDia: 0, naoEnviar: 0 });
@@ -237,7 +245,11 @@ export function triar(contatos: ReadonlyArray<ContatoVarrido>, ctx: ContextoTria
     // Grupos que valem para este contato.
     const vale: Partial<Record<GrupoTriagem, string>> = {};
     const ultimaDoCliente = c.ultimaDeMim === false;
-    if (ultimaDoCliente && dias != null && dias <= DIAS_ESPERANDO) vale.esperando = `O cliente escreveu por último, ${textoHa(dias)}.`;
+    const relacao = ctx.relacaoPorChave?.get(c.chave);
+    // 0.7.76: quem foi conferido na conversa e nunca teve mensagem sua NÃO é "cliente esperando": você nunca falou com ele (a linha diz isso).
+    if (ultimaDoCliente && dias != null && dias <= DIAS_ESPERANDO && relacao !== 'nunca-falei') {
+      vale.esperando = `O cliente escreveu por último, ${textoHa(dias)}.${relacao === 'a-conferir' ? ' Ainda não conferi se você já falou com ele.' : ''}`;
+    }
 
     const achados = ctx.crm ? casarComCrm(ref, indiceCrm.candidatos(ref, ctx.vinculos), ctx.vinculos) : [];
     const vencidosCrm = achados.filter((x) => x.a.situacao === 'vencido');
@@ -262,8 +274,9 @@ export function triar(contatos: ReadonlyArray<ContatoVarrido>, ctx: ContextoTria
     const bloqueio = bloqueios.get(c.chave) ?? (local ? [...bloqueios.entries()].find(([k]) => local.aliases.includes(k))?.[1] : undefined);
     const principal: GrupoTriagem = bloqueio ? 'naoEnviar' : (PRIORIDADE.find((g) => g !== 'naoEnviar' && g !== 'emDia' && vale[g] != null) ?? 'emDia');
     const marcas = bloqueio ? [] : PRIORIDADE.filter((g) => g !== principal && g !== 'naoEnviar' && g !== 'emDia' && vale[g] != null);
-    const motivo = bloqueio ? motivoDoBloqueio(bloqueio) : principal === 'emDia' ? (c.ultimaConversa ? 'Nada pendente pelo que a lista mostra.' : 'A data da última conversa não foi lida: nada a afirmar.') : (vale[principal] as string);
+    const motivo = bloqueio ? motivoDoBloqueio(bloqueio) : principal === 'emDia' && relacao === 'nunca-falei' && ultimaDoCliente ? 'Você nunca falou com este contato (conferido na conversa); o cliente escreveu por último.' : principal === 'emDia' ? (c.ultimaConversa ? 'Nada pendente pelo que a lista mostra.' : 'A data da última conversa não foi lida: nada a afirmar.') : (vale[principal] as string);
 
+    const etq = resumoDeEtiquetas(local, ctx.dadosCrm?.etiquetas ?? [], 2);
     const crmDoContato = (principal === 'vencido' ? vencidosCrm : [...futuros, ...vencidosCrm])[0];
     itens.push({
       chave: c.chave,
@@ -277,6 +290,8 @@ export function triar(contatos: ReadonlyArray<ContatoVarrido>, ctx: ContextoTria
       ...(crmDoContato ? { taskId: crmDoContato.a.taskId, como: crmDoContato.como } : {}),
       ...(local?.telefone ? { telefone: local.telefone } : {}),
       ultimaDoCliente,
+      ...(relacao ? { relacao } : {}),
+      ...(etq.etiquetas.length > 0 ? { etiquetas: etq.etiquetas, ...(etq.mais > 0 ? { maisEtiquetas: etq.mais } : {}) } : {}),
     });
   }
 

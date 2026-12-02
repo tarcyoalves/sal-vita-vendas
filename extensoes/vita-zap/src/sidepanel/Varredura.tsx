@@ -8,7 +8,10 @@ import { lerPreferencia, lerSoComConversaMinha, salvarPreferencia, salvarSoComCo
 import { TEXTO_AJUDA_SO_MINHA } from '../shared/filtros';
 import { pedir } from './whatsapp';
 import type { CrmPainel } from './crm';
-import { lerConfigTriagem } from './preferencias';
+import { lerConfigTriagem, lerConferirAutomaticamente, salvarConferirAutomaticamente } from './preferencias';
+import { ConferenciaAuto } from './ConferenciaAuto';
+import { conferirAutomaticamente, type DependenciasAuto } from './conferencia-automatica';
+import { donoDaTrava, assinarTrava, ROTULO_DONO } from './trava-whatsapp';
 import { resumoDaTriagem, varreduraCompleta } from '../shared/triagem';
 import { atualizarCrmDaTriagem, montarTriagem } from './triagem-motor';
 
@@ -21,9 +24,11 @@ interface Props {
   crm?: CrmPainel;
   /** Abre a aba Hoje (onde está a Triagem). */
   irParaHoje?: () => void;
+  /** Só para testes: troca o pedido ao WhatsApp, a pausa e o sorteio da conferência automática. */
+  dependenciasConferir?: Partial<Pick<DependenciasAuto, 'pedir' | 'esperar' | 'aleatorio'>>;
 }
 
-export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje }: Props) {
+export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, dependenciasConferir }: Props) {
   const [termo, setTermo] = useState(() => lerPreferencia('termo', 'CLIENTE'));
   const [soMinha, setSoMinha] = useState(() => lerSoComConversaMinha());
   const [rodando, setRodando] = useState(false);
@@ -32,6 +37,9 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje }: 
   const [erro, setErro] = useState<string | null>(null);
   const [avisos, setAvisos] = useState<string[]>([]);
   const [triagemPronta, setTriagemPronta] = useState<string | null>(null);
+  const [conferirAuto, setConferirAuto] = useState(() => lerConferirAutomaticamente());
+  const [dono, setDono] = useState(donoDaTrava());
+  useEffect(() => assinarTrava(() => setDono(donoDaTrava())), []);
 
   useEffect(() => {
     const ouvir = (msg: unknown) => {
@@ -50,6 +58,7 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje }: 
     setTriagemPronta(null);
     setProgresso('começando…');
     salvarPreferencia('termo', termo);
+    let varreduraCompleta0 = false;
     try {
       const v = await pedir({ tipo: 'verificar' }, true);
       if (!v.ok) {
@@ -65,11 +74,45 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje }: 
       await salvarContatos(db, contatos);
       setAvisos([...(v.avisos ?? []), ...(r.avisos ?? [])]);
       await aoMudar();
+      varreduraCompleta0 = varreduraCompleta(r.avisos ?? []);
       if (crm) await prepararTriagem(crm, varreduraCompleta(r.avisos ?? []));
     } finally {
       setRodando(false);
       setPausando(false);
       setProgresso(null);
+    }
+    // 0.7.76: varredura COMPLETA + "Só conversa minha" + opção ligada: confere sozinha os contatos "a conferir" (só leitura).
+    if (varreduraCompleta0) void iniciarConferencia('varredura');
+  }
+
+  /** Abre as conversas "a conferir" só para LER (mesmo motor do "Conferir nas conversas"). Depois a Prévia e a Triagem são reavaliadas. */
+  async function iniciarConferencia(origem: 'varredura' | 'proximos') {
+    await conferirAutomaticamente(
+      {
+        db,
+        repo: crm?.repo ?? null,
+        dadosCrm: crm?.dados ?? null,
+        pedir: dependenciasConferir?.pedir ?? pedir,
+        agora: () => new Date(),
+        aleatorio: dependenciasConferir?.aleatorio ?? Math.random,
+        esperar: dependenciasConferir?.esperar ?? ((ms) => new Promise<void>((ok) => setTimeout(ok, ms))),
+        aoTerminar: async () => {
+          await aoMudar();
+          if (crm) await reavaliarTriagem(crm);
+        },
+      },
+      origem,
+    );
+  }
+
+  /** Remonta a triagem com o que está guardado (sem consultar o CRM, sem abrir conversa). */
+  async function reavaliarTriagem(painel: CrmPainel) {
+    try {
+      const m = await montarTriagem(db, painel.repo, lerConfigTriagem(), new Date());
+      const texto = resumoDaTriagem(m.resultado.contagens);
+      setTriagemPronta(texto.endsWith('.') ? texto : `${texto}.`);
+    } catch {
+      /* a triagem continua com o que mostrava */
     }
   }
 
@@ -151,6 +194,22 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje }: 
           <small className="ajuda" style={{ display: 'block', fontWeight: 400 }}>{TEXTO_AJUDA_SO_MINHA}</small>
         </span>
       </label>
+      <label className="check" style={{ display: 'flex', alignItems: 'flex-start', gap: 6, cursor: 'pointer', fontSize: 12, fontWeight: 500, margin: '0 0 8px 0' }}>
+        <input
+          type="checkbox"
+          checked={conferirAuto}
+          onChange={(e) => {
+            setConferirAuto(e.target.checked);
+            salvarConferirAutomaticamente(e.target.checked);
+          }}
+        />
+        <span>
+          Conferir automaticamente depois da varredura
+          <small className="ajuda" style={{ display: 'block', fontWeight: 400 }}>
+            Só abre as conversas para ler: não escreve nem envia nada. Vale só com "Só contatos com conversa já feita por mim" ligado e depois de uma varredura completa; confere até 60 por vez e para se você tocar em Parar.
+          </small>
+        </span>
+      </label>
       <div style={{ display: 'flex', gap: 8, margin: '8px 0' }}>
         <button type="button" className="primario" onClick={() => void varrer()} disabled={rodando}>
           {rodando ? 'Varrendo…' : 'Varrer conversas'}
@@ -186,6 +245,7 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje }: 
       </div>
       {progresso && <p className="info">{progresso}</p>}
       {erro && <p className="erro">{erro}</p>}
+      <ConferenciaAuto aoConferirProximos={() => void iniciarConferencia('proximos')} bloqueio={dono && dono !== 'conferencia' ? ROTULO_DONO[dono] : null} />
       {triagemPronta && (
         <p className="info" role="status" data-triagem-pronta>
           Triagem pronta: {triagemPronta}{' '}

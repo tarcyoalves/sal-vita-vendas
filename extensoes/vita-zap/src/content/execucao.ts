@@ -791,6 +791,9 @@ export async function consultarEnvio(nome: string, texto: string, idsAntes: stri
   return { ok: true, situacao: acharMensagemEnviada(texto, new Set(idsAntes)) !== null ? 'enviado' : 'nao_encontrado' };
 }
 
+/** Espera extra (só na conferência) por uma conversa que abriu sem nenhuma mensagem renderizada. */
+export const ESPERA_EXTRA_CONFERENCIA_MS = 3000;
+
 /** Quantas mensagens do fim da conversa o follow-up lê. */
 const MAX_MENSAGENS_LIDAS = 40;
 
@@ -806,7 +809,7 @@ export function carimboDaMensagem(el: HTMLElement): string | null {
  * em nada além de abrir a conversa pela busca. Grupo/dúvida → erro (o follow-up marca "revisar" e não cobra).
  * Mensagem sem sinal de ser minha conta como do CLIENTE (o erro cai sempre do lado de não cobrar).
  */
-export async function lerConversa(nome: string): Promise<RespostaConteudo> {
+export async function lerConversa(nome: string, conferir = false): Promise<RespostaConteudo> {
   pararObservacao();
   registrarBatimento();
   const falha = await abrirConversaPorNome(nome, true, true);
@@ -814,18 +817,33 @@ export async function lerConversa(nome: string): Promise<RespostaConteudo> {
   await buscar('');
   await esperarAte(() => (idsDasMensagens().length > 0 ? true : null), 2500);
   await esperar(800); // deixa o histórico terminar de carregar
+  // 0.7.76 (só a conferência): conversa que ainda não renderizou nenhuma mensagem ganha até mais 3 s antes de desistir.
+  if (conferir && idsDasMensagens().length === 0) await esperarAte(() => (idsDasMensagens().length > 0 ? true : null), ESPERA_EXTRA_CONFERENCIA_MS);
   const tipo = classificarConversa(idsDasMensagens(), document, nome, false, true);
   if (tipo === 'grupo') return erro('grupo', `"${nome}" é grupo, comunidade ou lista de transmissão.`);
   if (tipo === 'desconhecido') return erro('nao_confirmado', `Não consegui confirmar que "${nome}" é conversa individual. Não li nada.`);
   const elementos = encontrarTodos(document, 'mensagem').filter((el) => !ehMensagemDoSistema(el));
-  const mensagens: MensagemLida[] = elementos.slice(-MAX_MENSAGENS_LIDAS).map((el) => {
+  const lerUma = (el: HTMLElement): MensagemLida => {
     const textoEl = encontrar(el, 'textoMensagem');
     return {
       de: mensagemEhMinha(el) ? 'eu' : 'cliente',
       texto: limparMarcas(textoEl ? textoComEmoji(textoEl) : ''),
       quando: carimboDaMensagem(el),
     };
-  });
+  };
+  let mensagens: MensagemLida[];
+  if (conferir) {
+    // Do fim para o começo, parando na PRIMEIRA mensagem nossa: a conferência só precisa saber se existe alguma (não lê as 40).
+    const lidas: MensagemLida[] = [];
+    for (const el of elementos.slice(-MAX_MENSAGENS_LIDAS).reverse()) {
+      const m = lerUma(el);
+      lidas.push(m);
+      if (m.de === 'eu') break;
+    }
+    mensagens = lidas.reverse();
+  } else {
+    mensagens = elementos.slice(-MAX_MENSAGENS_LIDAS).map(lerUma);
+  }
   // Telefone da conversa (só leitura): o JID dos ids das mensagens ("5584...@c.us") ou o título, se o contato não está salvo.
   const telefone = telefoneDoNomeExibido(nome) ?? elementos.map((el) => telefoneDoJid(el.getAttribute('data-id') ?? '')).find((t): t is string => t != null) ?? null;
   return { ok: true, mensagens, ...(telefone ? { telefone } : {}) };
