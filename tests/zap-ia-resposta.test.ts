@@ -94,6 +94,24 @@ describe('máscara de dados pessoais (servidor)', () => {
   });
 });
 
+describe('nome do contato', () => {
+  it('contato salvo só com o telefone vai sem nome (nunca "número" no lugar do nome)', async () => {
+    mocks.completeWithFallback.mockResolvedValue(ia('Oi, qual a cidade?'));
+    for (const nome of ['84999998888', '+55 84 99999-8888', 'maria@exemplo.com']) {
+      mocks.completeWithFallback.mockClear();
+      await gerarSugestoesResposta({ mensagens: msgs, primeiroNome: nome });
+      const usuario = mocks.completeWithFallback.mock.calls[0][0][1].content as string;
+      expect(usuario).toContain('primeiro_nome: (sem nome)');
+      expect(usuario).not.toMatch(/número|exemplo|99999/i);
+    }
+  });
+  it('nome normal continua: só o primeiro nome', async () => {
+    mocks.completeWithFallback.mockResolvedValue(ia('Oi, qual a cidade?'));
+    await gerarSugestoesResposta({ mensagens: msgs, primeiroNome: 'Maria Souza' });
+    expect(mocks.completeWithFallback.mock.calls[0][0][1].content).toContain('primeiro_nome: Maria\n');
+  });
+});
+
 describe('trava de termos proibidos e regras extras', () => {
   const conversa = 'Quanto custa o saco de 25 kg? Preciso de 10 sacos.';
   it.each([

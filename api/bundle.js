@@ -345214,7 +345214,8 @@ var SugestaoInsegura = class extends Error {
 };
 async function gerarSugestoesResposta(entrada, prazoTotalMs = PRAZO_TOTAL_MS2) {
   const mensagens = prepararMensagensResposta(entrada.mensagens);
-  const nome = primeiroNomeSeguro(mascararDadosSensiveis(entrada.primeiroNome ?? ""));
+  const primeiro3 = (entrada.primeiroNome ?? "").trim().split(/\s+/)[0] ?? "";
+  const nome = /[\d@+]/.test(primeiro3) ? "" : primeiroNomeSeguro(primeiro3);
   const estilo = limparTexto2(entrada.estilo ?? "", MAX_ESTILO_RESPOSTA);
   const orientacoes = limparTexto2(entrada.orientacoes ?? "", MAX_ORIENTACOES);
   const prompt = comOrientacoes(montarPromptResposta(mensagens, nome, estilo), orientacoes);

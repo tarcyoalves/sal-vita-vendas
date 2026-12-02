@@ -196,7 +196,9 @@ export interface ResultadoSugestao {
  */
 export async function gerarSugestoesResposta(entrada: RespostaInput, prazoTotalMs: number = PRAZO_TOTAL_MS): Promise<ResultadoSugestao> {
   const mensagens = prepararMensagensResposta(entrada.mensagens);
-  const nome = primeiroNomeSeguro(mascararDadosSensiveis(entrada.primeiroNome ?? ''));
+  // Contato salvo só com o telefone (ou com e-mail no nome) vai SEM nome: mascarar antes deixaria "número" como se fosse o nome.
+  const primeiro = (entrada.primeiroNome ?? '').trim().split(/\s+/)[0] ?? '';
+  const nome = /[\d@+]/.test(primeiro) ? '' : primeiroNomeSeguro(primeiro);
   const estilo = limparTexto(entrada.estilo ?? '', MAX_ESTILO_RESPOSTA);
   // As orientações do dono passam pela mesma máscara antes de entrar no prompt de sistema.
   const orientacoes = limparTexto(entrada.orientacoes ?? '', MAX_ORIENTACOES);
