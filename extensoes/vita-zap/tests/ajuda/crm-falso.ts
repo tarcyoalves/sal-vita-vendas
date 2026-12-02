@@ -58,6 +58,11 @@ export interface CrmFalso {
   semProcedureAcompanhando: boolean;
   /** IA do follow-up (zapIa.*): o teste define o que o servidor devolve. null = procedure inexistente (servidor anterior). */
   zapIa: { classificar: (conversas: unknown[]) => unknown; cobranca: (entrada: Record<string, unknown>) => unknown; reativacao?: (conversas: unknown[]) => unknown; interpretar?: (entrada: Record<string, unknown>) => unknown; conferir?: (entrada: Record<string, unknown>) => unknown } | null;
+  /**
+   * Sugestão de resposta (0.7.74): `ligado` = o interruptor do admin; `responder` devolve {sugestoes} ou {erro:{status,codigo,mensagem}}.
+   * null = procedures inexistentes (servidor anterior).
+   */
+  sugestaoResposta: { ligado: boolean; responder: (entrada: Record<string, unknown>) => unknown } | null;
   /** zapCrm.* não existe (servidor anterior à 0.7.56). */
   semZapCrm: boolean;
   /** O servidor devolve a lista cortada (limite). */
@@ -103,6 +108,7 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
     conversaoTiraAcompanhar: true,
     semProcedureAcompanhando: false,
     zapIa: null,
+    sugestaoResposta: null,
     semZapCrm: false,
     agendamentosTruncados: false,
     semZapContatos: false,
@@ -202,6 +208,12 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
     if (caminho === 'zapIa.interpretarPedido' && crm.zapIa?.interpretar) return ok(crm.zapIa.interpretar(dados as Record<string, unknown>));
     if (caminho === 'zapIa.conferirPedido' && crm.zapIa?.conferir) return ok(crm.zapIa.conferir(dados as Record<string, unknown>));
     if (caminho === 'zapIa.avaliarReativacao' && crm.zapIa?.reativacao) return ok(crm.zapIa.reativacao((dados as { conversas: unknown[] }).conversas));
+    if (caminho === 'zapIa.estadoSugestaoResposta' && crm.sugestaoResposta) return ok({ ligado: crm.sugestaoResposta.ligado });
+    if (caminho === 'zapIa.sugerirResposta' && crm.sugestaoResposta) {
+      if (!crm.sugestaoResposta.ligado) return erroTrpc(403, 'FORBIDDEN', 'A sugestão de resposta com IA está desligada pelo administrador.');
+      const r = crm.sugestaoResposta.responder(dados as Record<string, unknown>) as { erro?: { status: number; codigo: string; mensagem: string } };
+      return r.erro ? erroTrpc(r.erro.status, r.erro.codigo, r.erro.mensagem) : ok(r);
+    }
     if (caminho === 'zapCrm.agendamentosFuturos' && !crm.semZapCrm) {
       // Igual ao servidor: pendente, lembrete ligado (nulo conta como ligado) e data FUTURA, sem teto de antecedência.
       const futuros = crm.tasks.filter((t) => t.reminderDate && t.reminderDate.getTime() > agora() && t.reminderEnabled !== false && t.status === 'pending');

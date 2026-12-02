@@ -10,6 +10,7 @@
 import { partesNoFuso } from './datas';
 import { normalizarTexto } from './nomes';
 import { ehFase, rotuloDaFase, type Etiqueta, type Fase, type RespostaRapida } from './crm-tipos';
+import { mesclarConfigSugestaoIa, normalizarConfigSugestaoIa, type ConfigSugestaoIa } from './sugestao-resposta';
 
 // ── Tipos ───────────────────────────────────────────────────────────────────
 
@@ -64,6 +65,8 @@ export interface ConfigSugestoes {
   contadores: Record<string, ContadorRegra>;
   /** chaveDoContato → primeira vez (epoch ms) que a conversa foi vista com as sugestões ligadas. */
   vistos: Record<string, number>;
+  /** 0.7.74: sugestão de resposta (opção do atendente + registro local de usos). Ausente = desligada. */
+  sugestaoIa?: ConfigSugestaoIa;
 }
 
 // ── Constantes ──────────────────────────────────────────────────────────────
@@ -217,6 +220,7 @@ export function normalizarConfigSugestoes(v: unknown): ConfigSugestoes {
     silenciadas: mapaDeNumeros(o.silenciadas, MAX_SILENCIADAS),
     contadores,
     vistos: mapaDeNumeros(o.vistos, MAX_VISTOS),
+    ...(o.sugestaoIa !== undefined ? { sugestaoIa: normalizarConfigSugestaoIa(o.sugestaoIa) } : {}),
   };
 }
 
@@ -486,5 +490,6 @@ export function mesclarSugestoes(atual: ConfigSugestoes, vindo: ConfigSugestoes,
     silenciadas,
     contadores,
     vistos: { ...vindo.vistos, ...atual.vistos },
+    ...(atual.sugestaoIa || vindo.sugestaoIa ? { sugestaoIa: mesclarConfigSugestaoIa(atual.sugestaoIa ?? normalizarConfigSugestaoIa(undefined), vindo.sugestaoIa ?? normalizarConfigSugestaoIa(undefined)) } : {}),
   };
 }

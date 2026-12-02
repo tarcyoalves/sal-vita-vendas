@@ -9,6 +9,7 @@
 import { executarTrpc } from '../shared/crm-rede';
 import { atenderMensagensCrm } from '../shared/crm-transporte';
 import type { ArmazemChaves, LeadsCRM } from '../shared/leads';
+import { abrirBanco, lerConfigFollowup } from '../shared/banco';
 import { ServicoCrm } from '../shared/servico-crm';
 
 /** Alarme periódico das versões até 0.5.0 (mantinha o banco ligado o dia todo): é removido na instalação/atualização. */
@@ -19,12 +20,22 @@ export async function limparAlarmeSyncAntigo(): Promise<void> {
   await chrome.alarms.clear(ALARME_SYNC_ANTIGO);
 }
 
+/** "Como devo escrever" (aba Follow-up): só é lido quando o atendente pede uma sugestão de resposta. Falhou ou vazio = sem estilo. */
+async function lerEstiloDoDono(): Promise<string> {
+  const db = await abrirBanco();
+  try {
+    return (await lerConfigFollowup(db)).estilo;
+  } finally {
+    db.close();
+  }
+}
+
 /**
  * Liga o serviço do CRM a este service worker. `armazem` e `registrar` vêm do service-worker.ts (o RepositorioLocal
  * e usarServicoCrm): só os pontos de entrada importam o repositório local. Não faz nenhuma chamada ao CRM.
  */
 export function iniciarCrm(armazem: ArmazemChaves, registrar: (s: LeadsCRM) => void): ServicoCrm {
-  const servico = new ServicoCrm(armazem, (pedido) => executarTrpc(globalThis.fetch.bind(globalThis), pedido));
+  const servico = new ServicoCrm(armazem, (pedido) => executarTrpc(globalThis.fetch.bind(globalThis), pedido), Date.now, lerEstiloDoDono);
   registrar(servico);
   const atender = atenderMensagensCrm(servico);
   chrome.runtime.onMessage.addListener((msg, remetente, responder) => atender(msg, remetente.id, chrome.runtime.id, responder));

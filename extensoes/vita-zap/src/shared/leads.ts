@@ -18,6 +18,8 @@ import type { RefEquipe } from './equipe';
 import type { Atendente, EventoHistorico, ItemParaSalvar, ListaRemota, ResultadoItemSalvar } from './funil-remoto';
 import type { PedidoTransferencia, ResultadoFunil } from './servico-funil';
 import type { ResponsavelFunil } from './crm-tipos';
+import type { ResultadoEstadoSugestao, ResultadoSugestao } from './servico-sugestao-resposta';
+import type { PedidoSugestao } from './sugestao-resposta';
 import type { ItemEnvioEquipe, ItemOptOutEquipe, ResultadoContatadosEquipe, ResultadoOptOutsEquipe, ResultadoSimplesEquipe } from './servico-equipe';
 
 /** Chaves e valores guardados pela integração (só o RepositorioLocal toca em chrome.storage). */
@@ -171,6 +173,11 @@ export interface LeadsCRM {
   interpretarPedido(texto: string): Promise<ResultadoIa<PedidoInterpretado>>;
   /** Passo 2: a IA diz, para cada conversa lida, se corresponde ao plano (zapIa.conferirPedido). */
   conferirPedido(plano: PlanoPedido, conversas: ConversaParaPedido[]): Promise<ResultadoIa<ConferenciaIa[]>>;
+  // Sugestão de resposta com IA (v0.7.74, zapIa.estadoSugestaoResposta / zapIa.sugerirResposta). Só devolve texto; nada é enviado.
+  /** O admin ligou a função no servidor? Vale 1 hora; `forcar` (clique do usuário) consulta o CRM. Sem login: erro, sem rede. */
+  sugestaoRespostaEstado(opcoes?: { forcar?: boolean }): Promise<ResultadoEstadoSugestao>;
+  /** Pede 1 ou 2 textos para a conversa aberta. Só por clique. */
+  sugerirResposta(pedido: PedidoSugestao): Promise<ResultadoSugestao>;
   /** Orientações fixas do dono (até 1500 caracteres): o serviço as manda em TODA chamada de IA. */
   orientacoesIa(): Promise<string>;
   salvarOrientacoesIa(texto: string): Promise<string>;
@@ -181,7 +188,7 @@ export const METODOS_LEADS = [
   'criarLead', 'registrarContatoNoLead', 'reagendar', 'alterarEtiquetas', 'catalogoTags', 'marcarConvertido', 'registrarContatoNaTask', 'acompanhando', 'reagendarTask', 'sincronizarLembretes', 'reenviarFila',
   'emailDoLead', 'salvarEmailDoLead', 'modelosEmail', 'sequenciasEmail', 'inscricoesDoLead', 'mandarApresentacao', 'inscreverNaSequencia',
   'classificarRespostas', 'escreverCobranca', 'avaliarReativacao', 'verificarAgendamentos', 'registrarReativacao', 'desfazerAgendamento',
-  'interpretarPedido', 'conferirPedido', 'orientacoesIa', 'salvarOrientacoesIa',
+  'interpretarPedido', 'conferirPedido', 'orientacoesIa', 'salvarOrientacoesIa', 'sugestaoRespostaEstado', 'sugerirResposta',
   'optOutsDaEquipe', 'marcarOptOutsDaEquipe', 'desmarcarOptOutsDaEquipe', 'registrarEnviosDaEquipe', 'contatadosDaEquipe',
   'funilListar', 'funilSalvar', 'funilTransferir', 'funilAtendentes', 'funilHistorico',
 ] as const satisfies ReadonlyArray<keyof LeadsCRM>;

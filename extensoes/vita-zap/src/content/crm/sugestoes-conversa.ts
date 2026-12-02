@@ -51,6 +51,11 @@ export class SugestoesDaConversa {
     this.perguntaCaixa = null;
   }
 
+  /** O cartão na tela (se houver): âncora do botão de sugestão de resposta (0.7.74). */
+  get host(): HTMLElement | null {
+    return this.cartao.h.host.isConnected ? this.cartao.h.host : null;
+  }
+
   private config(): ConfigSugestoes {
     return sugestoesDaConfig(this.d.estado.dados.config);
   }

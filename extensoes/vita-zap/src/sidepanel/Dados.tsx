@@ -11,6 +11,7 @@ import { csvDasCampanhas, lerBackup } from '../shared/exportar';
 import { espelharPendencias } from '../shared/funil-sync';
 import { espelharSugestoes, restaurarSugestoes } from '../shared/sugestoes-backup';
 import { Sugestoes } from './Sugestoes';
+import { SugestaoRespostaIa } from './SugestaoRespostaIa';
 import { CONFIG_PADRAO, type ConfigPolitica } from '../shared/politica';
 import type { DadosLocais } from './App';
 import { ContaCrm } from './ContaCrm';
@@ -229,6 +230,7 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
       <ContaCrm crm={crm} />
       <CrmBackup crm={crm} />
       <Sugestoes db={db} crm={crm} />
+      <SugestaoRespostaIa db={db} crm={crm} />
 
       <div className="cartao">
         <h3>Política</h3>

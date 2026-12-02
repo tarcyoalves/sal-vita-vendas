@@ -45,6 +45,8 @@ import * as ia from './servico-ia';
 import * as agendamentos from './servico-agendamentos';
 import * as equipe from './servico-equipe';
 import * as funil from './servico-funil';
+import * as sugestaoIa from './servico-sugestao-resposta';
+import type { PedidoSugestao } from './sugestao-resposta';
 import type { Atendente, EventoHistorico, ItemParaSalvar, ListaRemota, ResultadoItemSalvar } from './funil-remoto';
 import type { RefEquipe } from './equipe';
 import type { AvaliacaoReativacao, ConversaReativacaoParaIa } from './reativacao';
@@ -153,6 +155,8 @@ export class ServicoCrm implements LeadsCRM {
     private readonly arm: ArmazemChaves,
     transporte: Transporte,
     private readonly relogio: () => number = Date.now,
+    /** O jeito de escrever do dono (aba Follow-up, guardado no painel). Só é lido quando o atendente pede uma sugestão de resposta. */
+    private readonly lerEstilo: () => Promise<string> = async () => '',
   ) {
     this.cliente = criarClienteTrpc(
       transporte,
@@ -843,6 +847,33 @@ export class ServicoCrm implements LeadsCRM {
 
   escreverCobranca(primeiroNome: string, mensagemCampanha: string, tentativa: 1 | 2 | 3, estilo?: ia.EstiloDoDono, contexto?: 'reativacao'): Promise<ia.ResultadoIa<string>> {
     return this.exclusivo('follow-up: escrever cobrança com a IA (ação do usuário)', async () => ia.escreverCobranca(await this.apoioIa(), primeiroNome, mensagemCampanha, tentativa, estilo, contexto));
+  }
+
+  // ── Sugestão de resposta com IA (v0.7.74): só texto, nada é enviado ─────────────────────────────────────
+
+  private async apoioSugestao(): Promise<sugestaoIa.ApoioSugestao> {
+    const base = await this.apoioIa();
+    return {
+      orientacoes: base.orientacoes,
+      estilo: () => this.lerEstilo(),
+      logado: (await this.lerConta()).usuario != null,
+      agora: this.relogio,
+      consultar: (c, e) => this.consultar(c, e),
+      alterar: (c, e) => this.alterar(c, e),
+      chamar: (fn) => this.chamar(fn),
+      ler: (chave, padrao) => this.ler(chave, padrao),
+      gravar: (chave, valor) => this.arm.gravarChave(chave, valor),
+    };
+  }
+
+  sugestaoRespostaEstado(opcoes: { forcar?: boolean } = {}): Promise<sugestaoIa.ResultadoEstadoSugestao> {
+    return this.exclusivo(opcoes.forcar ? 'sugestão de resposta: o admin ligou? (clique do usuário)' : 'sugestão de resposta: o admin ligou? (cache de 1 h)', async () =>
+      sugestaoIa.estadoSugestaoResposta(await this.apoioSugestao(), opcoes.forcar === true),
+    );
+  }
+
+  sugerirResposta(pedido: PedidoSugestao): Promise<sugestaoIa.ResultadoSugestao> {
+    return this.exclusivo('sugestão de resposta: pedir à IA (clique do usuário)', async () => sugestaoIa.sugerirResposta(await this.apoioSugestao(), pedido));
   }
 
   // ── Pedir à IA e orientações do dono (v0.7.57) ──────────────────────────────

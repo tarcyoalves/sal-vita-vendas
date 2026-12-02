@@ -29,6 +29,7 @@ import { ligarTelefones } from './telefone-conhecido';
 import { lerTelefoneDosDadosDoContato } from './dados-do-contato';
 import { FaixaLead, type AcoesFaixa } from './faixa-lead';
 import { SugestoesDaConversa } from './sugestoes-conversa';
+import { SugestaoRespostaIa } from './sugestao-resposta';
 import { abrirEmail } from './painel-email';
 import { abrirConverter, abrirCriarLead, alternarAcompanhar, abrirEtiquetas, abrirReagendar, abrirRegistrarContato, abrirVincular, type ContextoLead } from './painel-lead';
 import { ehLeadsCRM, type Acompanhamento, type EstadoLead, type LeadsCRM, type MotivoAcompanhando } from '../../shared/leads';
@@ -116,6 +117,8 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
   const faixa = new FaixaLead();
   // 0.7.73: sugestões com um clique (só avaliadas aqui, quando a conversa aberta é desenhada; desligadas por padrão).
   const sugestoes = new SugestoesDaConversa({ estado, agora: agoraFn, caixa: () => encontrar(document, 'caixaMensagem'), redesenhar: () => ciclo() });
+  // 0.7.74: sugestão de resposta com IA (opcional, desligada por padrão; só sugere texto; a IA só é chamada no clique).
+  const sugestaoIa = new SugestaoRespostaIa({ estado, agora: agoraFn, caixa: () => encontrar(document, 'caixaMensagem'), leads, logado: () => contaTopo.tipo === 'logado', redesenhar: () => ciclo() });
   // `em` = quando a conversa pediu o lead ao service worker (quem decide se vai ao CRM é o ServicoCrm: cache de 30 min por contato).
   const leadCache: { chave: string; estado: EstadoLead | null; em: number } = { chave: '', estado: null, em: 0 };
   const ctxRespostas = { estado, nomeDaConversa: nomeDaConversaAberta, caixa: () => encontrar(document, 'caixaMensagem') };
@@ -249,12 +252,14 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
       cabecalho.remover();
       atualizarFaixa(null, null, agora);
       sugestoes.remover();
+      sugestaoIa.remover();
       return;
     }
     atualizarFaixa(header, ref, agora);
     // Sugestões: só para contato "CLIENTE" (como a faixa) e logo abaixo da faixa do lead, se ela estiver na tela.
     const faixaNaTela = faixa.h.host.isConnected && faixa.h.host.previousElementSibling === header;
     sugestoes.atualizar(ehContatoCliente(ref.nome) ? (faixaNaTela ? faixa.h.host : header) : null, ref);
+    sugestaoIa.atualizar(ehContatoCliente(ref.nome) ? (sugestoes.host ?? (faixaNaTela ? faixa.h.host : header)) : null, ref);
     const contato = acharNoIndice(indice, ref);
     // Qual conversa está aberta (para fechar o painel ao trocar de conversa): a chave da lista, que
     // não muda quando o contato passa a existir (ao salvar a primeira nota, por exemplo).
@@ -643,6 +648,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
       cabecalho.remover();
       faixa.remover();
       sugestoes.remover();
+      sugestaoIa.remover();
       botaoRespostas.remover();
       bloqueio.remover();
       document.removeEventListener('input', aoDigitar, true);
