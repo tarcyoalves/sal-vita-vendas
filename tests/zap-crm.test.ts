@@ -57,7 +57,7 @@ vi.mock('../server/routers/tasks', () => ({
 }));
 
 import { zapCrmRouter } from '../server/routers/zapCrm';
-import { AGENDAR_MAX_MS, AGENDAR_MIN_MS, LIMITE_AGENDAMENTOS, MAX_NOTAS, agendamentoFuturoDa, anexarLinha, carimboDeNota, paraAgendamento, planejarRegistro } from '../server/lib/zapAgendamentos';
+import { AGENDAR_MAX_MS, AGENDAR_MIN_MS, LIMITE_AGENDAMENTOS, LIMITE_SITUACAO_LEMBRETES, paraSituacao, MAX_NOTAS, agendamentoFuturoDa, anexarLinha, carimboDeNota, paraAgendamento, planejarRegistro } from '../server/lib/zapAgendamentos';
 
 const chamador = (role: 'admin' | 'user') =>
   zapCrmRouter.createCaller({ user: { id: 7, email: 'a@b.c', name: 'Ana', role, mustChangePassword: false }, req: { headers: {} }, res: {} } as never);
@@ -75,6 +75,47 @@ beforeEach(() => {
   m.atualizacoes = [];
   m.retornoUpdate = [{ id: 1 }];
   m.chamadas = [];
+});
+
+describe('zapCrm.situacaoLembretes', () => {
+  it('devolve futuros e vencidos numa chamada, com título curto, telefone e a situação', async () => {
+    m.rows = [
+      { id: 1, title: 'Ana Mercearia', phone: ' 84999990000 ', reminderDate: dias(-3) },
+      { id: 2, title: 'x'.repeat(100), phone: '84988880000', reminderDate: dias(5) },
+      { id: 3, title: 'Sem telefone', phone: '  ', reminderDate: dias(5) },
+    ];
+    const r = await chamador('user').situacaoLembretes();
+    expect(r.itens.map((i) => [i.taskId, i.situacao, i.telefone])).toEqual([[1, 'vencido', '84999990000'], [2, 'futuro', '84988880000']]);
+    expect(r.itens[1].titulo).toHaveLength(60);
+    expect(r.truncado).toBe(false);
+    expect(m.chamadas).toEqual(['select']); // uma só consulta ao banco
+  });
+
+  it('o SQL: leads do próprio atendente (também para o admin), pendente, ligado, com telefone; vencido só não convertido', async () => {
+    await chamador('admin').situacaoLembretes();
+    const q = consulta();
+    expect(q).toMatch(/FILTRO_MEUS/);
+    expect(q).not.toMatch(/FILTRO_DO_DONO/);
+    expect(q).toMatch(/"status" = \$/);
+    expect(q).toMatch(/"reminder_enabled" IS DISTINCT FROM false/);
+    expect(q).toMatch(/"phone"\), ''\) <> ''/);
+    expect(q).toMatch(/"reminder_date" > \$.*"reminder_date" <= \$.*"converted_at" is null/i);
+  });
+
+  it('limite de 3000 com aviso de corte', async () => {
+    m.rows = Array.from({ length: LIMITE_SITUACAO_LEMBRETES + 1 }, (_, i) => ({ id: i + 1, title: `c${i}`, phone: '84999990000', reminderDate: dias(3) }));
+    const r = await chamador('user').situacaoLembretes();
+    expect(m.limite).toBe(LIMITE_SITUACAO_LEMBRETES + 1);
+    expect(r.itens).toHaveLength(LIMITE_SITUACAO_LEMBRETES);
+    expect(r.truncado).toBe(true);
+  });
+
+  it('paraSituacao ignora data inválida/ausente e agendamentosFuturos continua só com futuros', () => {
+    const agora = new Date('2026-11-17T12:00:00Z');
+    expect(paraSituacao({ id: 1, title: 'a', phone: '1', reminderDate: null }, agora)).toBeNull();
+    expect(paraSituacao({ id: 1, title: 'a', phone: '1', reminderDate: 'lixo' }, agora)).toBeNull();
+    expect(paraSituacao({ id: 1, title: 'a', phone: '1', reminderDate: '2026-11-17T12:00:00Z' }, agora)?.situacao).toBe('vencido');
+  });
 });
 
 describe('zapCrm.agendamentosFuturos', () => {

@@ -43,6 +43,7 @@ import {
   respostaInputSchema,
   sugestaoRespostaLigada,
 } from '../lib/zapIaResposta';
+import { LIMITE_DIARIO_TRIAGENS, triagemInputSchema, triarConversa } from '../lib/zapIaTriagem';
 
 const classificacoesDoDia = new ContadorDiario(LIMITE_DIARIO_CLASSIFICACOES);
 const cobrancasDoDia = new ContadorDiario(LIMITE_DIARIO_COBRANCAS);
@@ -50,6 +51,7 @@ const reativacoesDoDia = new ContadorDiario(LIMITE_DIARIO_REATIVACOES);
 const pedidosDoDia = new ContadorDiario(LIMITE_DIARIO_PEDIDOS);
 const conferenciasDoDia = new ContadorDiario(LIMITE_DIARIO_CONFERENCIAS);
 const sugestoesRespostaDoDia = new ContadorDiario(LIMITE_DIARIO_SUGESTOES_RESPOSTA);
+const triagensDoDia = new ContadorDiario(LIMITE_DIARIO_TRIAGENS);
 
 export type ZapIaFalha = { ok: false; codigo: 'ia_indisponivel' | 'limite_diario' | 'texto_invalido'; mensagem: string };
 
@@ -194,6 +196,25 @@ export const zapIaRouter = router({
     } catch (e) {
       if (e instanceof SugestaoInsegura) throw new TRPCError({ code: 'UNPROCESSABLE_CONTENT', message: MSG_SUGESTAO_INSEGURA });
       throw new TRPCError({ code: 'SERVICE_UNAVAILABLE', message: MSG_IA_FORA });
+    }
+  }),
+
+  /**
+   * Triagem de UMA conversa (Vita Zap 0.7.75), só sob pedido do atendente. Entrada: {mensagens:[{de:'cliente'|'nos', texto<=600}] (1 a 12),
+   * primeiroNome?, fase?, diasSemConversa?, orientacoes?}. Saída: {ok:true, triagem:{intencao, precisaContatoAgora:'sim'|'nao'|'talvez', motivo,
+   * acaoSugerida:'responder'|'lembrete'|'fase'|'nao_enviar'|'nada', dataSugeridaLembrete?, faseSugerida?}, restantesHoje}
+   * ou {ok:false, codigo:'ia_indisponivel'|'limite_diario', mensagem}. A IA não envia, não marca e não agenda nada.
+   * Mesma privacidade de sugerirResposta (máscara, conteúdo nunca logado, trava de termos, prazo de 25 s). 200 por usuário por dia.
+   */
+  triarConversa: protectedProcedure.input(triagemInputSchema).mutation(async ({ ctx, input }) => {
+    const hoje = spDateStr();
+    if (triagensDoDia.consumir(ctx.user.id, hoje, 1) === 0) return { ok: false, codigo: 'limite_diario', mensagem: MSG_LIMITE } satisfies ZapIaFalha;
+    try {
+      const r = await triarConversa(input, hoje);
+      console.info(`[ZAP_IA_TRIAGEM] usuario=${ctx.user.id} dia=${hoje} enviado=${r.tamanhoEnviado} provedor=${r.provedor}`);
+      return { ok: true as const, triagem: r.triagem, restantesHoje: triagensDoDia.restante(ctx.user.id, hoje) };
+    } catch {
+      return { ok: false, codigo: 'ia_indisponivel', mensagem: MSG_IA_FORA } satisfies ZapIaFalha;
     }
   }),
 

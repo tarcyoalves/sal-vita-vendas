@@ -524,6 +524,21 @@ saíram desta lista e estão no registro `coordenacao/registro/2026-10-07-claude
     (usuário, dia, tamanho enviado, provedor; nunca conteúdo). Leitura do interruptor = 1 `SELECT` em `app_settings` por chamada.
     **O que NÃO foi medido:** qualidade/tom das sugestões com IA real, taxa de sugestões reprovadas pela trava, latência real da
     cadeia, consumo real de cota dos provedores, comportamento do contador com várias instâncias.
+12b. **Vita Zap: Triagem, lado servidor** *(02/12/2026, extensão 0.7.75)* — dois procedimentos novos, só aditivos (nada existente mudou):
+    `zapCrm.situacaoLembretes` (logado) devolve numa só consulta os lembretes FUTUROS e VENCIDOS dos leads do próprio atendente
+    (`meusLeadsFilter`, inclusive para o admin; pendentes, lembrete ligado, com telefone; vencido só se não convertido), até 3000 itens
+    com `truncado`; usa as colunas/índices que `tasks` já tem (sem tabela, coluna nem `SCHEMA_VERSION` novos). `zapIa.triarConversa`
+    (logado) classifica UMA conversa sob pedido: `intencao`, `precisaContatoAgora` sim/nao/talvez, `motivo`, `acaoSugerida`
+    (responder/lembrete/fase/nao_enviar/nada), `dataSugeridaLembrete?`, `faseSugerida?`. Mesmas proteções de `sugerirResposta` (máscara de
+    CPF/CNPJ/telefone/e-mail/PIX, conteúdo nunca logado, `textoSugeridoSeguro` nos textos devolvidos, prazo 25 s). Por que não reusar
+    `avaliarReativacao`: ela força "delicado" quando o cliente falou por último, que é exatamente o caso da triagem. Lógica em
+    `server/lib/zapIaTriagem.ts`. Não depende do interruptor da sugestão de resposta.
+    **Impacto nos limites:** `situacaoLembretes` = 1 `SELECT` por varredura completa ou clique em "Atualizar" (sem polling, sem cron);
+    `triarConversa` = 1 chamada à cadeia de IA por conversa analisada (≤ 350 tokens de saída), só sob clique, até 30 por pedido na
+    extensão; teto de 200/dia por usuário (contador em memória por instância serverless: freio, não garantia). Log: uma linha
+    `[ZAP_IA_TRIAGEM]` (usuário, dia, tamanho, provedor; nunca conteúdo).
+    **O que NÃO foi medido:** plano de execução da consulta no Neon real (índice em `reminder_date` não confirmado), qualidade da
+    classificação com IA real, latência da cadeia.
 
 ### 🔵 Operacional
 12. Pedidos com PIX inline (sem `mpPreferenceId`) não aparecem em `listOrders`.

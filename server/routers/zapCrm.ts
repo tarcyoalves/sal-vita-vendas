@@ -1,6 +1,6 @@
 // Dados do CRM de que a extensão Vita Zap precisa além do que `tasks` já oferece. Só leitura, sem tabela nova.
 // Mesma autenticação que a extensão já usa (cookie/Bearer do atendente → protectedProcedure).
-import { and, asc, gt, isNotNull, eq, sql } from 'drizzle-orm';
+import { and, asc, gt, isNotNull, isNull, eq, lte, or, sql } from 'drizzle-orm';
 import { normalizeBrPhone } from '../../shared/phone';
 import { router, protectedProcedure } from '../trpc';
 import { db } from '../db';
@@ -9,11 +9,14 @@ import { phoneVariants } from '../lib/whatsappLead';
 import {
   desfazerAgendamentoInput,
   LIMITE_AGENDAMENTOS,
+  LIMITE_SITUACAO_LEMBRETES,
+  paraSituacao,
   paraAgendamento,
   planejarRegistro,
   registrarReativacaoInput,
   type AgendamentoFuturo,
   type PlanoRegistro,
+  type SituacaoLembrete,
   type TarefaParaRegistro,
 } from '../lib/zapAgendamentos';
 import { meusLeadsFilter, userTaskFilter } from './tasks';
@@ -59,6 +62,35 @@ export const zapCrmRouter = router({
       .slice(0, LIMITE_AGENDAMENTOS)
       .map((l) => paraAgendamento(l, agora))
       .filter((a): a is AgendamentoFuturo => a !== null);
+    return { itens, truncado, consultadoEm: agora };
+  }),
+  /**
+   * Situação dos lembretes para a Triagem da extensão (Vita Zap 0.7.75): numa só chamada, os lembretes FUTUROS e os VENCIDOS dos leads
+   * DO PRÓPRIO atendente (meusLeadsFilter, inclusive para o admin), com telefone, pendentes e com o lembrete ligado. Vencido só vale
+   * para lead NÃO convertido; futuro vale mesmo convertido (como a trava de `agendamentosFuturos`). Sem polling: a extensão chama
+   * uma vez no fim de cada varredura e ao clicar em "Atualizar". Sem tabela, coluna ou índice novos. `truncado` = passou do limite.
+   */
+  situacaoLembretes: protectedProcedure.query(async ({ ctx }) => {
+    const agora = new Date();
+    const where = and(
+      await meusLeadsFilter(ctx.user.id, ctx.user.name ?? ''),
+      isNotNull(tasks.reminderDate),
+      sql`coalesce(trim(${tasks.phone}), '') <> ''`,
+      eq(tasks.status, 'pending'),
+      sql`${tasks.reminderEnabled} IS DISTINCT FROM false`,
+      or(gt(tasks.reminderDate, agora), and(lte(tasks.reminderDate, agora), isNull(tasks.convertedAt))),
+    );
+    const linhas = await db
+      .select({ id: tasks.id, title: tasks.title, phone: tasks.phone, reminderDate: tasks.reminderDate })
+      .from(tasks)
+      .where(where)
+      .orderBy(asc(tasks.reminderDate))
+      .limit(LIMITE_SITUACAO_LEMBRETES + 1);
+    const truncado = linhas.length > LIMITE_SITUACAO_LEMBRETES;
+    const itens = linhas
+      .slice(0, LIMITE_SITUACAO_LEMBRETES)
+      .map((l) => paraSituacao(l, agora))
+      .filter((a): a is SituacaoLembrete => a !== null);
     return { itens, truncado, consultadoEm: agora };
   }),
   /**

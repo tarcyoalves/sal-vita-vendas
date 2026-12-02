@@ -36,6 +36,33 @@ export function paraAgendamento(l: LinhaAgendamento, agora: Date): AgendamentoFu
   return { taskId: l.id, titulo: l.title, telefone: tel === '' ? null : tel, venceEm: d };
 }
 
+// ── Situação dos lembretes para a Triagem (Vita Zap 0.7.75) ───────────────────────────────────────────────
+// Uma consulta só devolve os lembretes FUTUROS e os VENCIDOS dos leads do próprio atendente (os mesmos de `tasks.acompanhando`).
+// `agendamentosFuturos` não muda: a extensão já instalada continua usando a trava como sempre.
+export const LIMITE_SITUACAO_LEMBRETES = 3000;
+export const MAX_TITULO_SITUACAO = 60;
+
+export interface SituacaoLembrete {
+  taskId: number;
+  /** Título curto (até 60 caracteres). */
+  titulo: string;
+  /** Como está no CRM (a extensão normaliza, igual a `agendamentosFuturos`). Sempre presente: sem telefone, a linha nem é devolvida. */
+  telefone: string;
+  reminderDate: Date;
+  situacao: 'futuro' | 'vencido';
+}
+
+/** Linha do banco → situação. Sem telefone ou sem data válida → null. Data no futuro = 'futuro'; no passado (ou agora) = 'vencido'. */
+export function paraSituacao(l: LinhaAgendamento, agora: Date): SituacaoLembrete | null {
+  if (l.reminderDate == null) return null;
+  const d = l.reminderDate instanceof Date ? l.reminderDate : new Date(l.reminderDate);
+  if (Number.isNaN(d.getTime())) return null;
+  const tel = (l.phone ?? '').trim();
+  if (tel === '') return null;
+  const titulo = l.title.replace(/\s+/g, ' ').trim().slice(0, MAX_TITULO_SITUACAO);
+  return { taskId: l.id, titulo, telefone: tel, reminderDate: d, situacao: d.getTime() > agora.getTime() ? 'futuro' : 'vencido' };
+}
+
 // ── Registrar a reativação no CRM (resumo da última conversa + agendamento) ─────────────────────────────
 // Por que um procedimento próprio em vez de tasks.update: tasks.update, ao mudar as notas, conta um CONTATO (contactCount + 1,
 // lastContactedAt = agora) e dispara o alerta de rajada. O resumo da IA não é contato do atendente com o cliente; contá-lo

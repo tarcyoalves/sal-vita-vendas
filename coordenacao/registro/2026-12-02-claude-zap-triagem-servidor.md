@@ -2,7 +2,7 @@
 
 - **Agente:** claude
 - **Início:** 2026-12-02
-- **Status:** em andamento
+- **Status:** concluído
 - **Branch:** `claude/zap-triagem` (worktree separada; publica em `main` com `git push origin HEAD:main`)
 
 ## Objetivo
@@ -18,5 +18,17 @@ Só aditivo: `agendamentosFuturos` e os demais procedimentos não mudam (extens�
 **Não vou tocar em:** schema/migrações, `tasks.ts`, `client/`, `extensoes/`.
 
 ## Progresso
-- [ ] código + testes + bundle
-- [ ] publicado em main
+- [x] código + testes + bundle
+- [x] publicado em main
+
+## Resultado
+`zapCrm.situacaoLembretes` e `zapIa.triarConversa` (ver ESTADO 12b). Só aditivo.
+
+## Verificado
+`npm run check` 0 erros; `npm test` 164 arquivos / 2618 testes; `npm run build:api` ok (api/bundle.js commitado).
+
+## Não verificado / pendente
+Consulta no Neon real; IA real.
+
+## Armadilhas encontradas
+`avaliarReativacao` não serve para triagem (rebaixa para "delicado" toda conversa em que o cliente falou por último). `agendamentosFuturos` usa `userTaskFilter` (admin vê tudo); a nova usa `meusLeadsFilter`.
