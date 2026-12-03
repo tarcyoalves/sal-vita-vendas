@@ -325,6 +325,45 @@ async function ensureZapFunil() {
   await sql`CREATE INDEX IF NOT EXISTS zap_funil_historico_funil_idx ON zap_funil_historico(funil_id, quando)`;
 }
 
+/** Vita Zap backup no CRM (03/12/2026): cópias gzip da extensão, partes temporárias e contador diário. Só tabelas novas (aditivo). */
+async function ensureZapBackup() {
+  await sql`
+    CREATE TABLE IF NOT EXISTS zap_backups (
+      id                SERIAL PRIMARY KEY,
+      user_id           INTEGER NOT NULL,
+      criado_em         TIMESTAMP NOT NULL DEFAULT now(),
+      tamanho_bytes     INTEGER NOT NULL,
+      tamanho_original  INTEGER NOT NULL,
+      versao_extensao   TEXT NOT NULL,
+      formato           TEXT NOT NULL DEFAULT 'gzip-json-v2',
+      sha256            TEXT NOT NULL,
+      origem            TEXT NOT NULL DEFAULT 'automatico',
+      dados             BYTEA NOT NULL
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS zap_backups_user_criado_idx ON zap_backups(user_id, criado_em DESC)`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS zap_backup_partes (
+      upload_id     TEXT NOT NULL,
+      parte         INTEGER NOT NULL,
+      user_id       INTEGER NOT NULL,
+      total_partes  INTEGER NOT NULL,
+      criado_em     TIMESTAMP NOT NULL DEFAULT now(),
+      dados         BYTEA NOT NULL
+    )
+  `;
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS zap_backup_partes_pk ON zap_backup_partes(upload_id, parte)`;
+  await sql`CREATE INDEX IF NOT EXISTS zap_backup_partes_criado_idx ON zap_backup_partes(criado_em)`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS zap_backup_limite (
+      user_id  INTEGER NOT NULL,
+      dia      TEXT NOT NULL,
+      envios   INTEGER NOT NULL DEFAULT 0
+    )
+  `;
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS zap_backup_limite_pk ON zap_backup_limite(user_id, dia)`;
+}
+
 /** Contador de tentativas de login compartilhado entre instâncias (23/11/2026, lote 2 de revisão). Só tabela nova (aditivo). */
 async function ensureAuthAttempts() {
   await sql`
@@ -363,7 +402,10 @@ async function ensureRecentSchema() {
           AND to_regclass('public.zap_opt_out_remocoes') IS NOT NULL AS zap_contatos_ok,
           to_regclass('public.auth_attempts') IS NOT NULL AS auth_attempts_ok,
           to_regclass('public.zap_funil') IS NOT NULL
-          AND to_regclass('public.zap_funil_historico') IS NOT NULL AS zap_funil_ok`,
+          AND to_regclass('public.zap_funil_historico') IS NOT NULL AS zap_funil_ok,
+          to_regclass('public.zap_backups') IS NOT NULL
+          AND to_regclass('public.zap_backup_partes') IS NOT NULL
+          AND to_regclass('public.zap_backup_limite') IS NOT NULL AS zap_backup_ok`,
     sql`SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'smbi_robot_state'`,
     sql`SELECT column_name FROM information_schema.columns
@@ -549,11 +591,15 @@ async function ensureRecentSchema() {
   // Funil do Vita Zap (rede de segurança; a migração longa também o cria).
   const funilOk = (reg as unknown as Array<{ zap_funil_ok: boolean }>)[0]?.zap_funil_ok === true;
   if (!funilOk) await ensureZapFunil();
+
+  // Backup da extensão Vita Zap no CRM (rede de segurança; a migração longa também o cria).
+  const zapBackupOk = (reg as unknown as Array<{ zap_backup_ok: boolean }>)[0]?.zap_backup_ok === true;
+  if (!zapBackupOk) await ensureZapBackup();
 }
 
 // Bump this whenever the migrations below change to force exactly one re-run
 // across all serverless instances. Format: date + optional suffix.
-const SCHEMA_VERSION = '2026-12-02b';
+const SCHEMA_VERSION = '2026-12-03a';
 
 export async function ensureTablesExist() {
   // Antes de tudo (e antes do caminho rápido): garante o que foi criado por último.
@@ -738,13 +784,6 @@ export async function ensureTablesExist() {
       color      TEXT NOT NULL DEFAULT '#6366f1',
       created_at TIMESTAMP DEFAULT NOW()
     )
-  `;
-  // Seed from tags already used on tasks, so existing tags keep working as
-  // admin-curated entries from the start.
-  await sql`
-    INSERT INTO tags (name)
-    SELECT DISTINCT unnest(tags) FROM tasks WHERE array_length(tags, 1) > 0
-    ON CONFLICT (name) DO NOTHING
   `;
 
   // task_deletion_logs: audit trail for task deletions made by attendants
@@ -963,6 +1002,14 @@ export async function ensureTablesExist() {
   await sql`ALTER TABLE tasks     ADD COLUMN IF NOT EXISTS contact_count      INTEGER NOT NULL DEFAULT 0`;
   await sql`ALTER TABLE clients   ADD COLUMN IF NOT EXISTS unsubscribed       BOOLEAN NOT NULL DEFAULT false`;
   await sql`ALTER TABLE tasks     ADD COLUMN IF NOT EXISTS tags               TEXT[] NOT NULL DEFAULT '{}'`;
+  // Seed from tags already used on tasks, so existing tags keep working as
+  // admin-curated entries from the start. Fica DEPOIS do ALTER acima: em banco sem a coluna
+  // `tasks.tags` o SELECT quebrava a migração inteira (tests/schema-migrations.test.ts trava a ordem).
+  await sql`
+    INSERT INTO tags (name)
+    SELECT DISTINCT unnest(tags) FROM tasks WHERE array_length(tags, 1) > 0
+    ON CONFLICT (name) DO NOTHING
+  `;
 
   // ── Assinatura de e-mail por atendente (E-mail Marketing — Fase 1) ─────────
   await sql`ALTER TABLE sellers   ADD COLUMN IF NOT EXISTS email_signature_html       TEXT`;
@@ -1454,6 +1501,7 @@ export async function ensureTablesExist() {
   await ensureZapContatos();
   await ensureAuthAttempts();
   await ensureZapFunil();
+  await ensureZapBackup();
 
   // Depois do DDL: em banco novo a tabela `users` só existe a partir daqui, e
   // o fast path acima nunca roda na primeira inicialização. Se o bootstrap

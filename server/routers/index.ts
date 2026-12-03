@@ -23,6 +23,7 @@ import { zapIaRouter } from './zapIa';
 import { zapCrmRouter } from './zapCrm';
 import { zapContatosRouter } from './zapContatos';
 import { zapFunilRouter } from './zapFunil';
+import { zapBackupRouter } from './zapBackup';
 import { salesRouter } from './sales';
 import { salesAgentRouter } from './salesAgent';
 import { salesPublicRouter } from './salesPublic';
@@ -56,6 +57,8 @@ export const appRouter = router({
   zapCrm: zapCrmRouter,
   zapContatos: zapContatosRouter,
   zapFunil: zapFunilRouter,
+  // Backup automático da extensão Vita Zap (cópias gzip por atendente; 2x/dia, sem cron).
+  zapBackup: zapBackupRouter,
   // Sal Vita Sales AI (loja Premium, venda B2B da caixa de 10 kg). Namespaces próprios:
   // sales = painel do admin da loja; salesAgent = vendedor virtual (público, com limite);
   // salesPublic = oferta e simulador da página /atacado (público, só leitura).

@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ZapBackupsPanel } from '../components/ZapBackupsPanel';
 import { numberInputValue, parseIntOr } from '../lib/numbers';
 import { useFatStore } from '../lib/faturamento/store';
 import {
@@ -1105,6 +1106,8 @@ export default function Attendants() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ZapBackupsPanel />
 
       <ConfirmDialog
         open={!!confirmReset}
