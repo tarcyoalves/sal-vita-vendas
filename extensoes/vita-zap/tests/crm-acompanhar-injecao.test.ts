@@ -13,7 +13,7 @@ import { RepositorioLocal } from '../src/shared/repositorio-local';
 import { ServicoCrm } from '../src/shared/servico-crm';
 import { instalarChromeFalso } from './ajuda/chrome-falso';
 import { BASE, criarCrmFalso, EMAIL, SENHA, task, type CrmFalso } from './ajuda/crm-falso';
-import { montarWhatsApp, nomesVisiveis, type LinhaFalsa } from './ajuda/whatsapp-falso';
+import { montarWhatsApp, nomesNaTela, type LinhaFalsa } from './ajuda/whatsapp-falso';
 
 const AGORA = new Date('2026-10-21T15:00:00Z'); // 12:00 em Fortaleza
 const LINHAS: LinhaFalsa[] = [
@@ -147,12 +147,13 @@ describe('aba Acompanhar na barra superior', () => {
     botao(faixa()!, 'Acompanhar').click();
     await vi.waitFor(() => expect(contador()).toBe(1));
     expect(abaAcompanhar()!.classList.contains('alerta')).toBe(false);
-    expect(nomesVisiveis()).toEqual(['Ana Souza Cliente', 'Bruno Lima Cliente']);
+    expect(nomesNaTela()).toEqual(['Ana Souza Cliente', 'Bruno Lima Cliente']);
     abaAcompanhar()!.click();
     await vi.waitFor(() => expect(crm.chamadas('tasks.acompanhando')).toHaveLength(1));
     await vi.waitFor(() => expect(contador()).toBe(2)); // o lead do Bruno (etiquetado no site) veio da consulta
     await vi.waitFor(() => expect(abaAcompanhar()!.classList.contains('alerta')).toBe(true)); // lembrete do Bruno vencido
-    await vi.waitFor(() => expect(nomesVisiveis()).toEqual(['Ana Souza Cliente']));
+    // 0.7.79: a aba mostra a lista PRÓPRIA (os 2 leads do contador, o vencido primeiro), não linhas da lista virtualizada do WhatsApp
+    await vi.waitFor(() => expect(nomesNaTela()).toEqual(['Mercado do Bruno', 'Padaria da Ana']));
     // clicar de novo (dentro de 15 min) não consulta de novo
     abaAcompanhar()!.click();
     await new Promise((r) => setTimeout(r, 100));

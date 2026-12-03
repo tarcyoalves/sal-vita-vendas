@@ -13,7 +13,7 @@ import { ServicoCrm } from '../src/shared/servico-crm';
 import { instalarChromeFalso, type ChromeFalso } from './ajuda/chrome-falso';
 import { BASE, criarCrmFalso, EMAIL, SENHA } from './ajuda/crm-falso';
 import { contato, porId } from './ajuda/fabrica';
-import { montarWhatsApp, nomesVisiveis, type LinhaFalsa } from './ajuda/whatsapp-falso';
+import { montarWhatsApp, nomesNaTela, nomesVisiveis, type LinhaFalsa } from './ajuda/whatsapp-falso';
 
 // 2026-10-21 12:00 em Fortaleza.
 const AGORA = new Date('2026-10-21T15:00:00Z');
@@ -186,7 +186,7 @@ describe('barra superior: abas', () => {
   it('aba de funil filtra pelo contato na fase', async () => {
     await iniciar();
     aba('Negociando').click();
-    expect(nomesVisiveis()).toEqual(['Fábio Reis']);
+    expect(nomesNaTela()).toEqual(['Fábio Reis']); // lista própria da extensão (0.7.79)
   });
 
   it('esconder uma aba pelos ajustes tira da barra; o ícone de ajustes também oculta grupos', async () => {
@@ -220,7 +220,7 @@ describe('barra superior: abas', () => {
     expect(rotulos()).toContain('Padarias');
     expect(aba('Padarias').getAttribute('aria-selected')).toBe('true');
     expect(Number(aba('Padarias').querySelector('.n')?.textContent)).toBe(2);
-    expect(nomesVisiveis()).toEqual(['Ana Souza', 'Eva Prado']);
+    expect(nomesNaTela()).toEqual(['Ana Souza', 'Eva Prado']);
     expect(popover().querySelector('.pop')).toBeNull(); // o painel fechou
     await vi.waitFor(() => expect((chrome.dados.get('vz.config') as { abasPersonalizadas: Array<{ nome: string; etiquetas: string[] }> }).abasPersonalizadas).toMatchObject([{ nome: 'Padarias', etiquetas: ['e1'] }]));
     expect(c.estado.dados.config.aba).toMatch(/^p:/);

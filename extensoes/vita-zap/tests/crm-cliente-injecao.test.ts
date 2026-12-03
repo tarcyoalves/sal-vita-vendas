@@ -9,7 +9,7 @@ import { limparAvisos } from '../src/content/crm/ui';
 import type { Etiqueta } from '../src/shared/crm-tipos';
 import { instalarChromeFalso, type ChromeFalso } from './ajuda/chrome-falso';
 import { contato, gravadoPorNome, porId } from './ajuda/fabrica';
-import { montarWhatsApp, nomesVisiveis, type LinhaFalsa } from './ajuda/whatsapp-falso';
+import { montarWhatsApp, nomesNaTela, type LinhaFalsa } from './ajuda/whatsapp-falso';
 
 const AGORA = new Date('2026-10-21T15:00:00Z');
 const LINHAS: LinhaFalsa[] = [
@@ -166,23 +166,23 @@ describe('chip "Etiquetas" filtra a lista', () => {
     await iniciar();
     chip().click();
     botao(popover(), 'Quente').click();
-    expect(nomesVisiveis()).toEqual(['Ana Souza']);
+    expect(nomesNaTela()).toEqual(['Ana Souza']);
     expect(chip().textContent).toContain('Etiquetas (1)');
     botao(popover(), 'Cliente fiel').click(); // duas etiquetas: qualquer uma
-    expect(nomesVisiveis()).toEqual(['Ana Souza', 'Bruno Lima']);
+    expect(nomesNaTela()).toEqual(['Ana Souza', 'Bruno Lima']);
     botao(popover(), 'Limpar filtro').click();
-    expect(nomesVisiveis()).toHaveLength(3);
+    expect(nomesNaTela()).toHaveLength(3);
   });
 
   it('por fase do funil, e junto com a aba', async () => {
     const c = await iniciar();
     chip().click();
     botao(popover(), 'Negociando').click();
-    expect(nomesVisiveis()).toEqual(['Bruno Lima']);
+    expect(nomesNaTela()).toEqual(['Bruno Lima']);
     // aba "Aguardando resposta" + fase Negociando: o Bruno falou por último, então não aparece
     [...sombra('vita-zap-barra').querySelectorAll<HTMLButtonElement>('.aba')].find((b) => b.textContent?.startsWith('Aguardando'))?.click();
     c.ciclo();
-    expect(nomesVisiveis()).toEqual([]);
+    expect(nomesNaTela()).toEqual([]);
   });
 
   it('busca de etiquetas e estado vazio', async () => {

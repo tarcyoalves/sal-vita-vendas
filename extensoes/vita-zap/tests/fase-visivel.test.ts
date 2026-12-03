@@ -10,7 +10,7 @@ import { limparAvisos } from '../src/content/crm/ui';
 import type { Contato } from '../src/shared/crm-tipos';
 import { instalarChromeFalso, type ChromeFalso } from './ajuda/chrome-falso';
 import { contato, gravadoPorNome, porId } from './ajuda/fabrica';
-import { montarWhatsApp, nomesVisiveis, type LinhaFalsa } from './ajuda/whatsapp-falso';
+import { montarWhatsApp, nomesNaTela, nomesVisiveis, type LinhaFalsa } from './ajuda/whatsapp-falso';
 
 const AGORA = new Date('2026-10-21T15:00:00Z');
 const LINHAS: LinhaFalsa[] = [
@@ -222,7 +222,7 @@ describe('barra superior: abas do funil com contador e visibilidade padrão', ()
     expect(rotulos()).not.toContain('Novo');
     aba('Negociando').click();
     c.ciclo();
-    expect(nomesVisiveis()).toEqual(['Ana Souza']);
+    expect(nomesNaTela()).toEqual(['Ana Souza']);
     expect(aba('Negociando').getAttribute('aria-selected')).toBe('true');
   });
 

@@ -12,7 +12,8 @@ import { repositorioPadrao } from '../../shared/repositorio-local';
 import type { ItemVisto, RepositorioContatos } from '../../shared/repositorio';
 import type { ConfigCrm, Conversa, PedidoPainel, RefContato } from '../../shared/crm-tipos';
 import { resumoAcompanhando } from '../../shared/crm-acompanhar';
-import { abaEfetiva, abaVisivel, abasVisiveis, contarAbas, filtroDaConfig, filtroLigado as haFiltro, idDaPersonalizada, temNovidade, todasAsAbas } from '../../shared/crm-abas';
+import { abaEfetiva, abaVisivel, abasVisiveis, contarAbas, filtroDaConfig, filtroLigado as haFiltro, idDaPersonalizada, temNovidade, todasAsAbas, usaListaPropria } from '../../shared/crm-abas';
+import { montarListaPropria, type ItemListaPropria } from '../../shared/lista-propria';
 import { novoId } from '../../shared/crm-store';
 import { normalizarTexto } from '../../shared/nomes';
 import { textoDoCampo } from '../dom';
@@ -39,6 +40,7 @@ import { abrirAjuda, abrirAjustesFiltro, abrirMenuConta, abrirNovaAba, type Cont
 import { Cabecalho } from './cabecalho';
 import { Estado } from './estado';
 import { aplicarFiltroNaLista } from './filtro-lista';
+import { ListaPropria } from './lista-propria';
 import { abrirMenuRespostas, BotaoRespostas } from './painel-respostas';
 import { consultaDeAtalho } from '../../shared/crm-modelos';
 import { abrirFiltroEtiquetas, abrirPainelCliente } from './painel-cliente';
@@ -109,6 +111,10 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
   await estado.iniciar(() => void consumirAcaoPendente(repo));
   ligarTelefones(estado);
   const barra = new Barra();
+  const listaPropria = new ListaPropria();
+  /** Aviso da lista própria (ex.: não consegui abrir a conversa). Some ao trocar de aba ou ao abrir outra conversa. */
+  let avisoLista: string | null = null;
+  let abrindoPelaLista = false;
   const topo = new BarraSuperior();
   const cabecalho = new Cabecalho();
   const bloqueio = new BloqueioTelaCrm();
@@ -278,11 +284,36 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
     );
   }
 
+  /** "Voltar para Todas": sai da aba e desliga o chip de etiquetas (os dois ligam a lista própria). */
+  function voltarParaTodas(): void {
+    avisoLista = null;
+    mudarConfig({ aba: 'todas', filtroEtiquetas: [] });
+  }
+
+  /** Clique numa linha da lista própria: só ABRE a conversa (sem rascunho), pelo mesmo mecanismo dos lembretes. */
+  async function abrirDaListaPropria(item: ItemListaPropria): Promise<void> {
+    if (abrindoPelaLista || encerrado) return;
+    abrindoPelaLista = true;
+    avisoLista = null;
+    try {
+      const soLead = item.chave.startsWith('lead:') && item.quando === '';
+      const ok = soLead && item.telefone ? await abrirConversaPorTelefoneNaPagina(item.telefone, item.nome) : await abrirConversaComRascunho(item.nome, undefined, item.telefone);
+      if (!ok) avisoLista = `Não consegui abrir a conversa de ${item.nome}. Procure o nome na busca do WhatsApp.`;
+    } catch (e) {
+      avisoLista = `Não consegui abrir a conversa de ${item.nome}. Procure o nome na busca do WhatsApp.`;
+      avisarUmaVez('abrir-lista-propria', 'Falha ao abrir a conversa pela lista própria.', e);
+    } finally {
+      abrindoPelaLista = false;
+      if (!encerrado) ciclo();
+    }
+  }
+
   const barraSuperiorLigada = (): boolean => estado.dados.config.barraSuperior !== false;
   const logadoNoCrm = (): boolean => contaTopo.tipo === 'logado';
   const filtroAtual = (): FiltroLista => filtroDaConfig(estado.dados.config, !barraSuperiorLigada(), logadoNoCrm() ? chavesAcomp : null);
 
   function mudarConfig(parcial: Partial<ConfigCrm>): void {
+    if (parcial.aba !== undefined) avisoLista = null;
     estado.dados.config = { ...estado.dados.config, ...parcial };
     void estado.repo.salvarConfig(estado.dados.config).catch((e: unknown) => avisarUmaVez('config', 'Não consegui gravar o filtro.', e));
     ciclo();
@@ -383,6 +414,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
   function escolherAbaTopo(id: string): void {
     const n = contagensAtuais[id] ?? 0;
     baseNovidade.set(id, n);
+    avisoLista = null;
     if (id === 'acompanhar') lerAcompanhando('aba');
     mudarConfig({ aba: id, abasVistas: { ...(estado.dados.config.abasVistas ?? {}), [id]: n } });
   }
@@ -429,6 +461,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
         // O WhatsApp demora a montar a tela: só vira aviso se continuar sem lista depois de 30 s.
         if (Date.now() - inicio > 30_000) avisarUmaVez('lista', 'Lista de conversas não encontrada (seletor painelLateral); o CRM fica em silêncio até ela aparecer.');
         barra.remover();
+        listaPropria.remover();
         topo.remover();
         return;
       }
@@ -448,21 +481,57 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
       const contatoDe = (c: Conversa) => acharNoIndice(indice, { nome: c.nome, telefone: c.telefone });
       const conversas = Object.values(dados.conversas);
       const filtro = filtroAtual();
-      const filtroLigado = !busca && !arquivadas && !lendoLista && haFiltro(filtro);
+      // 0.7.79: aba que depende de dados da extensão (fase, etiqueta, lead) = lista PRÓPRIA sobre a do WhatsApp (que é virtualizada).
+      // Com a busca do WhatsApp em uso os resultados dela precisam aparecer (menos quando a própria lista está abrindo uma conversa).
+      const abaDaLista = abaEfetiva(dados.config, !barraSuperiorLigada(), logadoNoCrm());
+      const propria = (!busca || abrindoPelaLista) && !arquivadas && usaListaPropria(dados.config, abaDaLista);
+      const filtroLigado = !busca && !arquivadas && !lendoLista && !propria && haFiltro(filtro);
 
       const leituras = elementos.map((el) => {
         const l = lerLinhaCrm(el);
-        return { el, conversa: l ? dados.conversas[l.chave] : undefined };
+        return { el, leitura: l, conversa: l ? dados.conversas[l.chave] : undefined };
       });
       aplicarFiltroNaLista(
         leituras.map(({ el, conversa }) => ({ el, mostrar: !filtroLigado || !conversa || passaNoFiltro(conversa, contatoDe(conversa), filtro, agora) })),
         filtroLigado,
       );
+      if (propria) {
+        const def = todasAsAbas(dados.config).find((a) => a.id === abaDaLista);
+        const resultado = montarListaPropria({
+          conversas,
+          contatoDe,
+          config: dados.config,
+          contatos: Object.values(dados.contatos),
+          filtro,
+          aba: abaDaLista,
+          tituloDaAba: def?.rotulo ?? (abaDaLista === 'todas' ? 'Todas' : 'Conversas'),
+          agora,
+          catalogo: dados.etiquetas,
+          acompanhando: acomp?.leads ?? null,
+        });
+        listaPropria.garantirNoLugar(lista);
+        listaPropria.render(
+          {
+            resultado,
+            aviso: avisoLista,
+            nota: resultado.cortadoPeloChip ? `O filtro de Etiquetas está ligado: ${resultado.itens.length} de ${resultado.totalDaAba} contatos.` : null,
+          },
+          { abrir: (item) => void abrirDaListaPropria(item), voltar: () => voltarParaTodas() },
+        );
+      } else {
+        listaPropria.remover();
+        avisoLista = null;
+      }
       // Selos por linha: a fase do funil (sempre que o contato tem) e, nas abas Precisa/Aguardando, a idade e o "dispensar".
       // O selo só é refeito quando a chave dele muda (conversa, fase, idade): um ciclo sem mudança não toca no DOM.
-      for (const { el, conversa } of leituras) {
+      for (const { el, leitura, conversa } of leituras) {
         if (!conversa) {
-          removerSelo(el);
+          // Resultado de busca de contato que a extensão nunca viu na lista (a busca não grava conversas): o selo vem do contato
+          // anotado, achado pelo nome (ou telefone) da linha, igual ao que o painel do cliente usa. Sem idade nem "dispensar".
+          const doContato = leitura && !leitura.grupo ? acharNoIndice(indice, { nome: leitura.nome, telefone: leitura.telefone }) : undefined;
+          const etiq = seloDeEtiquetas(doContato, dados.etiquetas);
+          if (leitura && doContato && (doContato.fase || etiq.etiquetas)) anotarLinha(el, { ...(doContato.fase ? { fase: doContato.fase } : {}), ...etiq }, `${leitura.chave}|sem-conversa`);
+          else removerSelo(el);
           continue;
         }
         const contato = contatoDe(conversa);
@@ -483,7 +552,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
       botaoRespostas.posicionar(encontrar(document, 'caixaMensagem'));
 
       const cfg = dados.config;
-      contagensAtuais = { ...contarAbas(conversas, contatoDe, cfg), acompanhar: acomp?.leads.length ?? 0 };
+      contagensAtuais = { ...contarAbas(conversas, contatoDe, cfg, Object.values(dados.contatos)), acompanhar: acomp?.leads.length ?? 0 };
       const acompVencidos = acomp ? resumoAcompanhando(acomp.leads, agora).vencidos : 0;
       const vencidos = contarVencidos(dados.lembretes, agora);
       if (barraSuperiorLigada()) {
@@ -645,6 +714,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
       if (timer) clearTimeout(timer);
       if (periodico) clearInterval(periodico);
       barra.remover();
+      listaPropria.remover();
       topo.remover();
       cabecalho.remover();
       faixa.remover();

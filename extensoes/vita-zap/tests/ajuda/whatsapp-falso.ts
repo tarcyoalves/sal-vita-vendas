@@ -49,3 +49,10 @@ export function montarWhatsApp(linhas: LinhaFalsa[], abertaNome: string | null =
 export function nomesVisiveis(): string[] {
   return [...document.querySelectorAll<HTMLElement>('#lista [role="listitem"]')].filter((el) => el.style.display !== 'none').map((el) => el.getAttribute('data-nome') ?? '');
 }
+
+/** Nomes que o usuário VÊ na lista de conversas: os da lista própria da extensão (0.7.79) quando ela está sobre a do WhatsApp, senão as linhas visíveis da lista nativa. */
+export function nomesNaTela(): string[] {
+  const host = document.getElementById('vita-zap-lista');
+  if (host?.isConnected && host.shadowRoot) return [...host.shadowRoot.querySelectorAll('.lp-linha .lp-nome')].map((n) => n.textContent ?? '');
+  return nomesVisiveis();
+}

@@ -92,17 +92,56 @@ export function filtroLigado(f: FiltroLista): boolean {
   return f.aba !== 'todas' || f.etiquetas.length > 0 || f.abaFiltro != null || f.ocultarGrupos === true;
 }
 
-/** Quantas conversas há em cada aba (arquivadas nunca contam; grupos só se não estiverem ocultos). */
-export function contarAbas(conversas: Conversa[], contatoDe: (c: Conversa) => Contato | undefined, config: ConfigCrm): Record<string, number> {
+/** Um item de aba de funil/personalizada: uma conversa lida (com o contato dela) ou um contato anotado que a extensão nunca viu na lista. */
+export interface EntradaAba {
+  /** Chave estável: a da conversa, ou "contato:<id>" para o contato sem conversa. */
+  chave: string;
+  conversa?: Conversa;
+  contato: Contato;
+}
+
+/**
+ * Seleção ÚNICA dos itens de uma aba de funil ou personalizada (0.7.79). O contador da barra e a lista própria da extensão usam esta
+ * função: por isso os dois batem. Entram (1) as conversas lidas cujo contato tem a fase/etiqueta (arquivadas nunca; grupos só se não
+ * estiverem ocultos) e (2) os contatos com a fase/etiqueta que NÃO têm conversa nenhuma guardada: marcados pelo painel Cliente a
+ * partir de um resultado de busca, ainda não lidos na lista. Aba fixa (ou que não existe mais): vazio.
+ */
+export function selecionarDaAba(conversas: Conversa[], contatoDe: (c: Conversa) => Contato | undefined, config: ConfigCrm, id: string, contatos: readonly Contato[] = []): EntradaAba[] {
+  const itens = itensDaAba(config, id);
+  if (!itens) return [];
+  const saida: EntradaAba[] = [];
+  const comConversa = new Set<string>();
+  for (const x of conversas) {
+    const c = contatoDe(x);
+    if (c) comConversa.add(c.id);
+    if (x.arquivada || (config.ocultarGrupos && x.grupo) || !c || !contatoTemAlgum(c, itens)) continue;
+    saida.push({ chave: x.chave, conversa: x, contato: c });
+  }
+  for (const c of contatos) if (!comConversa.has(c.id) && contatoTemAlgum(c, itens)) saida.push({ chave: `contato:${c.id}`, contato: c });
+  return saida;
+}
+
+/** Quantas conversas há em cada aba (arquivadas nunca contam; grupos só se não estiverem ocultos). `contatos`: os contatos anotados (entram os que ainda não têm conversa). */
+export function contarAbas(conversas: Conversa[], contatoDe: (c: Conversa) => Contato | undefined, config: ConfigCrm, contatos: readonly Contato[] = []): Record<string, number> {
   const base = config.ocultarGrupos ? conversas.filter((c) => !c.grupo) : conversas;
   const c = contar(base, contatoDe);
   const r: Record<string, number> = { todas: c.todas, naoLidas: c.naoLidas, precisa: c.precisa, aguardando: c.aguardando };
   for (const aba of todasAsAbas(config)) {
-    const itens = aba.tipo === 'fixa' ? null : itensDaAba(config, aba.id);
-    if (!itens) continue;
-    r[aba.id] = base.filter((x) => !x.arquivada && contatoTemAlgum(contatoDe(x), itens)).length;
+    if (aba.tipo === 'fixa') continue;
+    if (!itensDaAba(config, aba.id)) continue;
+    r[aba.id] = selecionarDaAba(conversas, contatoDe, config, aba.id, contatos).length;
   }
   return r;
+}
+
+/**
+ * A lista de conversas deve ser a LISTA PRÓPRIA da extensão (sobreposta à do WhatsApp)? Sim quando o filtro depende de dados da extensão
+ * (fase, etiqueta, lead acompanhado), porque a lista do WhatsApp é virtualizada e só tem renderizadas algumas conversas: filtrar
+ * escondendo linhas dela nunca mostraria as que estão fora da janela. Abas que só olham o estado da lista (Todas, Não lidas, Aguardando,
+ * Precisa) continuam filtrando a lista nativa, a não ser que o chip "Etiquetas" esteja ligado.
+ */
+export function usaListaPropria(config: ConfigCrm, abaAtiva: string): boolean {
+  return abaAtiva === 'acompanhar' || abaAtiva.startsWith('fase:') || abaAtiva.startsWith('p:') || config.filtroEtiquetas.length > 0;
 }
 
 /** Ponto verde: a aba tem mais conversas do que na última vez que o usuário olhou (base). */

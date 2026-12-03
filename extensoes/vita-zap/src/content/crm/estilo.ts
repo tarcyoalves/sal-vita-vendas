@@ -46,14 +46,40 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 button.mini:hover { color: var(--verde); border-color: var(--verde); }
 button.mini { pointer-events: auto; }
 .mini.fase-linha { pointer-events: none; color: #fff; border-color: transparent; font-weight: 600; font-size: 10.5px; padding: 0 7px; line-height: 16px; max-width: 96px; }
-.mini.etiqueta-linha { pointer-events: none; color: #fff; border-color: transparent; font-size: 10.5px; padding: 0 7px; line-height: 16px; max-width: 92px; }
+.mini.etiqueta-linha { pointer-events: none; color: #fff; border-color: transparent; font-size: 10.5px; padding: 0 7px; line-height: 16px; max-width: 150px; }
 .mini.etiqueta-mais { pointer-events: none; font-size: 10.5px; padding: 0 6px; line-height: 16px; flex: 0 0 auto; }
 .mini.idade { color: var(--aviso); background: var(--aviso-fundo); border-color: transparent; margin-left: auto; flex: 0 0 auto; }
 .linha.modo-compacta .mini { font-size: 9px; padding: 0 5px; line-height: calc(var(--vz-alt, 12px) - 2px); }
-/* Lateral: linha sem espaço (ou ainda sem medida): sem texto; só barras de cor de 4 px na borda esquerda da linha. */
-.linha.modo-lateral { left: 0; right: auto; top: 8px; bottom: 8px; width: 4px; height: auto; flex-direction: column; gap: 2px; }
-.linha.modo-lateral .mini { font-size: 0; line-height: 0; padding: 0; border: 0; width: 4px; min-height: 4px; flex: 1 1 0; border-radius: 2px; }
+/* Lateral (0.7.79): linha sem espaço (ou ainda sem medida): sem texto; só BOLINHAS coloridas de 8 px na margem esquerda da linha (fase +
+   etiquetas), cada uma com o nome inteiro no title (por isso aceitam o mouse). Antes eram barras de 4 px, quase invisíveis. */
+.linha.modo-lateral { left: 2px; right: auto; top: 6px; bottom: auto; width: 10px; height: auto; flex-direction: column; align-items: center; gap: 3px; overflow: visible; }
+.linha.modo-lateral .mini { font-size: 0; line-height: 0; padding: 0; border: 1px solid rgba(255,255,255,.85); box-shadow: 0 0 0 1px rgba(11,20,26,.25); width: 8px; height: 8px; min-height: 8px; flex: 0 0 8px; border-radius: 50%; pointer-events: auto; cursor: default; }
 .linha.modo-lateral .mini.etiqueta-mais { display: none; }
+
+/* Lista própria da extensão (0.7.79): cobre a lista de conversas nas abas que dependem de dados da extensão. */
+.lp { display: flex; flex-direction: column; height: 100%; background: var(--fundo); color: var(--texto); }
+.lp-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--borda); flex: 0 0 auto; }
+.lp-titulo { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; }
+.lp-titulo strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-voltar { flex: 0 0 auto; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--chip-borda); color: var(--texto-aba); font-size: 13px; }
+.lp-voltar:hover { background: var(--hover); color: var(--verde); border-color: var(--verde); }
+.lp-nota { padding: 6px 14px 0; font-size: 12px; color: var(--suave); }
+.lp-aviso { flex: 0 0 auto; }
+.lp-corpo { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.lp-vazio { padding: 28px 20px; text-align: center; color: var(--suave); font-size: 13.5px; line-height: 1.5; }
+.lp-linha { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 9px 14px 9px 14px; text-align: left; border-bottom: 1px solid var(--borda); }
+.lp-linha:hover, .lp-linha:focus-visible { background: var(--hover); outline: none; }
+.lp-avatar { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 14px; font-weight: 600; }
+.lp-texto { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lp-l1, .lp-l2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.lp-nome { font-size: 15.5px; color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-quando { flex: 0 0 auto; font-size: 11.5px; color: var(--suave); }
+.lp-previa { font-size: 13.5px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.lp-nl { flex: 0 0 auto; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--verde); color: #fff; font-size: 11px; line-height: 18px; text-align: center; font-weight: 600; }
+.lp-selos { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.lp-selos .mini { pointer-events: none; color: #fff; border-color: transparent; font-size: 10.5px; padding: 0 7px; line-height: 16px; max-width: 140px; }
+.lp-mais { display: block; width: calc(100% - 28px); margin: 10px 14px; padding: 8px; border-radius: 8px; border: 1px solid var(--chip-borda); color: var(--texto-aba); text-align: center; }
+.lp-mais:hover { background: var(--hover); }
 
 /* Botões do cabeçalho e da caixa de digitação */
 .topbtn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; color: var(--suave); position: relative; }
