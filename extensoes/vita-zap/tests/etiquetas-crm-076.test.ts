@@ -31,7 +31,7 @@ import { RepositorioLocal } from '../src/shared/repositorio-local';
 import { ServicoCrm, VALIDADE_CATALOGO_TAGS_MS } from '../src/shared/servico-crm';
 import { instalarChromeFalso, type ChromeFalso } from './ajuda/chrome-falso';
 import { BASE, criarArmazemMemoria, criarCrmFalso, EMAIL, SENHA, task, type CrmFalso } from './ajuda/crm-falso';
-import { contato, gravadoPorNome, porId } from './ajuda/fabrica';
+import { contato, gravadoPorNome, porId, contatoLegado } from './ajuda/fabrica';
 import { montarWhatsApp, type LinhaFalsa } from './ajuda/whatsapp-falso';
 
 const etq = (id: string, nome: string, cor = '#8e24aa', crmId?: number): Etiqueta => ({ id, nome, cor, ...(crmId ? { crmId } : {}) });
@@ -264,7 +264,7 @@ const botaoTexto = (t: string): HTMLButtonElement => {
 };
 
 async function iniciar(logar: boolean, inicial: Record<string, unknown> = {}): Promise<void> {
-  chrome = instalarChromeFalso({ 'vz.config': { barraSuperior: false }, ...inicial });
+  chrome = instalarChromeFalso({ 'vz.config': { barraSuperior: false }, 'vz.contatos': porId(contatoLegado()), ...inicial });
   crmFalso = criarCrmFalso([task({ id: 1, title: 'Padaria da Ana', phone: '84999990000', tags: ['Cliente Ativo'] })], () => AGORA.getTime());
   const local = new RepositorioLocal();
   servico = new ServicoCrm(local, crmFalso.transporte);
@@ -343,6 +343,7 @@ describe('painel do cliente: etiquetas do CRM e locais, com marcação múltipla
     expect(crmFalso.requisicoes).toHaveLength(0);
     botaoTexto('Nova').click();
     (popover().querySelector('input[aria-label="Nome da nova etiqueta"]') as HTMLInputElement).value = 'Só local';
+    (popover().querySelector('input[data-tipo-etiqueta="interna"]') as HTMLInputElement).click();
     botaoTexto('Criar e aplicar').click();
     await vi.waitFor(() => expect(chips()).toEqual(['Só local']));
     expect(crmFalso.requisicoes).toHaveLength(0);

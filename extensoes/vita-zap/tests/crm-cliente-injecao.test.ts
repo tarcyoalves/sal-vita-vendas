@@ -78,6 +78,11 @@ describe('painel do cliente no cabeçalho', () => {
     const nome = popover().querySelector('input[aria-label="Nome da nova etiqueta"]') as HTMLInputElement;
     nome.value = 'Cliente fiel';
     (popover().querySelector('.cor[title="#8e24aa"]') as HTMLButtonElement).click();
+    // 0.7.80: a etiqueta precisa dizer o tipo (de cliente ou interna); sem escolher, não cria.
+    botao(popover(), 'Criar e aplicar').click();
+    expect(popover().textContent).toContain('Escolha o tipo');
+    expect(chrome.dados.get('vz.etiquetas')).toBeUndefined();
+    (popover().querySelector('input[data-tipo-etiqueta="interna"]') as HTMLInputElement).click();
     botao(popover(), 'Criar e aplicar').click();
     await vi.waitFor(() => expect(chrome.dados.get('vz.etiquetas')).toBeDefined());
     const [e] = chrome.dados.get('vz.etiquetas') as Etiqueta[];
@@ -91,6 +96,7 @@ describe('painel do cliente no cabeçalho', () => {
     // outra com o mesmo nome: erro, nada criado
     botao(popover(), 'Nova').click();
     (popover().querySelector('input[aria-label="Nome da nova etiqueta"]') as HTMLInputElement).value = 'cliente FIEL';
+    (popover().querySelector('input[data-tipo-etiqueta="interna"]') as HTMLInputElement).click();
     botao(popover(), 'Criar e aplicar').click();
     await vi.waitFor(() => expect(popover().textContent).toContain('Já existe uma etiqueta'));
     expect((chrome.dados.get('vz.etiquetas') as Etiqueta[]).length).toBe(1);

@@ -53,7 +53,7 @@ const noServidor = (nome: string, fase: 'novo' | 'negociando' | 'fechado', respo
   crm.funil.linhas.push({ telefone: null, nomeHash: hashDoNome(nome), nome, fase, faseDesde: new Date('2026-10-18T10:00:00Z'), atualizadoEm: new Date('2026-10-18T10:00:00Z'), responsavelUserId });
 
 async function iniciar(contatos: Contato[], opcoes: { papel?: string; entrar?: boolean } = {}): Promise<void> {
-  chrome = instalarChromeFalso({ 'vz.contatos': porId(...contatos), 'vz.config': { barraSuperior: false } });
+  chrome = instalarChromeFalso({ 'vz.contatos': porId(...contatos.map((c) => (c.nome === 'Ana Souza Cliente' && !c.telefone ? { ...c, telefone: '5584999990000' } : c))), 'vz.config': { barraSuperior: false } }); // contato de antes da 0.7.80: o lead achado pelo telefone vincula como antes
   crm = criarCrmFalso([task({ id: 1, title: 'Padaria da Ana', phone: '84999990000' })], () => AGORA.getTime());
   crm.papel = opcoes.papel ?? 'user';
   const local = new RepositorioLocal();

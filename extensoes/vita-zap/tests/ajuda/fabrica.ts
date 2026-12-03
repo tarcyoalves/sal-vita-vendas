@@ -20,3 +20,11 @@ export function contatosGravados(chrome: ChromeFalso): Contato[] {
 export function gravadoPorNome(chrome: ChromeFalso, nome: string): Contato | undefined {
   return contatosGravados(chrome).find((c) => c.nome === nome);
 }
+
+/**
+ * Contato de ANTES da 0.7.80 (telefone guardado sem origem): o lead achado pelo telefone continua sendo vinculado sozinho, como antes. Contato novo ou com
+ * telefone lido sozinho só recebe a pergunta "Vincular?" (ver telefone-auto.ts).
+ */
+export function contatoLegado(nome = 'Ana Souza Cliente', telefone = '5584999990000', extra: Partial<Contato> = {}): Contato {
+  return contato(nome, { telefone, ...extra });
+}

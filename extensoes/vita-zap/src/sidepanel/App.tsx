@@ -21,6 +21,7 @@ import { espelharSugestoes, restaurarSugestoes } from '../shared/sugestoes-backu
 import type { BackupNoCrm } from '../shared/servico-backup';
 import { Automaticos } from './Automaticos';
 import { conectarAutomaticamente, dependenciasPadrao } from './conexao';
+import { useCarteiraAoAbrir, useTravaDoPainelParaOWhatsapp } from './carteira';
 import { useCrm } from './crm';
 import { ABA_INICIAL, ABAS, LINHAS_DE_ABAS, type Aba } from './abas';
 import { Dados } from './Dados';
@@ -88,11 +89,16 @@ export function App() {
 
   // Abriu o painel: se o Chrome já deu acesso ao CRM e o atendente está logado no site, conecta sozinho (sem senha);
   // depois busca os lembretes do CRM (no máximo 1 por hora; sem login não consulta nada).
+  const [conectado, setConectado] = useState(false);
   useEffect(() => {
     void conectarAutomaticamente(dependenciasPadrao(crm.repo))
       .then(() => crm.repo.sincronizarLembretes('painel'))
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => setConectado(true));
   }, [crm.repo]);
+  // 0.7.80: Carteira do CRM: ao abrir o painel, envia o que ficou pendente e puxa o que o admin mudou (no máximo 1 puxada a cada 10 min).
+  useCarteiraAoAbrir(crm.repo, conectado);
+  useTravaDoPainelParaOWhatsapp(crm.repo);
 
   // Botão "Clientes" / "Conectar ao CRM" da barra do WhatsApp: a página grava o pedido na configuração e o painel
   // abre nessa aba (só pedidos de até 15 s, para não pular de aba por um pedido antigo).

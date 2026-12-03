@@ -14,6 +14,7 @@ import { executarTrpc } from '../src/shared/crm-rede';
 import { RepositorioLocal } from '../src/shared/repositorio-local';
 import { criarRepositorioCRM } from '../src/shared/repositorio-crm';
 import { ServicoCrm } from '../src/shared/servico-crm';
+import { contatoLegado, porId } from './ajuda/fabrica';
 import { instalarChromeFalso } from './ajuda/chrome-falso';
 import { BASE, criarCrmFalso, EMAIL, SENHA, task, type CrmFalso } from './ajuda/crm-falso';
 import { montarWhatsApp, type LinhaFalsa } from './ajuda/whatsapp-falso';
@@ -119,7 +120,7 @@ beforeEach(() => {
   agora = new Date('2026-10-21T15:00:00Z');
   limparAvisos();
   limparCacheEmail();
-  instalarChromeFalso();
+  instalarChromeFalso({ 'vz.contatos': porId(contatoLegado()) });
   chamadasEmail.length = 0;
   est = {
     email: null,

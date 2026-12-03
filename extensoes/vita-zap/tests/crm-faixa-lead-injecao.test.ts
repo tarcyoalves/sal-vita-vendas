@@ -10,6 +10,7 @@ import { limparAvisos } from '../src/content/crm/ui';
 import { RepositorioLocal } from '../src/shared/repositorio-local';
 import { criarRepositorioCRM } from '../src/shared/repositorio-crm';
 import { ServicoCrm } from '../src/shared/servico-crm';
+import { contatoLegado, porId } from './ajuda/fabrica';
 import { instalarChromeFalso } from './ajuda/chrome-falso';
 import { BASE, criarCrmFalso, EMAIL, SENHA, task, type CrmFalso } from './ajuda/crm-falso';
 import { montarWhatsApp, type LinhaFalsa } from './ajuda/whatsapp-falso';
@@ -41,7 +42,7 @@ async function iniciar(logar: boolean): Promise<void> {
 
 beforeEach(() => {
   limparAvisos();
-  instalarChromeFalso();
+  instalarChromeFalso({ 'vz.contatos': porId(contatoLegado()) });
   crm = criarCrmFalso([task({ id: 1, title: 'Padaria da Ana', phone: '84999990000', notes: 'Pediu tabela.', tags: ['quente'], reminderDate: new Date('2026-10-22T12:00:00Z'), lastContactedAt: new Date('2026-10-20T15:00:00Z'), contactCount: 2 })]);
   const local = new RepositorioLocal();
   servico = new ServicoCrm(local, crm.transporte);

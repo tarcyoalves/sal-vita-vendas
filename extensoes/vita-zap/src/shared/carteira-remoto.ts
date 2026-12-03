@@ -388,3 +388,25 @@ export function frasearRecusa(motivo: string | null | undefined, codigo: string 
 }
 
 export const recusaPorDono = (r: Pick<RecusaCarteira, 'codigo'> | undefined): boolean => r?.codigo === 'ja_acompanhado';
+
+// ── Backup (0.7.80) ──────────────────────────────────────────────────────────
+
+/**
+ * O que o backup completo registra da Carteira: de que tipo é cada etiqueta (cliente ou interna) e quais contatos tinham envio pendente. É uma FOTO para
+ * conferência e recuperação: os contatos já levam a foto confirmada (`carteira.enviado`), então a pendência volta a ser calculada sozinha depois de restaurar.
+ */
+export interface BackupCarteira {
+  sincronizadoEm: number | null;
+  etiquetas: Array<{ id: string; nome: string; origem: OrigemEtiqueta; crmId?: number }>;
+  pendentes: Array<{ contatoId: string; nome: string }>;
+}
+
+export function backupDaCarteira(dados: Pick<DadosCrm, 'contatos' | 'etiquetas'>, sincronizadoEm: number | null): BackupCarteira {
+  const pendentes: BackupCarteira['pendentes'] = [];
+  for (const c of Object.values(dados.contatos)) if (planejarContato(c, dados, null)) pendentes.push({ contatoId: c.id, nome: c.nome });
+  return {
+    sincronizadoEm,
+    etiquetas: dados.etiquetas.map((e) => ({ id: e.id, nome: e.nome, origem: origemDaEtiqueta(e), ...(idDoCrm(e.crmId) != null ? { crmId: idDoCrm(e.crmId) as number } : {}) })),
+    pendentes: pendentes.slice(0, 5000),
+  };
+}

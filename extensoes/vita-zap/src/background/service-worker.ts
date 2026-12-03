@@ -4,6 +4,7 @@
 // A lógica da campanha roda no painel (que precisa estar aberto): fechar o painel pausa tudo,
 // o que é o comportamento seguro.
 
+import { repoDaCarteira, sincronizarCarteira } from '../shared/carteira-sync';
 import { aoAlarmeBackupCrm, iniciarBackupCrm, ligarBackupCrm } from './backup-crm';
 import { iniciarCrm, limparAlarmeSyncAntigo } from './crm-sync';
 import { criarAtendenteExterno } from './externo';
@@ -15,7 +16,16 @@ import { RepositorioLocal, repositorioPadrao, usarServicoCrm } from '../shared/r
 // O serviço do CRM Lembretes (rede, fila, sincronização) precisa estar registrado ANTES de qualquer repositorioPadrao().
 const servicoCrm = iniciarCrm(new RepositorioLocal(), usarServicoCrm);
 // Backup dos dados no CRM, 2x por dia (alarmes 11:45 e 17:45). Único módulo com esses alarmes: background/backup-crm.ts.
-ligarBackupCrm({ servico: servicoCrm, repo: repositorioPadrao() });
+const repoPadrao = repositorioPadrao();
+ligarBackupCrm({
+  servico: servicoCrm,
+  repo: repoPadrao,
+  // Carteira do CRM (0.7.80): na mesma acordada da janela do backup, sobe o que ficou pendente. Sem login ou sem a Carteira no servidor: nenhuma chamada.
+  aoJanela: async () => {
+    const repoCarteira = repoDaCarteira(repoPadrao);
+    if (repoCarteira) await sincronizarCarteira({ repo: repoCarteira, agora: () => Date.now() }, { motivo: 'janela' });
+  },
+});
 
 function abrirPainelAoClicarNoIcone(): void {
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined);

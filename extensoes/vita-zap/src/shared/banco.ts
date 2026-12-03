@@ -14,6 +14,7 @@ import { normalizarConversasMinhas, type ConversaMinha } from './conversa-minha'
 import type { ContatoVarrido } from './contatos';
 import { VERSAO_BACKUP, type Backup, type BackupArquivo, type Envio, type NaoEnviar } from './exportar';
 import { normalizarEstadoFunil, paraBackup, type EstadoFunilSync } from './funil-remoto';
+import { backupDaCarteira, type BackupCarteira } from './carteira-remoto';
 import { normalizarConfigSugestoes, type ConfigSugestoes } from './sugestoes';
 import { mesclarBackupTriagem, normalizarEstadoTriagem, paraBackupTriagem, type EstadoTriagem } from './triagem-estado';
 import { normalizarConfigFollowup, type ConfigFollowup, type Followup } from './followup';
@@ -418,6 +419,21 @@ export async function salvarPedidos(db: Banco, estado: EstadoPedidos): Promise<E
  * chrome.storage, não no IndexedDB, e NÃO entravam no backup completo (só no arquivo "Exportar dados do CRM"). Agora entram. Sem chrome.storage
  * (testes) ou com qualquer erro, o backup sai sem elas (nunca falha por causa disto).
  */
+async function lerCarteiraParaBackup(): Promise<BackupCarteira | null> {
+  try {
+    const g = (globalThis as { chrome?: { storage?: { local?: { get: (k: string[]) => Promise<Record<string, unknown>> } } } }).chrome;
+    if (!g?.storage?.local) return null;
+    const bruto = await g.storage.local.get(['vz.contatos', 'vz.etiquetas', 'vz.crm.carteiraEstado']);
+    const s = sanearDados({ contatos: bruto['vz.contatos'], etiquetas: bruto['vz.etiquetas'] });
+    const dados = { contatos: s.contatos ?? {}, etiquetas: s.etiquetas ?? [] };
+    if (Object.keys(dados.contatos).length === 0 && dados.etiquetas.length === 0) return null;
+    const estado = (typeof bruto['vz.crm.carteiraEstado'] === 'object' && bruto['vz.crm.carteiraEstado'] !== null ? bruto['vz.crm.carteiraEstado'] : {}) as { sincronizadoEm?: unknown };
+    return backupDaCarteira(dados, typeof estado.sincronizadoEm === 'number' ? estado.sincronizadoEm : null);
+  } catch {
+    return null;
+  }
+}
+
 async function lerAnotacoesCrmParaBackup(): Promise<Record<string, unknown> | null> {
   try {
     const g = (globalThis as { chrome?: { storage?: { local?: { get: (k: string[]) => Promise<Record<string, unknown>> } } } }).chrome;
@@ -435,6 +451,7 @@ export async function exportarTudo(db: Banco, agora: Date = new Date(), versaoEx
   // Lista branca: só estas lojas/ids saem. Nunca o estado da sincronização com a equipe, o aviso do histórico nem nada do chrome.storage (token do CRM fica de fora).
   const r = await db.get('config', 'politica');
   const anotacoes = await lerAnotacoesCrmParaBackup();
+  const carteira = await lerCarteiraParaBackup();
   return {
     formato: 'vita-zap-backup',
     versao: VERSAO_BACKUP,
@@ -456,6 +473,7 @@ export async function exportarTudo(db: Banco, agora: Date = new Date(), versaoEx
       resultadosTexto: await db.getAll('resultadosTexto'),
       conversasMinhas: await listarConversasMinhas(db),
       funilSync: paraBackup(await lerEstadoFunil(db)),
+      ...(carteira ? { carteira } : {}),
       sugestoes: await lerEspelhoSugestoes(db),
       triagem: paraBackupTriagem(await lerEstadoTriagem(db), agora.getTime()),
       ...(anotacoes ? { anotacoesCrm: anotacoes } : {}),

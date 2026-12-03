@@ -6,6 +6,7 @@ import type { ContatoVarrido } from './contatos';
 import type { ConversaMinha } from './conversa-minha';
 import type { AcaoIa, Julgamento } from './automaticos';
 import type { ConfigFollowup, Followup } from './followup';
+import type { BackupCarteira } from './carteira-remoto';
 import type { BackupFunil } from './funil-remoto';
 import type { EstadoPedidos } from './pedido-ia';
 import type { ConfigPolitica } from './politica';
@@ -64,6 +65,8 @@ export interface ExtrasBackup {
   conversasMinhas?: ConversaMinha[];
   /** 0.7.72: carimbo da sincronização do funil com o CRM e pendências de envio. Ausente em backup antigo (a importação não toca nesse dado). */
   funilSync?: BackupFunil;
+  /** 0.7.80: tipo (cliente ou interna) de cada etiqueta e contatos com envio pendente à Carteira do CRM. Informativo; ausente em backup antigo (a importação não toca nesse dado). */
+  carteira?: BackupCarteira;
   /** 0.7.73: regras e estado das sugestões com um clique. Ausente em backup antigo (a restauração não toca nas sugestões). */
   sugestoes?: ConfigSugestoes;
   /** 0.7.75: data da última consulta da Triagem ao CRM e resultados da IA (7 dias). Ausente em backup antigo (a importação não toca nesse dado). */
@@ -106,6 +109,8 @@ export interface BackupArquivo {
     resultadosTexto: EnvioDoTexto[];
     conversasMinhas: ConversaMinha[];
     funilSync: BackupFunil;
+    /** 0.7.80: ver ExtrasBackup.carteira. */
+    carteira?: BackupCarteira;
     /** 0.7.73: null = nunca configurou as sugestões neste computador. */
     sugestoes?: ConfigSugestoes | null;
     /** 0.7.75: resultados da IA da Triagem. */
@@ -266,6 +271,12 @@ const funilSyncSchema = z.object({
   ),
 });
 
+const carteiraSchema = z.object({
+  sincronizadoEm: z.number().nullable(),
+  etiquetas: z.array(z.object({ id: z.string().min(1), nome: z.string(), origem: z.enum(['cliente', 'interna']), crmId: z.number().int().positive().optional() })),
+  pendentes: z.array(z.object({ contatoId: z.string().min(1), nome: z.string() })),
+});
+
 const backupV2Schema = z.object({
   formato: z.literal('vita-zap-backup'),
   versao: z.literal(2),
@@ -289,6 +300,8 @@ const backupV2Schema = z.object({
     conversasMinhas: z.array(conversaMinhaSchema).optional(),
     // 0.7.72: opcional (backup antigo continua valendo).
     funilSync: funilSyncSchema.optional(),
+    // 0.7.80: opcional (backup antigo continua valendo).
+    carteira: carteiraSchema.optional(),
     // 0.7.73: opcional (backup antigo continua valendo). O conteúdo é saneado por normalizarConfigSugestoes.
     sugestoes: objetoOuNulo.optional(),
     // 0.7.75: opcional (backup antigo continua valendo). O conteúdo é saneado ao importar (normalizarEstadoTriagem).
@@ -344,6 +357,7 @@ export function lerBackup(texto: string): ResultadoLerBackup {
         resultadosTexto: como<EnvioDoTexto[]>(l.resultadosTexto),
         ...(l.conversasMinhas ? { conversasMinhas: l.conversasMinhas } : {}),
         ...(l.funilSync ? { funilSync: l.funilSync } : {}),
+        ...(l.carteira ? { carteira: l.carteira } : {}),
         ...(l.sugestoes ? { sugestoes: normalizarConfigSugestoes(l.sugestoes) } : {}),
         ...(l.triagem ? { triagem: como<BackupTriagem>(l.triagem) } : {}),
         ...(l.anotacoesCrm ? { anotacoesCrm: l.anotacoesCrm } : {}),

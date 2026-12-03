@@ -121,6 +121,11 @@ textarea.campo { resize: vertical; min-height: 60px; }
 .tag.fora { background: var(--fundo2) !important; color: var(--suave); border: 1px dashed var(--borda); }
 .vazio { padding: 14px 4px; text-align: center; color: var(--suave); }
 .eti-lista { max-height: 168px; overflow-y: auto; margin: 4px 0; }
+.tag.interna { border: 1px dashed rgba(255,255,255,.85); }
+.eti-origem { font-size: 11px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--borda); color: var(--suave); white-space: nowrap; }
+.eti-origem.cliente { color: var(--texto); border-color: var(--texto); }
+.btn.mini { padding: 1px 7px; font-size: 11px; }
+.tipo-etiqueta { display: flex; flex-direction: column; gap: 2px; margin: 4px 0; }
 .eti-linha { display: flex; align-items: center; gap: 7px; padding: 3px 2px; cursor: pointer; font-size: 12.5px; }
 .eti-cor { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .cores { display: flex; gap: 5px; margin: 4px 0; }

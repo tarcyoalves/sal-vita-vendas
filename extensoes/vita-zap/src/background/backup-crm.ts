@@ -22,6 +22,8 @@ const UM_DIA_MS = UM_DIA_MIN * 60_000;
 interface Ligacoes {
   servico: Pick<LeadsCRM, 'conta' | 'backupCrmEnviarParte'>;
   repo: Pick<RepositorioContatos, 'carregar'>;
+  /** 0.7.80: na MESMA acordada da janela do backup (11:45 e 17:45), manda à Carteira do CRM o que ficou pendente. Nenhum alarme novo. */
+  aoJanela?: () => Promise<unknown>;
 }
 let ligacoes: Ligacoes | null = null;
 
@@ -94,6 +96,7 @@ export async function rodarBackupCrm(motivo: MotivoBackupCrm, agora: Date = new 
 export async function aoAlarmeBackupCrm(nome: string): Promise<boolean> {
   if (!nome.startsWith(PREFIXO_ALARME_BACKUP)) return false;
   await rodarBackupCrm(nome === ALARME_RETRY ? 'retry' : 'janela');
+  if (nome !== ALARME_RETRY) await ligacoes?.aoJanela?.().catch(() => undefined);
   return true;
 }
 

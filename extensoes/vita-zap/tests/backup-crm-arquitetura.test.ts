@@ -53,7 +53,8 @@ describe('alarmes: um único módulo adaptador', () => {
 
   it('o service worker liga o backup: ligar, alarme, abertura do Chrome, instalação e acordada', () => {
     const sw = ler('src/background/service-worker.ts');
-    expect(sw).toMatch(/ligarBackupCrm\(\{ servico: servicoCrm, repo: repositorioPadrao\(\) \}\)/);
+    expect(sw).toMatch(/ligarBackupCrm\(\{\s*servico: servicoCrm,\s*repo: repoPadrao,/); // 0.7.80: + aoJanela (Carteira na mesma acordada)
+    expect(sw).toMatch(/repoPadrao = repositorioPadrao\(\)/);
     expect(sw).toMatch(/aoAlarmeBackupCrm\(alarme\.name\)/);
     expect((sw.match(/iniciarBackupCrm\(\)/g) ?? []).length).toBe(3); // onInstalled, onStartup e a acordada do service worker
     expect(sw).toMatch(/onStartup[\s\S]*iniciarBackupCrm/);

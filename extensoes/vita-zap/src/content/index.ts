@@ -5,6 +5,7 @@
 
 import type { EventoConteudo, PedidoConteudo, RespostaConteudo } from '../shared/mensagens';
 import { abrirConversaPorTelefoneSemRecarregar } from './abrir-por-telefone';
+import { marcarOcupado } from './ocupacao';
 import { diagnosticarRodape } from './envio-humano';
 import { abrirEColar, colarAnexo, consultarEnvio, lerConversa, limparCaixa, pararObservacao, registrarBatimento } from './execucao';
 import { ErroSeletor } from './lista';
@@ -101,7 +102,10 @@ if (!jaCarregado) chrome.runtime.onMessage.addListener((mensagem: PedidoConteudo
     responder({ ok: false, codigo: 'ocupado', erro: 'Outra operação ainda está em andamento.' });
     return false;
   }
-  if (longo) ocupado = true;
+  if (longo) {
+    ocupado = true;
+    marcarOcupado(true);
+  }
   tratar(mensagem)
     .then(responder)
     .catch((e: unknown) => {
@@ -109,7 +113,10 @@ if (!jaCarregado) chrome.runtime.onMessage.addListener((mensagem: PedidoConteudo
       else responder({ ok: false, codigo: 'interno', erro: e instanceof Error ? e.message : String(e) });
     })
     .finally(() => {
-      if (longo) ocupado = false;
+      if (longo) {
+        ocupado = false;
+        marcarOcupado(false);
+      }
     });
   return true; // resposta assíncrona
 });

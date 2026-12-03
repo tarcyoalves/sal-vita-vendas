@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashDoNome } from '../src/shared/equipe';
 import type { Contato, Etiqueta } from '../src/shared/crm-tipos';
 import { CHAVES_CRM } from '../src/shared/crm-remoto';
-import { agendarEnvioCarteira, cancelarEnvioAgendado, contarPendentesDaCarteira, enviarCarteira, haEnvioAgendado, lerEstadoCarteira, puxarCarteira, repoDaCarteira, sincronizarCarteira, type DepsCarteira } from '../src/shared/carteira-sync';
+import { cancelarEnvioAgendado, contarPendentesDaCarteira, enviarCarteira, haEnvioAgendado, lerEstadoCarteira, puxarCarteira, repoDaCarteira, sincronizarCarteira, type DepsCarteira } from '../src/shared/carteira-sync';
 import { repoDoFunil, subirPendentes } from '../src/shared/funil-sync';
 import { criarRepositorioCRM } from '../src/shared/repositorio-crm';
 import { RepositorioLocal } from '../src/shared/repositorio-local';
@@ -153,7 +153,7 @@ describe('enviar à Carteira', () => {
     await preparar([clienteComTudo('Ana')], { entrar: false });
     const r = await enviarCarteira(dep(), 'teste');
     expect(r).toMatchObject({ ok: false, tipo: 'sem-login' });
-    expect(crm.requisicoes.filter((q) => q.caminho.startsWith('zapCarteira'))).toHaveLength(0);
+    expect(crm.requisicoes.filter((q) => q.url.pathname.includes('zapCarteira'))).toHaveLength(0);
   });
 });
 

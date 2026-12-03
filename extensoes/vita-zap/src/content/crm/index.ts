@@ -29,6 +29,7 @@ import { abrirConversaComRascunho, abrirConversaPorTelefoneNaPagina, consumirAca
 import { ligarTelefones } from './telefone-conhecido';
 import { lerTelefoneDosDadosDoContato } from './dados-do-contato';
 import { FaixaLead, type AcoesFaixa } from './faixa-lead';
+import { TelefoneAutomatico } from './telefone-automatico';
 import { SugestoesDaConversa } from './sugestoes-conversa';
 import { SugestaoRespostaIa } from './sugestao-resposta';
 import { abrirEmail } from './painel-email';
@@ -121,6 +122,8 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
   // Lead do CRM Lembretes (só existe com login; sem login a faixa não aparece e tudo segue local).
   const leads: LeadsCRM | null = ehLeadsCRM(repo) ? repo : null;
   const faixa = new FaixaLead();
+  // 0.7.80: telefone descoberto sozinho (data-id das mensagens; senão "Dados do contato", no máximo 1 vez por contato a cada 7 dias, só com a conversa parada).
+  const telefoneAuto = new TelefoneAutomatico({ estado, agora: () => Date.now(), lerDados: lerTelefoneDosDadosDoContato, aoMudar: () => ciclo() });
   // 0.7.73: sugestões com um clique (só avaliadas aqui, quando a conversa aberta é desenhada; desligadas por padrão).
   const sugestoes = new SugestoesDaConversa({ estado, agora: agoraFn, caixa: () => encontrar(document, 'caixaMensagem'), redesenhar: () => ciclo() });
   // 0.7.74: sugestão de resposta com IA (opcional, desligada por padrão; só sugere texto; a IA só é chamada no clique).
@@ -173,11 +176,14 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
   function buscarLead(ref: RefContato, chave: string): void {
     if (!leads) return;
     leadCache.em = Date.now();
+    // Telefone lido sozinho: o CRM só MOSTRA o lead achado ("Vincular?"); nunca vincula sem o clique. Quem já disse "Não" não é perguntado de novo.
+    const semVincular = telefoneAuto.confirmarVinculo(ref);
     leads
-      .leadDoContato(ref)
+      .leadDoContato(ref, semVincular ? { semVincular: true } : undefined)
       .then(
         (e) => {
-          if (leadCache.chave === chave) leadCache.estado = e;
+          if (leadCache.chave !== chave) return;
+          leadCache.estado = e.tipo === 'sugerido' && telefoneAuto.recusado(ref) ? { tipo: 'nao-encontrado', semTelefone: false } : e;
         },
         (e: unknown) => {
           if (leadCache.chave === chave) leadCache.estado = { tipo: 'erro', erro: { tipo: 'rede', mensagem: e instanceof Error && e.message ? e.message : 'A extensão não respondeu.' } };
@@ -246,6 +252,20 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
       criar: sobre((a) => abrirCriarLead(a, ctxLead, ref)),
       email: sobre((a) => lead && abrirEmail(a, ctxLead, lead)),
       escolher: sobre((a) => abrirVincular(a, ctxLead, ref, leadCache.estado?.tipo === 'varios' ? leadCache.estado.candidatos : [])),
+      vincularSugerido: (sugerido) => {
+        void leads.vincularLead(ref, sugerido.id).then(
+          (r) => {
+            if (r.ok) ctxLead.aplicar(r.lead, false);
+            else avisarUmaVez('vincular-sugerido', `Não consegui vincular o lead: ${r.erro.mensagem}`, null);
+          },
+          (e: unknown) => avisarUmaVez('vincular-sugerido', 'Não consegui vincular o lead.', e),
+        );
+      },
+      recusarSugestao: () => {
+        telefoneAuto.recusar(ref);
+        leadCache.estado = { tipo: 'nao-encontrado', semTelefone: false };
+        ciclo();
+      },
     };
     faixa.atualizar(header, leadCache.estado, agora, acoes, textoResponsavelDoContato(ref));
   }
@@ -261,6 +281,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
       sugestaoIa.remover();
       return;
     }
+    telefoneAuto.atualizar(ref);
     atualizarFaixa(header, ref, agora);
     // Sugestões: só para contato "CLIENTE" (como a faixa) e logo abaixo da faixa do lead, se ela estiver na tela.
     const faixaNaTela = faixa.h.host.isConnected && faixa.h.host.previousElementSibling === header;
@@ -279,7 +300,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
       { nome: ref.nome, chave: identidade, lembretes: pendentes.length, anotacoes: contato?.notas.length ?? 0, vencido: pendentes.some((l) => l.venceEm <= agora.getTime()), ...(contato?.fase ? { fase: contato.fase } : {}), ...(contato?.fase && textoResponsavel(contato.responsavel) ? { responsavel: textoResponsavel(contato.responsavel) as string } : {}) },
       {
         abrirLembrete: (ancora) => (popoverAbertoEm(ancora) ? fecharPopover() : abrirPainelNovoLembrete(ancora, ctxLembretes, ref)),
-        abrirCliente: (ancora) => (popoverAbertoEm(ancora) ? fecharPopover() : abrirPainelCliente(ancora, { estado, agora: agoraFn, leads }, ref)),
+        abrirCliente: (ancora) => (popoverAbertoEm(ancora) ? fecharPopover() : abrirPainelCliente(ancora, { estado, agora: agoraFn, leads, confirmarVinculo: (r) => telefoneAuto.confirmarVinculo(r) }, ref)),
       },
     );
   }
@@ -708,6 +729,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
     metricas,
     parar: () => {
       encerrado = true;
+      telefoneAuto.parar();
       ligarTelefones(null);
       observador.disconnect();
       removerOuvinte();

@@ -9,6 +9,7 @@ import { limparAvisos } from '../src/content/crm/ui';
 import { criarRepositorioCRM } from '../src/shared/repositorio-crm';
 import { RepositorioLocal } from '../src/shared/repositorio-local';
 import { ServicoCrm } from '../src/shared/servico-crm';
+import { contatoLegado, porId } from './ajuda/fabrica';
 import { instalarChromeFalso } from './ajuda/chrome-falso';
 import { BASE, criarCrmFalso, EMAIL, SENHA, task, type CrmFalso } from './ajuda/crm-falso';
 import { montarWhatsApp } from './ajuda/whatsapp-falso';
@@ -30,7 +31,7 @@ const esperar = async (cond: () => boolean): Promise<void> => {
 beforeEach(() => {
   vi.useFakeTimers({ now: AGORA, toFake: ['setInterval', 'clearInterval', 'Date'] });
   limparAvisos();
-  instalarChromeFalso();
+  instalarChromeFalso({ 'vz.contatos': porId(contatoLegado()) });
   crm = criarCrmFalso([task({ id: 1, title: 'Padaria da Ana', phone: '84999990000', notes: 'Pediu tabela.', reminderDate: new Date(AGORA + 24 * HORA) })], agora);
   const local = new RepositorioLocal(agora);
   servico = new ServicoCrm(local, crm.transporte, agora);

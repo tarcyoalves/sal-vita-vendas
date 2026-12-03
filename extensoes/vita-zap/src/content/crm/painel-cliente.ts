@@ -4,8 +4,10 @@
 
 import { acharContato, opcoesDeFiltro } from '../../shared/crm-contatos';
 import { chaveDaConversa, classificar, estaDispensada } from '../../shared/crm-regras';
-import { CORES_ETIQUETA, FASES, rotuloDaFase, type Contato, type RefContato } from '../../shared/crm-tipos';
+import { CORES_ETIQUETA, FASES, rotuloDaFase, type Contato, type Etiqueta, type RefContato } from '../../shared/crm-tipos';
 import type { LeadCrm } from '../../shared/crm-remoto';
+import { DICA_ORIGEM, origemDaEtiqueta, ROTULO_ORIGEM } from '../../shared/carteira-remoto';
+import { criarEtiquetaDeCliente, podeCriarEtiquetaDeCliente, repoEtiquetaCliente, tornarEtiquetaDeCliente } from '../../shared/etiqueta-cliente';
 import { ehReservada, idDoCrm, nomesDasEtiquetas, paraLevarAoLead, registrarPendencia, totalPendente, unirCatalogo, type ItemCatalogo, type TagDoCrm } from '../../shared/etiquetas-crm';
 import type { LeadsCRM } from '../../shared/leads';
 import { normalizarTexto } from '../../shared/nomes';
@@ -20,6 +22,8 @@ export interface ContextoCliente {
   agora: () => Date;
   /** 0.7.76: o serviço do CRM (só existe com o repositório com CRM). Sem ele, as etiquetas são só locais. */
   leads?: LeadsCRM | null;
+  /** 0.7.80: o telefone deste contato foi lido sozinho: o lead achado não é vinculado sem perguntar. */
+  confirmarVinculo?: (ref: RefContato) => boolean;
 }
 
 function dataCurta(ms: number): string {
@@ -46,6 +50,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
   let editando: string | null = null;
   let confirmandoExclusao: string | null = null;
   let criandoEtiqueta = false;
+  let tipoNova: 'cliente' | 'interna' | null = null;
 
   // Depois de cada gravação o estado local já foi atualizado (estado.fazer): só redesenhar.
   const redesenhar = (...partes: Array<() => void>): void => {
@@ -133,7 +138,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
 
   const renderChips = (): void => {
     const marcadas = (contato()?.etiquetas ?? []).map((id) => dados().etiquetas.find((e) => e.id === id)).filter((e): e is NonNullable<typeof e> => e != null);
-    secChips.replaceChildren(...marcadas.map((e) => h('span', { class: 'tag', style: `background:${e.cor}`, 'data-chip-etiqueta': e.nome }, e.nome)));
+    secChips.replaceChildren(...marcadas.map((e) => { const o = origemDaEtiqueta(e); return h('span', { class: o === 'cliente' ? 'tag' : 'tag interna', style: `background:${e.cor}`, 'data-chip-etiqueta': e.nome, 'data-origem': o, title: DICA_ORIGEM[o] }, e.nome); }));
   };
 
   /** Guarda o que o lead deve ter (ANTES de enviar: se a aba fechar no meio, a próxima ação reenvia) e manda numa chamada só. */
@@ -168,6 +173,22 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
     if (!pend) return;
     await ctx.estado.fazer((repo) => repo.definirPendenciaEtiquetas(refAtual(), pend ?? null));
     await mandarPendencias();
+  };
+
+  /** 0.7.80: etiqueta interna que passa a ser de cliente (vai ao CRM e passa a subir com os contatos). */
+  const tornarDeCliente = async (item: ItemCatalogo): Promise<void> => {
+    const repoC = repoEtiquetaCliente(ctx.estado.repo);
+    const local = item.localId ? dados().etiquetas.find((e) => e.id === item.localId) : undefined;
+    if (!repoC || !local) return;
+    const pode = await podeCriarEtiquetaDeCliente(repoC);
+    if (!pode.pode) {
+      msgEtiquetas = pode.motivo;
+      return redesenhar(renderEtiquetas);
+    }
+    const r = await tornarEtiquetaDeCliente(repoC, local);
+    msgEtiquetas = r.ok ? `A etiqueta "${local.nome}" agora é de cliente: vai para o CRM junto com os contatos.` : r.motivo;
+    await ctx.estado.recarregar();
+    redesenhar(renderChips, renderEtiquetas);
   };
 
   const alternar = async (item: ItemCatalogo): Promise<void> => {
@@ -250,7 +271,8 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
             h('input', { type: 'checkbox', checked: i.localId != null && marcadas.has(i.localId), 'aria-label': i.nome, onchange: () => void alternar(i) }),
             h('span', { class: 'eti-cor', style: `background:${i.cor}` }),
             h('span', {}, i.nome),
-            i.doCrm ? h('span', { class: 'dica', title: 'Etiqueta do CRM' }, 'CRM') : null,
+            h('span', { class: `eti-origem ${i.doCrm ? 'cliente' : 'interna'}`, 'data-origem': i.doCrm ? 'cliente' : 'interna', title: DICA_ORIGEM[i.doCrm ? 'cliente' : 'interna'] }, ROTULO_ORIGEM[i.doCrm ? 'cliente' : 'interna']),
+            !i.doCrm && i.localId && repoEtiquetaCliente(ctx.estado.repo) ? h('button', { class: 'btn mini', type: 'button', 'data-tornar-cliente': i.nome, title: 'Cria esta etiqueta no CRM e passa a enviá-la com os contatos', onclick: (ev: Event) => { ev.preventDefault(); void tornarDeCliente(i); } }, 'Tornar de cliente') : null,
           ),
         ),
       ),
@@ -261,9 +283,22 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
         ? [
             h(
               'div',
-              {},
+              { 'data-nova-etiqueta': '' },
               nomeNova,
               paleta,
+              h('div', { class: 'dica' }, 'Que tipo de etiqueta é?'),
+              h(
+                'div',
+                { class: 'tipo-etiqueta' },
+                ...(['cliente', 'interna'] as const).map((tipo) =>
+                  h(
+                    'label',
+                    { class: 'eti-linha' },
+                    h('input', { type: 'radio', name: 'tipo-etiqueta', value: tipo, checked: tipoNova === tipo, 'data-tipo-etiqueta': tipo, onchange: () => { tipoNova = tipo; msg.textContent = ''; } }),
+                    h('span', {}, tipo === 'cliente' ? 'De cliente (vai para o CRM)' : 'Interna (só neste computador)'),
+                  ),
+                ),
+              ),
               h(
                 'div',
                 { class: 'linha2' },
@@ -274,14 +309,37 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
                     type: 'button',
                     onclick: () =>
                       void (async () => {
-                        const r = await ctx.estado.fazer((repo) => repo.criarEtiqueta(nomeNova.value, corNova));
-                        if ('erro' in r) {
-                          msg.textContent = r.erro;
+                        if (tipoNova == null) {
+                          msg.textContent = 'Escolha o tipo: "De cliente" ou "Interna".';
                           return;
                         }
-                        const ligada = await ctx.estado.fazer((repo) => repo.alternarEtiqueta(refAtual(), r.etiqueta.id));
-                        await levarAoLead([{ nome: r.etiqueta.nome, ligada }]);
+                        let etiqueta: Etiqueta;
+                        if (tipoNova === 'cliente') {
+                          const repoC = repoEtiquetaCliente(ctx.estado.repo);
+                          const pode = await podeCriarEtiquetaDeCliente(repoC);
+                          if (!pode.pode || !repoC) {
+                            msg.textContent = pode.pode ? 'O CRM não está ligado.' : `${pode.motivo} Ou crie como interna.`;
+                            return;
+                          }
+                          const r = await criarEtiquetaDeCliente(repoC, nomeNova.value, corNova);
+                          if (!r.ok) {
+                            msg.textContent = r.motivo;
+                            return;
+                          }
+                          etiqueta = r.etiqueta;
+                          await ctx.estado.recarregar();
+                        } else {
+                          const r = await ctx.estado.fazer((repo) => repo.criarEtiqueta(nomeNova.value, corNova));
+                          if ('erro' in r) {
+                            msg.textContent = r.erro;
+                            return;
+                          }
+                          etiqueta = r.etiqueta;
+                        }
+                        const ligada = await ctx.estado.fazer((repo) => repo.alternarEtiqueta(refAtual(), etiqueta.id));
+                        await levarAoLead([{ nome: etiqueta.nome, ligada }]);
                         criandoEtiqueta = false;
+                        tipoNova = null;
                         redesenhar(renderChips, renderEtiquetas, renderOferta);
                       })(),
                   },
@@ -309,7 +367,8 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
       // sem catálogo: só as etiquetas locais
     }
     try {
-      const e = await servico.leadDoContato(refAtual());
+      // Telefone lido sozinho: este painel também só consulta, nunca vincula (a pergunta "Vincular?" fica na faixa do lead).
+      const e = await servico.leadDoContato(refAtual(), ctx.confirmarVinculo?.(refAtual()) ? { semVincular: true } : undefined);
       leadDaConversa = e.tipo === 'lead' ? e.lead : null;
     } catch {
       leadDaConversa = null;
