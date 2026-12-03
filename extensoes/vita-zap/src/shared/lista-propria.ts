@@ -2,6 +2,7 @@
 // (fase, etiqueta, lead acompanhado). Regras puras: sem DOM, sem storage. A seleção das abas de funil e personalizadas é a MESMA do
 // contador (`selecionarDaAba`), por isso o número da aba e o tamanho da lista nunca divergem.
 
+import { limparPreviaDeIcones } from './previa-icones';
 import { selecionarDaAba } from './crm-abas';
 import { instanteDaUltima } from './crm-clientes';
 import { ordenarAcompanhando } from './crm-acompanhar';
@@ -57,7 +58,7 @@ function itemDeConversa(c: Conversa, contato: Contato | undefined, catalogo: Ent
     chave: c.chave,
     nome: c.nome,
     ...(c.telefone ?? contato?.telefone ? { telefone: (c.telefone ?? contato?.telefone) as string } : {}),
-    ...(c.previa ? { previa: c.previa } : {}),
+    ...(limparPreviaDeIcones(c.previa) ? { previa: limparPreviaDeIcones(c.previa) } : {}),
     quando: idadeDaUltima(c, agora).texto,
     instante: instanteDaUltima(c),
     ...(contato?.fase ? { fase: contato.fase } : {}),

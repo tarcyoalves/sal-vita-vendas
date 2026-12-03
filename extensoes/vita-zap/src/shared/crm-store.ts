@@ -2,6 +2,7 @@
 // storage ou de um arquivo importado só entra se tiver forma válida). Quem LÊ e GRAVA é o
 // repositório (repositorio-local.ts): este arquivo não acessa o storage.
 
+import { limparPreviaDeIcones } from './previa-icones';
 import { normalizarTelefone } from './telefone';
 import { CORES_ETIQUETA, ehFase, type CarteiraContato, type PendenciaEtiquetas, type PendenciaFunil, type RecusaFunil, type ResponsavelFunil, type AbaId, type AbaPersonalizada, type AcaoPendente, type ConfigCrm, type Contato, type Conversa, type DadosCrm, type Etiqueta, type Lembrete, type Nota, type RespostaRapida } from './crm-tipos';
 import { novoId } from './id';
@@ -168,7 +169,7 @@ function sanearConversa(v: unknown): Conversa | null {
     rotuloData: str(o.rotuloData, 40),
     dataMsg: str(o.dataMsg, 10),
     hora: str(o.hora, 5),
-    previa: str(o.previa, 300) ?? '',
+    previa: limparPreviaDeIcones(str(o.previa, 300)),
     ass: str(o.ass, 400) ?? '',
     desdeEm: num(o.desdeEm) ?? Date.now(),
     vistaEm: num(o.vistaEm) ?? Date.now(),

@@ -9,12 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/content/crm/acao-pendente', async (original) => ({
   ...(await original<typeof import('../src/content/crm/acao-pendente')>()),
+  abrirConversaDaListaPropria: vi.fn(async () => ({ ok: true as boolean, titulo: 'x', codigo: '', erro: '', aberta: null as string | null })),
   abrirConversaComRascunho: vi.fn(async () => true),
   abrirConversaPorTelefoneNaPagina: vi.fn(async () => true),
 }));
 
 import { iniciarCrm, type ControladorCrm } from '../src/content/crm';
-import { abrirConversaComRascunho } from '../src/content/crm/acao-pendente';
+import { abrirConversaDaListaPropria as abrirConversaComRascunho } from '../src/content/crm/acao-pendente';
 import { ESTILO } from '../src/content/crm/estilo';
 import { limparAvisos } from '../src/content/crm/ui';
 import { contarAbas, selecionarDaAba, usaListaPropria } from '../src/shared/crm-abas';
@@ -74,7 +75,7 @@ const listaPropria = (): ShadowRoot | null => document.getElementById('vita-zap-
 beforeEach(() => {
   limparAvisos();
   vi.mocked(abrirConversaComRascunho).mockClear();
-  vi.mocked(abrirConversaComRascunho).mockResolvedValue(true);
+  vi.mocked(abrirConversaComRascunho).mockResolvedValue({ ok: true, titulo: 'x', codigo: '', erro: '', aberta: null });
 });
 afterEach(async () => {
   await new Promise((r) => setTimeout(r, 40));
@@ -129,7 +130,7 @@ describe('aba personalizada por etiqueta: contador e lista batem (bug "12 e só 
     expect(nomesNaTela()).toContain('Alcivan Corretor');
     listaPropria()!.querySelector<HTMLButtonElement>('[data-chave^="contato:"]')!.click();
     await vi.waitFor(() => expect(abrirConversaComRascunho).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(abrirConversaComRascunho).mock.calls[0]).toEqual(['Alcivan Corretor', undefined, '5584988880001']);
+    expect(vi.mocked(abrirConversaComRascunho).mock.calls[0]).toEqual(['Alcivan Corretor', '5584988880001', false]);
   });
 
   it('clicar numa linha só ABRE a conversa (sem rascunho), pelo mecanismo existente', async () => {
@@ -139,17 +140,17 @@ describe('aba personalizada por etiqueta: contador e lista batem (bug "12 e só 
     const alvo = [...listaPropria()!.querySelectorAll<HTMLButtonElement>('.lp-linha')].find((b) => b.querySelector('.lp-nome')?.textContent === nomeDe(7))!;
     alvo.click();
     await vi.waitFor(() => expect(abrirConversaComRascunho).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(abrirConversaComRascunho).mock.calls[0].slice(0, 2)).toEqual([nomeDe(7), undefined]);
+    expect(vi.mocked(abrirConversaComRascunho).mock.calls[0][0]).toEqual(nomeDe(7));
     expect(listaPropria()!.querySelector('.lp-aviso')).toBeNull();
   });
 
   it('se a abertura falha, aviso claro dentro da lista (e o aviso some ao trocar de aba)', async () => {
     preparar();
-    vi.mocked(abrirConversaComRascunho).mockResolvedValue(false);
+    vi.mocked(abrirConversaComRascunho).mockResolvedValue({ ok: false, titulo: '', codigo: 'cabecalho', erro: 'x', aberta: 'Game Américas' } as never);
     await iniciar();
     aba('CORRETORES DE SAL').click();
     listaPropria()!.querySelector<HTMLButtonElement>('.lp-linha')!.click();
-    await vi.waitFor(() => expect(listaPropria()!.querySelector('.lp-aviso')?.textContent).toContain('Não consegui abrir a conversa de'));
+    await vi.waitFor(() => expect(listaPropria()!.querySelector('.lp-aviso')?.textContent).toContain('A conversa aberta é outra: Game Américas'));
     aba('Todas').click();
     expect(listaPropria()).toBeNull();
   });

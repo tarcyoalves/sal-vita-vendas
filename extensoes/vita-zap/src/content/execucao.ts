@@ -6,6 +6,7 @@
 // Este arquivo não clica nem usa teclado: o único clique no botão Enviar mora em envio-humano.ts.
 // tests/envio-isolado.test.ts falha se aparecer outro lugar.
 
+import type { LinhaBruta } from '../shared/contatos';
 import { lerCarimbo } from '../shared/followup';
 import type { EventoConteudo, MensagemLida, RespostaConteudo } from '../shared/mensagens';
 import { normalizarTexto } from '../shared/nomes';
@@ -353,7 +354,14 @@ async function abrirConversaPorNome(nome: string, usarSeJaAberta = false, estrit
   let viuAmbiguo = false;
   let qtdAmbiguo = 0;
   const alvo = await esperarAte(() => {
-    const visiveis = lerConversasVisiveis(linhasDaLista()).conversas;
+    // Estrito (contato individual): grupo nunca é alvo, nem com o mesmo nome (0.7.81).
+    let soGrupo: { el: HTMLElement; linha: LinhaBruta } | null = null;
+    const semGrupo = <T extends { linha: { nome: string; pareceGrupo?: boolean } }>(l: T[]): T[] => {
+      if (!estrito) return l;
+      for (const c of l) if (c.linha.pareceGrupo && bate(c.linha.nome, nome)) soGrupo = c as unknown as { el: HTMLElement; linha: LinhaBruta };
+      return l.filter((c) => !c.linha.pareceGrupo);
+    };
+    const visiveis = semGrupo(lerConversasVisiveis(linhasDaLista()).conversas);
     const exatas = visiveis.filter((c) => c.linha.nome === nome && c.linha.rotuloData);
     if (exatas.length > 1) {
       viuAmbiguo = true;
@@ -372,7 +380,7 @@ async function abrirConversaPorNome(nome: string, usarSeJaAberta = false, estrit
     }
 
     // Se ainda não achou, lê todos os resultados (incluindo seção "Contatos" da agenda)
-    const todas = lerResultadosDaBusca(linhasDaLista());
+    const todas = semGrupo(lerResultadosDaBusca(linhasDaLista()));
     const exatasGeral = todas.filter((c) => c.linha.nome === nome);
     if (exatasGeral.length === 1) return exatasGeral[0];
     if (exatasGeral.length > 1) {
@@ -389,7 +397,8 @@ async function abrirConversaPorNome(nome: string, usarSeJaAberta = false, estrit
       return null;
     }
 
-    return null;
+    // Só havia grupo com esse nome: devolve-o para o erro 'grupo' sair já (nunca é aberto).
+    return soGrupo;
   }, 5000);
 
   if (viuAmbiguo) return erro('ambiguo', `Há ${qtdAmbiguo} conversas chamadas "${nome}".`);
@@ -425,6 +434,31 @@ async function abrirConversaPorNome(nome: string, usarSeJaAberta = false, estrit
   }
   await buscar('');
   return null;
+}
+
+export type ResultadoAbertura = { ok: true; titulo: string } | { ok: false; codigo: string; erro: string; aberta: string | null };
+
+/**
+ * Abre a conversa de `nome` (contato INDIVIDUAL) pelo caminho ESTRITO do envio: busca, clique na linha, e só devolve ok quando o título do
+ * cabeçalho é o nome do contato (mesmaConversa) e a conversa não é grupo. Sempre limpa a busca. Não digita nem envia nada.
+ */
+export async function abrirConversaEstrita(nome: string): Promise<ResultadoAbertura> {
+  let falha: RespostaConteudo | null = null;
+  try {
+    falha = await abrirConversaPorNome(nome, true, true);
+  } finally {
+    try {
+      await buscar('');
+    } catch {
+      /* a caixa de busca sumiu: o erro principal já explica */
+    }
+  }
+  const aberta = tituloAberto();
+  if (falha && !falha.ok) return { ok: false, codigo: falha.codigo, erro: falha.erro, aberta };
+  if (!mesmaConversa(aberta, nome)) return { ok: false, codigo: 'cabecalho', erro: `A conversa aberta não é "${nome}".`, aberta };
+  const ids = encontrarTodos(document, 'mensagem').map((el) => el.getAttribute('data-id') ?? '').filter(Boolean);
+  if (classificarConversa(ids) === 'grupo') return { ok: false, codigo: 'grupo', erro: `"${nome}" é grupo ou lista de transmissão.`, aberta };
+  return { ok: true, titulo: aberta ?? nome };
 }
 
 /** Existe uma janela/aviso do WhatsApp aberto sobre a conversa? */

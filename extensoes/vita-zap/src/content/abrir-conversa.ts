@@ -5,6 +5,19 @@
 // clique no botão Enviar só existe em envio-humano.ts, no envio automático OPCIONAL (desligado por
 // padrão); tests/envio-isolado.test.ts falha se aparecer em outro lugar.
 
+function maisFundoNoPonto(base: HTMLElement, x: number, y: number): HTMLElement {
+  let atual = base;
+  for (;;) {
+    const filho = [...atual.children].find((c): c is HTMLElement => {
+      if (!(c instanceof HTMLElement)) return false;
+      const r = c.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    });
+    if (!filho) return atual;
+    atual = filho;
+  }
+}
+
 /**
  * Clique de pessoa (pointer + mouse: down → up → click) no elemento que está no centro de `base`. O WhatsApp de
  * 10/2026 (inclusive o Business) não reage a eventos só no elemento externo nem só a MouseEvent; o alvo tem de
@@ -22,7 +35,9 @@ function cliqueComoPessoa(base: HTMLElement): void {
     clientY: r.top + r.height / 2,
   };
   const noCentro = typeof document.elementFromPoint === 'function' ? document.elementFromPoint(evento.clientX ?? 0, evento.clientY ?? 0) : null;
-  const alvo = noCentro instanceof HTMLElement && base.contains(noCentro) ? noCentro : base;
+  // Algo cobriu a linha (ex.: a lista própria da extensão): o elemento do centro não é dela. O WhatsApp só reage ao clique no elemento
+  // de DENTRO da linha (0.7.81), então procura o descendente mais fundo que contém o ponto em vez de clicar no contêiner externo.
+  const alvo = noCentro instanceof HTMLElement && base.contains(noCentro) ? noCentro : maisFundoNoPonto(base, evento.clientX ?? 0, evento.clientY ?? 0);
   const ponteiro: PointerEventInit = { ...evento, pointerId: 1, pointerType: 'mouse', isPrimary: true };
   const temPointer = typeof PointerEvent === 'function';
   if (temPointer) alvo.dispatchEvent(new PointerEvent('pointerdown', ponteiro));

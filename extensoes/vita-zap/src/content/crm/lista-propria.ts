@@ -10,6 +10,7 @@
 
 import { corDaFase, rotuloDaFase } from '../../shared/crm-tipos';
 import type { ItemListaPropria, ResultadoListaPropria } from '../../shared/lista-propria';
+import { limparPreviaDeIcones } from '../../shared/previa-icones';
 import { criarHost, h, isolarCliques, sincronizarTema, type Host } from './ui';
 
 /** Quantas linhas desenhar de cada vez (o resto vem em "Mostrar mais"): evita travar com milhares de conversas. */
@@ -78,6 +79,16 @@ export class ListaPropria {
     this.chaveDoConjunto = '';
   }
 
+  /**
+   * Durante a abertura de uma conversa a lista sai da frente (invisível e sem receber clique), para não cobrir a busca nem os
+   * resultados do WhatsApp; depois volta, na mesma aba (0.7.81).
+   */
+  sairDaFrente(sair: boolean): void {
+    const st = this.h.host.style;
+    st.visibility = sair ? 'hidden' : '';
+    st.pointerEvents = sair ? 'none' : '';
+  }
+
   get ativa(): boolean {
     return this.h.host.isConnected;
   }
@@ -142,7 +153,7 @@ export class ListaPropria {
         'span',
         { class: 'lp-texto' },
         h('span', { class: 'lp-l1' }, h('span', { class: 'lp-nome' }, it.nome), h('span', { class: 'lp-quando' }, it.quando)),
-        h('span', { class: 'lp-l2' }, h('span', { class: 'lp-previa' }, it.previa ?? (it.telefone ? `+${it.telefone}` : '')), it.naoLidas > 0 ? h('span', { class: 'lp-nl' }, String(it.naoLidas)) : null),
+        h('span', { class: 'lp-l2' }, h('span', { class: 'lp-previa' }, limparPreviaDeIcones(it.previa) || (it.telefone ? `+${it.telefone}` : '')), it.naoLidas > 0 ? h('span', { class: 'lp-nl' }, String(it.naoLidas)) : null),
         selos.some(Boolean) ? h('span', { class: 'lp-selos' }, selos) : null,
       ),
     );

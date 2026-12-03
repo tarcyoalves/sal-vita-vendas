@@ -18,13 +18,13 @@ import { novoId } from '../../shared/crm-store';
 import { textoDoCampo } from '../dom';
 import { lerLinhaCrm } from '../extrair';
 import { linhasDaLista } from '../lista';
-import { nomeDaConversaAberta } from '../execucao';
+import { nomeDaConversaAberta, tituloAberto } from '../execucao';
 import { refDaConversaAberta } from './conversa-aberta';
 import { esperarAte } from '../dom';
 import { encontrar, encontrarTodos } from '../selectors';
 import { algumaRelevante } from '../mutacoes';
 import { desligarNestaAba } from '../desligada';
-import { abrirConversaComRascunho, abrirConversaPorTelefoneNaPagina, consumirAcaoPendente } from './acao-pendente';
+import { abrirConversaComRascunho, abrirConversaDaListaPropria, abrirConversaPorTelefoneNaPagina, avisoDeFalhaAoAbrir, consumirAcaoPendente } from './acao-pendente';
 import { ligarTelefones } from './telefone-conhecido';
 import { lerTelefoneDosDadosDoContato } from './dados-do-contato';
 import { FaixaLead, type AcoesFaixa } from './faixa-lead';
@@ -315,14 +315,20 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
     if (abrindoPelaLista || encerrado) return;
     abrindoPelaLista = true;
     avisoLista = null;
+    // A lista própria sai da frente (invisível, sem clique) para não cobrir a busca e os resultados do WhatsApp; volta no fim, na mesma aba.
+    listaPropria.sairDaFrente(true);
     try {
       const soLead = item.chave.startsWith('lead:') && item.quando === '';
-      const ok = soLead && item.telefone ? await abrirConversaPorTelefoneNaPagina(item.telefone, item.nome) : await abrirConversaComRascunho(item.nome, undefined, item.telefone);
-      if (!ok) avisoLista = `Não consegui abrir a conversa de ${item.nome}. Procure o nome na busca do WhatsApp.`;
+      const r = await abrirConversaDaListaPropria(item.nome, item.telefone, soLead);
+      if (!r.ok) {
+        avisoLista = avisoDeFalhaAoAbrir(item.nome, r.aberta);
+        mostrarAviso(avisoLista, 'erro');
+      }
     } catch (e) {
-      avisoLista = `Não consegui abrir a conversa de ${item.nome}. Procure o nome na busca do WhatsApp.`;
+      avisoLista = avisoDeFalhaAoAbrir(item.nome, tituloAberto());
       avisarUmaVez('abrir-lista-propria', 'Falha ao abrir a conversa pela lista própria.', e);
     } finally {
+      listaPropria.sairDaFrente(false);
       abrindoPelaLista = false;
       if (!encerrado) ciclo();
     }

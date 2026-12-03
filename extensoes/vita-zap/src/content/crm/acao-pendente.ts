@@ -6,7 +6,7 @@ import { renderizarModelo } from '../../shared/crm-modelos';
 import type { RepositorioContatos } from '../../shared/repositorio';
 import type { RespostaConteudo } from '../../shared/mensagens';
 import { abrirConversaPorTelefoneSemRecarregar } from '../abrir-por-telefone';
-import { abrirEPrepararRascunho, executarDisparoHumanoLembrete, tituloAberto } from '../execucao';
+import { abrirConversaEstrita, abrirEPrepararRascunho, executarDisparoHumanoLembrete, tituloAberto, type ResultadoAbertura } from '../execucao';
 import { extrairTermosLead } from '../../shared/crm-termos';
 import { ErroSeletor, buscar } from '../lista';
 import { mostrarAviso } from './popover';
@@ -183,4 +183,50 @@ export async function consumirAcaoPendente(repo: RepositorioContatos): Promise<v
     ? () => repo.atualizarLembrete(pedido.lembreteId!, { status: 'concluido' })
     : undefined;
   await abrirConversaComRascunho(pedido.nome, pedido.rascunho, pedido.telefone, Boolean(pedido.disparoAutomatico), aoConcluir);
+}
+
+/** Texto do aviso quando a conversa certa não abriu: diz qual ficou aberta (para ninguém escrever para o contato errado). */
+export function avisoDeFalhaAoAbrir(nome: string, aberta: string | null): string {
+  return aberta ? `Não consegui abrir a conversa de ${nome}. A conversa aberta é outra: ${aberta}.` : `Não consegui abrir a conversa de ${nome}. Procure o nome na busca do WhatsApp.`;
+}
+
+/**
+ * Abre a conversa de um item da lista própria (e do autoteste) pelo MESMO caminho estrito do envio: título do cabeçalho == nome do contato
+ * (mesmaConversa), conversa individual, busca limpa no fim. Com telefone, tenta também abrir pelo telefone SEM recarregar. Só devolve ok
+ * depois de conferir a conversa aberta; senão devolve qual conversa ficou aberta. Não digita nem envia nada.
+ */
+export async function abrirConversaDaListaPropria(nome: string, telefone?: string | null, soLead = false): Promise<ResultadoAbertura> {
+  const porTelefone = async (): Promise<ResultadoAbertura | null> => {
+    if (!telefone) return null;
+    try {
+      const r = await abrirConversaPorTelefoneSemRecarregar(telefone, nome);
+      if (r.ok) {
+        memorizarTelefone(r.nome ?? nome, telefone);
+        return { ok: true, titulo: tituloAberto() ?? r.nome ?? nome };
+      }
+    } catch (e) {
+      if (!(e instanceof ErroSeletor)) avisarUmaVez('abrir-telefone', 'Falha ao buscar a conversa pelo telefone.', e);
+    }
+    return null;
+  };
+  if (soLead) {
+    const t = await porTelefone();
+    if (t) return t;
+  }
+  let r: ResultadoAbertura;
+  try {
+    r = await abrirConversaEstrita(nome);
+  } catch (e) {
+    if (e instanceof ErroSeletor) return { ok: false, codigo: 'seletor', erro: e.message, aberta: tituloAberto() };
+    throw e;
+  }
+  if (r.ok) {
+    memorizarTelefone(nome, telefone);
+    return r;
+  }
+  if (!soLead) {
+    const t = await porTelefone();
+    if (t) return t;
+  }
+  return { ...r, aberta: tituloAberto() };
 }

@@ -30,6 +30,9 @@ export const SELETORES = {
   /** Ícones que só aparecem em grupo / comunidade / lista de transmissão (foto padrão). */
   iconeGrupo: ['[data-icon="default-group"]', '[data-icon="default-community"]', '[data-icon="default-broadcast"]'],
 
+  /** Qualquer ícone (SVG ou data-icon): o texto dentro dele é nome de ícone, nunca prévia de mensagem (0.7.81). */
+  elementoDeIcone: ['svg', '[data-icon]'],
+
   /** Caixa de busca da lista de conversas (input novo ou contenteditable antigo). */
   caixaBusca: [
     // DOM real (out/2026): o aria-label some (fica "") quando há texto na busca, e é assim que a lista fica depois da

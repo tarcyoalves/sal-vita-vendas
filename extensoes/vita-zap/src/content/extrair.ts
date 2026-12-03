@@ -3,11 +3,12 @@
 import type { LinhaBruta } from '../shared/contatos';
 import { pareceRotuloData } from '../shared/datas';
 import { classificarPreviaApagada } from '../shared/previa-apagada';
+import { limparPreviaDeIcones, rotuloDeIcone } from '../shared/previa-icones';
 import { normalizarTexto } from '../shared/nomes';
 import { limparMarcas } from './dom';
 import { chaveDaConversa, telefoneDoNome, type LeituraConversa } from '../shared/crm-regras';
 import { telefoneDoJid } from '../shared/telefone';
-import { encontrar, existeAlgum, SECOES_SEM_CONVERSA } from './selectors';
+import { dentroDe, encontrar, encontrarTodos, existeAlgum, SECOES_SEM_CONVERSA } from './selectors';
 
 const SECOES_DE_MENSAGENS = ['mensagens', 'messages'];
 
@@ -216,15 +217,35 @@ function idDaLinha(el: HTMLElement): string {
   return (direto && direto.includes('@') ? direto : dono?.getAttribute('data-id')) ?? '';
 }
 
-/** Texto mais longo da linha que não é o nome, a data nem o selo de não lida: a prévia da última mensagem. */
+/** Nomes de ícone da linha (data-icon, <svg><title>): só para dar um rótulo quando a prévia não tem texto ("Áudio", "Foto"...). */
+function nomesDeIconeDaLinha(el: HTMLElement): string[] {
+  const nomes: string[] = [];
+  for (const i of encontrarTodos(el, 'elementoDeIcone')) {
+    const n = i.getAttribute('data-icon') ?? i.querySelector('title')?.textContent ?? i.getAttribute('aria-label') ?? '';
+    if (n.trim() !== '') nomes.push(n.trim());
+  }
+  return nomes;
+}
+
+/**
+ * Texto mais longo da linha que não é o nome, a data nem o selo de não lida: a prévia da última mensagem. SÓ texto visível: o que
+ * está dentro de <svg> ou de [data-icon] (títulos como "wds-ic-read") nunca entra (0.7.81). Sem texto, usa o rótulo do ícone de mídia.
+ */
 function previaDaLinha(el: HTMLElement, titulo: HTMLElement, rotuloData: string | null, selo: HTMLElement | null): string {
   let melhor = '';
   for (const f of el.querySelectorAll<HTMLElement>('*')) {
     if (f.children.length > 0) continue;
     if (titulo.contains(f) || f.contains(titulo) || selo?.contains(f)) continue;
-    const texto = limparMarcas(f.textContent ?? '');
+    if (dentroDe(f, 'elementoDeIcone')) continue;
+    const texto = limparPreviaDeIcones(limparMarcas(f.textContent ?? ''));
     if (!texto || texto === rotuloData) continue;
     if (texto.length > melhor.length) melhor = texto;
+  }
+  if (melhor === '') {
+    for (const n of nomesDeIconeDaLinha(el)) {
+      const r = rotuloDeIcone(n);
+      if (r) return r;
+    }
   }
   return melhor.slice(0, 200);
 }
