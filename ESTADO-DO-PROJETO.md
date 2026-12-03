@@ -592,6 +592,14 @@ saíram desta lista e estão no registro `coordenacao/registro/2026-10-07-claude
     segundos. Banco de Neon transfere ~2x o tamanho da cópia por envio (parte gravada e relida na montagem).
     **O que NÃO foi medido:** latência e custo em CU-h no Neon real; comportamento do `bytea` de 8 MB pelo driver HTTP do Neon
     (testado apenas em PGlite com o mesmo SQL e em memória); tamanho real das cópias dos atendentes.
+    v0.7.78 (servidor, 03/12/2026): query **`zapCrm.ultimasCompras`** (protectedProcedure, só leitura, sem tabela/coluna/índice) para o filtro
+    "Última compra" da prévia do Vita Zap. Devolve, dos leads DO PRÓPRIO atendente (meusLeadsFilter, inclusive admin) com telefone e dos pedidos do
+    PRÓPRIO vendedor (mesma regra de pedidos da carteira do Radar; o Radar não mudou), uma linha por telefone:
+    `{telefone (DDD+número, sem 55), ultimaCompraEm (pedido faturado; faturadoEm, senão criadoEm) | null, totalPedidos (faturados), pedidosEmAberto, nomeCliente (até 40)}`
+    + `truncado` + `consultadoEm`. Limite 5000 telefones; leitura até 20000 leads/pedidos. Lógica pura em `server/lib/zapUltimasCompras.ts`,
+    testes em `tests/zap-ultimas-compras.test.ts`. **Impacto nos limites:** 3 `SELECT` curtos por chamada (vendedor, leads, pedidos; sem ler `itens`),
+    só quando a extensão gera a prévia com o filtro ligado ou o atendente clica em Atualizar (cache de 30 min na extensão); sem polling, sem cron.
+    Resposta ≤ ~5000 linhas (~600 KB no pior caso). **O que NÃO foi medido:** latência e custo em CU-h no Neon real; volume real de pedidos por vendedor.
 
 ### 🔵 Operacional
 12. Pedidos com PIX inline (sem `mpPreferenceId`) não aparecem em `listOrders`.

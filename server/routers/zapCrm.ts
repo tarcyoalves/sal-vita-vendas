@@ -1,10 +1,10 @@
 // Dados do CRM de que a extensão Vita Zap precisa além do que `tasks` já oferece. Só leitura, sem tabela nova.
 // Mesma autenticação que a extensão já usa (cookie/Bearer do atendente → protectedProcedure).
-import { and, asc, gt, isNotNull, isNull, eq, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, gt, isNotNull, isNull, eq, lte, or, sql } from 'drizzle-orm';
 import { normalizeBrPhone } from '../../shared/phone';
 import { router, protectedProcedure } from '../trpc';
 import { db } from '../db';
-import { tasks } from '../db/schema';
+import { fatOrders, sellers, tasks } from '../db/schema';
 import { phoneVariants } from '../lib/whatsappLead';
 import {
   desfazerAgendamentoInput,
@@ -19,6 +19,12 @@ import {
   type SituacaoLembrete,
   type TarefaParaRegistro,
 } from '../lib/zapAgendamentos';
+import {
+  consolidarUltimasCompras,
+  LIMITE_ULTIMAS_COMPRAS,
+  type PedidoParaCompra,
+  type TarefaParaCompra,
+} from '../lib/zapUltimasCompras';
 import { meusLeadsFilter, userTaskFilter } from './tasks';
 
 export type RegistroFalha = { ok: false; codigo: 'sem_lead' | 'sem_telefone' | 'varios' | 'conflito'; mensagem: string };
@@ -33,6 +39,9 @@ function resultadoDoPlano(taskId: number, criou: boolean, plano: PlanoRegistro) 
     ...(plano.semAgenda ? { semAgenda: plano.semAgenda.motivo, ...(plano.semAgenda.existente ? { agendamentoExistente: plano.semAgenda.existente } : {}) } : {}),
   };
 }
+
+/** Teto de linhas lidas por fonte (leads, pedidos), igual ao da carteira do Radar. */
+const LIMITE_LEITURA_COMPRAS = 20000;
 
 export type DesfazerFalha = { ok: false; codigo: 'sem_tarefa' | 'mudou'; mensagem: string };
 
@@ -92,6 +101,40 @@ export const zapCrmRouter = router({
       .map((l) => paraSituacao(l, agora))
       .filter((a): a is SituacaoLembrete => a !== null);
     return { itens, truncado, consultadoEm: agora };
+  }),
+  /**
+   * Última compra por telefone (Vita Zap 0.7.78, filtro "Última compra" da prévia). Só os leads DO PRÓPRIO atendente
+   * (meusLeadsFilter, inclusive para o admin) e só os pedidos do PRÓPRIO vendedor, a mesma regra de pedidos da "Minha carteira" do Radar.
+   * Devolve uma linha por telefone: {telefone, ultimaCompraEm (pedido faturado) | null, totalPedidos (faturados), pedidosEmAberto, nomeCliente}.
+   * Sem polling: a extensão chama UMA vez ao gerar a prévia com o filtro ligado (cache de 30 min). Sem tabela, coluna ou índice novos;
+   * não lê `itens` dos pedidos. `truncado` = passou de 5000 telefones ou o teto de leitura de pedidos/leads.
+   */
+  ultimasCompras: protectedProcedure.query(async ({ ctx }) => {
+    const consultadoEm = new Date();
+    const [meuVendedor] = await db.select({ id: sellers.id }).from(sellers).where(eq(sellers.userId, ctx.user.id)).limit(1);
+    const leadsWhere = and(
+      await meusLeadsFilter(ctx.user.id, ctx.user.name ?? ''),
+      sql`coalesce(trim(${tasks.phone}), '') <> ''`,
+      sql`(${tasks.status} <> 'cancelled' OR ${tasks.convertedAt} IS NOT NULL)`,
+    );
+    const [leads, pedidos] = await Promise.all([
+      db
+        .select({ id: tasks.id, title: tasks.title, phone: tasks.phone, notes: tasks.notes, cnpj: tasks.cnpj })
+        .from(tasks)
+        .where(leadsWhere)
+        .orderBy(desc(tasks.id))
+        .limit(LIMITE_LEITURA_COMPRAS),
+      meuVendedor
+        ? db
+            .select({ taskId: fatOrders.taskId, cnpj: fatOrders.cnpj, status: fatOrders.status, faturadoEm: fatOrders.faturadoEm, criadoEm: fatOrders.criadoEm })
+            .from(fatOrders)
+            .where(eq(fatOrders.sellerId, meuVendedor.id))
+            .orderBy(desc(fatOrders.id))
+            .limit(LIMITE_LEITURA_COMPRAS)
+        : Promise.resolve([] as PedidoParaCompra[]),
+    ]);
+    const { itens, truncado } = consolidarUltimasCompras(leads as TarefaParaCompra[], pedidos as PedidoParaCompra[], LIMITE_ULTIMAS_COMPRAS);
+    return { itens, truncado: truncado || leads.length >= LIMITE_LEITURA_COMPRAS || pedidos.length >= LIMITE_LEITURA_COMPRAS, consultadoEm };
   }),
   /**
    * Reativação (Vita Zap 0.7.56): grava o RESUMO da última conversa nas notas do lead (achado pelo vínculo ou pelo telefone) e,
