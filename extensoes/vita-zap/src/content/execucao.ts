@@ -342,7 +342,7 @@ export function nomeDaConversaAberta(): string | null {
  * conversa) e confere o cabeçalho. Devolve null quando abriu; senão, o erro.
  * Com `usarSeJaAberta`, se a conversa já está aberta nem mexe na busca.
  */
-async function abrirConversaPorNome(nome: string, usarSeJaAberta = false, estrito = false): Promise<RespostaConteudo | null> {
+async function abrirConversaPorNome(nome: string, usarSeJaAberta = false, estrito = false, permitirGrupo = false): Promise<RespostaConteudo | null> {
   exigir(encontrar(document, 'painelLateral'), 'lista de conversas');
   // Estrito (campanha): nome igual de verdade. O frouxo `mesmoNome` reaproveitava a conversa de OUTRO cliente com
   // nome parecido e mandava duas vezes para ele (10/11/2026).
@@ -403,7 +403,7 @@ async function abrirConversaPorNome(nome: string, usarSeJaAberta = false, estrit
 
   if (viuAmbiguo) return erro('ambiguo', `Há ${qtdAmbiguo} conversas chamadas "${nome}".`);
   if (!alvo) return erro('nao_encontrado', `"${nome}" não apareceu entre as conversas da busca.`);
-  if (alvo.linha.pareceGrupo) return erro('grupo', `"${alvo.linha.nome}" é grupo, comunidade ou lista de transmissão.`);
+  if (alvo.linha.pareceGrupo && !permitirGrupo) return erro('grupo', `"${alvo.linha.nome}" é grupo, comunidade ou lista de transmissão.`);
 
   // 2. Abrir e conferir o cabeçalho.
   abrirLinhaDaLista(alvo.el);
@@ -459,6 +459,22 @@ export async function abrirConversaEstrita(nome: string): Promise<ResultadoAbert
   const ids = encontrarTodos(document, 'mensagem').map((el) => el.getAttribute('data-id') ?? '').filter(Boolean);
   if (classificarConversa(ids) === 'grupo') return { ok: false, codigo: 'grupo', erro: `"${nome}" é grupo ou lista de transmissão.`, aberta };
   return { ok: true, titulo: aberta ?? nome };
+}
+
+/** Volta à conversa que estava aberta antes (autoteste). Pode ser um grupo: só abre, não escreve nada. Sempre limpa a busca. */
+export async function reabrirConversa(titulo: string): Promise<boolean> {
+  try {
+    await abrirConversaPorNome(titulo, true, false, true);
+  } catch {
+    /* sem lista: não dá para voltar */
+  } finally {
+    try {
+      await buscar('');
+    } catch {
+      /* ignora */
+    }
+  }
+  return mesmaConversa(tituloAberto(), titulo);
 }
 
 /** Existe uma janela/aviso do WhatsApp aberto sobre a conversa? */

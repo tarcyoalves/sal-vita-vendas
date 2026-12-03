@@ -75,7 +75,7 @@ const listaPropria = (): ShadowRoot | null => document.getElementById('vita-zap-
 beforeEach(() => {
   limparAvisos();
   vi.mocked(abrirConversaComRascunho).mockClear();
-  vi.mocked(abrirConversaComRascunho).mockResolvedValue({ ok: true, titulo: 'x', codigo: '', erro: '', aberta: null });
+  vi.mocked(abrirConversaComRascunho).mockResolvedValue({ ok: true, titulo: 'x' });
 });
 afterEach(async () => {
   await new Promise((r) => setTimeout(r, 40));

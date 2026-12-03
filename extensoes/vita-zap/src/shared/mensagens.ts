@@ -40,6 +40,14 @@ export type PedidoConteudo =
   /** Diagnóstico (0.7.64): rótulo/ícone/data-testid/título svg dos botões do rodapé, sem texto de mensagem. Volta em `avisos`. */
   | { tipo: 'diagnosticarRodape' }
   /**
+   * Autoteste no WhatsApp real (0.7.81), SÓ LEITURA: confere a estrutura da página, lê 10 linhas, ABRE as conversas de `alvos` (até 3) pelo
+   * caminho estrito do envio, confere cabeçalho e telefone, os seletores do rodapé (sem digitar) e os selos sobre a prévia, e volta à
+   * conversa que estava aberta. Devolve os passos em `passos`.
+   */
+  | { tipo: 'autoteste'; alvos: Array<{ nome: string; telefone?: string }> }
+  /** Retrato ANÔNIMO da estrutura do WhatsApp Web (0.7.81): só tags e atributos de estrutura; todo texto vira [txt:N]. Volta em `retrato`. */
+  | { tipo: 'retratoDom' }
+  /**
    * Anexo (0.7.65): com o texto JÁ enviado, cola UM arquivo na caixa da conversa aberta (ClipboardEvent), espera a prévia de mídia do
    * WhatsApp (até ~8 s), confere que ela mostra o arquivo e deixa a legenda VAZIA. Manual: a prévia fica aberta para o atendente enviar.
    * Automático: clica no enviar DA PRÉVIA (regras exatas de envio-humano.ts). O desfecho vem em eventos (anexoEnviado/anexoFalhou).
@@ -87,6 +95,12 @@ export type RespostaConteudo =
       mensagens?: MensagemLida[];
       /** lerConversa: telefone da conversa (dígitos com DDI), lido do id das mensagens ou do título quando é só o número. Ausente = não deu para ler. */
       telefone?: string;
+      /** autoteste: os passos feitos na página (ver shared/autoteste.ts). */
+      passos?: Array<{ id: number; titulo: string; ok: boolean | 'aviso'; motivo: string }>;
+      /** autoteste: nomes citados nos passos (o relatório para copiar troca por "Contato n"). */
+      nomesCitados?: string[];
+      /** retratoDom: a estrutura anônima. */
+      retrato?: unknown;
     }
   | { ok: false; codigo: CodigoErro; erro: string };
 

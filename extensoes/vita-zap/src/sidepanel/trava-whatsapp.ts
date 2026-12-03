@@ -2,7 +2,7 @@
 // content script. O content script já recusa pedidos simultâneos ('ocupado'), mas aqui o painel evita nem tentar:
 // quem está rodando segura a trava; o outro mostra o motivo em vez de disputar a conversa aberta.
 
-export type DonoDaTrava = 'campanha' | 'followup' | 'reativacao' | 'pedido' | 'manual' | 'conferencia' | 'triagem';
+export type DonoDaTrava = 'campanha' | 'followup' | 'reativacao' | 'pedido' | 'manual' | 'conferencia' | 'triagem' | 'autoteste';
 
 let dono: DonoDaTrava | null = null;
 const ouvintes = new Set<() => void>();
@@ -44,4 +44,5 @@ export const ROTULO_DONO: Record<DonoDaTrava, string> = {
   conferencia: 'a conferência de conversas está lendo as conversas',
   triagem: 'a triagem está lendo conversas com a IA',
   manual: 'uma resposta está sendo colada na conversa',
+  autoteste: 'o autoteste está abrindo conversas (aba Dados)',
 };
