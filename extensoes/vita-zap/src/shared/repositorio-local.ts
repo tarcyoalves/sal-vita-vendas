@@ -33,6 +33,7 @@ import { adiarLembrete, criarLembrete as opCriarLembrete, type ResultadoLembrete
 import { excluirResposta as opExcluirResposta, MODELOS_INICIAIS, salvarResposta as opSalvarResposta } from './crm-modelos';
 import { CHAVE_ACAO_PENDENTE, CHAVES, COLECOES, CONFIG_PADRAO, dadosVazios, ehAcaoPendente, novoId, sanearDados, type Colecao } from './crm-store';
 import type { AcaoPendente, ConfigCrm, Contato, Conversa, DadosCrm, Etiqueta, Fase, Lembrete, PendenciaEtiquetas, RefContato } from './crm-tipos';
+import { aplicarRecuperacao, type AnotacoesAntigas, type PrevisaoRecuperacao } from './recuperar-etiquetas';
 import { garantirEtiquetaDoCrm, sincronizarCatalogo, type TagDoCrm } from './etiquetas-crm';
 import { PREFIXO_CHAVES_CRM } from './crm-remoto';
 import { criarProxyLeads } from './crm-transporte';
@@ -227,6 +228,10 @@ export class RepositorioLocal implements RepositorioContatos, ArmazemChaves {
 
   criarEtiqueta(nome: string, cor: string, crmId?: number): Promise<{ erro: string } | { etiqueta: Etiqueta }> {
     return this.mutar((d) => opCriarEtiqueta(d, nome, cor, undefined, crmId));
+  }
+
+  recuperarEtiquetas(antigas: AnotacoesAntigas): Promise<PrevisaoRecuperacao> {
+    return this.mutar((d) => aplicarRecuperacao(d, antigas, this.relogio()));
   }
 
   sincronizarEtiquetasCrm(tags: ReadonlyArray<TagDoCrm>): Promise<boolean> {

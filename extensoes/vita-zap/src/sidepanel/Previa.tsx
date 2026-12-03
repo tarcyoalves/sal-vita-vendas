@@ -1750,6 +1750,9 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
                         onChange={async (e) => {
                           const etqId = e.target.value;
                           if (!etqId) return;
+                          // 0.7.79: aqui só se ADICIONA etiqueta. Escolher uma que o contato já tem (aparece com ✓) antes a REMOVIA sem avisar; remover é no painel Cliente.
+                          const jaTem = tagsExibicaoPorChave.get(i.chave)?.some((x) => x.nome === (catalogoTags.find((t) => t.id === etqId)?.nome ?? ''));
+                          if (jaTem) return;
                           await crm.fazer((r) => r.alternarEtiqueta({ nome: i.nome }, etqId));
                         }}
                         style={{ fontSize: 10, padding: '1px 4px', borderRadius: 4, border: '1px solid var(--borda)', background: '#fff', cursor: 'pointer', color: 'var(--suave)' }}

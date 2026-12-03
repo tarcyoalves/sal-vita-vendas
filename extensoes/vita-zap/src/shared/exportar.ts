@@ -110,6 +110,8 @@ export interface BackupArquivo {
     sugestoes?: ConfigSugestoes | null;
     /** 0.7.75: resultados da IA da Triagem. */
     triagem?: BackupTriagem | null;
+    /** 0.7.79: anotações do CRM da extensão (contatos, etiquetas, lembretes, respostas). Só para recuperação; a restauração comum não as toca. */
+    anotacoesCrm?: Record<string, unknown>;
   };
 }
 
@@ -291,6 +293,9 @@ const backupV2Schema = z.object({
     sugestoes: objetoOuNulo.optional(),
     // 0.7.75: opcional (backup antigo continua valendo). O conteúdo é saneado ao importar (normalizarEstadoTriagem).
     triagem: objetoOuNulo.optional(),
+    // 0.7.79: opcional (backup antigo continua valendo). As anotações do CRM da extensão (contatos com etiquetas e notas, catálogo de etiquetas, lembretes,
+    // respostas rápidas): antes NÃO entravam no backup completo, só no arquivo "Exportar dados do CRM". Servem à recuperação de etiquetas.
+    anotacoesCrm: objetoOuNulo.optional(),
   }),
 });
 
@@ -341,6 +346,7 @@ export function lerBackup(texto: string): ResultadoLerBackup {
         ...(l.funilSync ? { funilSync: l.funilSync } : {}),
         ...(l.sugestoes ? { sugestoes: normalizarConfigSugestoes(l.sugestoes) } : {}),
         ...(l.triagem ? { triagem: como<BackupTriagem>(l.triagem) } : {}),
+        ...(l.anotacoesCrm ? { anotacoesCrm: l.anotacoesCrm } : {}),
       },
     };
   }

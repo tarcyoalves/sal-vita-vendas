@@ -1,6 +1,7 @@
 // Armazenamento local (IndexedDB da extensão). Nada sai do computador na fase 1.
 // Backup/migração: exportarTudo / importarTudo (JSON).
 
+import { sanearDados } from './crm-store';
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { acharEnvioDaResposta, comResposta, idsParaPodarEnvios, type EnvioDoTexto } from './resultado-texto';
 import { type AcaoIa, type Julgamento, type MarcoOrientacoes, idsAcoesParaPodar, idsParaPodar } from './automaticos';
@@ -412,9 +413,28 @@ export async function salvarPedidos(db: Banco, estado: EstadoPedidos): Promise<E
 
 // ── Backup ───────────────────────────────────────────────────────────────────
 
+/**
+ * 0.7.79: as anotações do CRM da extensão (contatos com etiquetas, notas e fase; catálogo de etiquetas; lembretes; respostas rápidas) moram no
+ * chrome.storage, não no IndexedDB, e NÃO entravam no backup completo (só no arquivo "Exportar dados do CRM"). Agora entram. Sem chrome.storage
+ * (testes) ou com qualquer erro, o backup sai sem elas (nunca falha por causa disto).
+ */
+async function lerAnotacoesCrmParaBackup(): Promise<Record<string, unknown> | null> {
+  try {
+    const g = (globalThis as { chrome?: { storage?: { local?: { get: (k: string[]) => Promise<Record<string, unknown>> } } } }).chrome;
+    if (!g?.storage?.local) return null;
+    const bruto = await g.storage.local.get(['vz.contatos', 'vz.etiquetas', 'vz.lembretes', 'vz.respostas']);
+    const s = sanearDados({ contatos: bruto['vz.contatos'], etiquetas: bruto['vz.etiquetas'], lembretes: bruto['vz.lembretes'], respostas: bruto['vz.respostas'] });
+    if (Object.keys(s.contatos ?? {}).length === 0 && (s.etiquetas ?? []).length === 0) return null;
+    return { contatos: s.contatos ?? {}, etiquetas: s.etiquetas ?? [], lembretes: s.lembretes ?? [], respostas: s.respostas ?? [] };
+  } catch {
+    return null;
+  }
+}
+
 export async function exportarTudo(db: Banco, agora: Date = new Date(), versaoExtensao = ''): Promise<BackupArquivo> {
   // Lista branca: só estas lojas/ids saem. Nunca o estado da sincronização com a equipe, o aviso do histórico nem nada do chrome.storage (token do CRM fica de fora).
   const r = await db.get('config', 'politica');
+  const anotacoes = await lerAnotacoesCrmParaBackup();
   return {
     formato: 'vita-zap-backup',
     versao: VERSAO_BACKUP,
@@ -438,6 +458,7 @@ export async function exportarTudo(db: Banco, agora: Date = new Date(), versaoEx
       funilSync: paraBackup(await lerEstadoFunil(db)),
       sugestoes: await lerEspelhoSugestoes(db),
       triagem: paraBackupTriagem(await lerEstadoTriagem(db), agora.getTime()),
+      ...(anotacoes ? { anotacoesCrm: anotacoes } : {}),
     },
   };
 }

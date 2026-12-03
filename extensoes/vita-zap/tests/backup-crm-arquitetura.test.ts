@@ -80,8 +80,8 @@ describe('nada de polling ao CRM', () => {
   });
 
   it('listar e baixar do CRM: só a aba Dados (clique) e o cartão de extensão vazia (App); nunca o service worker', () => {
-    expect(usam(/\.backupCrmListar\(/)).toEqual(['src/sidepanel/App.tsx', 'src/sidepanel/Dados.tsx']);
-    expect(usam(/\.backupCrmBaixarParte\(|backupCrmBaixarParte: \(p\)/)).toEqual(['src/sidepanel/App.tsx', 'src/sidepanel/Dados.tsx']);
+    expect(usam(/\.backupCrmListar\(/)).toEqual(['src/sidepanel/App.tsx', 'src/sidepanel/Dados.tsx', 'src/sidepanel/RecuperarEtiquetas.tsx']); // 0.7.79: o botão "Procurar nos backups do CRM" (clique na aba Dados)
+    expect(usam(/\.backupCrmBaixarParte\(|backupCrmBaixarParte: \(p\)/)).toEqual(['src/sidepanel/App.tsx', 'src/sidepanel/Dados.tsx', 'src/sidepanel/RecuperarEtiquetas.tsx']); // 0.7.79: o botão "Procurar nos backups do CRM" (clique na aba Dados)
     for (const f of arquivos.filter((a) => a.caminho.startsWith('src/background/'))) expect(f.codigo, f.caminho).not.toMatch(/backupCrmListar|backupCrmBaixarParte/);
   });
 

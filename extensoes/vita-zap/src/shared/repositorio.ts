@@ -17,6 +17,7 @@ import type { ResultadoLembrete } from './crm-lembretes';
 import type { Colecao } from './crm-store';
 import type { AcaoPendente, ConfigCrm, Contato, Conversa, DadosCrm, Etiqueta, Fase, Lembrete, PendenciaEtiquetas, RefContato } from './crm-tipos';
 import type { TagDoCrm } from './etiquetas-crm';
+import type { AnotacoesAntigas, PrevisaoRecuperacao } from './recuperar-etiquetas';
 import type { DestinoVinculo, EntradaFunil, EstadoFase, ResumoAplicarFunil } from './crm-contatos';
 
 export type { DestinoVinculo, EntradaFunil, EstadoFase, RefContato, ResumoAplicarFunil };
@@ -79,6 +80,8 @@ export interface RepositorioContatos {
   alternarEtiqueta(ref: RefContato, etiquetaId: string): Promise<boolean>;
   renomearEtiqueta(etiquetaId: string, nome: string, cor: string): Promise<string | null>;
   excluirEtiqueta(etiquetaId: string): Promise<void>;
+  /** 0.7.79: devolve aos contatos as etiquetas de um backup antigo que sumiram (só adiciona; ver recuperar-etiquetas.ts). */
+  recuperarEtiquetas(antigas: AnotacoesAntigas): Promise<PrevisaoRecuperacao>;
 
   // ── Triagem ──
   /** Tira o contato de "Precisa de resposta" até a conversa mudar (a assinatura muda). */

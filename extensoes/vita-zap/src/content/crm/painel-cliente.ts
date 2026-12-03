@@ -375,9 +375,10 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
   };
 
   // ── Telefone e vínculo ──
+  // 0.7.79: sem contato gravado ainda, o campo já traz o telefone lido da conversa (id das mensagens); antes aparecia vazio.
   const renderTelefone = (): void => {
     const c = contato();
-    const campo = h('input', { class: 'campo', placeholder: 'DDD + número (ex.: 84 99999-0000)', value: c?.telefone ? `+${c.telefone}` : '', 'aria-label': 'Telefone do contato' });
+    const campo = h('input', { class: 'campo', placeholder: 'DDD + número (ex.: 84 99999-0000)', value: (c?.telefone ?? ref.telefone) ? `+${c?.telefone ?? ref.telefone}` : '', 'aria-label': 'Telefone do contato' });
     const msg = h('div', { class: 'msg' });
     secTelefone.replaceChildren(
       campo,

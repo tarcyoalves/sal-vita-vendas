@@ -254,3 +254,14 @@ describe('selos da lista', () => {
     expect(ESTILO).not.toMatch(/\.linha\.modo-lateral[^}]*width: 4px/);
   });
 });
+
+describe('defeitos achados na auditoria 0.7.79', () => {
+  it('painel Cliente: o campo de telefone já vem preenchido com o telefone lido da conversa, mesmo antes de o contato existir', async () => {
+    instalarChromeFalso({ 'vz.config': { barraSuperior: false } });
+    montarWhatsApp(LINHAS_RENDERIZADAS, nomeDe(1)); // o WhatsApp falso põe o telefone 5584999990000 no id das mensagens
+    await iniciar();
+    (sombra('vita-zap-cabecalho').querySelector('[title^="Cliente"]') as HTMLButtonElement).click();
+    const campo = sombra('vita-zap-overlay').querySelector<HTMLInputElement>('input[aria-label="Telefone do contato"]');
+    expect(campo?.value).toBe('+5584999990000');
+  });
+});
