@@ -1150,6 +1150,37 @@ export const zapFunilHistorico = pgTable('zap_funil_historico', {
   quando: timestamp('quando').defaultNow().notNull(),
 });
 
+// ── Vita Zap: backup automático da extensão no CRM (03/12/2026). Só tabelas novas (aditivo). ──
+// `dados` (bytea, gzip do JSON de exportação da extensão) NUNCA é lido pelo Drizzle: leitura e gravação passam por
+// SQL com encode/decode base64 (ver server/lib/zapBackupStore.ts), por isso a coluna não é declarada aqui.
+export const zapBackups = pgTable('zap_backups', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull(),
+  criadoEm: timestamp('criado_em').defaultNow().notNull(),
+  tamanhoBytes: integer('tamanho_bytes').notNull(), // comprimido
+  tamanhoOriginal: integer('tamanho_original').notNull(),
+  versaoExtensao: text('versao_extensao').notNull(),
+  formato: text('formato').notNull().default('gzip-json-v2'),
+  sha256: text('sha256').notNull(),
+  origem: text('origem').notNull().default('automatico'), // automatico | manual
+});
+
+// Partes temporárias de um envio em andamento (cada parte ≤ 3 MB em base64). Apagadas ao montar e as órfãs (> 1 h) a cada envio.
+export const zapBackupPartes = pgTable('zap_backup_partes', {
+  uploadId: text('upload_id').notNull(),
+  parte: integer('parte').notNull(),
+  userId: integer('user_id').notNull(),
+  totalPartes: integer('total_partes').notNull(),
+  criadoEm: timestamp('criado_em').defaultNow().notNull(),
+}, (t) => ({ pk: uniqueIndex('zap_backup_partes_pk').on(t.uploadId, t.parte) }));
+
+// Contador de envios por usuário e dia (São Paulo): proteção contra laço. Sobrevive à retenção dos backups.
+export const zapBackupLimite = pgTable('zap_backup_limite', {
+  userId: integer('user_id').notNull(),
+  dia: text('dia').notNull(), // AAAA-MM-DD
+  envios: integer('envios').notNull().default(0),
+}, (t) => ({ pk: uniqueIndex('zap_backup_limite_pk').on(t.userId, t.dia) }));
+
 // ── Sal Vita Sales AI (banco do PREMIUM, ORDERS_DATABASE_URL) ─────────────────────────────────
 // Venda B2B da caixa de 10 kg. Contrato em shared/sales.ts; migração em server/db/salesMigrate.ts.
 // Só acréscimos: nenhuma tabela existente muda. Lead de prospecção reaproveita `companies`/`contacts`

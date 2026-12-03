@@ -573,6 +573,26 @@ saíram desta lista e estão no registro `coordenacao/registro/2026-10-07-claude
     **O que NÃO foi medido:** plano de execução da consulta no Neon real (índice em `reminder_date` não confirmado), qualidade da
     classificação com IA real, latência da cadeia.
 
+12c. **Vita Zap: backup automático no CRM, lado servidor** *(03/12/2026; a extensão que o usa é a 0.7.77)* — router novo `zapBackup`
+    (`server/routers/zapBackup.ts`, regras em `server/lib/zapBackup.ts`, SQL em `server/lib/zapBackupStore.ts`) e tabelas novas
+    `zap_backups` (cópia gzip em `dados BYTEA`), `zap_backup_partes` (envio em andamento) e `zap_backup_limite` (contador diário).
+    `enviar` (logado) recebe o gzip em base64 em partes de até 3 MB (a Vercel Hobby corta o corpo em 4,5 MB), monta na última parte,
+    confere tamanho, SHA-256, cabeçalho gzip e tamanho original, e grava. Máximo 8 MB comprimidos por cópia; 6 envios/dia por usuário
+    (contador no banco); conteúdo idêntico ao já guardado só renova a data. Retenção a cada gravação: as 4 últimas por usuário e teto
+    global de 50 MB (apaga a mais antiga de quem tem mais cópias; a mais recente de cada usuário nunca sai; só toca em `zap_backups`).
+    Partes órfãs (> 1 h) são apagadas no início de cada envio (sem cron). `listarMeus` (metadados), `baixar` (uma parte por chamada, até
+    ~2,8 MB em base64; atendente só o próprio, admin/gerente qualquer um) e `resumoEquipe` (admin/gerente). Tela: seção "Backups do
+    Vita Zap" em Atendentes (só admin): situação por atendente, alerta "sem backup há mais de 2 dias" e botão Baixar (gera o .json).
+    Também corrigido em `migrate.ts`: o `INSERT INTO tags ... SELECT unnest(tags) FROM tasks` rodava antes do `ADD COLUMN tags` e
+    quebrava em banco sem a coluna; agora roda depois (teste estático em `tests/zap-backup.test.ts`).
+    **Impacto nos limites:** Neon armazenamento: cada cópia comprimida deve ficar em centenas de KB (medida sintética: 1,8 MB de JSON
+    viram 135 KB, 7%; dado real comprime menos, estimar até ~0,5 MB); 4 cópias x ~10 atendentes ≈ 5 a 20 MB, com teto duro de 50 MB
+    (10% dos 0,5 GB; o banco já usa ~150 MB). Neon compute: ~1 escrita por atendente, 2x/dia, em ~8 a 12 consultas curtas (horários
+    11:45 e 17:45, em geral com o banco já acordado); sem polling, sem cron. Vercel: cada requisição ≤ ~3,1 MB; função roda
+    segundos. Banco de Neon transfere ~2x o tamanho da cópia por envio (parte gravada e relida na montagem).
+    **O que NÃO foi medido:** latência e custo em CU-h no Neon real; comportamento do `bytea` de 8 MB pelo driver HTTP do Neon
+    (testado apenas em PGlite com o mesmo SQL e em memória); tamanho real das cópias dos atendentes.
+
 ### 🔵 Operacional
 12. Pedidos com PIX inline (sem `mpPreferenceId`) não aparecem em `listOrders`.
 13. Frete da caixa de 10 kg saiu R$ 200,88 (PAC p/ SP) — mais caro que o produto. Decisão

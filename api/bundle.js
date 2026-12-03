@@ -51509,13 +51509,16 @@ __export(schema_exports, {
   tasks: () => tasks,
   users: () => users,
   workSessions: () => workSessions,
+  zapBackupLimite: () => zapBackupLimite,
+  zapBackupPartes: () => zapBackupPartes,
+  zapBackups: () => zapBackups,
   zapContatosEnviados: () => zapContatosEnviados,
   zapFunil: () => zapFunil,
   zapFunilHistorico: () => zapFunilHistorico,
   zapOptOutRemocoes: () => zapOptOutRemocoes,
   zapOptOuts: () => zapOptOuts
 });
-var appSettings, tags, users, sellers, clients, tasks, reminders, chatMessages, knowledgeDocuments, workSessions, siteOrders, abandonedCarts, automationRuns, coupons, msgTemplates, emailTemplateCategories, emailTemplates, emailCampaigns, emailCampaignRecipients, emailSuppressions, blockedContacts, emailSendCounters, taskDeletionLogs, passwordResetTokens, emailSequences, emailSequenceSteps, emailSequenceEnrollments, emailSequenceSends, emailEvents, automationRules, marketingLists, marketingContacts, companies, contacts, publicSources, consentRecords, suppressionList, auditLogs, fatProducts, fatOrders, smbiOrderEvents, smbiRobotState, smbiClientRegistrations, fatCommissions, fatOrderDeletionLogs, catalogDocuments, catalogImages, catalogSpecs, radarEstablishments, radarEnrichment, radarLeadActions, radarLeadEvents, creditReports, creditQueries, creditSettings, creditReportLinks, adminOrderActions, zapOptOuts, authAttempts, zapOptOutRemocoes, zapContatosEnviados, zapFunil, zapFunilHistorico, salesSettings, salesJourneys, salesBatches, salesMessages, salesMessageAttempts, salesEvents, salesExceptions, salesSyncOps, salesOptIns, salesAgentKb, salesAgentConversations, salesAgentMessages, salesHeartbeats, salesCrmEspelho, salesRadarEmailReceita;
+var appSettings, tags, users, sellers, clients, tasks, reminders, chatMessages, knowledgeDocuments, workSessions, siteOrders, abandonedCarts, automationRuns, coupons, msgTemplates, emailTemplateCategories, emailTemplates, emailCampaigns, emailCampaignRecipients, emailSuppressions, blockedContacts, emailSendCounters, taskDeletionLogs, passwordResetTokens, emailSequences, emailSequenceSteps, emailSequenceEnrollments, emailSequenceSends, emailEvents, automationRules, marketingLists, marketingContacts, companies, contacts, publicSources, consentRecords, suppressionList, auditLogs, fatProducts, fatOrders, smbiOrderEvents, smbiRobotState, smbiClientRegistrations, fatCommissions, fatOrderDeletionLogs, catalogDocuments, catalogImages, catalogSpecs, radarEstablishments, radarEnrichment, radarLeadActions, radarLeadEvents, creditReports, creditQueries, creditSettings, creditReportLinks, adminOrderActions, zapOptOuts, authAttempts, zapOptOutRemocoes, zapContatosEnviados, zapFunil, zapFunilHistorico, zapBackups, zapBackupPartes, zapBackupLimite, salesSettings, salesJourneys, salesBatches, salesMessages, salesMessageAttempts, salesEvents, salesExceptions, salesSyncOps, salesOptIns, salesAgentKb, salesAgentConversations, salesAgentMessages, salesHeartbeats, salesCrmEspelho, salesRadarEmailReceita;
 var init_schema2 = __esm({
   "server/db/schema.ts"() {
     "use strict";
@@ -52534,6 +52537,32 @@ var init_schema2 = __esm({
       autorUserId: integer("autor_user_id").notNull(),
       quando: timestamp("quando").defaultNow().notNull()
     });
+    zapBackups = pgTable("zap_backups", {
+      id: serial("id").primaryKey(),
+      userId: integer("user_id").notNull(),
+      criadoEm: timestamp("criado_em").defaultNow().notNull(),
+      tamanhoBytes: integer("tamanho_bytes").notNull(),
+      // comprimido
+      tamanhoOriginal: integer("tamanho_original").notNull(),
+      versaoExtensao: text("versao_extensao").notNull(),
+      formato: text("formato").notNull().default("gzip-json-v2"),
+      sha256: text("sha256").notNull(),
+      origem: text("origem").notNull().default("automatico")
+      // automatico | manual
+    });
+    zapBackupPartes = pgTable("zap_backup_partes", {
+      uploadId: text("upload_id").notNull(),
+      parte: integer("parte").notNull(),
+      userId: integer("user_id").notNull(),
+      totalPartes: integer("total_partes").notNull(),
+      criadoEm: timestamp("criado_em").defaultNow().notNull()
+    }, (t5) => ({ pk: uniqueIndex("zap_backup_partes_pk").on(t5.uploadId, t5.parte) }));
+    zapBackupLimite = pgTable("zap_backup_limite", {
+      userId: integer("user_id").notNull(),
+      dia: text("dia").notNull(),
+      // AAAA-MM-DD
+      envios: integer("envios").notNull().default(0)
+    }, (t5) => ({ pk: uniqueIndex("zap_backup_limite_pk").on(t5.userId, t5.dia) }));
     salesSettings = pgTable("sales_settings", {
       key: text("key").primaryKey(),
       value: jsonb("value").notNull(),
@@ -241029,7 +241058,7 @@ var SMBI_EVENTOS_ROBO = ["EM_OE", "FATURADO", "CIOT", "MDFE", "CANCELADO_SMBI", 
 
 // server/lib/smbiCadastroDecisoes.ts
 init_safeEqual();
-var recusa = (status, codigo, erro2) => ({ ok: false, status, codigo, erro: erro2 });
+var recusa = (status, codigo, erro3) => ({ ok: false, status, codigo, erro: erro3 });
 var reservaCadastroAte = (agora) => new Date(agora.getTime() + SMBI_RESERVA_MIN * 6e4);
 function leaseValido(row, token, agora) {
   if (!token || !row.reservaToken || !row.reservadoAte) return false;
@@ -241408,9 +241437,9 @@ function notaEmailInformado(d3) {
 }
 function anexarLinhaNota(notas, linha, max2 = LIMITE_NOTAS) {
   const base = (notas ?? "").replace(/\s+$/, "");
-  const linhas2 = base ? [...base.split("\n"), linha] : [linha];
-  while (linhas2.length > 1 && linhas2.join("\n").length > max2) linhas2.shift();
-  return linhas2.join("\n").slice(0, max2);
+  const linhas3 = base ? [...base.split("\n"), linha] : [linha];
+  while (linhas3.length > 1 && linhas3.join("\n").length > max2) linhas3.shift();
+  return linhas3.join("\n").slice(0, max2);
 }
 function comTagConfirmado(tags3) {
   const t5 = [...tags3 ?? []];
@@ -241489,10 +241518,10 @@ async function executarComOrcamento(itens, fn, opts2) {
   }
   return { executados, falhas: falhas2, naoExecutados: [] };
 }
-function deduplicarNoArquivo(linhas2, jaExistem) {
+function deduplicarNoArquivo(linhas3, jaExistem) {
   const vistos = { cnpjs: /* @__PURE__ */ new Set(), phones: /* @__PURE__ */ new Set() };
   const mantidas = [];
-  for (const l4 of linhas2) {
+  for (const l4 of linhas3) {
     if (ehDuplicada(l4, jaExistem) || ehDuplicada(l4, vistos)) continue;
     if (l4.cnpj) vistos.cnpjs.add(l4.cnpj);
     if (l4.phone) vistos.phones.add(l4.phone);
@@ -337229,7 +337258,7 @@ function protocoloDoRobo(header) {
   if (typeof header !== "string" || !/^\d{1,2}$/.test(header.trim())) return 1;
   return Math.max(1, Number(header.trim()));
 }
-var recusa2 = (status, codigo, erro2) => ({ ok: false, status, codigo, erro: erro2 });
+var recusa2 = (status, codigo, erro3) => ({ ok: false, status, codigo, erro: erro3 });
 function hashSolicitacao(p4, empresaCnpj) {
   const itens = p4.itens.map((i4) => ({
     produtoId: i4.produtoId,
@@ -338459,25 +338488,25 @@ function decidirBloqueioCredito(e4, agora = /* @__PURE__ */ new Date()) {
 
 // server/lib/credito/produtos.ts
 var comoVeredito = (s4) => s4 === "APROVADO" || s4 === "COM_RESTRICAO" ? s4 : "REPROVADO_A_PRAZO";
-function escolherEfetivo(linhas2, agora = /* @__PURE__ */ new Date()) {
-  if (linhas2.length === 0) return null;
-  const validas = linhas2.filter((l4) => relatorioValido(l4.consultadoEm, agora));
-  if (validas.length === 0) return { principal: linhas2[0], veredito: comoVeredito(linhas2[0].veredito), valido: false };
+function escolherEfetivo(linhas3, agora = /* @__PURE__ */ new Date()) {
+  if (linhas3.length === 0) return null;
+  const validas = linhas3.filter((l4) => relatorioValido(l4.consultadoEm, agora));
+  if (validas.length === 0) return { principal: linhas3[0], veredito: comoVeredito(linhas3[0].veredito), valido: false };
   const vigentes = [...maisRecentePorProduto(validas).values()];
   const pior = piorVeredito(vigentes.map((l4) => comoVeredito(l4.veredito)));
   const principal = vigentes.find((l4) => comoVeredito(l4.veredito) === pior) ?? vigentes[0];
   return { principal, veredito: pior, valido: true };
 }
-function maisRecentePorProduto(linhas2) {
+function maisRecentePorProduto(linhas3) {
   const out = /* @__PURE__ */ new Map();
-  for (const l4 of linhas2) {
+  for (const l4 of linhas3) {
     const chave = chaveDoProdutoGravado(l4.produto, l4.provedor);
     if (!out.has(chave)) out.set(chave, l4);
   }
   return out;
 }
-function selecionarParaConsolidado(linhas2, opts2) {
-  const base = opts2.provedorReal ? linhas2.filter((l4) => l4.provedor !== "simulado") : linhas2;
+function selecionarParaConsolidado(linhas3, opts2) {
+  const base = opts2.provedorReal ? linhas3.filter((l4) => l4.provedor !== "simulado") : linhas3;
   const porProduto = [...maisRecentePorProduto(base).entries()];
   const validas = porProduto.filter(([, l4]) => relatorioValido(l4.consultadoEm, opts2.agora));
   const escolhidas = validas.length ? validas : porProduto;
@@ -338485,8 +338514,8 @@ function selecionarParaConsolidado(linhas2, opts2) {
   escolhidas.sort(([a5], [b3]) => (ordem.indexOf(a5) === -1 ? 999 : ordem.indexOf(a5)) - (ordem.indexOf(b3) === -1 ? 999 : ordem.indexOf(b3)));
   return { linhas: escolhidas.map(([, l4]) => l4), valido: validas.length > 0 };
 }
-function chipsDosProdutos(linhas2, agora = /* @__PURE__ */ new Date()) {
-  const mapa = maisRecentePorProduto(linhas2);
+function chipsDosProdutos(linhas3, agora = /* @__PURE__ */ new Date()) {
+  const mapa = maisRecentePorProduto(linhas3);
   const ordem = CATALOGO_CREDITO.map((i4) => i4.chave);
   const chaves = [...mapa.keys()].sort((a5, b3) => {
     const ia = ordem.indexOf(a5);
@@ -338505,15 +338534,15 @@ function chipsDosProdutos(linhas2, agora = /* @__PURE__ */ new Date()) {
     };
   });
 }
-function resumoParaBloqueio(linhas2, agora = /* @__PURE__ */ new Date()) {
-  const e4 = escolherEfetivo(linhas2, agora);
+function resumoParaBloqueio(linhas3, agora = /* @__PURE__ */ new Date()) {
+  const e4 = escolherEfetivo(linhas3, agora);
   if (!e4) return null;
   if (!e4.valido) return { veredito: e4.veredito, consultadoEm: e4.principal.consultadoEm };
-  const maisNovaValida = linhas2.find((l4) => relatorioValido(l4.consultadoEm, agora));
+  const maisNovaValida = linhas3.find((l4) => relatorioValido(l4.consultadoEm, agora));
   return { veredito: e4.veredito, consultadoEm: maisNovaValida.consultadoEm };
 }
-function planoDeCache(itens, linhas2, opts2) {
-  const ultimo = maisRecentePorProduto(linhas2);
+function planoDeCache(itens, linhas3, opts2) {
+  const ultimo = maisRecentePorProduto(linhas3);
   const reaproveita = {};
   for (const i4 of itens) {
     const l4 = ultimo.get(i4.chave) ?? null;
@@ -338582,8 +338611,8 @@ async function desvincularRelatorioDoPedido(reportId, pedidoId) {
   return r5.rows.length;
 }
 async function relatorioParaBloqueio(documento) {
-  const linhas2 = await relatoriosDoDocumento(documento, { semSimulado: process.env.NODE_ENV === "production" });
-  return resumoParaBloqueio(linhas2);
+  const linhas3 = await relatoriosDoDocumento(documento, { semSimulado: process.env.NODE_ENV === "production" });
+  return resumoParaBloqueio(linhas3);
 }
 async function decidirBloqueioDoPedido(pedido) {
   try {
@@ -338607,9 +338636,9 @@ async function vincularUltimoRelatorioNoEnvio(pedidoId, cnpj, userId) {
   try {
     const documento = cnpj.replace(/\D/g, "");
     if (!documento) return;
-    const linhas2 = await relatoriosDoDocumento(documento);
-    const vigentes = [...maisRecentePorProduto(linhas2).values()].filter((l4) => relatorioValido(l4.consultadoEm));
-    for (const l4 of vigentes.length ? vigentes : linhas2.slice(0, 1)) await vincularRelatorioAoPedido(l4.id, pedidoId, userId, "ENVIO_SMBI");
+    const linhas3 = await relatoriosDoDocumento(documento);
+    const vigentes = [...maisRecentePorProduto(linhas3).values()].filter((l4) => relatorioValido(l4.consultadoEm));
+    for (const l4 of vigentes.length ? vigentes : linhas3.slice(0, 1)) await vincularRelatorioAoPedido(l4.id, pedidoId, userId, "ENVIO_SMBI");
   } catch (e4) {
     console.error("[credito] v\xEDnculo no envio falhou (envio mantido):", e4 instanceof Error ? e4.message : "erro");
   }
@@ -341432,9 +341461,9 @@ function normalizarDocumentosSemaforo(brutos) {
 function documentosVisiveis(documentos, quem) {
   return quem.staff ? [...documentos] : documentos.filter((d3) => quem.daCarteira.has(d3));
 }
-function montarSemaforos(linhas2, agora = /* @__PURE__ */ new Date()) {
+function montarSemaforos(linhas3, agora = /* @__PURE__ */ new Date()) {
   const porDocumento = /* @__PURE__ */ new Map();
-  for (const l4 of linhas2) {
+  for (const l4 of linhas3) {
     const lista3 = porDocumento.get(l4.documento);
     if (lista3) lista3.push(l4);
     else porDocumento.set(l4.documento, [l4]);
@@ -342264,7 +342293,7 @@ function indiceMes(nome) {
 var temMeses = (o4) => ehObj(o4) && Object.keys(o4).filter((k3) => indiceMes(k3) >= 0).length >= 3;
 var COLUNAS_MESES = ["Ano", ...MESES3.map((_2, i4) => abrev(i4))];
 function linhasPorMes(q) {
-  const linhas2 = [];
+  const linhas3 = [];
   for (const o4 of q) {
     const porMes = new Array(12).fill("");
     let ano = "";
@@ -342277,15 +342306,15 @@ function linhasPorMes(q) {
       const i4 = indiceMes(k3);
       if (i4 >= 0) porMes[i4] = String(v4).trim();
     }
-    if (ano || porMes.some(Boolean)) linhas2.push([ano || "\u2014", ...porMes.map((m4) => m4 || "-")]);
+    if (ano || porMes.some(Boolean)) linhas3.push([ano || "\u2014", ...porMes.map((m4) => m4 || "-")]);
   }
   const num = (l4) => /^\d{4}$/.test(l4[0]) ? Number(l4[0]) : -1;
-  return linhas2.sort((a5, b3) => num(b3) - num(a5));
+  return linhas3.sort((a5, b3) => num(b3) - num(a5));
 }
 function tabelaMeses(q) {
-  const linhas2 = linhasPorMes(q);
-  if (!linhas2.length) return [];
-  return [{ t: "tabela", colunas: COLUNAS_MESES, pesos: COLUNAS_MESES.map((_2, i4) => i4 === 0 ? 40 : 38), linhas: linhas2, continuacao: false }];
+  const linhas3 = linhasPorMes(q);
+  if (!linhas3.length) return [];
+  return [{ t: "tabela", colunas: COLUNAS_MESES, pesos: COLUNAS_MESES.map((_2, i4) => i4 === 0 ? 40 : 38), linhas: linhas3, continuacao: false }];
 }
 function periodo(s4) {
   const t5 = s4.trim();
@@ -342327,9 +342356,9 @@ function serieDe(arr) {
 }
 var vazio = (v4) => v4 == null || v4 === "" || Array.isArray(v4) && !v4.length || ehObj(v4) && !Object.keys(v4).length;
 var ehChavePontuacao = (k3) => semPrefixo(k3).toUpperCase() === "PONTUACAO";
-function matrizDe(titulosFixos, pesosFixos, linhas2) {
+function matrizDe(titulosFixos, pesosFixos, linhas3) {
   const rot = /* @__PURE__ */ new Map();
-  for (const l4 of linhas2) for (const [o4, r5] of l4.serie.rotulos) rot.set(o4, r5);
+  for (const l4 of linhas3) for (const [o4, r5] of l4.serie.rotulos) rot.set(o4, r5);
   const ords = [...rot.keys()].sort((a5, b3) => a5 - b3);
   const partes = [];
   for (let ini = 0, n5 = 0; ini < ords.length; ini += MAX_MESES_POR_MATRIZ, n5++) {
@@ -342340,13 +342369,13 @@ function matrizDe(titulosFixos, pesosFixos, linhas2) {
       compacta: true,
       colunas: [...titulosFixos, ...fatia.map((o4) => rot.get(o4) ?? "")],
       pesos: [...pesosFixos, ...fatia.map(() => 33)],
-      linhas: linhas2.map((l4) => [...l4.fixos, ...fatia.map((o4) => l4.serie.pontos.get(o4) ?? "-")])
+      linhas: linhas3.map((l4) => [...l4.fixos, ...fatia.map((o4) => l4.serie.pontos.get(o4) ?? "-")])
     });
   }
   return partes;
 }
 function matrizDeObjetos(objs, ctx) {
-  const linhas2 = [];
+  const linhas3 = [];
   let tituloLinha = "";
   let temPont = false;
   for (const o4 of objs) {
@@ -342373,12 +342402,12 @@ function matrizDeObjetos(objs, ctx) {
     }
     if (!series.length) return null;
     for (const [k3, serie] of series) {
-      linhas2.push({ rotulo: [...rotulos, ...series.length > 1 ? [humanizarChave(k3)] : []].join(" \u2014 ") || "-", pont, serie });
+      linhas3.push({ rotulo: [...rotulos, ...series.length > 1 ? [humanizarChave(k3)] : []].join(" \u2014 ") || "-", pont, serie });
     }
   }
-  if (!linhas2.length) return null;
+  if (!linhas3.length) return null;
   const titulos = [tituloLinha || "Item", ...temPont ? ["Pontua\xE7\xE3o"] : []];
-  return matrizDe(titulos, temPont ? [90, 48] : [110], linhas2.map((l4) => ({ fixos: temPont ? [l4.rotulo, l4.pont || "-"] : [l4.rotulo], serie: l4.serie })));
+  return matrizDe(titulos, temPont ? [90, 48] : [110], linhas3.map((l4) => ({ fixos: temPont ? [l4.rotulo, l4.pont || "-"] : [l4.rotulo], serie: l4.serie })));
 }
 var GENERICOS = /* @__PURE__ */ new Set(["TEXTO", "DESCRICAO", "DETALHE", "OBSERVACAO", "OBS"]);
 function pesoColuna(titulo, valores) {
@@ -342416,9 +342445,9 @@ function tabelaDe(linhasBrutas, ctx) {
     const registros = celulas.map((l4) => usadas.map((j, i4) => [titulos[i4], l4[j]]).filter(([, v4]) => v4 !== "")).filter((r5) => r5.length);
     return registros.length ? [{ t: "ficha", registros }] : [];
   }
-  const linhas2 = celulas.map((l4) => usadas.map((j) => l4[j]));
-  const pesos = usadas.map((_2, i4) => pesoColuna(titulos[i4], linhas2.map((l4) => l4[i4])));
-  return [{ t: "tabela", colunas: titulos, pesos, linhas: linhas2, continuacao: false }];
+  const linhas3 = celulas.map((l4) => usadas.map((j) => l4[j]));
+  const pesos = usadas.map((_2, i4) => pesoColuna(titulos[i4], linhas3.map((l4) => l4[i4])));
+  return [{ t: "tabela", colunas: titulos, pesos, linhas: linhas3, continuacao: false }];
 }
 function emPartes(valor2, caminho, ctx, saida, prof = 0, chave = "") {
   if (prof > MAX_PROFUNDIDADE) return;
@@ -342806,12 +342835,12 @@ function linhasDe(resto, base, ctx) {
   return out;
 }
 var linhaVazia = (l4) => [...l4.serie.pontos.values()].every((v4) => v4 === "-" || v4 === "");
-function ultimos12(linhas2) {
+function ultimos12(linhas3) {
   const ords = /* @__PURE__ */ new Set();
-  for (const l4 of linhas2) for (const o4 of l4.serie.rotulos.keys()) ords.add(o4);
+  for (const l4 of linhas3) for (const o4 of l4.serie.rotulos.keys()) ords.add(o4);
   const manter = new Set([...ords].sort((a5, b3) => a5 - b3).slice(-MAX_MESES_POR_MATRIZ));
   const filtra = (m4) => new Map([...m4].filter(([o4]) => manter.has(o4)));
-  return linhas2.map((l4) => ({ rotulo: l4.rotulo, serie: { pontos: filtra(l4.serie.pontos), rotulos: filtra(l4.serie.rotulos) } }));
+  return linhas3.map((l4) => ({ rotulo: l4.rotulo, serie: { pontos: filtra(l4.serie.pontos), rotulos: filtra(l4.serie.rotulos) } }));
 }
 function comportamentoDe(bruto, pessoaFisica = false) {
   const cred = credDe2(bruto);
@@ -342892,9 +342921,9 @@ function consultasPorMes(bruto) {
   const hist = cred && ehObj(cred.HIST_CONSULTAS) ? cred.HIST_CONSULTAS : null;
   const q = hist?.QUANTIDADES;
   if (!Array.isArray(q)) return null;
-  const linhas2 = linhasPorMes(q.filter(ehObj));
-  if (!linhas2.length) return null;
-  return { colunas: COLUNAS_MESES, linhas: linhas2 };
+  const linhas3 = linhasPorMes(q.filter(ehObj));
+  if (!linhas3.length) return null;
+  return { colunas: COLUNAS_MESES, linhas: linhas3 };
 }
 
 // server/lib/credito/pdfBase.ts
@@ -343058,22 +343087,22 @@ var Pagina = class {
       const v4 = quebrarLongas(doc, limparTexto(c4.v), larg - ROT);
       return { k: k3, v: v4, h: Math.max(hk, doc.heightOfString(v4, { width: larg - ROT })) + 3 };
     };
-    const linhas2 = [];
+    const linhas3 = [];
     let aberta = null;
     for (const c4 of campos) {
       if (c4.largo) {
         aberta = null;
-        linhas2.push({ cs: [c4], largo: true });
+        linhas3.push({ cs: [c4], largo: true });
         continue;
       }
       if (!aberta) {
         aberta = { cs: [], largo: false };
-        linhas2.push(aberta);
+        linhas3.push(aberta);
       }
       aberta.cs.push(c4);
       if (aberta.cs.length === 2) aberta = null;
     }
-    const medidas = linhas2.map((l4) => {
+    const medidas = linhas3.map((l4) => {
       const ms4 = l4.cs.map((c4) => medir(c4, l4.largo ? LARG : col));
       return { ms: ms4, h: Math.max(...ms4.map((m4) => m4.h)), larg: l4.largo ? LARG : col };
     });
@@ -343094,7 +343123,7 @@ var Pagina = class {
    * Desenha a tabela. `detalhes[i]` é uma linha de texto menor sob a linha i (campos extras da fonte).
    * Com `limitar`, para ao atingir o teto de páginas e devolve quantas linhas deixou de desenhar.
    */
-  tabela(colunas, linhas2, opts2 = {}) {
+  tabela(colunas, linhas3, opts2 = {}) {
     const { doc } = this;
     const PAD = opts2.compacta ? 2 : 3;
     const tam = opts2.compacta ? 8 : 8;
@@ -343118,8 +343147,8 @@ var Pagina = class {
       this.y += h3;
     };
     if (!opts2.semCabecalho) cabecalho();
-    for (let i4 = 0; i4 < linhas2.length; i4++) {
-      const linha = linhas2[i4];
+    for (let i4 = 0; i4 < linhas3.length; i4++) {
+      const linha = linhas3[i4];
       const prep = linha.map((cel, j) => {
         const c4 = cols[j];
         doc.font(cel.negrito ? "Helvetica-Bold" : "Helvetica").fontSize(tam);
@@ -343138,7 +343167,7 @@ var Pagina = class {
       const alturaLinha = Math.max(...prep.map((p4) => p4.h)) + PAD * 2 + alturaDet;
       const reserva = opts2.limitar && this.estourou() ? 34 : 0;
       if (this.y + alturaLinha > LIMITE_Y - reserva) {
-        if (opts2.limitar && this.estourou()) return linhas2.length - i4;
+        if (opts2.limitar && this.estourou()) return linhas3.length - i4;
         this.nova();
         if (!opts2.semCabecalho) cabecalho();
       }
@@ -343401,7 +343430,7 @@ function detalhesDoGrupo(p4, g3, nome, remover, agora, opts2 = {}) {
     p4.paragrafo(`A fonte listou ${g3.itens.length} de ${g3.quantidade} ocorr\xEAncias${g3.itens.length === 0 ? " (sem detalhamento)" : ""}.`, { cor: "#B45309", tam: 8.5, negrito: true });
   }
   if (!g3.itens.length) return;
-  const linhas2 = g3.itens.map((it) => ({
+  const linhas3 = g3.itens.map((it) => ({
     data: it.data ? dataBR(it.data) : "",
     desc: descricaoLimpa(it.descricao, remover),
     credor: limparTexto(it.credor).trim(),
@@ -343412,7 +343441,7 @@ function detalhesDoGrupo(p4, g3, nome, remover, agora, opts2 = {}) {
     valor: it.valor !== null ? brl3(it.valor) : "",
     extras: Object.entries(it.extras ?? {}).filter(([ch]) => !/^moeda$/i.test(ch))
   }));
-  linhas2.forEach((l4, i4) => {
+  linhas3.forEach((l4, i4) => {
     const visto = new Set([l4.data, l4.desc, l4.credor, l4.local, l4.processo, l4.valor, descricaoLimpa(g3.itens[i4].descricao, null), ...opts2.ocultar ?? []].filter(Boolean).map((x2) => norm3(x2)));
     const valorNum = g3.itens[i4].valor;
     l4.extras = l4.extras.filter(([, v4]) => {
@@ -343425,14 +343454,14 @@ function detalhesDoGrupo(p4, g3, nome, remover, agora, opts2 = {}) {
     });
   });
   const comuns = [];
-  if (linhas2.length > 1) {
-    for (const [ch, v4] of linhas2[0].extras) {
-      if (linhas2.every((l4) => l4.extras.some(([c22, v22]) => c22 === ch && v22 === v4))) comuns.push([ch, v4]);
+  if (linhas3.length > 1) {
+    for (const [ch, v4] of linhas3[0].extras) {
+      if (linhas3.every((l4) => l4.extras.some(([c22, v22]) => c22 === ch && v22 === v4))) comuns.push([ch, v4]);
     }
-    for (const l4 of linhas2) l4.extras = l4.extras.filter(([ch, v4]) => !comuns.some(([c22, v22]) => c22 === ch && v22 === v4));
+    for (const l4 of linhas3) l4.extras = l4.extras.filter(([ch, v4]) => !comuns.some(([c22, v22]) => c22 === ch && v22 === v4));
   }
   if (comuns.length) p4.paragrafo("Em todas as ocorr\xEAncias \u2014 " + comuns.map(([ch, v4]) => `${ch}: ${v4}`).join("   |   "), { cor: CINZA, tam: 7.5 });
-  const tem = (f4) => linhas2.some((l4) => f4(l4) !== "");
+  const tem = (f4) => linhas3.some((l4) => f4(l4) !== "");
   const temProcesso = tem((l4) => l4.processo);
   const colunas = [];
   if (tem((l4) => l4.data)) colunas.push({ titulo: "Data", largura: 54, cel: (l4) => ({ texto: l4.data }) });
@@ -343451,8 +343480,8 @@ function detalhesDoGrupo(p4, g3, nome, remover, agora, opts2 = {}) {
   if (!colunas.length) return;
   p4.tabela(
     colunas.map(({ titulo, largura, alinhar }) => ({ titulo, largura, alinhar })),
-    linhas2.map((l4) => colunas.map((c4) => c4.cel(l4))),
-    { detalhes: linhas2.map((l4) => l4.extras.length ? l4.extras.map(([ch, v4]) => `${ch}: ${v4}`).join("   |   ") : void 0) }
+    linhas3.map((l4) => colunas.map((c4) => c4.cel(l4))),
+    { detalhes: linhas3.map((l4) => l4.extras.length ? l4.extras.map(([ch, v4]) => `${ch}: ${v4}`).join("   |   ") : void 0) }
   );
 }
 function painelVeredito(p4, veredito, motivosEntrada) {
@@ -343650,7 +343679,7 @@ function matrizDeComparacao(p4, c4) {
   const wLeit = nf > 2 ? 100 : 118;
   const wF = (LARG - wItem - wLeit) / nf;
   const PAD = 4;
-  const linhas2 = linhasDaMatriz(c4).map((l4) => ({ rotulo: l4.rotulo, cels: l4.celulas.map(comoCelula), leitura: comoCelula(l4.leitura) }));
+  const linhas3 = linhasDaMatriz(c4).map((l4) => ({ rotulo: l4.rotulo, cels: l4.celulas.map(comoCelula), leitura: comoCelula(l4.leitura) }));
   const alturaTexto = (cel, larg) => {
     doc.font("Helvetica-Bold").fontSize(8.5);
     let h3 = doc.heightOfString(limparTexto(cel.principal), { width: larg - PAD * 2 });
@@ -343660,7 +343689,7 @@ function matrizDeComparacao(p4, c4) {
     }
     return h3;
   };
-  const alturas = linhas2.map((l4) => {
+  const alturas = linhas3.map((l4) => {
     doc.font("Helvetica-Bold").fontSize(8.5);
     const hItem = doc.heightOfString(limparTexto(l4.rotulo), { width: wItem - PAD * 2 });
     return Math.max(hItem, ...l4.cels.map((x2) => alturaTexto(x2, wF)), alturaTexto(l4.leitura, wLeit)) + PAD * 2;
@@ -343674,7 +343703,7 @@ function matrizDeComparacao(p4, c4) {
   c4.fontes.forEach((f4, j) => doc.text(limparTexto(f4.produtoNome), MX + wItem + j * wF + PAD, p4.y + 4.5, { width: wF - PAD * 2, lineBreak: false, ellipsis: true }));
   doc.text("Leitura", MX + wItem + nf * wF + PAD, p4.y + 4.5, { width: wLeit - PAD * 2, lineBreak: false });
   p4.y += hCab;
-  linhas2.forEach((l4, i4) => {
+  linhas3.forEach((l4, i4) => {
     const h3 = alturas[i4];
     const y0 = p4.y;
     doc.font("Helvetica-Bold").fontSize(8.5).fillColor(TEXTO).text(limparTexto(l4.rotulo), MX + PAD, y0 + PAD, { width: wItem - PAD * 2 });
@@ -344089,12 +344118,12 @@ function erroDocumento(documento, tipo) {
   if (!v4.ok) throw new TRPCError({ code: "BAD_REQUEST", message: v4.erro });
   return v4;
 }
-function semSimuladosSeReal(linhas2) {
-  return getProvedorCredito().nome === "simulado" ? linhas2 : linhas2.filter((l4) => l4.provedor !== "simulado");
+function semSimuladosSeReal(linhas3) {
+  return getProvedorCredito().nome === "simulado" ? linhas3 : linhas3.filter((l4) => l4.provedor !== "simulado");
 }
 async function consolidadoDoDocumento(documento) {
-  const linhas2 = await relatoriosDoDocumento(documento, { limite: 60 });
-  const sel = selecionarParaConsolidado(linhas2, { provedorReal: getProvedorCredito().nome !== "simulado" });
+  const linhas3 = await relatoriosDoDocumento(documento, { limite: 60 });
+  const sel = selecionarParaConsolidado(linhas3, { provedorReal: getProvedorCredito().nome !== "simulado" });
   if (sel.linhas.length === 0) return null;
   const ids = sel.linhas.map((l4) => l4.id);
   const rows = await db.select({ id: creditReports.id, bruto: creditReports.payloadBruto }).from(creditReports).where(inArray(creditReports.id, ids));
@@ -344132,10 +344161,10 @@ var creditoRouter = router({
     if (!ehStaff(ctx.user.role) && !await atendentePodeVerDocumento(ctx.user, documento)) {
       throw new TRPCError({ code: "FORBIDDEN", message: "Documento fora da sua carteira" });
     }
-    const linhas2 = semSimuladosSeReal(await relatoriosDoDocumento(documento));
-    const efetivo = escolherEfetivo(linhas2);
+    const linhas3 = semSimuladosSeReal(await relatoriosDoDocumento(documento));
+    const efetivo = escolherEfetivo(linhas3);
     if (!efetivo) return null;
-    return { ...cartaoDoRelatorio(efetivo.principal, efetivo), produtos: chipsDosProdutos(linhas2) };
+    return { ...cartaoDoRelatorio(efetivo.principal, efetivo), produtos: chipsDosProdutos(linhas3) };
   }),
   /** Catálogo de consultas com preço. Com `documento`, traz a última consulta de cada produto (mesmas regras de acesso de `ultimo`). */
   catalogo: protectedProcedure.input(external_exports.object({ documento: documentoInput.optional() })).query(async ({ ctx, input }) => {
@@ -344223,11 +344252,11 @@ var creditoRouter = router({
     const [row] = await db.select({ bruto: creditReports.payloadBruto }).from(creditReports).where(eq(creditReports.id, input.id));
     if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Relat\xF3rio n\xE3o encontrado" });
     if (row.bruto == null) return { guardado: false, linhas: [], total: 0 };
-    const linhas2 = [];
+    const linhas3 = [];
     const andar = (v4, caminho) => {
-      if (linhas2.length >= 400) return;
+      if (linhas3.length >= 400) return;
       if (Array.isArray(v4)) {
-        linhas2.push(`${caminho} [lista \xD7 ${v4.length}]`);
+        linhas3.push(`${caminho} [lista \xD7 ${v4.length}]`);
         if (v4.length) andar(v4[0], `${caminho}[0]`);
         return;
       }
@@ -344235,11 +344264,11 @@ var creditoRouter = router({
         for (const [k3, x2] of Object.entries(v4)) andar(x2, caminho ? `${caminho}.${k3}` : k3);
         return;
       }
-      if (typeof v4 === "string") linhas2.push(`${caminho} = texto(${v4.length}${v4.length === 0 ? ", vazio" : ""})`);
-      else linhas2.push(`${caminho} = ${v4 === null ? "null" : typeof v4 === "number" ? String(v4) : typeof v4}`);
+      if (typeof v4 === "string") linhas3.push(`${caminho} = texto(${v4.length}${v4.length === 0 ? ", vazio" : ""})`);
+      else linhas3.push(`${caminho} = ${v4 === null ? "null" : typeof v4 === "number" ? String(v4) : typeof v4}`);
     };
     andar(row.bruto, "");
-    return { guardado: true, linhas: linhas2, total: linhas2.length };
+    return { guardado: true, linhas: linhas3, total: linhas3.length };
   }),
   /** Link do PDF original do provedor (aux.data da resposta guardada) ou null. Só admin; o servidor não busca a URL. */
   linkOriginal: adminProcedure.input(external_exports.object({ id: external_exports.number().int() })).query(async ({ input }) => {
@@ -344306,8 +344335,8 @@ var creditoRouter = router({
       if (!p4) throw new TRPCError({ code: "NOT_FOUND", message: "Pedido n\xE3o encontrado" });
       pedido = p4;
     }
-    const linhas2 = await relatoriosDoDocumento(documento, { limite: 60 });
-    const { reaproveita, ultimo } = planoDeCache(itens, linhas2, { forcarNova: input.forcarNova, provedorAtual: provedor.nome });
+    const linhas3 = await relatoriosDoDocumento(documento, { limite: 60 });
+    const { reaproveita, ultimo } = planoDeCache(itens, linhas3, { forcarNova: input.forcarNova, provedorAtual: provedor.nome });
     const aConsultar = itens.filter((i4) => !reaproveita[i4.chave]);
     if (aConsultar.length > 0) {
       const incertas = await db.select({ produto: creditQueries.produto, finalizadoEm: creditQueries.finalizadoEm }).from(creditQueries).where(and(
@@ -345954,9 +345983,9 @@ function anexarLinha(notas, linha, max2 = MAX_NOTAS) {
   const base = (notas ?? "").replace(/\s+$/, "");
   if (base.includes(linha)) return base;
   const nova = linha.length > max2 ? `${linha.slice(0, Math.max(0, max2 - 1)).trimEnd()}\u2026` : linha;
-  const linhas2 = base ? [...base.split("\n"), nova] : [nova];
-  while (linhas2.length > 1 && linhas2.join("\n").length > max2) linhas2.shift();
-  return linhas2.join("\n");
+  const linhas3 = base ? [...base.split("\n"), nova] : [nova];
+  while (linhas3.length > 1 && linhas3.join("\n").length > max2) linhas3.shift();
+  return linhas3.join("\n");
 }
 function agendamentoFuturoDa(t5, agora) {
   if (t5.status !== "pending" || t5.reminderEnabled === false || t5.reminderDate == null) return null;
@@ -346000,9 +346029,9 @@ var zapCrmRouter = router({
       sql`${tasks.reminderEnabled} IS DISTINCT FROM false`
     );
     const where = ctx.user.role === "admin" ? base : and(await userTaskFilter(ctx.user.id, ctx.user.name ?? ""), base);
-    const linhas2 = await db.select({ id: tasks.id, title: tasks.title, phone: tasks.phone, reminderDate: tasks.reminderDate }).from(tasks).where(where).orderBy(asc(tasks.reminderDate)).limit(LIMITE_AGENDAMENTOS + 1);
-    const truncado = linhas2.length > LIMITE_AGENDAMENTOS;
-    const itens = linhas2.slice(0, LIMITE_AGENDAMENTOS).map((l4) => paraAgendamento(l4, agora)).filter((a5) => a5 !== null);
+    const linhas3 = await db.select({ id: tasks.id, title: tasks.title, phone: tasks.phone, reminderDate: tasks.reminderDate }).from(tasks).where(where).orderBy(asc(tasks.reminderDate)).limit(LIMITE_AGENDAMENTOS + 1);
+    const truncado = linhas3.length > LIMITE_AGENDAMENTOS;
+    const itens = linhas3.slice(0, LIMITE_AGENDAMENTOS).map((l4) => paraAgendamento(l4, agora)).filter((a5) => a5 !== null);
     return { itens, truncado, consultadoEm: agora };
   }),
   /**
@@ -346021,9 +346050,9 @@ var zapCrmRouter = router({
       sql`${tasks.reminderEnabled} IS DISTINCT FROM false`,
       or2(gt(tasks.reminderDate, agora), and(lte(tasks.reminderDate, agora), isNull2(tasks.convertedAt)))
     );
-    const linhas2 = await db.select({ id: tasks.id, title: tasks.title, phone: tasks.phone, reminderDate: tasks.reminderDate }).from(tasks).where(where).orderBy(asc(tasks.reminderDate)).limit(LIMITE_SITUACAO_LEMBRETES + 1);
-    const truncado = linhas2.length > LIMITE_SITUACAO_LEMBRETES;
-    const itens = linhas2.slice(0, LIMITE_SITUACAO_LEMBRETES).map((l4) => paraSituacao(l4, agora)).filter((a5) => a5 !== null);
+    const linhas3 = await db.select({ id: tasks.id, title: tasks.title, phone: tasks.phone, reminderDate: tasks.reminderDate }).from(tasks).where(where).orderBy(asc(tasks.reminderDate)).limit(LIMITE_SITUACAO_LEMBRETES + 1);
+    const truncado = linhas3.length > LIMITE_SITUACAO_LEMBRETES;
+    const itens = linhas3.slice(0, LIMITE_SITUACAO_LEMBRETES).map((l4) => paraSituacao(l4, agora)).filter((a5) => a5 !== null);
     return { itens, truncado, consultadoEm: agora };
   }),
   /**
@@ -346177,11 +346206,11 @@ function prepararEnvios(itens, agora) {
   }
   return [...mapa.values()];
 }
-function casarContatados(contatos, linhas2, userId) {
+function casarContatados(contatos, linhas3, userId) {
   const saida = [];
   contatos.forEach((c4, i4) => {
     const porTipo = /* @__PURE__ */ new Map();
-    for (const l4 of linhas2) {
+    for (const l4 of linhas3) {
       if (!mesmoContato(c4, l4)) continue;
       const atual = porTipo.get(l4.tipo);
       if (!atual || l4.enviadoEm.getTime() > atual.enviadoEm.getTime()) porTipo.set(l4.tipo, l4);
@@ -346190,10 +346219,10 @@ function casarContatados(contatos, linhas2, userId) {
   });
   return saida;
 }
-function casarOptOuts(contatos, linhas2, userId) {
+function casarOptOuts(contatos, linhas3, userId) {
   const saida = [];
   contatos.forEach((c4, i4) => {
-    const l4 = linhas2.find((x2) => mesmoContato(c4, x2));
+    const l4 = linhas3.find((x2) => mesmoContato(c4, x2));
     if (l4) saida.push({ i: i4, origem: l4.origem, meu: l4.userId === userId });
   });
   return saida;
@@ -346209,7 +346238,7 @@ function podeRemoverOptOut(papel, userId, alvo) {
 var zapContatosRouter = router({
   /** Todos os "não enviar mais" do time. `truncado` = passou do limite e a lista pode estar incompleta. */
   listarOptOuts: protectedProcedure.query(async () => {
-    const linhas2 = await db.select({
+    const linhas3 = await db.select({
       chave: zapOptOuts.chave,
       telefone: zapOptOuts.telefone,
       nomeHash: zapOptOuts.nomeHash,
@@ -346218,7 +346247,7 @@ var zapContatosRouter = router({
       origem: zapOptOuts.origem,
       criadoEm: zapOptOuts.criadoEm
     }).from(zapOptOuts).orderBy(asc(zapOptOuts.id)).limit(LIMITE_LISTA_OPT_OUT + 1);
-    return { itens: linhas2.slice(0, LIMITE_LISTA_OPT_OUT), truncado: linhas2.length > LIMITE_LISTA_OPT_OUT, consultadoEm: /* @__PURE__ */ new Date() };
+    return { itens: linhas3.slice(0, LIMITE_LISTA_OPT_OUT), truncado: linhas3.length > LIMITE_LISTA_OPT_OUT, consultadoEm: /* @__PURE__ */ new Date() };
   }),
   /** Marca "não enviar mais". Idempotente: quem já está na lista continua com quem marcou primeiro. */
   marcarOptOuts: protectedProcedure.input(marcarOptOutsInput).mutation(async ({ ctx, input }) => {
@@ -346230,9 +346259,9 @@ var zapContatosRouter = router({
       if (porChave2.has(chave)) continue;
       porChave2.set(chave, { chave, telefone: ref.telefone, nomeHash: ref.nomeHash, nome: it.nome || null, userId: ctx.user.id, origem: it.origem, criadoEm: dataDoEnvio(it.marcadoEm, agora) ?? agora });
     }
-    const linhas2 = [...porChave2.values()];
-    const criadas = await db.insert(zapOptOuts).values(linhas2).onConflictDoNothing({ target: zapOptOuts.chave }).returning({ id: zapOptOuts.id });
-    return { recebidos: linhas2.length, criados: criadas.length };
+    const linhas3 = [...porChave2.values()];
+    const criadas = await db.insert(zapOptOuts).values(linhas3).onConflictDoNothing({ target: zapOptOuts.chave }).returning({ id: zapOptOuts.id });
+    return { recebidos: linhas3.length, criados: criadas.length };
   }),
   /**
    * Tira do "não enviar mais" (desfazer). Casa por telefone OU hash do nome; devolve quantos saíram.
@@ -346277,9 +346306,9 @@ var zapContatosRouter = router({
   }),
   /** Registra que ALGUÉM do time enviou uma mensagem a estes contatos (tipo e data; nunca o texto). Guarda só o mais recente de cada tipo. */
   registrarEnvios: protectedProcedure.input(registrarEnviosInput).mutation(async ({ ctx, input }) => {
-    const linhas2 = prepararEnvios(input.itens, /* @__PURE__ */ new Date());
-    if (linhas2.length === 0) return { recebidos: input.itens.length, gravados: 0 };
-    await db.insert(zapContatosEnviados).values(linhas2.map((l4) => ({ chave: l4.chave, telefone: l4.telefone, nomeHash: l4.nomeHash, userId: ctx.user.id, tipo: l4.tipo, enviadoEm: l4.enviadoEm }))).onConflictDoUpdate({
+    const linhas3 = prepararEnvios(input.itens, /* @__PURE__ */ new Date());
+    if (linhas3.length === 0) return { recebidos: input.itens.length, gravados: 0 };
+    await db.insert(zapContatosEnviados).values(linhas3.map((l4) => ({ chave: l4.chave, telefone: l4.telefone, nomeHash: l4.nomeHash, userId: ctx.user.id, tipo: l4.tipo, enviadoEm: l4.enviadoEm }))).onConflictDoUpdate({
       target: [zapContatosEnviados.chave, zapContatosEnviados.tipo],
       set: {
         // Só avança no tempo: um envio antigo reenviado (migração) nunca apaga um mais novo.
@@ -346288,7 +346317,7 @@ var zapContatosRouter = router({
         telefone: sql`COALESCE(${zapContatosEnviados.telefone}, excluded.telefone)`
       }
     });
-    return { recebidos: input.itens.length, gravados: linhas2.length };
+    return { recebidos: input.itens.length, gravados: linhas3.length };
   }),
   /** "Contatado nos últimos N dias?" em lote, por QUALQUER atendente. Devolve só quem foi contatado (`i` = posição na lista enviada). */
   consultarContatados: protectedProcedure.input(consultarContatadosInput).query(async ({ ctx, input }) => {
@@ -346297,15 +346326,15 @@ var zapContatosRouter = router({
     const refs = input.contatos.map(normalizarRef);
     const telefones = dedup(refs.flatMap((r5) => r5.telefone ? [r5.telefone] : []));
     const hashes = dedup(refs.map((r5) => r5.nomeHash));
-    const linhas2 = await db.select({ telefone: zapContatosEnviados.telefone, nomeHash: zapContatosEnviados.nomeHash, tipo: zapContatosEnviados.tipo, enviadoEm: zapContatosEnviados.enviadoEm, userId: zapContatosEnviados.userId }).from(zapContatosEnviados).where(and(gte(zapContatosEnviados.enviadoEm, desde), or2(...telefones.length > 0 ? [inArray(zapContatosEnviados.telefone, telefones)] : [], inArray(zapContatosEnviados.nomeHash, hashes)))).limit(LIMITE_LINHAS_CONSULTA + 1);
+    const linhas3 = await db.select({ telefone: zapContatosEnviados.telefone, nomeHash: zapContatosEnviados.nomeHash, tipo: zapContatosEnviados.tipo, enviadoEm: zapContatosEnviados.enviadoEm, userId: zapContatosEnviados.userId }).from(zapContatosEnviados).where(and(gte(zapContatosEnviados.enviadoEm, desde), or2(...telefones.length > 0 ? [inArray(zapContatosEnviados.telefone, telefones)] : [], inArray(zapContatosEnviados.nomeHash, hashes)))).limit(LIMITE_LINHAS_CONSULTA + 1);
     let optOuts;
     if (input.incluirOptOut) {
       const bloqueados = await db.select({ telefone: zapOptOuts.telefone, nomeHash: zapOptOuts.nomeHash, origem: zapOptOuts.origem, userId: zapOptOuts.userId }).from(zapOptOuts).where(or2(...telefones.length > 0 ? [inArray(zapOptOuts.telefone, telefones)] : [], inArray(zapOptOuts.nomeHash, hashes))).limit(LIMITE_LINHAS_CONSULTA);
       optOuts = casarOptOuts(refs, bloqueados, ctx.user.id);
     }
     return {
-      itens: casarContatados(refs, linhas2.slice(0, LIMITE_LINHAS_CONSULTA), ctx.user.id),
-      truncado: linhas2.length > LIMITE_LINHAS_CONSULTA,
+      itens: casarContatados(refs, linhas3.slice(0, LIMITE_LINHAS_CONSULTA), ctx.user.id),
+      truncado: linhas3.length > LIMITE_LINHAS_CONSULTA,
       consultadoEm: agora,
       dias: input.dias,
       ...optOuts ? { optOuts } : {}
@@ -346357,8 +346386,8 @@ function podeAlterarLinha(ator, linha) {
   return linha.fase === null || linha.responsavelUserId === null || linha.responsavelUserId === ator.id;
 }
 var motivoJaAcompanhado = (nome) => `j\xE1 \xE9 acompanhado por ${nome?.trim() || "outro atendente"}`;
-function acharLinha(ref, linhas2) {
-  return linhas2.find((l4) => mesmoContato(ref, l4));
+function acharLinha(ref, linhas3) {
+  return linhas3.find((l4) => mesmoContato(ref, l4));
 }
 function dataFaseDesde(informada, agora) {
   if (!informada || !Number.isFinite(informada.getTime())) return agora;
@@ -346421,11 +346450,11 @@ function planejarSalvar(itens, existentes, ator, nomeDoUsuario, agora) {
   });
   return { resultados, inserir: [...novas], atualizar: [...tocadas].filter((l4) => !novas.has(l4)), historico };
 }
-function filtrarVisiveis(ator, linhas2) {
-  return linhas2.filter((l4) => podeVerLinha(ator, l4));
+function filtrarVisiveis(ator, linhas3) {
+  return linhas3.filter((l4) => podeVerLinha(ator, l4));
 }
-function cortarLista(linhas2, limite = LIMITE_LISTA_FUNIL) {
-  return { itens: linhas2.slice(0, limite), truncado: linhas2.length > limite };
+function cortarLista(linhas3, limite = LIMITE_LISTA_FUNIL) {
+  return { itens: linhas3.slice(0, limite), truncado: linhas3.length > limite };
 }
 function destinoAtivo(d3) {
   if (!d3) return false;
@@ -346578,10 +346607,10 @@ var zapFunilRouter = router({
     const ator = { id: ctx.user.id, papel: ctx.user.role };
     const ref = normalizarRef(input);
     const linha = acharLinha(ref, await linhasDosContatos([ref]));
-    const erro2 = validarTransferencia(ator, linha, input.paraUserId);
-    if (erro2 === "nao_encontrado" || !linha) throw new TRPCError({ code: "NOT_FOUND", message: MSG_FUNIL_NAO_ENCONTRADO });
-    if (erro2 === "sem_permissao") throw new TRPCError({ code: "FORBIDDEN", message: MSG_FUNIL_SEM_PERMISSAO });
-    if (erro2 === "mesmo_responsavel") throw new TRPCError({ code: "BAD_REQUEST", message: MSG_FUNIL_MESMO_RESPONSAVEL });
+    const erro3 = validarTransferencia(ator, linha, input.paraUserId);
+    if (erro3 === "nao_encontrado" || !linha) throw new TRPCError({ code: "NOT_FOUND", message: MSG_FUNIL_NAO_ENCONTRADO });
+    if (erro3 === "sem_permissao") throw new TRPCError({ code: "FORBIDDEN", message: MSG_FUNIL_SEM_PERMISSAO });
+    if (erro3 === "mesmo_responsavel") throw new TRPCError({ code: "BAD_REQUEST", message: MSG_FUNIL_MESMO_RESPONSAVEL });
     const [destino] = await db.select({ role: users.role, sellerStatus: sellers.status }).from(users).leftJoin(sellers, eq(sellers.userId, users.id)).where(eq(users.id, input.paraUserId)).limit(1);
     if (!destinoAtivo(destino)) throw new TRPCError({ code: "BAD_REQUEST", message: MSG_FUNIL_DESTINO_INVALIDO });
     const agora = /* @__PURE__ */ new Date();
@@ -346647,6 +346676,288 @@ var zapFunilRouter = router({
         quando: r5.quando
       }))
     };
+  })
+});
+
+// server/routers/zapBackup.ts
+init_trpc();
+
+// server/lib/zapBackupStore.ts
+init_drizzle_orm();
+init_db2();
+init_schema2();
+function linhas2(r5) {
+  if (Array.isArray(r5)) return r5;
+  const rows = r5?.rows;
+  return Array.isArray(rows) ? rows : [];
+}
+var B64 = (col) => sql`translate(encode(${col}, 'base64'), E'\n', '')`;
+var colunasMeta = {
+  id: zapBackups.id,
+  userId: zapBackups.userId,
+  criadoEm: zapBackups.criadoEm,
+  tamanhoBytes: zapBackups.tamanhoBytes,
+  tamanhoOriginal: zapBackups.tamanhoOriginal,
+  versaoExtensao: zapBackups.versaoExtensao,
+  formato: zapBackups.formato,
+  sha256: zapBackups.sha256,
+  origem: zapBackups.origem
+};
+var armazemBackupSql = {
+  async limparPartesOrfas(horas) {
+    await Promise.all([
+      db.execute(sql`DELETE FROM zap_backup_partes WHERE criado_em < now() - make_interval(hours => ${horas})`),
+      db.execute(sql`DELETE FROM zap_backup_limite WHERE dia < to_char(now() - interval '7 days', 'YYYY-MM-DD')`)
+    ]);
+  },
+  async registrarEnvio(userId, dia, max2) {
+    const r5 = await db.execute(sql`
+      INSERT INTO zap_backup_limite (user_id, dia, envios) VALUES (${userId}, ${dia}, 1)
+      ON CONFLICT (user_id, dia) DO UPDATE SET envios = zap_backup_limite.envios + 1
+        WHERE zap_backup_limite.envios < ${max2}
+      RETURNING envios`);
+    return linhas2(r5).length > 0;
+  },
+  async acharPorSha(userId, sha2) {
+    const r5 = await db.select({ id: zapBackups.id }).from(zapBackups).where(and(eq(zapBackups.userId, userId), eq(zapBackups.sha256, sha2))).limit(1);
+    return r5[0]?.id ?? null;
+  },
+  async tocar(id2, agora) {
+    await db.update(zapBackups).set({ criadoEm: agora }).where(eq(zapBackups.id, id2));
+  },
+  async guardarParte(p4) {
+    await db.execute(sql`
+      INSERT INTO zap_backup_partes (upload_id, parte, user_id, total_partes, dados)
+      VALUES (${p4.uploadId}, ${p4.parte}, ${p4.userId}, ${p4.totalPartes}, decode(${p4.base64}, 'base64'))
+      ON CONFLICT (upload_id, parte) DO UPDATE SET dados = EXCLUDED.dados, total_partes = EXCLUDED.total_partes, criado_em = now()
+        WHERE zap_backup_partes.user_id = EXCLUDED.user_id`);
+  },
+  async partesRecebidas(uploadId, userId) {
+    const r5 = await db.execute(sql`SELECT parte FROM zap_backup_partes WHERE upload_id = ${uploadId} AND user_id = ${userId}`);
+    return linhas2(r5).map((l4) => Number(l4.parte));
+  },
+  async lerPartes(uploadId, userId) {
+    const r5 = await db.execute(sql`
+      SELECT parte, ${B64(sql`dados`)} AS b64 FROM zap_backup_partes
+      WHERE upload_id = ${uploadId} AND user_id = ${userId} ORDER BY parte`);
+    return linhas2(r5).map((l4) => ({ parte: Number(l4.parte), base64: String(l4.b64) }));
+  },
+  async apagarPartes(uploadId, userId) {
+    await db.execute(sql`DELETE FROM zap_backup_partes WHERE upload_id = ${uploadId} AND user_id = ${userId}`);
+  },
+  async inserirBackup(m4, agora) {
+    const r5 = await db.execute(sql`
+      INSERT INTO zap_backups (user_id, criado_em, tamanho_bytes, tamanho_original, versao_extensao, formato, sha256, origem, dados)
+      VALUES (${m4.userId}, (${agora.toISOString()}::timestamptz AT TIME ZONE 'UTC'), ${m4.tamanhoBytes}, ${m4.tamanhoOriginal}, ${m4.versaoExtensao},
+              ${m4.formato}, ${m4.sha256}, ${m4.origem}, decode(${m4.base64}, 'base64'))
+      RETURNING id`);
+    return Number(linhas2(r5)[0]?.id);
+  },
+  async listarMetas() {
+    return await db.select(colunasMeta).from(zapBackups).orderBy(desc(zapBackups.criadoEm), desc(zapBackups.id));
+  },
+  async lerMeta(id2) {
+    const r5 = await db.select(colunasMeta).from(zapBackups).where(eq(zapBackups.id, id2)).limit(1);
+    return r5[0] ?? null;
+  },
+  async apagarBackups(ids) {
+    if (ids.length === 0) return;
+    await db.execute(sql`
+      DELETE FROM zap_backups
+      WHERE id IN (${sql.join(ids.map((i4) => sql`${i4}`), sql`, `)})
+        AND id NOT IN (SELECT DISTINCT ON (user_id) id FROM zap_backups ORDER BY user_id, criado_em DESC, id DESC)`);
+  },
+  async lerFatia(id2, offsetBytes, bytes) {
+    const r5 = await db.execute(sql`
+      SELECT ${B64(sql`substring(dados from ${offsetBytes + 1} for ${bytes})`)} AS b64 FROM zap_backups WHERE id = ${id2}`);
+    const l4 = linhas2(r5)[0];
+    return l4 ? { base64: String(l4.b64) } : null;
+  },
+  async usuariosParaResumo() {
+    const r5 = await db.select({ userId: users.id, nome: users.name, email: users.email }).from(users).leftJoin(sellers, eq(sellers.userId, users.id)).where(or2(
+      and(eq(users.role, "user"), or2(isNull2(sellers.status), ne(sellers.status, "inactive"))),
+      inArray(users.id, db.select({ id: zapBackups.userId }).from(zapBackups))
+    ));
+    const vistos = /* @__PURE__ */ new Set();
+    return r5.filter((u4) => vistos.has(u4.userId) ? false : (vistos.add(u4.userId), true));
+  }
+};
+
+// server/lib/zapBackup.ts
+var import_node_crypto6 = require("node:crypto");
+init_zod();
+init_dist();
+var FORMATO_BACKUP = "gzip-json-v2";
+var PARTE_MAX_BASE64 = 3 * 1024 * 1024;
+var PARTE_DOWNLOAD_BYTES = 2 * 1024 * 1024;
+var MAX_PARTES = 8;
+var MAX_COMPRIMIDO_BYTES = 8 * 1024 * 1024;
+var MAX_ORIGINAL_BYTES = 64 * 1024 * 1024;
+var RETENCAO_POR_USUARIO = 4;
+var TETO_GLOBAL_BYTES = 50 * 1024 * 1024;
+var ENVIOS_POR_DIA = 6;
+var PARTES_ORFAS_HORAS = 1;
+var ALERTA_SEM_BACKUP_DIAS = 2;
+var MSG_LIMITE_DIA = `Limite de ${ENVIOS_POR_DIA} backups por dia atingido. Tente de novo amanh\xE3.`;
+var MSG_GRANDE_DEMAIS = `Backup grande demais: o m\xE1ximo \xE9 ${MAX_COMPRIMIDO_BYTES / 1024 / 1024} MB comprimidos. Exporte os dados em arquivo e fale com o administrador.`;
+var MSG_SHA = "A c\xF3pia chegou corrompida (verifica\xE7\xE3o SHA-256 n\xE3o confere). Tente enviar de novo.";
+var BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+var enviarInput = external_exports.object({
+  uploadId: external_exports.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+  parte: external_exports.number().int().min(1).max(MAX_PARTES),
+  totalPartes: external_exports.number().int().min(1).max(MAX_PARTES),
+  dados: external_exports.string().min(4).max(PARTE_MAX_BASE64).refine((s4) => s4.length % 4 === 0 && BASE64.test(s4), "base64 inv\xE1lido"),
+  sha256: external_exports.string().regex(/^[0-9a-f]{64}$/),
+  tamanhoBytes: external_exports.number().int().min(20).max(MAX_COMPRIMIDO_BYTES * 4),
+  // declarado; > teto é recusado com mensagem clara
+  tamanhoOriginal: external_exports.number().int().min(1).max(MAX_ORIGINAL_BYTES),
+  versaoExtensao: external_exports.string().regex(/^[0-9A-Za-z.+-]{1,32}$/),
+  origem: external_exports.enum(["automatico", "manual"])
+}).strict().refine((v4) => v4.parte <= v4.totalPartes, { message: "parte maior que totalPartes", path: ["parte"] });
+var baixarInput = external_exports.object({
+  id: external_exports.number().int().positive(),
+  parte: external_exports.number().int().min(1).max(64).default(1)
+}).strict();
+function planejarRetencao(metas, porUsuario = RETENCAO_POR_USUARIO, teto = TETO_GLOBAL_BYTES) {
+  const ordem = (a5, b3) => b3.criadoEm.getTime() - a5.criadoEm.getTime() || b3.id - a5.id;
+  const grupos = /* @__PURE__ */ new Map();
+  for (const m4 of metas) grupos.set(m4.userId, [...grupos.get(m4.userId) ?? [], m4]);
+  const apagar = [];
+  for (const [u4, lista3] of grupos) {
+    const ord = [...lista3].sort(ordem);
+    apagar.push(...ord.slice(Math.max(1, porUsuario)).map((m4) => m4.id));
+    grupos.set(u4, ord.slice(0, Math.max(1, porUsuario)));
+  }
+  let total = 0;
+  for (const lista3 of grupos.values()) for (const m4 of lista3) total += m4.tamanhoBytes;
+  while (total > teto) {
+    let alvoUser = null;
+    for (const [u4, lista4] of grupos) {
+      if (lista4.length < 2) continue;
+      if (alvoUser === null) {
+        alvoUser = u4;
+        continue;
+      }
+      const atual = grupos.get(alvoUser);
+      const maisCopias = lista4.length > atual.length;
+      const empateMaisAntiga = lista4.length === atual.length && lista4[lista4.length - 1].criadoEm.getTime() < atual[atual.length - 1].criadoEm.getTime();
+      if (maisCopias || empateMaisAntiga) alvoUser = u4;
+    }
+    if (alvoUser === null) break;
+    const lista3 = grupos.get(alvoUser);
+    const velha = lista3.pop();
+    apagar.push(velha.id);
+    total -= velha.tamanhoBytes;
+  }
+  return apagar;
+}
+function sha256Hex(b3) {
+  return (0, import_node_crypto6.createHash)("sha256").update(b3).digest("hex");
+}
+function erro(code, message) {
+  throw new TRPCError({ code, message });
+}
+function validarMontagem(bytes, v4) {
+  if (bytes.length > MAX_COMPRIMIDO_BYTES) erro("PAYLOAD_TOO_LARGE", MSG_GRANDE_DEMAIS);
+  if (bytes.length !== v4.tamanhoBytes) erro("BAD_REQUEST", "O tamanho recebido n\xE3o confere com o declarado. Tente enviar de novo.");
+  if (sha256Hex(bytes) !== v4.sha256) erro("BAD_REQUEST", MSG_SHA);
+  if (bytes.length < 20 || bytes[0] !== 31 || bytes[1] !== 139) erro("BAD_REQUEST", "O arquivo enviado n\xE3o \xE9 um backup compactado (gzip).");
+  if (bytes.readUInt32LE(bytes.length - 4) !== v4.tamanhoOriginal % 2 ** 32) erro("BAD_REQUEST", "O tamanho original informado n\xE3o confere com o conte\xFAdo.");
+}
+async function receberParte(arm, userId, entrada, agora = /* @__PURE__ */ new Date()) {
+  if (entrada.tamanhoBytes > MAX_COMPRIMIDO_BYTES) erro("PAYLOAD_TOO_LARGE", MSG_GRANDE_DEMAIS);
+  if (entrada.parte === 1) await arm.limparPartesOrfas(PARTES_ORFAS_HORAS);
+  const jaTem = await arm.partesRecebidas(entrada.uploadId, userId);
+  if (entrada.parte === 1 && jaTem.length === 0) {
+    const igual = await arm.acharPorSha(userId, entrada.sha256);
+    if (igual !== null) {
+      await arm.tocar(igual, agora);
+      return { concluido: true, id: igual, duplicado: true, tamanhoBytes: entrada.tamanhoBytes, apagados: 0 };
+    }
+    if (!await arm.registrarEnvio(userId, spDateStr(agora), ENVIOS_POR_DIA)) erro("TOO_MANY_REQUESTS", MSG_LIMITE_DIA);
+  } else if (jaTem.length === 0 || !jaTem.includes(1)) {
+    erro("BAD_REQUEST", "Envio fora de ordem: comece pela parte 1.");
+  }
+  await arm.guardarParte({ uploadId: entrada.uploadId, userId, parte: entrada.parte, totalPartes: entrada.totalPartes, base64: entrada.dados });
+  const recebidas = /* @__PURE__ */ new Set([...jaTem, entrada.parte]);
+  if (recebidas.size < entrada.totalPartes) return { concluido: false, recebidas: recebidas.size, totalPartes: entrada.totalPartes };
+  const partes = (await arm.lerPartes(entrada.uploadId, userId)).sort((a5, b3) => a5.parte - b3.parte);
+  const completo = partes.length === entrada.totalPartes && partes.every((p4, i4) => p4.parte === i4 + 1);
+  if (!completo) erro("BAD_REQUEST", "Faltam partes do envio. Tente enviar de novo.");
+  const bytes = Buffer.concat(partes.map((p4) => Buffer.from(p4.base64, "base64")));
+  try {
+    validarMontagem(bytes, entrada);
+  } catch (e4) {
+    await arm.apagarPartes(entrada.uploadId, userId);
+    throw e4;
+  }
+  const id2 = await arm.inserirBackup({
+    userId,
+    tamanhoBytes: bytes.length,
+    tamanhoOriginal: entrada.tamanhoOriginal,
+    versaoExtensao: entrada.versaoExtensao,
+    formato: FORMATO_BACKUP,
+    sha256: entrada.sha256,
+    origem: entrada.origem,
+    base64: bytes.toString("base64")
+  }, agora);
+  await arm.apagarPartes(entrada.uploadId, userId);
+  const apagar = planejarRetencao(await arm.listarMetas());
+  if (apagar.length > 0) await arm.apagarBackups(apagar);
+  return { concluido: true, id: id2, duplicado: false, tamanhoBytes: bytes.length, apagados: apagar.length };
+}
+function podeBaixar(papel, solicitante, dono) {
+  return papel === "admin" || papel === "manager" || solicitante === dono;
+}
+async function baixarParte(arm, usuario, entrada) {
+  const meta = await arm.lerMeta(entrada.id);
+  if (!meta || !podeBaixar(usuario.role, usuario.id, meta.userId)) erro("NOT_FOUND", "Backup n\xE3o encontrado.");
+  const totalPartes = Math.max(1, Math.ceil(meta.tamanhoBytes / PARTE_DOWNLOAD_BYTES));
+  if (entrada.parte > totalPartes) erro("BAD_REQUEST", "Parte inexistente.");
+  const fatia = await arm.lerFatia(meta.id, (entrada.parte - 1) * PARTE_DOWNLOAD_BYTES, PARTE_DOWNLOAD_BYTES);
+  if (!fatia) erro("NOT_FOUND", "Backup n\xE3o encontrado.");
+  return {
+    id: meta.id,
+    parte: entrada.parte,
+    totalPartes,
+    dados: fatia.base64,
+    sha256: meta.sha256,
+    tamanhoBytes: meta.tamanhoBytes,
+    tamanhoOriginal: meta.tamanhoOriginal,
+    versaoExtensao: meta.versaoExtensao,
+    formato: meta.formato,
+    criadoEm: meta.criadoEm,
+    userId: meta.userId
+  };
+}
+function montarResumo(usuarios, metas, agora = /* @__PURE__ */ new Date()) {
+  const limite = agora.getTime() - ALERTA_SEM_BACKUP_DIAS * 24 * 3600 * 1e3;
+  const itens = usuarios.map((u4) => {
+    const minhas = metas.filter((m4) => m4.userId === u4.userId).sort((a5, b3) => b3.criadoEm.getTime() - a5.criadoEm.getTime() || b3.id - a5.id);
+    const ultimo = minhas[0] ?? null;
+    const situacao = !ultimo ? "nunca" : ultimo.criadoEm.getTime() < limite ? "atrasado" : "ok";
+    return { userId: u4.userId, nome: u4.nome, email: u4.email, ultimoEm: ultimo?.criadoEm ?? null, ultimoId: ultimo?.id ?? null, tamanhoBytes: ultimo?.tamanhoBytes ?? null, copias: minhas.length, situacao };
+  });
+  const peso = { nunca: 0, atrasado: 1, ok: 2 };
+  itens.sort((a5, b3) => peso[a5.situacao] - peso[b3.situacao] || a5.nome.localeCompare(b3.nome, "pt-BR"));
+  return { itens, usadoBytes: metas.reduce((s4, m4) => s4 + m4.tamanhoBytes, 0), tetoBytes: TETO_GLOBAL_BYTES };
+}
+
+// server/routers/zapBackup.ts
+var zapBackupRouter = router({
+  /** Envia UMA parte do backup. A última parte monta, valida e grava; devolve `concluido: true`. */
+  enviar: protectedProcedure.input(enviarInput).mutation(({ ctx, input }) => receberParte(armazemBackupSql, ctx.user.id, input)),
+  /** Metadados (nunca o conteúdo) dos meus backups, do mais novo para o mais antigo. */
+  listarMeus: protectedProcedure.query(async ({ ctx }) => {
+    const metas = await armazemBackupSql.listarMetas();
+    return metas.filter((m4) => m4.userId === ctx.user.id);
+  }),
+  /** Uma parte (≤ ~2,8 MB em base64) do backup `id`. Atendente só o próprio; admin/gerente qualquer um. */
+  baixar: protectedProcedure.input(baixarInput).query(({ ctx, input }) => baixarParte(armazemBackupSql, ctx.user, input)),
+  /** Situação por atendente + espaço usado. Admin/gerente. */
+  resumoEquipe: staffProcedure.query(async () => {
+    const [usuarios, metas] = await Promise.all([armazemBackupSql.usuariosParaResumo(), armazemBackupSql.listarMetas()]);
+    return montarResumo(usuarios, metas);
   })
 });
 
@@ -346986,7 +347297,7 @@ init_ordersDb();
 init_schema2();
 
 // server/lib/sales/ciclo.ts
-var import_node_crypto8 = require("node:crypto");
+var import_node_crypto9 = require("node:crypto");
 init_drizzle_orm();
 init_ordersDb();
 init_db2();
@@ -347820,7 +348131,7 @@ function estadoPermiteProspeccao(estado, passo) {
 }
 
 // server/lib/sales/mensagem.ts
-var import_node_crypto6 = require("node:crypto");
+var import_node_crypto7 = require("node:crypto");
 
 // server/lib/sales/conteudo.ts
 function normalizarTexto(s4) {
@@ -347897,14 +348208,14 @@ ${corpo2}`);
   return { ok: true, assunto, corpo: corpo2, contentHash: hashConteudo(assunto, corpo2) };
 }
 function hashConteudo(assunto, corpo2) {
-  return (0, import_node_crypto6.createHash)("sha256").update(`${assunto}
+  return (0, import_node_crypto7.createHash)("sha256").update(`${assunto}
 
 ${corpo2}`).digest("hex");
 }
 function montarMessageId(logicalKey, contentHash, canal) {
   const dominio = canal.dominio?.trim().toLowerCase();
   if (!dominio || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(dominio)) return null;
-  const local = (0, import_node_crypto6.createHash)("sha256").update(`${logicalKey}:${contentHash}`).digest("hex").slice(0, 32);
+  const local = (0, import_node_crypto7.createHash)("sha256").update(`${logicalKey}:${contentHash}`).digest("hex").slice(0, 32);
   return `<sv.${local}@${dominio}>`;
 }
 function chaveLogicaProspeccao(journeyId, passo, loteId) {
@@ -347980,18 +348291,18 @@ function linkDescadastroNoCorpo(corpo2) {
 }
 
 // server/lib/sales/despacho.ts
-var import_node_crypto7 = require("node:crypto");
+var import_node_crypto8 = require("node:crypto");
 function novoToken() {
-  return (0, import_node_crypto7.randomBytes)(24).toString("base64url");
+  return (0, import_node_crypto8.randomBytes)(24).toString("base64url");
 }
 function hashToken(token) {
-  return (0, import_node_crypto7.createHash)("sha256").update(token).digest("hex");
+  return (0, import_node_crypto8.createHash)("sha256").update(token).digest("hex");
 }
 function tokenConfere(token, hashGravado) {
   if (!hashGravado) return false;
   const a5 = Buffer.from(hashToken(token), "hex");
   const b3 = Buffer.from(hashGravado, "hex");
-  return a5.length === b3.length && (0, import_node_crypto7.timingSafeEqual)(a5, b3);
+  return a5.length === b3.length && (0, import_node_crypto8.timingSafeEqual)(a5, b3);
 }
 function modoPermiteDespacho(modo, aprovada, segmentosEmpresa, segmentosValidados) {
   switch (modo) {
@@ -348566,10 +348877,10 @@ async function renovarEspelhoCrm(opts2) {
   if (!opts2.forcar && atual && !precisaRenovarEspelho(atual, agora)) return { feito: false, motivo: "recente", meta: atual };
   const desde = new Date(agora.getTime() - ESPELHO_HISTORICO_DIAS * 864e5);
   const [suprimidos, envios] = await Promise.all([lerSuprimidosCrm(), lerEnviosCrm(desde)]);
-  const linhas2 = mesclarEspelho(suprimidos, envios);
+  const linhas3 = mesclarEspelho(suprimidos, envios);
   const geracao = novaGeracao(agora);
-  for (let i4 = 0; i4 < linhas2.length; i4 += LOTE_GRAVACAO) {
-    const lote = linhas2.slice(i4, i4 + LOTE_GRAVACAO);
+  for (let i4 = 0; i4 < linhas3.length; i4 += LOTE_GRAVACAO) {
+    const lote = linhas3.slice(i4, i4 + LOTE_GRAVACAO);
     await ordersDb.execute(sql`
       INSERT INTO sales_crm_espelho (geracao, email, suprimido, ultimo_envio)
       SELECT ${geracao}::bigint, x.email, x.suprimido,
@@ -348585,14 +348896,14 @@ async function renovarEspelhoCrm(opts2) {
   const meta = {
     geracao,
     em: agora,
-    suprimidos: linhas2.filter((l4) => l4.suprimido).length,
-    envios: linhas2.filter((l4) => l4.ultimoEnvioMs !== null).length
+    suprimidos: linhas3.filter((l4) => l4.suprimido).length,
+    envios: linhas3.filter((l4) => l4.ultimoEnvioMs !== null).length
   };
   const valor2 = JSON.stringify({ geracao, em: agora.toISOString(), suprimidos: meta.suprimidos, envios: meta.envios });
   const r5 = await ordersDb.execute(sql`
     INSERT INTO sales_settings (key, value, updated_at, updated_by)
     SELECT ${ESPELHO_CHAVE}, ${valor2}::jsonb, now(), ${opts2.por}
-    WHERE (SELECT count(*) FROM sales_crm_espelho WHERE geracao = ${geracao}::bigint) = ${linhas2.length}
+    WHERE (SELECT count(*) FROM sales_crm_espelho WHERE geracao = ${geracao}::bigint) = ${linhas3.length}
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by
       WHERE (sales_settings.value->>'geracao')::bigint IS NULL OR (sales_settings.value->>'geracao')::bigint < ${geracao}::bigint
     RETURNING key
@@ -349326,15 +349637,15 @@ async function processarPagina(candidatos, o4) {
   const existentes = await empresasPorCnpj(cnpjs);
   const empresaDe = /* @__PURE__ */ new Map();
   const pular = /* @__PURE__ */ new Set();
-  for (const [cnpj, linhas2] of existentes) {
-    if (linhas2.some((l4) => l4.pipelineType !== "outbound")) {
+  for (const [cnpj, linhas3] of existentes) {
+    if (linhas3.some((l4) => l4.pipelineType !== "outbound")) {
       pular.add(cnpj);
       continue;
     }
-    empresaDe.set(cnpj, linhas2[0].id);
-    if (linhas2.length > 1) {
-      acc.avisos.push(`ponte: CNPJ ${cnpj} tinha ${linhas2.length} empresas; mescladas na #${linhas2[0].id}`);
-      if (!simular) await mesclarDuplicadas(linhas2[0].id, linhas2.slice(1).map((l4) => l4.id));
+    empresaDe.set(cnpj, linhas3[0].id);
+    if (linhas3.length > 1) {
+      acc.avisos.push(`ponte: CNPJ ${cnpj} tinha ${linhas3.length} empresas; mescladas na #${linhas3[0].id}`);
+      if (!simular) await mesclarDuplicadas(linhas3[0].id, linhas3.slice(1).map((l4) => l4.id));
     }
   }
   somar(acc.semContato, "ja_e_lead_inbound", pular.size);
@@ -349559,7 +349870,7 @@ var ORCAMENTO_MS = 45e3;
 var ORCAMENTO_PONTE_MS = 22e3;
 var MAX_TENTATIVAS_SAIDA = 5;
 async function adquirirLease(por2, agora) {
-  const token = (0, import_node_crypto8.randomBytes)(12).toString("hex");
+  const token = (0, import_node_crypto9.randomBytes)(12).toString("hex");
   const v4 = JSON.stringify({ token, ate: new Date(agora.getTime() + LEASE_MS).toISOString(), por: por2 });
   const r5 = await ordersDb.execute(sql`
     INSERT INTO sales_settings (key, value, updated_at, updated_by) VALUES (${CHAVE_LEASE}, ${v4}::jsonb, now(), ${por2})
@@ -350273,7 +350584,7 @@ init_ordersDb();
 init_schema2();
 init_logSafe();
 var ok2 = (corpo2) => ({ http: 200, corpo: corpo2 });
-var erro = (http, codigo, motivo) => ({ http, corpo: { codigo, motivo } });
+var erro2 = (http, codigo, motivo) => ({ http, corpo: { codigo, motivo } });
 var MODO_CACHE_MS = 3e4;
 var cacheModo = null;
 async function obterModo(agoraMs = Date.now()) {
@@ -350425,9 +350736,9 @@ async function elegibilidadeAgora(m4, j, s4, supressao) {
 async function autorizar(id2, body) {
   const agora = /* @__PURE__ */ new Date();
   const [m4] = await ordersDb.select().from(salesMessages).where(eq(salesMessages.id, id2)).limit(1);
-  if (!m4) return erro(404, "nao_encontrada", "mensagem n\xE3o encontrada");
+  if (!m4) return erro2(404, "nao_encontrada", "mensagem n\xE3o encontrada");
   const status = statusDaMensagem(m4.status);
-  if (!status) return erro(409, "status_desconhecido", `status ${m4.status}`);
+  if (!status) return erro2(409, "status_desconhecido", `status ${m4.status}`);
   const [j] = await ordersDb.select().from(salesJourneys).where(eq(salesJourneys.id, m4.journeyId)).limit(1);
   const s4 = await getSalesSettings();
   const supressao = await consultarSupressao(m4.toEmail);
@@ -350457,16 +350768,16 @@ async function autorizar(id2, body) {
   if (!d3.ok) {
     if (d3.cancelar) await cancelarReservada(m4, `${d3.codigo}: ${d3.motivo}`);
     else if (d3.liberarReserva) await liberarReservada(m4, d3.adiarAte ?? null);
-    return erro(d3.http, d3.codigo, d3.motivo);
+    return erro2(d3.http, d3.codigo, d3.motivo);
   }
   if (hashConteudo(m4.subject, m4.bodyText) !== m4.contentHash) {
     await cancelarReservada(m4, "conteudo_alterado");
-    return erro(409, "conteudo_alterado", "o conte\xFAdo n\xE3o confere com o hash gravado");
+    return erro2(409, "conteudo_alterado", "o conte\xFAdo n\xE3o confere com o hash gravado");
   }
   const cabecalhos2 = cabecalhosDescadastro(linkDescadastroNoCorpo(m4.bodyText), s4.canal.remetenteEmail);
   if (!cabecalhos2) {
     await liberarReservada(m4);
-    return erro(423, "sem_descadastro", "sem link nem caixa para o descadastro (List-Unsubscribe)");
+    return erro2(423, "sem_descadastro", "sem link nem caixa para o descadastro (List-Unsubscribe)");
   }
   const despachoToken = novoToken();
   const expiraEm2 = new Date(agora.getTime() + s4.limites.despachoSegundos * 1e3);
@@ -350489,14 +350800,14 @@ async function autorizar(id2, body) {
   `);
   if (r5.rows.length === 0) {
     const agoraS = await getSalesSettings().catch(() => null);
-    if (!agoraS) return erro(503, "configuracao_indisponivel", "n\xE3o foi poss\xEDvel reler modo e canal; n\xE3o envie");
+    if (!agoraS) return erro2(503, "configuracao_indisponivel", "n\xE3o foi poss\xEDvel reler modo e canal; n\xE3o envie");
     const fechado = motivoSemReserva(agoraS.modo, agoraS.canal);
     if (fechado) {
       await liberarReservada(m4);
       const codigo = agoraS.modo === "PAUSED" ? "pausado" : agoraS.modo === "DRY_RUN" ? "modo_nao_permite" : "canal_fechado";
-      return erro(423, codigo, fechado);
+      return erro2(423, codigo, fechado);
     }
-    return erro(409, "corrida", "a reserva mudou durante a autoriza\xE7\xE3o; n\xE3o envie");
+    return erro2(409, "corrida", "a reserva mudou durante a autoriza\xE7\xE3o; n\xE3o envie");
   }
   return ok2({
     despachoToken,
@@ -350527,11 +350838,11 @@ async function liberarReservada(m4, adiarAte = null) {
 async function resultado(id2, body) {
   const agora = /* @__PURE__ */ new Date();
   const [m4] = await ordersDb.select().from(salesMessages).where(eq(salesMessages.id, id2)).limit(1);
-  if (!m4) return erro(404, "nao_encontrada", "mensagem n\xE3o encontrada");
+  if (!m4) return erro2(404, "nao_encontrada", "mensagem n\xE3o encontrada");
   const status = statusDaMensagem(m4.status);
-  if (!status) return erro(409, "status_desconhecido", `status ${m4.status}`);
+  if (!status) return erro2(409, "status_desconhecido", `status ${m4.status}`);
   const [tentativa] = await ordersDb.select().from(salesMessageAttempts).where(eq(salesMessageAttempts.messageId, m4.id)).orderBy(desc(salesMessageAttempts.id)).limit(1);
-  if (tentativa && tentativa.executor !== body.executor) return erro(403, "outro_executor", "a tentativa pertence a outro executor");
+  if (tentativa && tentativa.executor !== body.executor) return erro2(403, "outro_executor", "a tentativa pertence a outro executor");
   const s4 = await getSalesSettings();
   const d3 = decidirResultado2({
     status,
@@ -350544,10 +350855,10 @@ async function resultado(id2, body) {
     maxTentativas: s4.limites.maxTentativas,
     agora
   });
-  if (d3.tipo === "negado") return erro(d3.http, "token_invalido", d3.motivo);
+  if (d3.tipo === "negado") return erro2(d3.http, "token_invalido", d3.motivo);
   if (d3.tipo === "repeticao") return ok2({ repetido: true });
-  if (d3.tipo === "conflito") return erro(d3.http, "conflito", d3.motivo);
-  if (!tentativa) return erro(409, "sem_tentativa", "n\xE3o h\xE1 tentativa aberta para esta mensagem");
+  if (d3.tipo === "conflito") return erro2(d3.http, "conflito", d3.motivo);
+  if (!tentativa) return erro2(409, "sem_tentativa", "n\xE3o h\xE1 tentativa aberta para esta mensagem");
   const resposta = body.respostaSmtp?.slice(0, 300) ?? null;
   const novo = d3.novoStatus;
   const proxTentativa = d3.agendarRetentativaEmMs !== null ? new Date(agora.getTime() + d3.agendarRetentativaEmMs) : null;
@@ -350571,7 +350882,7 @@ async function resultado(id2, body) {
   `);
   if ((r5.rows[0]?.m ?? 0) === 0) {
     const [t22] = await ordersDb.select({ outcome: salesMessageAttempts.outcome }).from(salesMessageAttempts).where(eq(salesMessageAttempts.id, tentativa.id)).limit(1);
-    return t22?.outcome === body.resultado ? ok2({ repetido: true }) : erro(409, "conflito", `resultado j\xE1 registrado como ${t22?.outcome ?? "?"}`);
+    return t22?.outcome === body.resultado ? ok2({ repetido: true }) : erro2(409, "conflito", `resultado j\xE1 registrado como ${t22?.outcome ?? "?"}`);
   }
   if (novo === "UNKNOWN" && status === "DISPATCHING") {
     await registrarExcecao({
@@ -351310,8 +351621,8 @@ var salesRouter = router({
     motivo: external_exports.string().trim().max(500).default(""),
     confirmo: external_exports.boolean().default(false)
   })).mutation(async ({ ctx, input }) => {
-    const erro2 = erroEscalonamentoModo(input.modo, input.confirmo, input.motivo);
-    if (erro2) throw new TRPCError({ code: "BAD_REQUEST", message: erro2 });
+    const erro3 = erroEscalonamentoModo(input.modo, input.confirmo, input.motivo);
+    if (erro3) throw new TRPCError({ code: "BAD_REQUEST", message: erro3 });
     const r5 = await seguro(() => definirModo(input.modo, por(ctx.actor), input.motivo || void 0));
     await auditar(ctx.actor, "sales_mode", null, "mode_changed", { modo: r5.modo, motivo: input.motivo, reservasRevogadas: r5.reservasRevogadas });
     return r5;
@@ -351404,7 +351715,7 @@ init_zod();
 init_trpc();
 
 // server/lib/sales/agente/servico.ts
-var import_node_crypto10 = require("node:crypto");
+var import_node_crypto11 = require("node:crypto");
 init_drizzle_orm();
 init_ordersDb();
 init_schema2();
@@ -351879,7 +352190,7 @@ async function produtoCaixa() {
 }
 
 // server/lib/sales/agente/limites.ts
-var import_node_crypto9 = require("node:crypto");
+var import_node_crypto10 = require("node:crypto");
 var RETENCAO_DIAS = 90;
 var BLOQUEIOS_PARA_ESCALAR = 2;
 var MAX_MENSAGENS_VISITANTE_DIA = 30;
@@ -351914,7 +352225,7 @@ function expiraEm(agora) {
   return new Date(agora.getTime() + RETENCAO_DIAS * 864e5);
 }
 function hashVisitante(ip, userAgent, segredo) {
-  return (0, import_node_crypto9.createHmac)("sha256", segredo).update(`${ip}|${userAgent.slice(0, 300)}`).digest("hex").slice(0, 40);
+  return (0, import_node_crypto10.createHmac)("sha256", segredo).update(`${ip}|${userAgent.slice(0, 300)}`).digest("hex").slice(0, 40);
 }
 function consentimentoDaInterface(flag) {
   return flag === true;
@@ -352213,9 +352524,9 @@ async function carregarConversa(id2, visitorHash, agora) {
   if (c4.expiresAt && c4.expiresAt.getTime() < agora.getTime()) return null;
   return c4;
 }
-async function registrar(conversationId, linhas2) {
-  if (!linhas2.length) return;
-  await ordersDb.insert(salesAgentMessages).values(linhas2.map((l4) => ({
+async function registrar(conversationId, linhas3) {
+  if (!linhas3.length) return;
+  await ordersDb.insert(salesAgentMessages).values(linhas3.map((l4) => ({
     conversationId,
     role: l4.role,
     content: l4.content.slice(0, 4e3),
@@ -352307,7 +352618,7 @@ async function conversar(entrada, meta, agora = /* @__PURE__ */ new Date(), deps
   const existente = await carregarConversa(entrada.conversationId, visitorHash, agora);
   const limite = decidirLimites(s4.agente, existente ? existente.messageCount : null, 0);
   if (!limite.permitido) return formulario(existente?.id ?? idEntrada);
-  const conversaId = existente?.id ?? (0, import_node_crypto10.randomUUID)();
+  const conversaId = existente?.id ?? (0, import_node_crypto11.randomUUID)();
   if (existente) {
     if (await contarMensagem(conversaId, visitorHash, s4.agente, agora) === null) return formulario(conversaId);
   } else if (!await criarConversaComCota(conversaId, visitorHash, s4.agente, agora)) {
@@ -352533,6 +352844,8 @@ var appRouter = router({
   zapCrm: zapCrmRouter,
   zapContatos: zapContatosRouter,
   zapFunil: zapFunilRouter,
+  // Backup automático da extensão Vita Zap (cópias gzip por atendente; 2x/dia, sem cron).
+  zapBackup: zapBackupRouter,
   // Sal Vita Sales AI (loja Premium, venda B2B da caixa de 10 kg). Namespaces próprios:
   // sales = painel do admin da loja; salesAgent = vendedor virtual (público, com limite);
   // salesPublic = oferta e simulador da página /atacado (público, só leitura).
@@ -352865,6 +353178,43 @@ async function ensureZapFunil() {
   `;
   await sql4`CREATE INDEX IF NOT EXISTS zap_funil_historico_funil_idx ON zap_funil_historico(funil_id, quando)`;
 }
+async function ensureZapBackup() {
+  await sql4`
+    CREATE TABLE IF NOT EXISTS zap_backups (
+      id                SERIAL PRIMARY KEY,
+      user_id           INTEGER NOT NULL,
+      criado_em         TIMESTAMP NOT NULL DEFAULT now(),
+      tamanho_bytes     INTEGER NOT NULL,
+      tamanho_original  INTEGER NOT NULL,
+      versao_extensao   TEXT NOT NULL,
+      formato           TEXT NOT NULL DEFAULT 'gzip-json-v2',
+      sha256            TEXT NOT NULL,
+      origem            TEXT NOT NULL DEFAULT 'automatico',
+      dados             BYTEA NOT NULL
+    )
+  `;
+  await sql4`CREATE INDEX IF NOT EXISTS zap_backups_user_criado_idx ON zap_backups(user_id, criado_em DESC)`;
+  await sql4`
+    CREATE TABLE IF NOT EXISTS zap_backup_partes (
+      upload_id     TEXT NOT NULL,
+      parte         INTEGER NOT NULL,
+      user_id       INTEGER NOT NULL,
+      total_partes  INTEGER NOT NULL,
+      criado_em     TIMESTAMP NOT NULL DEFAULT now(),
+      dados         BYTEA NOT NULL
+    )
+  `;
+  await sql4`CREATE UNIQUE INDEX IF NOT EXISTS zap_backup_partes_pk ON zap_backup_partes(upload_id, parte)`;
+  await sql4`CREATE INDEX IF NOT EXISTS zap_backup_partes_criado_idx ON zap_backup_partes(criado_em)`;
+  await sql4`
+    CREATE TABLE IF NOT EXISTS zap_backup_limite (
+      user_id  INTEGER NOT NULL,
+      dia      TEXT NOT NULL,
+      envios   INTEGER NOT NULL DEFAULT 0
+    )
+  `;
+  await sql4`CREATE UNIQUE INDEX IF NOT EXISTS zap_backup_limite_pk ON zap_backup_limite(user_id, dia)`;
+}
 async function ensureAuthAttempts() {
   await sql4`
     CREATE TABLE IF NOT EXISTS auth_attempts (
@@ -352901,7 +353251,10 @@ async function ensureRecentSchema() {
           AND to_regclass('public.zap_opt_out_remocoes') IS NOT NULL AS zap_contatos_ok,
           to_regclass('public.auth_attempts') IS NOT NULL AS auth_attempts_ok,
           to_regclass('public.zap_funil') IS NOT NULL
-          AND to_regclass('public.zap_funil_historico') IS NOT NULL AS zap_funil_ok`,
+          AND to_regclass('public.zap_funil_historico') IS NOT NULL AS zap_funil_ok,
+          to_regclass('public.zap_backups') IS NOT NULL
+          AND to_regclass('public.zap_backup_partes') IS NOT NULL
+          AND to_regclass('public.zap_backup_limite') IS NOT NULL AS zap_backup_ok`,
     sql4`SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'smbi_robot_state'`,
     sql4`SELECT column_name FROM information_schema.columns
@@ -353067,8 +353420,10 @@ async function ensureRecentSchema() {
   if (!authOk) await ensureAuthAttempts();
   const funilOk = reg[0]?.zap_funil_ok === true;
   if (!funilOk) await ensureZapFunil();
+  const zapBackupOk = reg[0]?.zap_backup_ok === true;
+  if (!zapBackupOk) await ensureZapBackup();
 }
-var SCHEMA_VERSION = "2026-12-02b";
+var SCHEMA_VERSION = "2026-12-03a";
 async function ensureTablesExist() {
   try {
     await ensureRecentSchema();
@@ -353227,11 +353582,6 @@ async function ensureTablesExist() {
       color      TEXT NOT NULL DEFAULT '#6366f1',
       created_at TIMESTAMP DEFAULT NOW()
     )
-  `;
-  await sql4`
-    INSERT INTO tags (name)
-    SELECT DISTINCT unnest(tags) FROM tasks WHERE array_length(tags, 1) > 0
-    ON CONFLICT (name) DO NOTHING
   `;
   await sql4`
     CREATE TABLE IF NOT EXISTS task_deletion_logs (
@@ -353426,6 +353776,11 @@ async function ensureTablesExist() {
   await sql4`ALTER TABLE tasks     ADD COLUMN IF NOT EXISTS contact_count      INTEGER NOT NULL DEFAULT 0`;
   await sql4`ALTER TABLE clients   ADD COLUMN IF NOT EXISTS unsubscribed       BOOLEAN NOT NULL DEFAULT false`;
   await sql4`ALTER TABLE tasks     ADD COLUMN IF NOT EXISTS tags               TEXT[] NOT NULL DEFAULT '{}'`;
+  await sql4`
+    INSERT INTO tags (name)
+    SELECT DISTINCT unnest(tags) FROM tasks WHERE array_length(tags, 1) > 0
+    ON CONFLICT (name) DO NOTHING
+  `;
   await sql4`ALTER TABLE sellers   ADD COLUMN IF NOT EXISTS email_signature_html       TEXT`;
   await sql4`ALTER TABLE sellers   ADD COLUMN IF NOT EXISTS email_signature_image_url  TEXT`;
   await sql4`ALTER TABLE sellers   ADD COLUMN IF NOT EXISTS email_signature_enabled    BOOLEAN NOT NULL DEFAULT true`;
@@ -353832,6 +354187,7 @@ async function ensureTablesExist() {
   await ensureZapContatos();
   await ensureAuthAttempts();
   await ensureZapFunil();
+  await ensureZapBackup();
   await bootstrapInitialAdminSafe();
   try {
     await sql4`CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT)`;
@@ -355072,10 +355428,10 @@ function registerSmbiExtraRoutes(app2, limiter) {
         negar2(res, `POST faturamento pedido=${id2}`, recusaEmpresa);
         return;
       }
-      const { erro: erro2, patch } = resolverFaturamento(row, parsed.data, totalAcordadoDoPedido(row), /* @__PURE__ */ new Date(), pesoLiquidoDoPedido(row));
-      if (erro2) {
-        console.warn(`[smbi] POST faturamento pedido=${id2} \u2192 409 (${erro2})`);
-        res.status(409).json({ error: erro2 });
+      const { erro: erro3, patch } = resolverFaturamento(row, parsed.data, totalAcordadoDoPedido(row), /* @__PURE__ */ new Date(), pesoLiquidoDoPedido(row));
+      if (erro3) {
+        console.warn(`[smbi] POST faturamento pedido=${id2} \u2192 409 (${erro3})`);
+        res.status(409).json({ error: erro3 });
         return;
       }
       await db.update(fatOrders).set(patch).where(eq(fatOrders.id, id2));
