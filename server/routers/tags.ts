@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { router, protectedProcedure, adminProcedure } from '../trpc';
 import { db } from '../db';
-import { tags, tasks } from '../db/schema';
+import { tags, tasks, zapFunil } from '../db/schema';
 import { eq, sql, asc } from 'drizzle-orm';
 
 export const tagsRouter = router({
@@ -64,6 +64,11 @@ export const tagsRouter = router({
       await db.update(tasks)
         .set({ tags: sql`array_remove(${tasks.tags}, ${existing.name})` })
         .where(sql`${existing.name} = ANY(${tasks.tags})`);
+
+      // Carteira do Vita Zap: contatos guardam o ID da etiqueta; tira o id apagado (o contato pode sair da carteira se era só por ela).
+      await db.update(zapFunil)
+        .set({ etiquetas: sql`array_remove(${zapFunil.etiquetas}, ${input.id})`, atualizadoEm: new Date() })
+        .where(sql`${input.id} = ANY(${zapFunil.etiquetas})`);
 
       await db.delete(tags).where(eq(tags.id, input.id));
       return { success: true };

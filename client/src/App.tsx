@@ -38,6 +38,7 @@ const AnaliseCredito = lazy(() => import("./pages/AnaliseCredito"));
 const Documentos = lazy(() => import("./pages/Documentos"));
 const SegurancaConta = lazy(() => import("./pages/SegurancaConta"));
 const VitaZap = lazy(() => import("./pages/VitaZap"));
+const CarteiraVitaZap = lazy(() => import("./pages/CarteiraVitaZap"));
 const RadarCargas = lazy(() => import("./pages/RadarCargas"));
 const FloatingChat = lazy(() => import("./components/FloatingChat"));
 const AppShell = lazy(() => import("./components/AppShell"));
@@ -89,6 +90,9 @@ function Router() {
       </Route>
       <Route path="/vita-zap">
         <AppShell><VitaZap /></AppShell>
+      </Route>
+      <Route path="/admin/carteira-vitazap">
+        <AppShell><CarteiraVitaZap /></AppShell>
       </Route>
       <Route path="/representatives">
         <AppShell><Attendants /></AppShell>

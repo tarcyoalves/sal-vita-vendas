@@ -313,7 +313,7 @@ describe('migração e arquivos', () => {
     expect(migrate).toMatch(/CREATE INDEX IF NOT EXISTS zap_backups_user_criado_idx ON zap_backups\(user_id, criado_em DESC\)/);
     expect(migrate).toMatch(/\n {2}await ensureZapBackup\(\);/);
     expect(migrate).toMatch(/if \(!zapBackupOk\) await ensureZapBackup\(\)/);
-    expect(migrate).toMatch(/const SCHEMA_VERSION = '2026-12-03a'/);
+    expect(migrate).toMatch(/const SCHEMA_VERSION = '\d{4}-\d{2}-\d{2}[a-z]?'/); // a versão sobe a cada migração: não fixar o valor
   });
 
   it('o router está registrado e o CRM não ganhou polling nem cron para o backup', () => {

@@ -16,6 +16,8 @@ export const tags = pgTable('tags', {
   id: serial('id').primaryKey(),
   name: text('name').notNull().unique(),
   color: text('color').notNull().default('#6366f1'),
+  // 'crm' = criada pelo admin no CRM; 'vitazap' = etiqueta comercial criada pelo atendente na extensão (zapCarteira.criarEtiqueta).
+  origem: text('origem').notNull().default('crm'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
@@ -1135,6 +1137,14 @@ export const zapFunil = pgTable('zap_funil', {
   atualizadoEm: timestamp('atualizado_em').defaultNow().notNull(),
   atualizadoPor: integer('atualizado_por'),
   criadoEm: timestamp('criado_em').defaultNow().notNull(),
+  // ── Carteira do Vita Zap (03/12/2026): a MESMA linha do contato passa a guardar etiquetas comerciais, notas e vínculo com lead. ──
+  // Está na carteira quem tem fase OU etiqueta OU lead vinculado (ver server/lib/zapCarteiraSql.ts). Etiqueta interna da extensão nunca sobe.
+  etiquetas: integer('etiquetas').array().notNull().default([]), // ids do catálogo `tags`
+  notas: jsonb('notas').notNull().default([]), // [{id, texto (até 2000), autorNome, criadoEm}], máx. 50
+  ultimaConversaEm: timestamp('ultima_conversa_em'),
+  taskId: integer('task_id'), // lead/tarefa do CRM vinculado (opcional)
+  cidade: text('cidade'),
+  uf: text('uf'),
 }, (t) => ({ chaveUq: uniqueIndex('zap_funil_chave_uq').on(t.chave) }));
 
 export const zapFunilHistorico = pgTable('zap_funil_historico', {

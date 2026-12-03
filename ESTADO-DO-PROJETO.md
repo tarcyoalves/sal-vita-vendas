@@ -600,6 +600,37 @@ saíram desta lista e estão no registro `coordenacao/registro/2026-10-07-claude
     testes em `tests/zap-ultimas-compras.test.ts`. **Impacto nos limites:** 3 `SELECT` curtos por chamada (vendedor, leads, pedidos; sem ler `itens`),
     só quando a extensão gera a prévia com o filtro ligado ou o atendente clica em Atualizar (cache de 30 min na extensão); sem polling, sem cron.
     Resposta ≤ ~5000 linhas (~600 KB no pior caso). **O que NÃO foi medido:** latência e custo em CU-h no Neon real; volume real de pedidos por vendedor.
+12d. **Vita Zap: Carteira (servidor + tela do CRM)** *(03/12/2026; a extensão que a usa é de outro trabalho)* — o que o atendente marca na
+    extensão (fase, etiquetas COMERCIAIS, notas, vínculo com lead) fica gravado no CRM e o admin/gerente administra tudo em
+    `/admin/carteira-vitazap` ("Carteira Vita Zap", item de menu para admin, gerente e atendente; o atendente só vê/edita a própria).
+    **Regra do dono:** o contato entra na carteira se (a) está vinculado a um lead/tarefa, OU (b) tem fase no funil, OU (c) tem pelo menos uma
+    etiqueta comercial (id do catálogo `tags`). Etiqueta interna da extensão (ex.: "CORRETORES DE SAL") nunca sobe: a extensão só manda ids do
+    catálogo, e contato que não passa na regra é ignorado (nada gravado). Etiqueta de cliente nova na extensão: `zapCarteira.criarEtiqueta`.
+    **Decisão de modelo:** `zap_funil` foi AMPLIADO (não há tabela 1:1) — o contato já tinha chave, responsável, histórico e isolamento
+    atendente×staff ali. Colunas aditivas: `etiquetas INTEGER[]`, `notas JSONB`, `ultima_conversa_em`, `task_id`, `cidade`, `uf`; e `tags.origem`
+    ('crm' padrão | 'vitazap'). "Na carteira" é DERIVADO das colunas (`server/lib/zapCarteiraSql.ts`), sem flag guardada; contato com etiqueta ou
+    lead (mesmo sem fase) não fica "livre" para outro atendente pegar (`podeAlterarLinha`/`planejarSalvar` ganharam `noCarteira`; o
+    comportamento antigo é o mesmo quando ele é falso). `zapFunil.listar` continua sem `desde` só com quem tem fase e com os MESMOS campos
+    (teste fixa isso); com `desde`, linhas só de carteira chegam como `fase: null`, que a extensão antiga ignora. Migração: `ensureZapCarteira()`
+    (ALTERs `IF NOT EXISTS` + GIN em `etiquetas` + índice parcial em `task_id`) chamada por `ensureZapFunil`; `ensureRecentSchema` agora também
+    confere as 6 colunas e `tags.origem`; `SCHEMA_VERSION` = `2026-12-03b`; o índice por responsável já existe (`zap_funil_resp_atualizado_idx`
+    começa por `responsavel_user_id`). Excluir uma etiqueta do catálogo (`tags.delete`) tira o id dos contatos.
+    **Router `zapCarteira`** (sem polling; `server/routers/zapCarteira.ts`, regras puras em `server/lib/zapCarteira.ts`): `criarEtiqueta`,
+    `sincronizar` (lote 200), `listar` (extensão puxa o que o admin mudou; paginado por id), `remover`, e para a tela `listarTudo` (50 por página),
+    `detalhe`, `editar`, `buscarLeads`, `exportarCsv` (só staff; UTF-8 BOM, `;`). Mesmas regras de posse do funil: contato de outro responsável
+    recusa o atendente ("já é acompanhado por FULANO"); staff altera e o responsável continua. Etiquetas do contato com lead do PRÓPRIO atendente
+    são espelhadas em `tasks.tags` (mantendo as do lead; nunca "Email Confirmado"/"ativo"); a gravação é direta e NÃO dispara as automações de
+    e-mail "tag adicionada" de `tasks.update`. Notas: id estável vindo da extensão, 2000 caracteres, 50 por contato (excesso vira aviso, não erro).
+    **Limites:** 20.000 contatos na carteira (recusa com mensagem), 30 etiquetas por contato, catálogo até 500 etiquetas.
+    **Impacto nos limites (Neon Free):** sem cron nem polling; só roda quando a extensão sincroniza (ao mudar uma marcação, em lote) ou o admin
+    abre a tela. Armazenamento: ~1 KB por contato típico (linha ~350 B + ~450 B de 2 notas curtas + índices ~200 B) → **5.000 contatos ≈ 5 MB**,
+    20.000 ≈ 20 MB (de 500 MB; hoje ~150 MB usados). Teto teórico pesado: 50 notas × 2.000 caracteres = 100 KB por contato (comprimido pelo
+    TOAST), improvável; acompanhe o tamanho da tabela. Leitura: `sincronizar` = 3–5 `SELECT` curtos + 1 `count(*)` (só se há contato novo; varre
+    até 20.000 linhas) + 1 `INSERT`/`UPDATE` por contato; `listarTudo` normal = 1 `count` + 1 página de 50 + leads/pedidos só desses 50;
+    **ordenar por última compra, "sem comprar há N dias" e exportar leem a carteira inteira (até 20.000 linhas) e até 20.000 leads e pedidos**
+    (compute maior; só admin/gerente, ao filtrar). **O que NÃO foi testado:** nada contra o Neon real (banco mockado; SQL gerado conferido em
+    trechos), a migração em banco real, a tela no navegador (só `tsc`/build), concorrência real, latência/CU-h, e a extensão (outro agente).
+    Contrato completo e decisões: `coordenacao/registro/2026-12-03-claude-carteira-vitazap.md`.
 
 ### 🔵 Operacional
 12. Pedidos com PIX inline (sem `mpPreferenceId`) não aparecem em `listOrders`.

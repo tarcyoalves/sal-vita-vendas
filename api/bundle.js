@@ -51543,6 +51543,8 @@ var init_schema2 = __esm({
       id: serial("id").primaryKey(),
       name: text("name").notNull().unique(),
       color: text("color").notNull().default("#6366f1"),
+      // 'crm' = criada pelo admin no CRM; 'vitazap' = etiqueta comercial criada pelo atendente na extensão (zapCarteira.criarEtiqueta).
+      origem: text("origem").notNull().default("crm"),
       createdAt: timestamp("created_at").defaultNow().notNull()
     });
     users = pgTable("users", {
@@ -52532,7 +52534,18 @@ var init_schema2 = __esm({
       responsavelUserId: integer("responsavel_user_id"),
       atualizadoEm: timestamp("atualizado_em").defaultNow().notNull(),
       atualizadoPor: integer("atualizado_por"),
-      criadoEm: timestamp("criado_em").defaultNow().notNull()
+      criadoEm: timestamp("criado_em").defaultNow().notNull(),
+      // ── Carteira do Vita Zap (03/12/2026): a MESMA linha do contato passa a guardar etiquetas comerciais, notas e vínculo com lead. ──
+      // Está na carteira quem tem fase OU etiqueta OU lead vinculado (ver server/lib/zapCarteiraSql.ts). Etiqueta interna da extensão nunca sobe.
+      etiquetas: integer("etiquetas").array().notNull().default([]),
+      // ids do catálogo `tags`
+      notas: jsonb("notas").notNull().default([]),
+      // [{id, texto (até 2000), autorNome, criadoEm}], máx. 50
+      ultimaConversaEm: timestamp("ultima_conversa_em"),
+      taskId: integer("task_id"),
+      // lead/tarefa do CRM vinculado (opcional)
+      cidade: text("cidade"),
+      uf: text("uf")
     }, (t5) => ({ chaveUq: uniqueIndex("zap_funil_chave_uq").on(t5.chave) }));
     zapFunilHistorico = pgTable("zap_funil_historico", {
       id: serial("id").primaryKey(),
@@ -249525,6 +249538,7 @@ var tagsRouter = router({
     const [existing] = await db.select().from(tags).where(eq(tags.id, input.id));
     if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Tag n\xE3o encontrada" });
     await db.update(tasks).set({ tags: sql`array_remove(${tasks.tags}, ${existing.name})` }).where(sql`${existing.name} = ANY(${tasks.tags})`);
+    await db.update(zapFunil).set({ etiquetas: sql`array_remove(${zapFunil.etiquetas}, ${input.id})`, atualizadoEm: /* @__PURE__ */ new Date() }).where(sql`${input.id} = ANY(${zapFunil.etiquetas})`);
     await db.delete(tags).where(eq(tags.id, input.id));
     return { success: true };
   })
@@ -343134,14 +343148,14 @@ var Pagina = class {
    * Desenha a tabela. `detalhes[i]` é uma linha de texto menor sob a linha i (campos extras da fonte).
    * Com `limitar`, para ao atingir o teto de páginas e devolve quantas linhas deixou de desenhar.
    */
-  tabela(colunas, linhas3, opts2 = {}) {
+  tabela(colunas2, linhas3, opts2 = {}) {
     const { doc } = this;
     const PAD = opts2.compacta ? 2 : 3;
     const tam = opts2.compacta ? 8 : 8;
     const tamCab = opts2.compacta ? 7 : 7.5;
-    const total = colunas.reduce((a5, c4) => a5 + c4.largura, 0);
+    const total = colunas2.reduce((a5, c4) => a5 + c4.largura, 0);
     const escala = LARG / total;
-    const cols = colunas.map((c4) => ({ ...c4, largura: c4.largura * escala }));
+    const cols = colunas2.map((c4) => ({ ...c4, largura: c4.largura * escala }));
     const cabecalho = () => {
       doc.font("Helvetica-Bold").fontSize(tamCab);
       const titulos = cols.map((c4) => quebrarLongas(doc, limparTexto(c4.titulo), c4.largura - PAD * 2));
@@ -343293,14 +343307,14 @@ function secaoSocios(p4, r5) {
   if (!r5.socios.length) return;
   p4.titulo("S\xF3cios e administradores");
   const tem = (f4) => r5.socios.some(f4);
-  const colunas = [
+  const colunas2 = [
     { titulo: "Nome", largura: 175, cel: (s4) => ({ texto: txt2(s4.nome) }) },
     { titulo: "CPF/CNPJ", largura: 95, cel: (s4) => ({ texto: s4.documento ? mascararDocumento(s4.documento) : "" }) }
   ];
-  if (tem((s4) => !!s4.cargo)) colunas.push({ titulo: "Cargo", largura: 110, cel: (s4) => ({ texto: s4.cargo ?? "" }) });
-  if (tem((s4) => !!s4.entrada)) colunas.push({ titulo: "Entrada", largura: 62, cel: (s4) => ({ texto: s4.entrada ? dataBR(s4.entrada) : "" }) });
-  if (tem((s4) => s4.participacao !== null)) colunas.push({ titulo: "Particip.", largura: 55, alinhar: "right", cel: (s4) => ({ texto: s4.participacao !== null ? pct(s4.participacao) : "" }) });
-  p4.tabela(colunas.map(({ titulo, largura, alinhar }) => ({ titulo, largura, alinhar })), r5.socios.map((s4) => colunas.map((c4) => c4.cel(s4))));
+  if (tem((s4) => !!s4.cargo)) colunas2.push({ titulo: "Cargo", largura: 110, cel: (s4) => ({ texto: s4.cargo ?? "" }) });
+  if (tem((s4) => !!s4.entrada)) colunas2.push({ titulo: "Entrada", largura: 62, cel: (s4) => ({ texto: s4.entrada ? dataBR(s4.entrada) : "" }) });
+  if (tem((s4) => s4.participacao !== null)) colunas2.push({ titulo: "Particip.", largura: 55, alinhar: "right", cel: (s4) => ({ texto: s4.participacao !== null ? pct(s4.participacao) : "" }) });
+  p4.tabela(colunas2.map(({ titulo, largura, alinhar }) => ({ titulo, largura, alinhar })), r5.socios.map((s4) => colunas2.map((c4) => c4.cel(s4))));
 }
 var PRIORIDADE_EVENTO = (k3) => /ltima compra/i.test(k3) ? 0 : /maior fatura/i.test(k3) ? 1 : /maior cr[ée]dito/i.test(k3) ? 2 : 3;
 function secaoComportamento(p4, r5, bruto, desenhar, titulo = "Comportamento comercial") {
@@ -343474,24 +343488,24 @@ function detalhesDoGrupo(p4, g3, nome, remover, agora, opts2 = {}) {
   if (comuns.length) p4.paragrafo("Em todas as ocorr\xEAncias \u2014 " + comuns.map(([ch, v4]) => `${ch}: ${v4}`).join("   |   "), { cor: CINZA, tam: 7.5 });
   const tem = (f4) => linhas3.some((l4) => f4(l4) !== "");
   const temProcesso = tem((l4) => l4.processo);
-  const colunas = [];
-  if (tem((l4) => l4.data)) colunas.push({ titulo: "Data", largura: 54, cel: (l4) => ({ texto: l4.data }) });
-  if (tem((l4) => l4.desc)) colunas.push({ titulo: opts2.tituloDescricao ?? "Descri\xE7\xE3o", largura: temProcesso ? 120 : 140, cel: (l4) => ({ texto: l4.desc }) });
-  if (tem((l4) => l4.credor)) colunas.push({ titulo: "Credor", largura: 110, cel: (l4) => ({ texto: l4.credor }) });
-  if (tem((l4) => l4.local)) colunas.push({ titulo: opts2.tituloLocal ?? "Origem / local", largura: temProcesso ? 115 : 125, cel: (l4) => ({ texto: l4.local }) });
-  if (tem((l4) => l4.processo)) colunas.push({
+  const colunas2 = [];
+  if (tem((l4) => l4.data)) colunas2.push({ titulo: "Data", largura: 54, cel: (l4) => ({ texto: l4.data }) });
+  if (tem((l4) => l4.desc)) colunas2.push({ titulo: opts2.tituloDescricao ?? "Descri\xE7\xE3o", largura: temProcesso ? 120 : 140, cel: (l4) => ({ texto: l4.desc }) });
+  if (tem((l4) => l4.credor)) colunas2.push({ titulo: "Credor", largura: 110, cel: (l4) => ({ texto: l4.credor }) });
+  if (tem((l4) => l4.local)) colunas2.push({ titulo: opts2.tituloLocal ?? "Origem / local", largura: temProcesso ? 115 : 125, cel: (l4) => ({ texto: l4.local }) });
+  if (tem((l4) => l4.processo)) colunas2.push({
     titulo: "Processo",
     largura: 140,
     // o número do processo não pode quebrar no meio
     cel: (l4) => ({ texto: l4.processo })
   });
-  if (tem((l4) => l4.obs)) colunas.push({ titulo: "Estudar com calma", largura: 70, cel: (l4) => ({ texto: l4.obs, cor: l4.obs ? "#B45309" : CINZA }) });
-  if (tem((l4) => l4.fonte)) colunas.push({ titulo: "Fonte", largura: 78, cel: (l4) => ({ texto: l4.fonte }) });
-  if (tem((l4) => l4.valor)) colunas.push({ titulo: "Valor", largura: 70, alinhar: "right", cel: (l4) => ({ texto: l4.valor }) });
-  if (!colunas.length) return;
+  if (tem((l4) => l4.obs)) colunas2.push({ titulo: "Estudar com calma", largura: 70, cel: (l4) => ({ texto: l4.obs, cor: l4.obs ? "#B45309" : CINZA }) });
+  if (tem((l4) => l4.fonte)) colunas2.push({ titulo: "Fonte", largura: 78, cel: (l4) => ({ texto: l4.fonte }) });
+  if (tem((l4) => l4.valor)) colunas2.push({ titulo: "Valor", largura: 70, alinhar: "right", cel: (l4) => ({ texto: l4.valor }) });
+  if (!colunas2.length) return;
   p4.tabela(
-    colunas.map(({ titulo, largura, alinhar }) => ({ titulo, largura, alinhar })),
-    linhas3.map((l4) => colunas.map((c4) => c4.cel(l4))),
+    colunas2.map(({ titulo, largura, alinhar }) => ({ titulo, largura, alinhar })),
+    linhas3.map((l4) => colunas2.map((c4) => c4.cel(l4))),
     { detalhes: linhas3.map((l4) => l4.extras.length ? l4.extras.map(([ch, v4]) => `${ch}: ${v4}`).join("   |   ") : void 0) }
   );
 }
@@ -343658,14 +343672,14 @@ function cartaoDeScore(p4, s4, x2, y4, w2) {
 function painelDeDecisao(p4, c4) {
   painelVeredito(p4, c4.veredito, c4.motivos);
   const n5 = c4.scores.length;
-  const colunas = n5 <= 3 ? n5 : 2;
+  const colunas2 = n5 <= 3 ? n5 : 2;
   const gap = 8;
-  const w2 = (LARG - gap * (colunas - 1)) / colunas;
+  const w2 = (LARG - gap * (colunas2 - 1)) / colunas2;
   p4.garantir(ALTURA_CARTAO + 70);
   p4.titulo("Scores informados pelas fontes");
-  for (let i4 = 0; i4 < n5; i4 += colunas) {
+  for (let i4 = 0; i4 < n5; i4 += colunas2) {
     p4.garantir(ALTURA_CARTAO + 6);
-    c4.scores.slice(i4, i4 + colunas).forEach((s4, j) => cartaoDeScore(p4, s4, MX + j * (w2 + gap), p4.y, w2));
+    c4.scores.slice(i4, i4 + colunas2).forEach((s4, j) => cartaoDeScore(p4, s4, MX + j * (w2 + gap), p4.y, w2));
     p4.y += ALTURA_CARTAO + 6;
   }
   p4.paragrafo("Scores informados pelas fontes; n\xE3o calculados pela Sal Vita. Cada fonte usa um modelo diferente: n\xE3o s\xE3o somados nem combinados.", { cor: CINZA, tam: 7.5 });
@@ -343936,9 +343950,9 @@ function secaoConsultas(p4, r5, bruto) {
   }
   if (r5.consultasRecentes.length) {
     const comQtd = r5.consultasRecentes.some((c4) => c4.quantidade > 1);
-    const colunas = [{ titulo: "Data", largura: 70 }, { titulo: "Consultante", largura: comQtd ? 360 : 445 }];
-    if (comQtd) colunas.push({ titulo: "Quantidade", largura: 85, alinhar: "right" });
-    p4.tabela(colunas, r5.consultasRecentes.map((c4) => [{ texto: dataBR(c4.data) }, { texto: txt2(c4.consultante) }, ...comQtd ? [{ texto: String(c4.quantidade) }] : []]));
+    const colunas2 = [{ titulo: "Data", largura: 70 }, { titulo: "Consultante", largura: comQtd ? 360 : 445 }];
+    if (comQtd) colunas2.push({ titulo: "Quantidade", largura: 85, alinhar: "right" });
+    p4.tabela(colunas2, r5.consultasRecentes.map((c4) => [{ texto: dataBR(c4.data) }, { texto: txt2(c4.consultante) }, ...comQtd ? [{ texto: String(c4.quantidade) }] : []]));
   }
   if (segmentos.length) {
     p4.garantir(40 + segmentos.length * 15);
@@ -345422,14 +345436,14 @@ function montarPromptConferencia(plano, conversas) {
     cliente: c4.primeiroNome || "cliente",
     mensagens: c4.mensagens.map((m4) => ({ de: m4.de, texto: m4.texto, ...m4.quando ? { quando: m4.quando } : {} }))
   }));
-  const condicoes = [
+  const condicoes2 = [
     `assunto: ${JSON.stringify(plano.assunto)}`,
     plano.quemFalouPorUltimo && plano.quemFalouPorUltimo !== "tanto_faz" ? `quem_falou_por_ultimo: ${plano.quemFalouPorUltimo}` : "",
     plano.respondeu === true ? "o_cliente_respondeu: sim" : plano.respondeu === false ? "o_cliente_respondeu: nao" : ""
   ].filter(Boolean);
   return [
     { role: "system", content: REGRAS_CONFERIR },
-    { role: "user", content: `${condicoes.join("\n")}
+    { role: "user", content: `${condicoes2.join("\n")}
 CONVERSAS:
 ${JSON.stringify(payload)}` }
   ];
@@ -346167,8 +346181,8 @@ var zapCrmRouter = router({
     }
     if (!tarefa) {
       if (!input.criar) return { ok: false, codigo: "sem_lead", mensagem: "Este contato n\xE3o tem lead no CRM." };
-      const telefone2 = normalizeBrPhone(input.telefone);
-      if (!telefone2) return { ok: false, codigo: "sem_telefone", mensagem: "Sem telefone v\xE1lido para criar o lead no CRM." };
+      const telefone3 = normalizeBrPhone(input.telefone);
+      if (!telefone3) return { ok: false, codigo: "sem_telefone", mensagem: "Sem telefone v\xE1lido para criar o lead no CRM." };
       const vazia = { id: 0, title: input.titulo, notes: null, reminderDate: null, reminderEnabled: null, status: "pending" };
       const plano = planejarRegistro(vazia, input, agora);
       const [criada] = await db.insert(tasks).values({
@@ -346182,7 +346196,7 @@ var zapCrmRouter = router({
         priority: "medium",
         assignedTo: ctx.user.role !== "admin" ? ctx.user.name : void 0,
         status: "pending",
-        phone: telefone2
+        phone: telefone3
       }).returning({ id: tasks.id });
       return resultadoDoPlano(criada.id, true, plano);
     }
@@ -346243,7 +346257,7 @@ function chaveTelefone(bruto) {
   const m4 = /^55(\d{2})9(\d{8})$/.exec(d3);
   return m4 ? `55${m4[1]}${m4[2]}` : d3;
 }
-var chaveDoContato = (telefone2, nomeHash3) => telefone2 ?? `n:${nomeHash3}`;
+var chaveDoContato = (telefone3, nomeHash4) => telefone3 ?? `n:${nomeHash4}`;
 function mesmoContato(a5, b3) {
   if (a5.telefone && b3.telefone) return a5.telefone === b3.telefone;
   return a5.nomeHash === b3.nomeHash;
@@ -346356,13 +346370,13 @@ var zapContatosRouter = router({
     const telefones = dedup(refs.flatMap((r5) => r5.telefone ? [r5.telefone] : []));
     const semTelefone = dedup(refs.filter((r5) => !r5.telefone).map((r5) => r5.nomeHash));
     const comTelefone = dedup(refs.filter((r5) => r5.telefone).map((r5) => r5.nomeHash));
-    const condicoes = [
+    const condicoes2 = [
       ...telefones.length > 0 ? [inArray(zapOptOuts.telefone, telefones)] : [],
       ...comTelefone.length > 0 ? [and(inArray(zapOptOuts.nomeHash, comTelefone), sql`${zapOptOuts.telefone} IS NULL`)] : [],
       ...semTelefone.length > 0 ? [inArray(zapOptOuts.nomeHash, semTelefone)] : []
     ];
-    if (condicoes.length === 0) return { removidos: 0 };
-    const alvo = await db.select({ id: zapOptOuts.id, chave: zapOptOuts.chave, telefone: zapOptOuts.telefone, nomeHash: zapOptOuts.nomeHash, userId: zapOptOuts.userId }).from(zapOptOuts).where(or2(...condicoes)).limit(LIMITE_LINHAS_CONSULTA);
+    if (condicoes2.length === 0) return { removidos: 0 };
+    const alvo = await db.select({ id: zapOptOuts.id, chave: zapOptOuts.chave, telefone: zapOptOuts.telefone, nomeHash: zapOptOuts.nomeHash, userId: zapOptOuts.userId }).from(zapOptOuts).where(or2(...condicoes2)).limit(LIMITE_LINHAS_CONSULTA);
     if (alvo.length === 0) return { removidos: 0 };
     if (!podeRemoverOptOut(ctx.user.role, ctx.user.id, alvo)) {
       throw new TRPCError({ code: "FORBIDDEN", message: MSG_OPT_OUT_PROTEGIDO });
@@ -346431,6 +346445,12 @@ init_trpc();
 init_db2();
 init_schema2();
 
+// server/lib/zapCarteiraSql.ts
+init_drizzle_orm();
+init_schema2();
+var NA_CARTEIRA = sql`(${zapFunil.fase} IS NOT NULL OR cardinality(${zapFunil.etiquetas}) > 0 OR ${zapFunil.taskId} IS NOT NULL)`;
+var FORA_DA_CARTEIRA = sql`(${zapFunil.fase} IS NULL AND cardinality(${zapFunil.etiquetas}) = 0 AND ${zapFunil.taskId} IS NULL)`;
+
 // server/lib/zapFunil.ts
 init_zod();
 var FASES_FUNIL = ["novo", "orcamento", "negociando", "fechado", "perdido"];
@@ -346465,7 +346485,7 @@ function podeVerLinha(ator, linha) {
 }
 function podeAlterarLinha(ator, linha) {
   if (ehStaffFunil(ator.papel)) return true;
-  return linha.fase === null || linha.responsavelUserId === null || linha.responsavelUserId === ator.id;
+  return linha.fase === null && !linha.noCarteira || linha.responsavelUserId === null || linha.responsavelUserId === ator.id;
 }
 var motivoJaAcompanhado = (nome) => `j\xE1 \xE9 acompanhado por ${nome?.trim() || "outro atendente"}`;
 function acharLinha(ref, linhas3) {
@@ -346515,7 +346535,7 @@ function planejarSalvar(itens, existentes, ator, nomeDoUsuario, agora) {
       return;
     }
     const faseAntes = linha.fase;
-    const livre = faseAntes === null || linha.responsavelUserId === null;
+    const livre = faseAntes === null && !linha.noCarteira || linha.responsavelUserId === null;
     if (item.fase === faseAntes && !livre) {
       resultados.push({ i: i4, status: "ok", fase: linha.fase, faseDesde: linha.faseDesde, ...resp(linha) });
       return;
@@ -346564,7 +346584,9 @@ var colunasLinha = {
   nome: zapFunil.nome,
   fase: zapFunil.fase,
   faseDesde: zapFunil.faseDesde,
-  responsavelUserId: zapFunil.responsavelUserId
+  responsavelUserId: zapFunil.responsavelUserId,
+  // Carteira do Vita Zap: contato com etiqueta/lead (mesmo sem fase) não está "livre" para outro atendente pegar.
+  noCarteira: sql`${NA_CARTEIRA}`
 };
 var paraLinha = (r5) => ({ ...r5, fase: r5.fase });
 async function nomesDosUsuarios(ids) {
@@ -346586,6 +346608,9 @@ var zapFunilRouter = router({
    * Contatos do funil. Atendente: só os dele. Staff: todos (com o nome do responsável).
    * Sem `desde`: só quem está no funil (fase preenchida). Com `desde`: tudo que mudou desde então, INCLUSIVE quem saiu do funil
    * (item com `fase: null`) para a extensão apagar do cache. Limite 2000, mais recentes primeiro; `truncado` avisa o corte.
+   * CARTEIRA (03/12/2026): continua devolvendo SÓ quem tem fase (sem `desde`) e os MESMOS campos; contatos que estão na carteira só por
+   * etiqueta/lead (sem fase) NÃO aparecem aqui sem `desde` e, com `desde`, chegam como `fase: null` (a extensão antiga os ignora como
+   * "fora do funil"). Etiquetas, notas e lead vêm de `zapCarteira.listar`.
    */
   listar: protectedProcedure.input(listarFunilInput).query(async ({ ctx, input }) => {
     const ator = { id: ctx.user.id, papel: ctx.user.role };
@@ -346655,7 +346680,7 @@ var zapFunilRouter = router({
       }
     }
     const atualizacoes = await Promise.all(plano.atualizar.map(async (l4) => {
-      const dono = ehStaffFunil(ator.papel) ? void 0 : or2(isNull2(zapFunil.fase), isNull2(zapFunil.responsavelUserId), eq(zapFunil.responsavelUserId, ator.id));
+      const dono = ehStaffFunil(ator.papel) ? void 0 : or2(and(isNull2(zapFunil.fase), FORA_DA_CARTEIRA), isNull2(zapFunil.responsavelUserId), eq(zapFunil.responsavelUserId, ator.id));
       const feito = await db.update(zapFunil).set({ fase: l4.fase, faseDesde: l4.faseDesde, nome: l4.nome, telefone: l4.telefone, responsavelUserId: l4.responsavelUserId, atualizadoEm: agora, atualizadoPor: ator.id }).where(and(eq(zapFunil.id, l4.id), dono)).returning({ id: zapFunil.id });
       return { l: l4, ok: feito.length > 0 };
     }));
@@ -346758,6 +346783,949 @@ var zapFunilRouter = router({
         quando: r5.quando
       }))
     };
+  })
+});
+
+// server/routers/zapCarteira.ts
+var import_node_crypto6 = require("node:crypto");
+init_drizzle_orm();
+init_dist();
+init_trpc();
+init_db2();
+init_schema2();
+
+// server/lib/zapCarteira.ts
+init_zod();
+var LIMITE_CARTEIRA = 2e4;
+var LIMITE_NOTA = 2e3;
+var LIMITE_NOTAS_POR_CONTATO = 50;
+var LIMITE_ETIQUETAS_POR_CONTATO = 30;
+var LIMITE_LOTE_CARTEIRA = LIMITE_LOTE_FUNIL;
+var POR_PAGINA_CARTEIRA = 50;
+var LIMITE_LISTAR_EXTENSAO = 500;
+var LISTAR_EXTENSAO_PADRAO = 300;
+var LIMITE_CATALOGO_ETIQUETAS = 500;
+var LIMITE_EXPORTACAO = LIMITE_CARTEIRA;
+var MSG_CARTEIRA_CHEIA = `A carteira do Vita Zap chegou ao limite de ${LIMITE_CARTEIRA.toLocaleString("pt-BR")} contatos. Remova contatos antigos antes de incluir novos.`;
+var MSG_SEM_CRITERIO = "Sem fase, etiqueta comercial nem lead vinculado: o contato n\xE3o entra na carteira.";
+var ETIQUETAS_RESERVADAS = ["email confirmado", "ativo"];
+var nomeHash3 = external_exports.string().trim().toLowerCase().regex(/^[0-9a-f]{16,64}$/, "hash do nome inv\xE1lido");
+var telefone2 = external_exports.string().trim().max(40).optional();
+var idNota = external_exports.string().trim().regex(/^[A-Za-z0-9_.:-]{6,64}$/, "id de nota inv\xE1lido");
+var idEtiqueta = external_exports.number().int().positive();
+var notaEntrada = external_exports.object({
+  id: idNota,
+  // Acima de 2000 a nota é recusada com aviso (não derruba o lote inteiro).
+  texto: external_exports.string().max(1e4),
+  criadoEm: external_exports.date().optional()
+}).strict();
+var sincronizarInput = external_exports.object({
+  itens: external_exports.array(
+    external_exports.object({
+      telefone: telefone2,
+      nomeHash: nomeHash3,
+      nome: external_exports.string().trim().max(200).optional(),
+      etiquetas: external_exports.array(idEtiqueta).max(LIMITE_ETIQUETAS_POR_CONTATO).optional(),
+      notas: external_exports.array(notaEntrada).max(LIMITE_NOTAS_POR_CONTATO).optional(),
+      notasRemovidas: external_exports.array(idNota).max(LIMITE_NOTAS_POR_CONTATO).optional(),
+      ultimaConversaEm: external_exports.date().optional(),
+      taskId: external_exports.number().int().positive().nullable().optional(),
+      fase: external_exports.enum(FASES_FUNIL).nullable().optional(),
+      faseDesde: external_exports.date().optional(),
+      cidade: external_exports.string().trim().max(80).optional(),
+      uf: external_exports.string().trim().max(2).optional()
+    }).strict()
+  ).min(1).max(LIMITE_LOTE_CARTEIRA)
+}).strict();
+var listarCarteiraInput = external_exports.object({
+  desde: external_exports.date().optional(),
+  /** Paginação: devolve só contatos com id MAIOR que este (use `proximo` da página anterior). */
+  depois: external_exports.number().int().min(0).optional(),
+  limite: external_exports.number().int().min(1).max(LIMITE_LISTAR_EXTENSAO).optional(),
+  /** Staff: só os contatos DELE (o que a extensão do admin deve pedir). Atendente: ignorado (sempre só os dele). */
+  somenteMeus: external_exports.boolean().optional()
+}).strict().optional();
+var removerCarteiraInput = external_exports.object({ telefone: telefone2, nomeHash: nomeHash3 }).strict();
+var criarEtiquetaInput = external_exports.object({
+  nome: external_exports.string().trim().min(1).max(40),
+  cor: external_exports.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "cor deve ser #RRGGBB").optional()
+}).strict();
+var ORDENACOES = ["ultimaConversa", "ultimaCompra", "nome"];
+var filtrosCarteiraShape = {
+  responsavelUserId: external_exports.number().int().positive().optional(),
+  /** Uma fase, ou 'sem_fase' (contatos da carteira sem fase no funil). */
+  fase: external_exports.enum([...FASES_FUNIL, "sem_fase"]).optional(),
+  etiquetaIds: external_exports.array(idEtiqueta).max(LIMITE_ETIQUETAS_POR_CONTATO).optional(),
+  etiquetaModo: external_exports.enum(["qualquer", "todas"]).optional(),
+  /** Sem compra faturada há N dias (inclui quem nunca comprou). */
+  semCompraHaDias: external_exports.number().int().min(1).max(3650).optional(),
+  comLead: external_exports.boolean().optional(),
+  busca: external_exports.string().trim().max(80).optional(),
+  ordenar: external_exports.enum(ORDENACOES).optional(),
+  direcao: external_exports.enum(["asc", "desc"]).optional()
+};
+var listarTudoInput = external_exports.object({ ...filtrosCarteiraShape, pagina: external_exports.number().int().min(1).max(2e3).optional() }).strict().optional();
+var exportarCsvInput = external_exports.object(filtrosCarteiraShape).strict().optional();
+var detalheInput = external_exports.object({ id: external_exports.number().int().positive() }).strict();
+var buscarLeadsInput = external_exports.object({ q: external_exports.string().trim().min(2).max(80) }).strict();
+var editarInput = external_exports.object({
+  id: external_exports.number().int().positive(),
+  fase: external_exports.enum(FASES_FUNIL).nullable().optional(),
+  /** Lista COMPLETA de ids do catálogo (substitui). */
+  etiquetas: external_exports.array(idEtiqueta).max(LIMITE_ETIQUETAS_POR_CONTATO).optional(),
+  responsavelUserId: external_exports.number().int().positive().optional(),
+  notaAdicionar: external_exports.string().trim().min(1).max(LIMITE_NOTA).optional(),
+  notaRemover: idNota.optional(),
+  /** Vincula a um lead/tarefa existente; null desfaz o vínculo (o lead não é apagado). */
+  vincularTaskId: external_exports.number().int().positive().nullable().optional(),
+  cidade: external_exports.string().trim().max(80).optional(),
+  uf: external_exports.string().trim().max(2).optional()
+}).strict();
+var naCarteira = (l4) => l4.fase !== null || l4.etiquetas.length > 0 || l4.taskId !== null;
+function normalizarNomeEtiqueta(nome) {
+  return nome.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+var etiquetaReservada = (nome) => ETIQUETAS_RESERVADAS.includes(normalizarNomeEtiqueta(nome));
+var dedupOrdenado = (ids) => [...new Set(ids)].sort((a5, b3) => a5 - b3);
+var mesmaLista = (a5, b3) => a5.length === b3.length && a5.every((x2, i4) => x2 === b3[i4]);
+var dataOk = (d3) => !!d3 && Number.isFinite(d3.getTime());
+function dataConversa(informada, agora) {
+  if (!dataOk(informada)) return null;
+  return informada.getTime() > agora.getTime() + ENVIO_TOLERANCIA_FUTURO_MS ? agora : informada;
+}
+var ufValida = (uf) => {
+  const u4 = (uf ?? "").trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(u4) ? u4 : null;
+};
+function lerNotas(bruto) {
+  if (!Array.isArray(bruto)) return [];
+  const out = [];
+  for (const n5 of bruto) {
+    if (!n5 || typeof n5 !== "object") continue;
+    const o4 = n5;
+    if (typeof o4.id !== "string" || typeof o4.texto !== "string") continue;
+    out.push({ id: o4.id, texto: o4.texto, autorNome: typeof o4.autorNome === "string" ? o4.autorNome : "", criadoEm: typeof o4.criadoEm === "string" ? o4.criadoEm : (/* @__PURE__ */ new Date(0)).toISOString() });
+  }
+  return out;
+}
+function mesclarNotas(atuais, enviadas, removidas, autorNome, agora) {
+  const avisos = [];
+  let notas = atuais.map((n5) => ({ ...n5 }));
+  let mudou = false;
+  if (removidas.length > 0) {
+    const rem = new Set(removidas);
+    const antes2 = notas.length;
+    notas = notas.filter((n5) => !rem.has(n5.id));
+    if (notas.length !== antes2) mudou = true;
+  }
+  for (const e4 of enviadas) {
+    const texto3 = e4.texto.trim();
+    if (!texto3) {
+      avisos.push(`nota ${e4.id} ignorada: texto vazio`);
+      continue;
+    }
+    if (texto3.length > LIMITE_NOTA) {
+      avisos.push(`nota ${e4.id} ignorada: passa de ${LIMITE_NOTA} caracteres`);
+      continue;
+    }
+    const existente = notas.find((n5) => n5.id === e4.id);
+    if (existente) {
+      if (existente.texto !== texto3) {
+        existente.texto = texto3;
+        mudou = true;
+      }
+      continue;
+    }
+    if (notas.length >= LIMITE_NOTAS_POR_CONTATO) {
+      avisos.push(`nota ${e4.id} n\xE3o gravada: limite de ${LIMITE_NOTAS_POR_CONTATO} notas por contato`);
+      continue;
+    }
+    const criada = dataOk(e4.criadoEm) && e4.criadoEm.getTime() <= agora.getTime() + ENVIO_TOLERANCIA_FUTURO_MS ? e4.criadoEm : agora;
+    notas.push({ id: e4.id, texto: texto3, autorNome: autorNome || "Atendente", criadoEm: criada.toISOString() });
+    mudou = true;
+  }
+  return { notas, avisos, mudou };
+}
+function aplicarEspelhoNasTags(tagsLead, adicionar, remover) {
+  const rem = new Set(remover.filter((n5) => !etiquetaReservada(n5)));
+  const base = tagsLead.filter((t5) => !rem.has(t5));
+  const tem = new Set(base);
+  for (const n5 of adicionar) if (!etiquetaReservada(n5) && !tem.has(n5)) {
+    base.push(n5);
+    tem.add(n5);
+  }
+  const igual = base.length === tagsLead.length && base.every((t5, i4) => t5 === tagsLead[i4]);
+  return igual ? null : base;
+}
+function juntarEspelhos(espelhos) {
+  const mapa = /* @__PURE__ */ new Map();
+  for (const e4 of espelhos) {
+    const atual = mapa.get(e4.taskId) ?? { taskId: e4.taskId, adicionar: [], remover: [] };
+    atual.adicionar.push(...e4.adicionar);
+    atual.remover.push(...e4.remover);
+    mapa.set(e4.taskId, atual);
+  }
+  return [...mapa.values()].map((e4) => ({ taskId: e4.taskId, adicionar: [...new Set(e4.adicionar)], remover: [...new Set(e4.remover)].filter((r5) => !e4.adicionar.includes(r5)) }));
+}
+function resumir(l4, nomeDoUsuario) {
+  return {
+    telefone: l4.telefone,
+    nomeHash: l4.nomeHash,
+    nome: l4.nome,
+    fase: l4.fase,
+    faseDesde: l4.fase ? l4.faseDesde : null,
+    etiquetas: l4.etiquetas,
+    notasTotal: l4.notas.length,
+    taskId: l4.taskId,
+    responsavelUserId: l4.responsavelUserId,
+    responsavelNome: l4.responsavelUserId != null ? nomeDoUsuario(l4.responsavelUserId) : null,
+    naCarteira: naCarteira(l4)
+  };
+}
+var igualDatas = (a5, b3) => (a5?.getTime() ?? null) === (b3?.getTime() ?? null);
+var mudouLinha = (a5, b3) => a5.nome !== b3.nome || a5.telefone !== b3.telefone || a5.fase !== b3.fase || !igualDatas(a5.faseDesde, b3.faseDesde) || a5.responsavelUserId !== b3.responsavelUserId || !mesmaLista(a5.etiquetas, b3.etiquetas) || a5.taskId !== b3.taskId || a5.cidade !== b3.cidade || a5.uf !== b3.uf || !igualDatas(a5.ultimaConversaEm, b3.ultimaConversaEm) || JSON.stringify(a5.notas) !== JSON.stringify(b3.notas);
+function planejarSincronia(itens, existentes, ctx) {
+  const { ator, agora } = ctx;
+  const estado = existentes.map((l4) => ({ ...l4, etiquetas: [...l4.etiquetas], notas: l4.notas.map((n5) => ({ ...n5 })) }));
+  const novas = /* @__PURE__ */ new Set();
+  const tocadas = /* @__PURE__ */ new Set();
+  const historico = [];
+  const resultados = [];
+  const espelhos = [];
+  let folga = ctx.folga;
+  itens.forEach((item, i4) => {
+    const ref = normalizarRef(item);
+    const linha = acharLinha(ref, estado);
+    const avisos = [];
+    const recusar = (codigo, motivo) => resultados.push({ i: i4, status: "recusado", codigo, motivo, avisos, contato: linha ? resumir(linha, ctx.nomeDoUsuario) : null });
+    if (linha && !podeAlterarLinha(ator, { fase: linha.fase, responsavelUserId: linha.responsavelUserId, noCarteira: naCarteira(linha) })) {
+      return recusar("ja_acompanhado", motivoJaAcompanhado(ctx.nomeDoUsuario(linha.responsavelUserId)));
+    }
+    let etiquetas;
+    if (item.etiquetas !== void 0) {
+      etiquetas = dedupOrdenado(item.etiquetas);
+      const faltam = etiquetas.filter((id2) => !ctx.catalogo.has(id2));
+      if (faltam.length > 0) return recusar("etiqueta_inexistente", `etiqueta inexistente no cat\xE1logo do CRM: ${faltam.join(", ")}`);
+    }
+    const antes2 = linha ?? {
+      id: null,
+      chave: chaveDoContato(ref.telefone, ref.nomeHash),
+      telefone: ref.telefone,
+      nomeHash: ref.nomeHash,
+      nome: null,
+      fase: null,
+      faseDesde: agora,
+      responsavelUserId: null,
+      etiquetas: [],
+      notas: [],
+      ultimaConversaEm: null,
+      taskId: null,
+      cidade: null,
+      uf: null
+    };
+    const dentroAntes = linha ? naCarteira(linha) : false;
+    const prop = { ...antes2, etiquetas: [...antes2.etiquetas], notas: antes2.notas.map((n5) => ({ ...n5 })) };
+    const nome = item.nome?.trim();
+    if (nome) prop.nome = nome;
+    if (!prop.telefone && ref.telefone) prop.telefone = ref.telefone;
+    if (etiquetas) prop.etiquetas = etiquetas;
+    const conversa = dataConversa(item.ultimaConversaEm, agora);
+    if (conversa && (!prop.ultimaConversaEm || conversa.getTime() > prop.ultimaConversaEm.getTime())) prop.ultimaConversaEm = conversa;
+    const cidade = item.cidade?.trim();
+    if (cidade) prop.cidade = cidade;
+    const uf = ufValida(item.uf);
+    if (uf) prop.uf = uf;
+    if (item.taskId === null) prop.taskId = null;
+    else if (item.taskId !== void 0) {
+      if (ctx.tarefas.has(item.taskId)) prop.taskId = item.taskId;
+      else avisos.push(`v\xEDnculo com o lead ${item.taskId} ignorado: o lead n\xE3o existe ou n\xE3o \xE9 seu`);
+    }
+    const faseAntes = antes2.fase;
+    const respAntes = antes2.responsavelUserId;
+    if (item.fase !== void 0) {
+      prop.fase = item.fase;
+      prop.faseDesde = item.fase === faseAntes && linha ? antes2.faseDesde : dataFaseDesde(item.faseDesde, agora);
+    }
+    const notasOut = mesclarNotas(prop.notas, item.notas ?? [], item.notasRemovidas ?? [], ctx.atorNome, agora);
+    prop.notas = notasOut.notas;
+    avisos.push(...notasOut.avisos);
+    const dentroDepois = naCarteira(prop);
+    if (!dentroDepois && !dentroAntes) {
+      return void resultados.push({ i: i4, status: "ignorado", codigo: "sem_criterio", motivo: MSG_SEM_CRITERIO, avisos, contato: linha ? resumir(linha, ctx.nomeDoUsuario) : null });
+    }
+    const entrando = dentroDepois && !dentroAntes;
+    if (entrando && folga <= 0) return recusar("carteira_cheia", MSG_CARTEIRA_CHEIA);
+    const livre = !linha || linha.responsavelUserId === null || !dentroAntes;
+    if (entrando || livre && dentroDepois) prop.responsavelUserId = ator.id;
+    if (!mudouLinha(antes2, prop)) {
+      return void resultados.push({ i: i4, status: "ok", avisos, contato: resumir(linha ?? prop, ctx.nomeDoUsuario) });
+    }
+    const alvo = prop.taskId != null ? ctx.tarefas.get(prop.taskId) : void 0;
+    if (alvo?.minha && prop.responsavelUserId === ator.id && (etiquetas !== void 0 || prop.taskId !== antes2.taskId)) {
+      const nomes = (ids) => ids.map((id2) => ctx.catalogo.get(id2)).filter((n5) => !!n5);
+      espelhos.push({
+        taskId: prop.taskId,
+        adicionar: nomes(prop.etiquetas),
+        remover: nomes(antes2.etiquetas.filter((id2) => !prop.etiquetas.includes(id2)))
+      });
+    }
+    let final;
+    if (linha) {
+      Object.assign(linha, prop);
+      tocadas.add(linha);
+      final = linha;
+    } else {
+      estado.push(prop);
+      novas.add(prop);
+      final = prop;
+    }
+    if (entrando) folga -= 1;
+    if (item.fase !== void 0 && prop.fase !== faseAntes) {
+      historico.push({ linha: final, tipo: "fase", faseDe: faseAntes, fasePara: final.fase, deUserId: respAntes, paraUserId: final.responsavelUserId, obs: null });
+    }
+    resultados.push({ i: i4, status: "ok", avisos, contato: resumir(final, ctx.nomeDoUsuario) });
+  });
+  return { resultados, inserir: [...novas], atualizar: [...tocadas].filter((l4) => !novas.has(l4)), historico, espelhos: juntarEspelhos(espelhos) };
+}
+var MSG_EDITAR_SEM_PERMISSAO = "S\xF3 o respons\xE1vel pelo contato ou um gestor pode alter\xE1-lo.";
+function planejarEdicao(atual, input, ator, atorNome, ctx) {
+  if (!ehStaffFunil(ator.papel) && atual.responsavelUserId !== ator.id) return { erro: { codigo: "sem_permissao", mensagem: MSG_EDITAR_SEM_PERMISSAO } };
+  const linha = { ...atual, etiquetas: [...atual.etiquetas], notas: atual.notas.map((n5) => ({ ...n5 })) };
+  const historico = [];
+  if (input.etiquetas !== void 0) {
+    const ids = dedupOrdenado(input.etiquetas);
+    const faltam = ids.filter((id2) => !ctx.catalogo.has(id2));
+    if (faltam.length > 0) return { erro: { codigo: "etiqueta_inexistente", mensagem: `Etiqueta inexistente no cat\xE1logo do CRM: ${faltam.join(", ")}` } };
+    linha.etiquetas = ids;
+  }
+  if (input.vincularTaskId !== void 0) {
+    if (input.vincularTaskId !== null && !ctx.tarefa) return { erro: { codigo: "tarefa_invalida", mensagem: "Lead n\xE3o encontrado (ou sem permiss\xE3o para vincul\xE1-lo)." } };
+    linha.taskId = input.vincularTaskId;
+  }
+  if (input.fase !== void 0 && input.fase !== atual.fase) {
+    linha.fase = input.fase;
+    linha.faseDesde = ctx.agora;
+    historico.push({ tipo: "fase", faseDe: atual.fase, fasePara: input.fase, deUserId: atual.responsavelUserId, paraUserId: atual.responsavelUserId, obs: null });
+  }
+  if (input.responsavelUserId !== void 0 && input.responsavelUserId !== atual.responsavelUserId) {
+    linha.responsavelUserId = input.responsavelUserId;
+    historico.push({ tipo: "transferencia", faseDe: linha.fase, fasePara: linha.fase, deUserId: atual.responsavelUserId, paraUserId: input.responsavelUserId, obs: null });
+  }
+  if (input.notaRemover !== void 0) {
+    if (!linha.notas.some((n5) => n5.id === input.notaRemover)) return { erro: { codigo: "nota_nao_encontrada", mensagem: "Nota n\xE3o encontrada." } };
+    linha.notas = linha.notas.filter((n5) => n5.id !== input.notaRemover);
+  }
+  if (input.notaAdicionar !== void 0) {
+    if (linha.notas.length >= LIMITE_NOTAS_POR_CONTATO) return { erro: { codigo: "limite_notas", mensagem: `Limite de ${LIMITE_NOTAS_POR_CONTATO} notas por contato.` } };
+    linha.notas.push({ id: ctx.novoIdNota(), texto: input.notaAdicionar.trim(), autorNome: atorNome || "Atendente", criadoEm: ctx.agora.toISOString() });
+  }
+  if (input.cidade !== void 0) linha.cidade = input.cidade.trim() || null;
+  if (input.uf !== void 0) linha.uf = ufValida(input.uf);
+  const mudou = mudouLinha(atual, linha);
+  let espelho = null;
+  if (mudou && linha.taskId != null && ctx.tarefa?.doResponsavel && (input.etiquetas !== void 0 || linha.taskId !== atual.taskId)) {
+    const nomes = (ids) => ids.map((id2) => ctx.catalogo.get(id2)).filter((n5) => !!n5);
+    espelho = { taskId: linha.taskId, adicionar: nomes(linha.etiquetas), remover: nomes(atual.etiquetas.filter((id2) => !linha.etiquetas.includes(id2))) };
+  }
+  return { plano: { linha, historico, espelho, mudou } };
+}
+function telefoneParaWhatsapp(tel) {
+  const d3 = (tel ?? "").replace(/\D/g, "");
+  if (!d3) return null;
+  const m4 = /^55(\d{2})([6-9]\d{7})$/.exec(d3);
+  return m4 ? `55${m4[1]}9${m4[2]}` : d3;
+}
+var escaparLike = (s4) => s4.replace(/[\\%_]/g, (c4) => `\\${c4}`);
+function celulaCsv(valor2) {
+  let s4 = valor2 == null ? "" : String(valor2);
+  if (/^[=+\-@\t\r]/.test(s4)) s4 = `'${s4}`;
+  return /[;"\r\n]/.test(s4) ? `"${s4.replace(/"/g, '""')}"` : s4;
+}
+var CABECALHO_CSV = ["Nome", "Telefone", "Cidade", "UF", "Respons\xE1vel", "Fase", "Na fase desde", "Etiquetas", "\xDAltima conversa", "\xDAltima compra", "Pedidos faturados", "Lead (id)", "Lead (t\xEDtulo)", "Notas", "Atualizado em"];
+function montarCsv(linhas3) {
+  return `\uFEFF${[CABECALHO_CSV, ...linhas3].map((l4) => l4.map(celulaCsv).join(";")).join("\r\n")}\r
+`;
+}
+function formatarDataHoraBR(d3) {
+  if (!d3 || !Number.isFinite(d3.getTime())) return "";
+  const p4 = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d3);
+  const g3 = (t5) => p4.find((x2) => x2.type === t5)?.value ?? "";
+  return `${g3("day")}/${g3("month")}/${g3("year")} ${g3("hour")}:${g3("minute")}`;
+}
+function formatarDataBR(d3) {
+  return formatarDataHoraBR(d3).slice(0, 10);
+}
+function agregarComprasPorContato(contatos, leads, pedidos) {
+  const tarefas = leads.map((l4) => ({ id: l4.id, title: l4.title, phone: l4.phone, cnpj: l4.cnpj, notes: null }));
+  const { itens } = consolidarUltimasCompras(tarefas, [...pedidos], Number.MAX_SAFE_INTEGER);
+  const porTel = new Map(itens.map((i4) => [i4.telefone, i4]));
+  const telDoLead = /* @__PURE__ */ new Map();
+  const telsPorChave = /* @__PURE__ */ new Map();
+  for (const l4 of leads) {
+    const tel = phoneOfTask({ phone: l4.phone, title: l4.title, notes: null });
+    if (!tel) continue;
+    telDoLead.set(l4.id, tel);
+    const chave = chaveTelefone(tel);
+    if (chave) telsPorChave.set(chave, (telsPorChave.get(chave) ?? /* @__PURE__ */ new Set()).add(tel));
+  }
+  const saida = /* @__PURE__ */ new Map();
+  for (const c4 of contatos) {
+    const tels = new Set(c4.telefone ? telsPorChave.get(c4.telefone) ?? [] : []);
+    const doVinculo = c4.taskId != null ? telDoLead.get(c4.taskId) : void 0;
+    if (doVinculo) tels.add(doVinculo);
+    const r5 = { ultimaCompraEm: null, totalPedidos: 0, pedidosEmAberto: 0 };
+    for (const t5 of tels) {
+      const x2 = porTel.get(t5);
+      if (!x2) continue;
+      r5.totalPedidos += x2.totalPedidos;
+      r5.pedidosEmAberto += x2.pedidosEmAberto;
+      if (x2.ultimaCompraEm && (!r5.ultimaCompraEm || x2.ultimaCompraEm > r5.ultimaCompraEm)) r5.ultimaCompraEm = x2.ultimaCompraEm;
+    }
+    saida.set(c4.id, r5);
+  }
+  return saida;
+}
+
+// server/routers/zapCarteira.ts
+var dedup3 = (xs2) => [...new Set(xs2)];
+var MSG_CARTEIRA_SEM_PERMISSAO = "S\xF3 o respons\xE1vel pelo contato ou um gestor pode alter\xE1-lo.";
+var MSG_CARTEIRA_NAO_ENCONTRADO = "Contato n\xE3o encontrado na carteira.";
+var MSG_CARTEIRA_DESTINO_INVALIDO = "Destino inv\xE1lido: escolha um atendente ativo.";
+var MSG_ETIQUETA_RESERVADA = "Este nome \xE9 reservado pelo CRM. Escolha outro nome para a etiqueta.";
+var MSG_CATALOGO_CHEIO = `O cat\xE1logo de etiquetas chegou a ${LIMITE_CATALOGO_ETIQUETAS}. Pe\xE7a ao administrador para limpar etiquetas antigas.`;
+var colunas = {
+  id: zapFunil.id,
+  chave: zapFunil.chave,
+  telefone: zapFunil.telefone,
+  nomeHash: zapFunil.nomeHash,
+  nome: zapFunil.nome,
+  fase: zapFunil.fase,
+  faseDesde: zapFunil.faseDesde,
+  responsavelUserId: zapFunil.responsavelUserId,
+  etiquetas: zapFunil.etiquetas,
+  notas: zapFunil.notas,
+  ultimaConversaEm: zapFunil.ultimaConversaEm,
+  taskId: zapFunil.taskId,
+  cidade: zapFunil.cidade,
+  uf: zapFunil.uf,
+  atualizadoEm: zapFunil.atualizadoEm
+};
+var paraLinha2 = (r5) => ({
+  ...r5,
+  fase: r5.fase,
+  etiquetas: r5.etiquetas ?? [],
+  notas: lerNotas(r5.notas)
+});
+async function nomesDosUsuarios2(ids) {
+  const uniq = dedup3(ids.filter((x2) => typeof x2 === "number"));
+  const mapa = /* @__PURE__ */ new Map();
+  if (uniq.length === 0) return mapa;
+  const rows = await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, uniq));
+  for (const r5 of rows) mapa.set(r5.id, r5.name);
+  return mapa;
+}
+async function catalogoEtiquetas() {
+  return db.select({ id: tags.id, nome: tags.name, cor: tags.color, origem: tags.origem }).from(tags).orderBy(asc(tags.name)).limit(LIMITE_CATALOGO_ETIQUETAS + 1);
+}
+async function linhasDosContatos2(refs) {
+  const telefones = dedup3(refs.flatMap((r5) => r5.telefone ? [r5.telefone] : []));
+  const hashes = dedup3(refs.map((r5) => r5.nomeHash));
+  const rows = await db.select(colunas).from(zapFunil).where(or2(...telefones.length > 0 ? [inArray(zapFunil.telefone, telefones)] : [], inArray(zapFunil.nomeHash, hashes))).orderBy(asc(zapFunil.id)).limit(refs.length * 5 + 50);
+  return rows.map(paraLinha2);
+}
+async function linhaPorId(id2) {
+  const [r5] = await db.select(colunas).from(zapFunil).where(eq(zapFunil.id, id2)).limit(1);
+  return r5 ? paraLinha2(r5) : null;
+}
+async function leadsDoUsuario(ids, userId, userName) {
+  if (ids.length === 0) return /* @__PURE__ */ new Map();
+  const rows = await db.select({ id: tasks.id, tags: tasks.tags }).from(tasks).where(and(inArray(tasks.id, ids), await meusLeadsFilter(userId, userName)));
+  return new Map(rows.map((r5) => [r5.id, r5.tags ?? []]));
+}
+async function aplicarEspelhos(espelhos, tagsAtuais) {
+  for (const e4 of espelhos) {
+    const novas = aplicarEspelhoNasTags(tagsAtuais.get(e4.taskId) ?? [], e4.adicionar, e4.remover);
+    if (!novas) continue;
+    try {
+      await db.update(tasks).set({ tags: novas, updatedAt: /* @__PURE__ */ new Date() }).where(eq(tasks.id, e4.taskId));
+    } catch (err) {
+      console.error("[zap-carteira] espelho no lead falhou:", err?.message);
+    }
+  }
+}
+var LIMITE_LEITURA_COMPRAS2 = 2e4;
+var soDigitosSql = (col) => sql`regexp_replace(coalesce(${col}, ''), '[^0-9]', '', 'g')`;
+async function comprasDosContatos(contatos, amplo) {
+  const compras = /* @__PURE__ */ new Map();
+  const leads = /* @__PURE__ */ new Map();
+  if (contatos.length === 0) return { compras, leads, parcial: false };
+  const taskIds = dedup3(contatos.flatMap((c4) => c4.taskId != null ? [c4.taskId] : []));
+  const variantes = dedup3(contatos.flatMap((c4) => phoneVariants(c4.telefone)));
+  const cond = [];
+  if (taskIds.length > 0) cond.push(inArray(tasks.id, taskIds));
+  if (amplo) cond.push(sql`coalesce(trim(${tasks.phone}), '') <> ''`);
+  else if (variantes.length > 0) cond.push(sql`${soDigitosSql(tasks.phone)} IN (${sql.join(variantes.map((v4) => sql`${v4}`), sql`, `)})`);
+  let linhasLead = [];
+  if (cond.length > 0) {
+    linhasLead = await db.select({ id: tasks.id, title: tasks.title, phone: tasks.phone, cnpj: tasks.cnpj }).from(tasks).where(or2(...cond)).orderBy(desc(tasks.id)).limit(LIMITE_LEITURA_COMPRAS2);
+  }
+  for (const l4 of linhasLead) leads.set(l4.id, l4);
+  const cnpjs = dedup3(linhasLead.flatMap((l4) => (l4.cnpj ?? "").replace(/\D/g, "").length === 14 ? [(l4.cnpj ?? "").replace(/\D/g, "")] : []));
+  let pedidos = [];
+  if (linhasLead.length > 0) {
+    const condPedido = amplo ? [] : [
+      ...linhasLead.length > 0 ? [inArray(fatOrders.taskId, linhasLead.map((l4) => l4.id))] : [],
+      ...cnpjs.length > 0 ? [sql`${soDigitosSql(fatOrders.cnpj)} IN (${sql.join(cnpjs.map((c4) => sql`${c4}`), sql`, `)})`] : []
+    ];
+    pedidos = await db.select({ taskId: fatOrders.taskId, cnpj: fatOrders.cnpj, status: fatOrders.status, faturadoEm: fatOrders.faturadoEm, criadoEm: fatOrders.criadoEm }).from(fatOrders).where(condPedido.length > 0 ? or2(...condPedido) : void 0).orderBy(desc(fatOrders.id)).limit(LIMITE_LEITURA_COMPRAS2);
+  }
+  const mapa = agregarComprasPorContato(contatos, linhasLead, pedidos);
+  for (const [id2, c4] of mapa) compras.set(id2, c4);
+  return { compras, leads, parcial: linhasLead.length >= LIMITE_LEITURA_COMPRAS2 || pedidos.length >= LIMITE_LEITURA_COMPRAS2 };
+}
+function condicoes(f4, ator) {
+  const c4 = [NA_CARTEIRA];
+  if (!ehStaffFunil(ator.papel)) c4.push(eq(zapFunil.responsavelUserId, ator.id));
+  else if (f4.responsavelUserId) c4.push(eq(zapFunil.responsavelUserId, f4.responsavelUserId));
+  if (f4.fase === "sem_fase") c4.push(isNull2(zapFunil.fase));
+  else if (f4.fase) c4.push(eq(zapFunil.fase, f4.fase));
+  if (f4.etiquetaIds && f4.etiquetaIds.length > 0) {
+    const arr = sql`ARRAY[${sql.join(f4.etiquetaIds.map((i4) => sql`${i4}`), sql`, `)}]::int[]`;
+    c4.push(f4.etiquetaModo === "todas" ? sql`${zapFunil.etiquetas} @> ${arr}` : sql`${zapFunil.etiquetas} && ${arr}`);
+  }
+  if (f4.comLead === true) c4.push(isNotNull(zapFunil.taskId));
+  if (f4.comLead === false) c4.push(isNull2(zapFunil.taskId));
+  const busca = f4.busca?.trim();
+  if (busca) {
+    const like2 = `%${escaparLike(busca)}%`;
+    const alternativas = [ilike(zapFunil.nome, like2), ilike(zapFunil.cidade, like2)];
+    const digitos2 = busca.replace(/\D/g, "");
+    if (digitos2.length >= 4) alternativas.push(sql`${zapFunil.telefone} LIKE ${`%${digitos2}%`}`);
+    const chave = chaveTelefone(busca);
+    if (chave) alternativas.push(eq(zapFunil.telefone, chave));
+    c4.push(or2(...alternativas));
+  }
+  return c4;
+}
+var ordemSql = (f4) => {
+  const dir = f4.direcao ?? (f4.ordenar === "nome" ? "asc" : "desc");
+  if (f4.ordenar === "nome") return [dir === "asc" ? sql`lower(${zapFunil.nome}) ASC NULLS LAST` : sql`lower(${zapFunil.nome}) DESC NULLS LAST`, sql`${zapFunil.id} ASC`];
+  return [dir === "asc" ? sql`${zapFunil.ultimaConversaEm} ASC NULLS LAST` : sql`${zapFunil.ultimaConversaEm} DESC NULLS LAST`, sql`${zapFunil.atualizadoEm} DESC`, sql`${zapFunil.id} ASC`];
+};
+function paraItem(l4, notasTotal, nomes, catalogo, compras, leads) {
+  const lead = l4.taskId != null ? leads.get(l4.taskId) : void 0;
+  const c4 = compras.get(l4.id);
+  const telLead = lead ? normalizeBrPhone(lead.phone) : null;
+  return {
+    id: l4.id,
+    nome: l4.nome,
+    telefone: l4.telefone,
+    telefoneWhatsapp: telLead ? `55${telLead}` : telefoneParaWhatsapp(l4.telefone),
+    cidade: l4.cidade,
+    uf: l4.uf,
+    responsavelUserId: l4.responsavelUserId,
+    responsavelNome: l4.responsavelUserId != null ? nomes.get(l4.responsavelUserId) ?? null : null,
+    fase: l4.fase,
+    faseDesde: l4.fase ? l4.faseDesde : null,
+    etiquetas: l4.etiquetas.map((id2) => catalogo.get(id2) ?? { id: id2, nome: `#${id2}`, cor: "#94a3b8", origem: "crm" }),
+    ultimaConversaEm: l4.ultimaConversaEm,
+    ultimaCompraEm: c4?.ultimaCompraEm ?? null,
+    totalPedidos: c4?.totalPedidos ?? 0,
+    taskId: l4.taskId,
+    leadTitulo: lead?.title ?? null,
+    notasTotal,
+    atualizadoEm: l4.atualizadoEm
+  };
+}
+var colunasLista = { ...colunas, notas: sql`'[]'::jsonb`, notasTotal: sql`jsonb_array_length(${zapFunil.notas})` };
+async function consultarCarteira(f4, ator, opcoes) {
+  const where = and(...condicoes(f4, ator));
+  const amplo = opcoes.forcarAmplo === true || f4.ordenar === "ultimaCompra" || f4.semCompraHaDias !== void 0;
+  const catalogoRows = await catalogoEtiquetas();
+  const catalogo = new Map(catalogoRows.map((r5) => [r5.id, r5]));
+  const agora = /* @__PURE__ */ new Date();
+  const ler = async (limite, deslocamento) => {
+    const rows = await db.select(colunasLista).from(zapFunil).where(where).orderBy(...ordemSql(f4)).limit(limite).offset(deslocamento);
+    return rows.map((r5) => ({ ...paraLinha2(r5), notasTotal: r5.notasTotal }));
+  };
+  let linhas3;
+  let total;
+  let compras;
+  let leads;
+  let parcial = false;
+  if (!amplo) {
+    const [{ n: n5 }] = await db.select({ n: sql`count(*)::int` }).from(zapFunil).where(where);
+    total = n5;
+    linhas3 = await ler(POR_PAGINA_CARTEIRA, (opcoes.pagina - 1) * POR_PAGINA_CARTEIRA);
+    ({ compras, leads, parcial } = await comprasDosContatos(linhas3.map((l4) => ({ id: l4.id, telefone: l4.telefone, taskId: l4.taskId })), false));
+  } else {
+    const todas = await ler(opcoes.limiteAmplo ?? LIMITE_CARTEIRA, 0);
+    ({ compras, leads, parcial } = await comprasDosContatos(todas.map((l4) => ({ id: l4.id, telefone: l4.telefone, taskId: l4.taskId })), true));
+    let filtradas = todas;
+    if (f4.semCompraHaDias !== void 0) {
+      const corte = agora.getTime() - f4.semCompraHaDias * 864e5;
+      filtradas = filtradas.filter((l4) => {
+        const d3 = compras.get(l4.id)?.ultimaCompraEm;
+        return !d3 || d3.getTime() < corte;
+      });
+    }
+    if (f4.ordenar === "ultimaCompra") {
+      const dir = f4.direcao === "asc" ? 1 : -1;
+      filtradas = [...filtradas].sort((a5, b3) => {
+        const da = compras.get(a5.id)?.ultimaCompraEm?.getTime();
+        const db_ = compras.get(b3.id)?.ultimaCompraEm?.getTime();
+        if (da === void 0 && db_ === void 0) return a5.id - b3.id;
+        if (da === void 0) return 1;
+        if (db_ === void 0) return -1;
+        return (da - db_) * dir || a5.id - b3.id;
+      });
+    }
+    total = filtradas.length;
+    linhas3 = opcoes.forcarAmplo ? filtradas : filtradas.slice((opcoes.pagina - 1) * POR_PAGINA_CARTEIRA, opcoes.pagina * POR_PAGINA_CARTEIRA);
+  }
+  const nomes = await nomesDosUsuarios2(linhas3.map((l4) => l4.responsavelUserId));
+  return { itens: linhas3.map((l4) => paraItem(l4, l4.notasTotal, nomes, catalogo, compras, leads)), total, parcial };
+}
+var zapCarteiraRouter = router({
+  /**
+   * A extensão cria uma etiqueta COMERCIAL nova no catálogo do CRM ("de cliente, vai para o CRM"). Qualquer atendente logado.
+   * Idempotente por nome normalizado (sem acento, minúsculo, espaços colapsados): se já existe, devolve a existente (`criada: false`,
+   * a cor existente vence). Etiqueta interna da extensão NUNCA deve ser enviada.
+   */
+  criarEtiqueta: protectedProcedure.input(criarEtiquetaInput).mutation(async ({ input }) => {
+    if (etiquetaReservada(input.nome)) throw new TRPCError({ code: "BAD_REQUEST", message: MSG_ETIQUETA_RESERVADA });
+    const alvo = normalizarNomeEtiqueta(input.nome);
+    const catalogo = await catalogoEtiquetas();
+    const existente = catalogo.find((t5) => normalizarNomeEtiqueta(t5.nome) === alvo);
+    if (existente) return { id: existente.id, nome: existente.nome, cor: existente.cor, origem: existente.origem, criada: false };
+    if (catalogo.length >= LIMITE_CATALOGO_ETIQUETAS) throw new TRPCError({ code: "BAD_REQUEST", message: MSG_CATALOGO_CHEIO });
+    const [criada] = await db.insert(tags).values({ name: input.nome, color: input.cor ?? "#6366f1", origem: "vitazap" }).onConflictDoNothing({ target: tags.name }).returning({ id: tags.id, nome: tags.name, cor: tags.color, origem: tags.origem });
+    if (criada) return { ...criada, criada: true };
+    const [igual] = await db.select({ id: tags.id, nome: tags.name, cor: tags.color, origem: tags.origem }).from(tags).where(eq(tags.name, input.nome)).limit(1);
+    if (!igual) throw new TRPCError({ code: "CONFLICT", message: "N\xE3o foi poss\xEDvel criar a etiqueta. Tente de novo." });
+    return { ...igual, criada: false };
+  }),
+  /**
+   * Grava em lote (até 200) o que a extensão marcou. Resposta por item, na ordem enviada (`i`): ok, recusado (+ `codigo`/`motivo`) ou
+   * ignorado (não passa na regra da carteira: sem fase, etiqueta comercial nem lead). `etiquetas` = lista COMPLETA de ids do catálogo
+   * (substitui); ausente = não mexe. `notas` = só as novas/alteradas (id estável da extensão); `notasRemovidas` = ids a apagar.
+   * `taskId` = lead do próprio atendente (null desfaz). Com lead do atendente vinculado, as etiquetas são gravadas também em tasks.tags
+   * (mantendo as que o lead já tem).
+   */
+  sincronizar: protectedProcedure.input(sincronizarInput).mutation(async ({ ctx, input }) => {
+    const ator = { id: ctx.user.id, papel: ctx.user.role };
+    const agora = /* @__PURE__ */ new Date();
+    const refs = input.itens.map(normalizarRef);
+    const [existentes, catalogoRows] = await Promise.all([linhasDosContatos2(refs), catalogoEtiquetas()]);
+    const taskIds = dedup3(input.itens.flatMap((it) => typeof it.taskId === "number" ? [it.taskId] : []));
+    const tarefas = /* @__PURE__ */ new Map();
+    if (taskIds.length > 0) {
+      const minhas = await leadsDoUsuario(taskIds, ator.id, ctx.user.name ?? "");
+      for (const [id2, t5] of minhas) tarefas.set(id2, { tags: t5, minha: true });
+      if (ehStaffFunil(ator.papel)) {
+        const restantes = taskIds.filter((id2) => !minhas.has(id2));
+        if (restantes.length > 0) {
+          const outras = await db.select({ id: tasks.id, tags: tasks.tags }).from(tasks).where(inArray(tasks.id, restantes));
+          for (const t5 of outras) tarefas.set(t5.id, { tags: t5.tags ?? [], minha: false });
+        }
+      }
+    }
+    const podeEntrar = refs.some((r5) => {
+      const l4 = acharLinha(r5, existentes);
+      return !l4 || !naCarteira(l4);
+    });
+    let folga = LIMITE_CARTEIRA;
+    if (podeEntrar) {
+      const [{ n: n5 }] = await db.select({ n: sql`count(*)::int` }).from(zapFunil).where(NA_CARTEIRA);
+      folga = Math.max(0, LIMITE_CARTEIRA - n5);
+    }
+    const nomes = await nomesDosUsuarios2([ator.id, ...existentes.map((l4) => l4.responsavelUserId)]);
+    const nomeDe = (id2) => nomes.get(id2) ?? null;
+    const plano = planejarSincronia(input.itens, existentes, {
+      ator,
+      atorNome: ctx.user.name ?? "",
+      catalogo: new Map(catalogoRows.map((r5) => [r5.id, r5.nome])),
+      tarefas,
+      nomeDoUsuario: nomeDe,
+      folga,
+      agora
+    });
+    const resultados = plano.resultados;
+    const recusar = (linha, motivo) => {
+      for (const r5 of resultados) {
+        const ref = refs[r5.i];
+        if (r5.status === "ok" && ref && acharLinha(ref, [linha])) Object.assign(r5, { status: "recusado", codigo: "ja_acompanhado", motivo });
+      }
+    };
+    const falhou = /* @__PURE__ */ new Set();
+    const valores = (l4) => ({
+      nome: l4.nome,
+      telefone: l4.telefone,
+      fase: l4.fase,
+      faseDesde: l4.faseDesde,
+      responsavelUserId: l4.responsavelUserId,
+      etiquetas: l4.etiquetas,
+      notas: l4.notas,
+      ultimaConversaEm: l4.ultimaConversaEm,
+      taskId: l4.taskId,
+      cidade: l4.cidade,
+      uf: l4.uf,
+      atualizadoEm: agora,
+      atualizadoPor: ator.id
+    });
+    if (plano.inserir.length > 0) {
+      const criadas = await db.insert(zapFunil).values(plano.inserir.map((l4) => ({ chave: l4.chave, nomeHash: l4.nomeHash, ...valores(l4) }))).onConflictDoNothing({ target: zapFunil.chave }).returning({ id: zapFunil.id, chave: zapFunil.chave });
+      const idPorChave = new Map(criadas.map((c4) => [c4.chave, c4.id]));
+      for (const l4 of plano.inserir) {
+        const id2 = idPorChave.get(l4.chave);
+        if (id2 === void 0) {
+          falhou.add(l4);
+          recusar(l4, "este contato acabou de ser marcado por outra pessoa; atualize a lista");
+        } else l4.id = id2;
+      }
+    }
+    const atualizacoes = await Promise.all(plano.atualizar.map(async (l4) => {
+      const dono = ehStaffFunil(ator.papel) ? void 0 : or2(and(isNull2(zapFunil.fase), FORA_DA_CARTEIRA), isNull2(zapFunil.responsavelUserId), eq(zapFunil.responsavelUserId, ator.id));
+      const feito = await db.update(zapFunil).set(valores(l4)).where(and(eq(zapFunil.id, l4.id), dono)).returning({ id: zapFunil.id });
+      return { l: l4, ok: feito.length > 0 };
+    }));
+    for (const a5 of atualizacoes) if (!a5.ok) {
+      falhou.add(a5.l);
+      recusar(a5.l, "o contato mudou de respons\xE1vel agora h\xE1 pouco; atualize a lista");
+    }
+    const entradas = plano.historico.filter((h3) => !falhou.has(h3.linha) && h3.linha.id !== null);
+    if (entradas.length > 0) {
+      try {
+        await db.insert(zapFunilHistorico).values(entradas.map((h3) => ({
+          funilId: h3.linha.id,
+          tipo: h3.tipo,
+          faseDe: h3.faseDe,
+          fasePara: h3.fasePara,
+          deUserId: h3.deUserId,
+          paraUserId: h3.paraUserId,
+          obs: h3.obs,
+          autorUserId: ator.id,
+          quando: agora
+        })));
+      } catch (e4) {
+        console.error("[zap-carteira] hist\xF3rico falhou:", e4?.message);
+      }
+    }
+    if (plano.espelhos.length > 0) await aplicarEspelhos(plano.espelhos, new Map([...tarefas].map(([id2, t5]) => [id2, t5.tags])));
+    const gravados = plano.inserir.filter((l4) => !falhou.has(l4)).length + atualizacoes.filter((a5) => a5.ok).length;
+    return { itens: resultados, gravados };
+  }),
+  /**
+   * O que mudou no CRM (pelo admin ou por outro computador do mesmo atendente), para a extensão atualizar o cache: fase, etiquetas,
+   * notas, vínculo e responsável. Atendente: só os contatos DELE; staff: todos (ou só os dele com `somenteMeus`). Sem `desde`: só quem
+   * está na carteira. Com `desde`: tudo que mudou, INCLUSIVE quem saiu da carteira (`naCarteira: false`) para a extensão apagar as
+   * marcas. Paginado por id (`depois` = `proximo` da página anterior); use o `consultadoEm` da PRIMEIRA página como próximo `desde`.
+   */
+  listar: protectedProcedure.input(listarCarteiraInput).query(async ({ ctx, input }) => {
+    const ator = { id: ctx.user.id, papel: ctx.user.role };
+    const limite = input?.limite ?? LISTAR_EXTENSAO_PADRAO;
+    const consultadoEm = /* @__PURE__ */ new Date();
+    const so2 = !ehStaffFunil(ator.papel) || input?.somenteMeus === true ? eq(zapFunil.responsavelUserId, ator.id) : void 0;
+    const where = and(
+      so2,
+      input?.desde ? gte(zapFunil.atualizadoEm, input.desde) : NA_CARTEIRA,
+      input?.depois ? gt(zapFunil.id, input.depois) : void 0
+    );
+    const rows = await db.select(colunas).from(zapFunil).where(where).orderBy(asc(zapFunil.id)).limit(limite + 1);
+    const linhas3 = rows.map(paraLinha2);
+    const pagina = linhas3.slice(0, limite).filter((l4) => podeVerLinha(ator, l4));
+    const nomes = await nomesDosUsuarios2(pagina.map((l4) => l4.responsavelUserId));
+    return {
+      itens: pagina.map((l4) => ({
+        telefone: l4.telefone,
+        nomeHash: l4.nomeHash,
+        nome: l4.nome,
+        fase: l4.fase,
+        faseDesde: l4.fase ? l4.faseDesde : null,
+        etiquetas: l4.etiquetas,
+        notas: l4.notas,
+        ultimaConversaEm: l4.ultimaConversaEm,
+        taskId: l4.taskId,
+        cidade: l4.cidade,
+        uf: l4.uf,
+        responsavelUserId: l4.responsavelUserId,
+        responsavelNome: l4.responsavelUserId != null ? nomes.get(l4.responsavelUserId) ?? null : null,
+        meu: l4.responsavelUserId === ator.id,
+        naCarteira: naCarteira(l4),
+        atualizadoEm: l4.atualizadoEm
+      })),
+      proximo: linhas3.length > limite ? linhas3[limite - 1]?.id ?? null : null,
+      consultadoEm
+    };
+  }),
+  /**
+   * Tira o contato da carteira: zera fase, etiquetas e vínculo (o lead/tarefa NÃO é apagado, as notas ficam guardadas na linha).
+   * Só o responsável ou staff. Contato que não está na carteira: `removido: false`.
+   */
+  remover: protectedProcedure.input(removerCarteiraInput).mutation(async ({ ctx, input }) => {
+    const ator = { id: ctx.user.id, papel: ctx.user.role };
+    const ref = normalizarRef(input);
+    const linha = acharLinha(ref, await linhasDosContatos2([ref]));
+    if (!linha || !naCarteira(linha)) return { ok: true, removido: false };
+    if (!ehStaffFunil(ator.papel) && linha.responsavelUserId !== ator.id) throw new TRPCError({ code: "FORBIDDEN", message: MSG_CARTEIRA_SEM_PERMISSAO });
+    const agora = /* @__PURE__ */ new Date();
+    const dono = ehStaffFunil(ator.papel) ? void 0 : eq(zapFunil.responsavelUserId, ator.id);
+    const feito = await db.update(zapFunil).set({ fase: null, faseDesde: agora, etiquetas: [], taskId: null, atualizadoEm: agora, atualizadoPor: ator.id }).where(and(eq(zapFunil.id, linha.id), dono)).returning({ id: zapFunil.id });
+    if (feito.length === 0) throw new TRPCError({ code: "CONFLICT", message: "O contato mudou agora h\xE1 pouco; atualize a lista e tente de novo." });
+    if (linha.fase !== null) {
+      try {
+        await db.insert(zapFunilHistorico).values({ funilId: linha.id, tipo: "fase", faseDe: linha.fase, fasePara: null, deUserId: linha.responsavelUserId, paraUserId: linha.responsavelUserId, obs: "removido da carteira", autorUserId: ator.id, quando: agora });
+      } catch (e4) {
+        console.error("[zap-carteira] hist\xF3rico de remo\xE7\xE3o falhou:", e4?.message);
+      }
+    }
+    return { ok: true, removido: true };
+  }),
+  /** Tela: lista paginada (50) com filtros e ordenação. Staff: toda a carteira; atendente: só a dele (o filtro de responsável é ignorado). */
+  listarTudo: protectedProcedure.input(listarTudoInput).query(async ({ ctx, input }) => {
+    const ator = { id: ctx.user.id, papel: ctx.user.role };
+    const f4 = input ?? {};
+    const pagina = f4.pagina ?? 1;
+    const r5 = await consultarCarteira(f4, ator, { pagina });
+    return { itens: r5.itens, total: r5.total, pagina, porPagina: POR_PAGINA_CARTEIRA, paginas: Math.max(1, Math.ceil(r5.total / POR_PAGINA_CARTEIRA)), comprasParciais: r5.parcial };
+  }),
+  /** Tela: um contato com tudo (dados, fase+histórico, etiquetas, notas, lead, compras, campanhas, opt-out, último backup do responsável). */
+  detalhe: protectedProcedure.input(detalheInput).query(async ({ ctx, input }) => {
+    const ator = { id: ctx.user.id, papel: ctx.user.role };
+    const linha = await linhaPorId(input.id);
+    if (!linha || !naCarteira(linha) || !podeVerLinha(ator, linha)) throw new TRPCError({ code: "NOT_FOUND", message: MSG_CARTEIRA_NAO_ENCONTRADO });
+    const [catalogoRows, historicoRows, lead, comprasR, enviados, optOuts, backups] = await Promise.all([
+      catalogoEtiquetas(),
+      db.select({ tipo: zapFunilHistorico.tipo, faseDe: zapFunilHistorico.faseDe, fasePara: zapFunilHistorico.fasePara, deUserId: zapFunilHistorico.deUserId, paraUserId: zapFunilHistorico.paraUserId, obs: zapFunilHistorico.obs, autorUserId: zapFunilHistorico.autorUserId, quando: zapFunilHistorico.quando }).from(zapFunilHistorico).where(eq(zapFunilHistorico.funilId, input.id)).orderBy(desc(zapFunilHistorico.quando), desc(zapFunilHistorico.id)).limit(50),
+      linha.taskId != null ? db.select({ id: tasks.id, title: tasks.title, status: tasks.status, phone: tasks.phone, reminderDate: tasks.reminderDate, reminderEnabled: tasks.reminderEnabled, assignedTo: tasks.assignedTo, tags: tasks.tags, convertedAt: tasks.convertedAt, lastContactedAt: tasks.lastContactedAt, contactCount: tasks.contactCount }).from(tasks).where(eq(tasks.id, linha.taskId)).limit(1) : Promise.resolve([]),
+      comprasDosContatos([{ id: input.id, telefone: linha.telefone, taskId: linha.taskId }], false),
+      db.select({ tipo: zapContatosEnviados.tipo, enviadoEm: zapContatosEnviados.enviadoEm, userId: zapContatosEnviados.userId, telefone: zapContatosEnviados.telefone, nomeHash: zapContatosEnviados.nomeHash }).from(zapContatosEnviados).where(or2(eq(zapContatosEnviados.nomeHash, linha.nomeHash), ...linha.telefone ? [eq(zapContatosEnviados.telefone, linha.telefone)] : [])).orderBy(desc(zapContatosEnviados.enviadoEm)).limit(50),
+      db.select({ origem: zapOptOuts.origem, criadoEm: zapOptOuts.criadoEm, userId: zapOptOuts.userId, telefone: zapOptOuts.telefone, nomeHash: zapOptOuts.nomeHash }).from(zapOptOuts).where(or2(eq(zapOptOuts.nomeHash, linha.nomeHash), ...linha.telefone ? [eq(zapOptOuts.telefone, linha.telefone)] : [])).limit(10),
+      linha.responsavelUserId != null ? db.select({ criadoEm: zapBackups.criadoEm, tamanhoBytes: zapBackups.tamanhoBytes, versaoExtensao: zapBackups.versaoExtensao }).from(zapBackups).where(eq(zapBackups.userId, linha.responsavelUserId)).orderBy(desc(zapBackups.criadoEm), desc(zapBackups.id)).limit(1) : Promise.resolve([])
+    ]);
+    const catalogo = new Map(catalogoRows.map((r5) => [r5.id, r5]));
+    const enviadosDoContato = enviados.filter((e4) => mesmoContato(linha, e4));
+    const optOut = optOuts.find((o4) => mesmoContato(linha, o4)) ?? null;
+    const nomes = await nomesDosUsuarios2([linha.responsavelUserId, ...historicoRows.flatMap((h3) => [h3.deUserId, h3.paraUserId, h3.autorUserId]), ...enviadosDoContato.map((e4) => e4.userId), optOut?.userId]);
+    const nome = (id2) => id2 != null ? nomes.get(id2) ?? null : null;
+    const item = paraItem(linha, linha.notas.length, nomes, catalogo, comprasR.compras, comprasR.leads);
+    const l4 = lead[0];
+    const comp = comprasR.compras.get(input.id);
+    return {
+      contato: { ...item, chave: linha.chave, nomeHash: linha.nomeHash, notas: linha.notas, meu: linha.responsavelUserId === ator.id },
+      historico: historicoRows.map((h3) => ({
+        tipo: h3.tipo,
+        faseDe: h3.faseDe,
+        fasePara: h3.fasePara,
+        deNome: nome(h3.deUserId),
+        paraNome: nome(h3.paraUserId),
+        autorNome: nome(h3.autorUserId),
+        obs: h3.obs,
+        quando: h3.quando
+      })),
+      lead: l4 ? { id: l4.id, titulo: l4.title, status: l4.status, telefone: l4.phone, lembrete: l4.reminderDate, lembreteAtivo: l4.reminderEnabled !== false, responsavel: l4.assignedTo, tags: l4.tags ?? [], convertidoEm: l4.convertedAt, ultimoContatoEm: l4.lastContactedAt, contatos: l4.contactCount } : null,
+      compras: { ultimaCompraEm: comp?.ultimaCompraEm ?? null, totalPedidos: comp?.totalPedidos ?? 0, pedidosEmAberto: comp?.pedidosEmAberto ?? 0 },
+      campanhas: enviadosDoContato.map((e4) => ({ tipo: e4.tipo, enviadoEm: e4.enviadoEm, porNome: nome(e4.userId) })),
+      optOut: optOut ? { origem: optOut.origem, desde: optOut.criadoEm, porNome: nome(optOut.userId) } : null,
+      ultimoBackup: backups[0] ? { criadoEm: backups[0].criadoEm, tamanhoBytes: backups[0].tamanhoBytes, versaoExtensao: backups[0].versaoExtensao, responsavelNome: nome(linha.responsavelUserId) } : null
+    };
+  }),
+  /** Tela: busca leads/tarefas para vincular o contato. Staff: todos; atendente: só os dele. Até 15. */
+  buscarLeads: protectedProcedure.input(buscarLeadsInput).query(async ({ ctx, input }) => {
+    const like2 = `%${escaparLike(input.q)}%`;
+    const digitos2 = input.q.replace(/\D/g, "");
+    const alternativas = [ilike(tasks.title, like2)];
+    if (digitos2.length >= 4) alternativas.push(sql`${soDigitosSql(tasks.phone)} LIKE ${`%${digitos2}%`}`, sql`${soDigitosSql(tasks.cnpj)} LIKE ${`%${digitos2}%`}`);
+    const busca = or2(...alternativas);
+    const where = ehStaffFunil(ctx.user.role) ? busca : and(await meusLeadsFilter(ctx.user.id, ctx.user.name ?? ""), busca);
+    const rows = await db.select({ id: tasks.id, titulo: tasks.title, telefone: tasks.phone, responsavel: tasks.assignedTo, status: tasks.status }).from(tasks).where(where).orderBy(desc(tasks.updatedAt)).limit(15);
+    return { itens: rows };
+  }),
+  /**
+   * Tela: edita um contato. Staff: qualquer um; atendente: só os DELE (inclusive transferir). Campos opcionais, aplicados juntos:
+   * fase, etiquetas (lista completa), responsavelUserId (transferência, grava no histórico), notaAdicionar / notaRemover,
+   * vincularTaskId (lead existente; null desfaz), cidade, uf. Espelha as etiquetas no lead se ele é do responsável.
+   */
+  editar: protectedProcedure.input(editarInput).mutation(async ({ ctx, input }) => {
+    const ator = { id: ctx.user.id, papel: ctx.user.role };
+    const atual = await linhaPorId(input.id);
+    if (!atual || !naCarteira(atual) || !podeVerLinha(ator, atual)) throw new TRPCError({ code: "NOT_FOUND", message: MSG_CARTEIRA_NAO_ENCONTRADO });
+    const catalogoRows = input.etiquetas !== void 0 ? await catalogoEtiquetas() : [];
+    const taskFinal = input.vincularTaskId !== void 0 ? input.vincularTaskId : atual.taskId;
+    let tarefa = null;
+    if (taskFinal != null) {
+      const [t5] = await db.select({ id: tasks.id, tags: tasks.tags }).from(tasks).where(eq(tasks.id, taskFinal)).limit(1);
+      if (t5) {
+        let doResponsavel = false;
+        if (atual.responsavelUserId != null) {
+          const [resp] = await db.select({ name: users.name }).from(users).where(eq(users.id, atual.responsavelUserId)).limit(1);
+          doResponsavel = (await leadsDoUsuario([t5.id], atual.responsavelUserId, resp?.name ?? "")).has(t5.id);
+        }
+        if (ehStaffFunil(ator.papel) || doResponsavel) tarefa = { tags: t5.tags ?? [], doResponsavel };
+      }
+    }
+    if (input.responsavelUserId !== void 0 && input.responsavelUserId !== atual.responsavelUserId) {
+      const [destino] = await db.select({ role: users.role, sellerStatus: sellers.status }).from(users).leftJoin(sellers, eq(sellers.userId, users.id)).where(eq(users.id, input.responsavelUserId)).limit(1);
+      if (!destinoAtivo(destino)) throw new TRPCError({ code: "BAD_REQUEST", message: MSG_CARTEIRA_DESTINO_INVALIDO });
+    }
+    const agora = /* @__PURE__ */ new Date();
+    const r5 = planejarEdicao(atual, input, ator, ctx.user.name ?? "", { catalogo: new Map(catalogoRows.map((t5) => [t5.id, t5.nome])), tarefa, novoIdNota: () => `crm-${(0, import_node_crypto6.randomUUID)()}`, agora });
+    if ("erro" in r5) {
+      const codigo = r5.erro.codigo === "sem_permissao" ? "FORBIDDEN" : r5.erro.codigo === "nao_encontrado" ? "NOT_FOUND" : "BAD_REQUEST";
+      throw new TRPCError({ code: codigo, message: r5.erro.mensagem });
+    }
+    const { linha, historico, espelho, mudou } = r5.plano;
+    const nomes = await nomesDosUsuarios2([linha.responsavelUserId]);
+    if (!mudou) return { ok: true, alterado: false, contato: resumir(linha, (id2) => nomes.get(id2) ?? null) };
+    const dono = ehStaffFunil(ator.papel) ? void 0 : eq(zapFunil.responsavelUserId, ator.id);
+    const feito = await db.update(zapFunil).set({
+      nome: linha.nome,
+      fase: linha.fase,
+      faseDesde: linha.faseDesde,
+      responsavelUserId: linha.responsavelUserId,
+      etiquetas: linha.etiquetas,
+      notas: linha.notas,
+      taskId: linha.taskId,
+      cidade: linha.cidade,
+      uf: linha.uf,
+      atualizadoEm: agora,
+      atualizadoPor: ator.id
+    }).where(and(eq(zapFunil.id, input.id), dono)).returning({ id: zapFunil.id });
+    if (feito.length === 0) throw new TRPCError({ code: "CONFLICT", message: "O contato mudou agora h\xE1 pouco; atualize a lista e tente de novo." });
+    if (historico.length > 0) {
+      try {
+        await db.insert(zapFunilHistorico).values(historico.map((h3) => ({ funilId: input.id, tipo: h3.tipo, faseDe: h3.faseDe, fasePara: h3.fasePara, deUserId: h3.deUserId, paraUserId: h3.paraUserId, obs: h3.obs, autorUserId: ator.id, quando: agora })));
+      } catch (e4) {
+        console.error("[zap-carteira] hist\xF3rico da edi\xE7\xE3o falhou:", e4?.message);
+      }
+    }
+    if (espelho && tarefa) await aplicarEspelhos([espelho], /* @__PURE__ */ new Map([[espelho.taskId, tarefa.tags]]));
+    return { ok: true, alterado: true, contato: resumir(linha, (id2) => nomes.get(id2) ?? null) };
+  }),
+  /** Staff: exporta a carteira (com os filtros aplicados) em CSV UTF-8 com BOM, separador ponto e vírgula. Até 20.000 linhas. */
+  exportarCsv: staffProcedure.input(exportarCsvInput).query(async ({ ctx, input }) => {
+    const ator = { id: ctx.user.id, papel: ctx.user.role };
+    const r5 = await consultarCarteira(input ?? {}, ator, { pagina: 1, limiteAmplo: LIMITE_EXPORTACAO, forcarAmplo: true });
+    const csv = montarCsv(
+      r5.itens.map((i4) => [
+        i4.nome,
+        i4.telefone,
+        i4.cidade,
+        i4.uf,
+        i4.responsavelNome,
+        i4.fase,
+        formatarDataBR(i4.faseDesde),
+        i4.etiquetas.map((e4) => e4.nome).join(", "),
+        formatarDataHoraBR(i4.ultimaConversaEm),
+        formatarDataBR(i4.ultimaCompraEm),
+        i4.totalPedidos,
+        i4.taskId,
+        i4.leadTitulo,
+        i4.notasTotal,
+        formatarDataHoraBR(i4.atualizadoEm)
+      ])
+    );
+    return { csv, total: r5.itens.length, truncado: r5.total >= LIMITE_EXPORTACAO, comprasParciais: r5.parcial };
   })
 });
 
@@ -346866,7 +347834,7 @@ var armazemBackupSql = {
 };
 
 // server/lib/zapBackup.ts
-var import_node_crypto6 = require("node:crypto");
+var import_node_crypto7 = require("node:crypto");
 init_zod();
 init_dist();
 var FORMATO_BACKUP = "gzip-json-v2";
@@ -346934,7 +347902,7 @@ function planejarRetencao(metas, porUsuario = RETENCAO_POR_USUARIO, teto = TETO_
   return apagar;
 }
 function sha256Hex(b3) {
-  return (0, import_node_crypto6.createHash)("sha256").update(b3).digest("hex");
+  return (0, import_node_crypto7.createHash)("sha256").update(b3).digest("hex");
 }
 function erro(code, message) {
   throw new TRPCError({ code, message });
@@ -347379,7 +348347,7 @@ init_ordersDb();
 init_schema2();
 
 // server/lib/sales/ciclo.ts
-var import_node_crypto9 = require("node:crypto");
+var import_node_crypto10 = require("node:crypto");
 init_drizzle_orm();
 init_ordersDb();
 init_db2();
@@ -348213,7 +349181,7 @@ function estadoPermiteProspeccao(estado, passo) {
 }
 
 // server/lib/sales/mensagem.ts
-var import_node_crypto7 = require("node:crypto");
+var import_node_crypto8 = require("node:crypto");
 
 // server/lib/sales/conteudo.ts
 function normalizarTexto(s4) {
@@ -348290,14 +349258,14 @@ ${corpo2}`);
   return { ok: true, assunto, corpo: corpo2, contentHash: hashConteudo(assunto, corpo2) };
 }
 function hashConteudo(assunto, corpo2) {
-  return (0, import_node_crypto7.createHash)("sha256").update(`${assunto}
+  return (0, import_node_crypto8.createHash)("sha256").update(`${assunto}
 
 ${corpo2}`).digest("hex");
 }
 function montarMessageId(logicalKey, contentHash, canal) {
   const dominio = canal.dominio?.trim().toLowerCase();
   if (!dominio || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(dominio)) return null;
-  const local = (0, import_node_crypto7.createHash)("sha256").update(`${logicalKey}:${contentHash}`).digest("hex").slice(0, 32);
+  const local = (0, import_node_crypto8.createHash)("sha256").update(`${logicalKey}:${contentHash}`).digest("hex").slice(0, 32);
   return `<sv.${local}@${dominio}>`;
 }
 function chaveLogicaProspeccao(journeyId, passo, loteId) {
@@ -348373,18 +349341,18 @@ function linkDescadastroNoCorpo(corpo2) {
 }
 
 // server/lib/sales/despacho.ts
-var import_node_crypto8 = require("node:crypto");
+var import_node_crypto9 = require("node:crypto");
 function novoToken() {
-  return (0, import_node_crypto8.randomBytes)(24).toString("base64url");
+  return (0, import_node_crypto9.randomBytes)(24).toString("base64url");
 }
 function hashToken(token) {
-  return (0, import_node_crypto8.createHash)("sha256").update(token).digest("hex");
+  return (0, import_node_crypto9.createHash)("sha256").update(token).digest("hex");
 }
 function tokenConfere(token, hashGravado) {
   if (!hashGravado) return false;
   const a5 = Buffer.from(hashToken(token), "hex");
   const b3 = Buffer.from(hashGravado, "hex");
-  return a5.length === b3.length && (0, import_node_crypto8.timingSafeEqual)(a5, b3);
+  return a5.length === b3.length && (0, import_node_crypto9.timingSafeEqual)(a5, b3);
 }
 function modoPermiteDespacho(modo, aprovada, segmentosEmpresa, segmentosValidados) {
   switch (modo) {
@@ -349952,7 +350920,7 @@ var ORCAMENTO_MS = 45e3;
 var ORCAMENTO_PONTE_MS = 22e3;
 var MAX_TENTATIVAS_SAIDA = 5;
 async function adquirirLease(por2, agora) {
-  const token = (0, import_node_crypto9.randomBytes)(12).toString("hex");
+  const token = (0, import_node_crypto10.randomBytes)(12).toString("hex");
   const v4 = JSON.stringify({ token, ate: new Date(agora.getTime() + LEASE_MS).toISOString(), por: por2 });
   const r5 = await ordersDb.execute(sql`
     INSERT INTO sales_settings (key, value, updated_at, updated_by) VALUES (${CHAVE_LEASE}, ${v4}::jsonb, now(), ${por2})
@@ -351455,7 +352423,7 @@ function soAprovados(itens) {
 var KB_KINDS = ["produto", "politica", "objecao", "resposta_padrao", "proibido"];
 
 // server/lib/sales/agente/kb.ts
-function paraItem(r5) {
+function paraItem2(r5) {
   return {
     id: r5.id,
     kind: KB_KINDS.includes(r5.kind) ? r5.kind : "resposta_padrao",
@@ -351474,15 +352442,15 @@ function estadoDe(i4) {
 }
 async function porId(id2) {
   const [r5] = await ordersDb.select().from(salesAgentKb).where(eq(salesAgentKb.id, id2)).limit(1);
-  return r5 ? paraItem(r5) : null;
+  return r5 ? paraItem2(r5) : null;
 }
 async function porChave(key) {
   const [r5] = await ordersDb.select().from(salesAgentKb).where(eq(salesAgentKb.key, key)).limit(1);
-  return r5 ? paraItem(r5) : null;
+  return r5 ? paraItem2(r5) : null;
 }
 async function listarKb() {
   const rows = await ordersDb.select().from(salesAgentKb).orderBy(asc(salesAgentKb.kind), asc(salesAgentKb.key));
-  return rows.map(paraItem);
+  return rows.map(paraItem2);
 }
 async function listarKbAprovada() {
   return soAprovados(await listarKb());
@@ -351501,7 +352469,7 @@ async function salvarKbItem(i4, _por) {
   const { estado, mudou } = aplicarEdicao(atual ? estadoDe(atual) : null, entrada);
   if (!atual) {
     const [novo] = await ordersDb.insert(salesAgentKb).values({ ...entrada, status: "draft", version: 1 }).returning();
-    return paraItem(novo);
+    return paraItem2(novo);
   }
   if (!mudou) return atual;
   const [r5] = await ordersDb.update(salesAgentKb).set({
@@ -351512,7 +352480,7 @@ async function salvarKbItem(i4, _por) {
     approvedAt: null,
     updatedAt: /* @__PURE__ */ new Date()
   }).where(eq(salesAgentKb.id, atual.id)).returning();
-  return paraItem(r5);
+  return paraItem2(r5);
 }
 async function aprovarKbItem(id2, por2) {
   const atual = await porId(id2);
@@ -351523,7 +352491,7 @@ async function aprovarKbItem(id2, por2) {
   const agora = /* @__PURE__ */ new Date();
   const [r5] = await ordersDb.update(salesAgentKb).set({ status: "approved", approvedBy: por2, approvedAt: agora, updatedAt: agora }).where(and(eq(salesAgentKb.id, id2), eq(salesAgentKb.version, atual.version), eq(salesAgentKb.content, atual.content))).returning();
   if (!r5) throw new TRPCError({ code: "CONFLICT", message: "O item mudou enquanto era aprovado. Recarregue." });
-  return paraItem(r5);
+  return paraItem2(r5);
 }
 async function arquivarKbItem(id2, _por) {
   await ordersDb.update(salesAgentKb).set({ status: "archived", updatedAt: /* @__PURE__ */ new Date() }).where(eq(salesAgentKb.id, id2));
@@ -351797,7 +352765,7 @@ init_zod();
 init_trpc();
 
 // server/lib/sales/agente/servico.ts
-var import_node_crypto11 = require("node:crypto");
+var import_node_crypto12 = require("node:crypto");
 init_drizzle_orm();
 init_ordersDb();
 init_schema2();
@@ -352272,7 +353240,7 @@ async function produtoCaixa() {
 }
 
 // server/lib/sales/agente/limites.ts
-var import_node_crypto10 = require("node:crypto");
+var import_node_crypto11 = require("node:crypto");
 var RETENCAO_DIAS = 90;
 var BLOQUEIOS_PARA_ESCALAR = 2;
 var MAX_MENSAGENS_VISITANTE_DIA = 30;
@@ -352307,7 +353275,7 @@ function expiraEm(agora) {
   return new Date(agora.getTime() + RETENCAO_DIAS * 864e5);
 }
 function hashVisitante(ip, userAgent, segredo) {
-  return (0, import_node_crypto10.createHmac)("sha256", segredo).update(`${ip}|${userAgent.slice(0, 300)}`).digest("hex").slice(0, 40);
+  return (0, import_node_crypto11.createHmac)("sha256", segredo).update(`${ip}|${userAgent.slice(0, 300)}`).digest("hex").slice(0, 40);
 }
 function consentimentoDaInterface(flag) {
   return flag === true;
@@ -352700,7 +353668,7 @@ async function conversar(entrada, meta, agora = /* @__PURE__ */ new Date(), deps
   const existente = await carregarConversa(entrada.conversationId, visitorHash, agora);
   const limite = decidirLimites(s4.agente, existente ? existente.messageCount : null, 0);
   if (!limite.permitido) return formulario(existente?.id ?? idEntrada);
-  const conversaId = existente?.id ?? (0, import_node_crypto11.randomUUID)();
+  const conversaId = existente?.id ?? (0, import_node_crypto12.randomUUID)();
   if (existente) {
     if (await contarMensagem(conversaId, visitorHash, s4.agente, agora) === null) return formulario(conversaId);
   } else if (!await criarConversaComCota(conversaId, visitorHash, s4.agente, agora)) {
@@ -352926,6 +353894,8 @@ var appRouter = router({
   zapCrm: zapCrmRouter,
   zapContatos: zapContatosRouter,
   zapFunil: zapFunilRouter,
+  // Carteira do Vita Zap: etiquetas comerciais, notas e vínculo com lead do contato, e a tela do admin (03/12/2026).
+  zapCarteira: zapCarteiraRouter,
   // Backup automático da extensão Vita Zap (cópias gzip por atendente; 2x/dia, sem cron).
   zapBackup: zapBackupRouter,
   // Sal Vita Sales AI (loja Premium, venda B2B da caixa de 10 kg). Namespaces próprios:
@@ -353259,6 +354229,21 @@ async function ensureZapFunil() {
     )
   `;
   await sql4`CREATE INDEX IF NOT EXISTS zap_funil_historico_funil_idx ON zap_funil_historico(funil_id, quando)`;
+  await ensureZapCarteira();
+}
+async function ensureZapCarteira() {
+  await sql4`ALTER TABLE zap_funil ADD COLUMN IF NOT EXISTS etiquetas INTEGER[] NOT NULL DEFAULT '{}'`;
+  await sql4`ALTER TABLE zap_funil ADD COLUMN IF NOT EXISTS notas JSONB NOT NULL DEFAULT '[]'::jsonb`;
+  await sql4`ALTER TABLE zap_funil ADD COLUMN IF NOT EXISTS ultima_conversa_em TIMESTAMP`;
+  await sql4`ALTER TABLE zap_funil ADD COLUMN IF NOT EXISTS task_id INTEGER`;
+  await sql4`ALTER TABLE zap_funil ADD COLUMN IF NOT EXISTS cidade TEXT`;
+  await sql4`ALTER TABLE zap_funil ADD COLUMN IF NOT EXISTS uf TEXT`;
+  await sql4`CREATE INDEX IF NOT EXISTS zap_funil_etiquetas_gin ON zap_funil USING GIN (etiquetas)`;
+  await sql4`CREATE INDEX IF NOT EXISTS zap_funil_task_idx ON zap_funil(task_id) WHERE task_id IS NOT NULL`;
+  await ensureTagsOrigem();
+}
+async function ensureTagsOrigem() {
+  await sql4`ALTER TABLE IF EXISTS tags ADD COLUMN IF NOT EXISTS origem TEXT NOT NULL DEFAULT 'crm'`;
 }
 async function ensureZapBackup() {
   await sql4`
@@ -353333,7 +354318,11 @@ async function ensureRecentSchema() {
           AND to_regclass('public.zap_opt_out_remocoes') IS NOT NULL AS zap_contatos_ok,
           to_regclass('public.auth_attempts') IS NOT NULL AS auth_attempts_ok,
           to_regclass('public.zap_funil') IS NOT NULL
-          AND to_regclass('public.zap_funil_historico') IS NOT NULL AS zap_funil_ok,
+          AND to_regclass('public.zap_funil_historico') IS NOT NULL
+          AND (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'zap_funil'
+                 AND column_name IN ('etiquetas', 'notas', 'ultima_conversa_em', 'task_id', 'cidade', 'uf')) = 6
+          AND (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'tags'
+                 AND column_name = 'origem') = 1 AS zap_funil_ok,
           to_regclass('public.zap_backups') IS NOT NULL
           AND to_regclass('public.zap_backup_partes') IS NOT NULL
           AND to_regclass('public.zap_backup_limite') IS NOT NULL AS zap_backup_ok`,
@@ -353505,7 +354494,7 @@ async function ensureRecentSchema() {
   const zapBackupOk = reg[0]?.zap_backup_ok === true;
   if (!zapBackupOk) await ensureZapBackup();
 }
-var SCHEMA_VERSION = "2026-12-03a";
+var SCHEMA_VERSION = "2026-12-03b";
 async function ensureTablesExist() {
   try {
     await ensureRecentSchema();
@@ -353665,6 +354654,7 @@ async function ensureTablesExist() {
       created_at TIMESTAMP DEFAULT NOW()
     )
   `;
+  await sql4`ALTER TABLE tags ADD COLUMN IF NOT EXISTS origem TEXT NOT NULL DEFAULT 'crm'`;
   await sql4`
     CREATE TABLE IF NOT EXISTS task_deletion_logs (
       id                   SERIAL PRIMARY KEY,
@@ -357904,14 +358894,14 @@ app.post("/api/smbi/pedidos/:id/retorno", smbiApiLimiter, import_express3.defaul
       return;
     }
     if (Object.keys(patch).length > 0) {
-      const condicoes = [
+      const condicoes2 = [
         eq(fatOrders.id, id2),
         ...patch.smbiMovsaiId ? [or2(isNull2(fatOrders.smbiMovsaiId), eq(fatOrders.smbiMovsaiId, patch.smbiMovsaiId))] : [],
         // Pedido com empresa: o próprio UPDATE confere empresa, solicitação e token (retorno concorrente não passa).
         ...!v22.legado && existing.smbiEmpresaCnpj && existing.smbiSolicitacaoId ? [eq(fatOrders.smbiEmpresaCnpj, existing.smbiEmpresaCnpj), eq(fatOrders.smbiSolicitacaoId, existing.smbiSolicitacaoId)] : [],
         ...v22.exigirToken && typeof reservaHeader === "string" ? [eq(fatOrders.smbiReservaToken, reservaHeader)] : []
       ];
-      const where = and(...condicoes);
+      const where = and(...condicoes2);
       const encerra = patch.smbiMovsaiId !== void 0 || patch.smbiEstado !== void 0;
       const set = encerra ? { ...patch, smbiReservaToken: null, smbiReservadoAte: null } : patch;
       const updated = await db.update(fatOrders).set(set).where(where).returning({ id: fatOrders.id });

@@ -323,6 +323,29 @@ async function ensureZapFunil() {
     )
   `;
   await sql`CREATE INDEX IF NOT EXISTS zap_funil_historico_funil_idx ON zap_funil_historico(funil_id, quando)`;
+  await ensureZapCarteira();
+}
+
+/**
+ * Carteira do Vita Zap (03/12/2026): colunas ADITIVAS em zap_funil (o contato continua sendo UMA linha, mesma chave e mesmo responsável)
+ * e a origem da etiqueta no catálogo `tags`. Nunca apaga nem renomeia nada. O índice por responsável já existe
+ * (zap_funil_resp_atualizado_idx começa por responsavel_user_id).
+ */
+async function ensureZapCarteira() {
+  await sql`ALTER TABLE zap_funil ADD COLUMN IF NOT EXISTS etiquetas INTEGER[] NOT NULL DEFAULT '{}'`;
+  await sql`ALTER TABLE zap_funil ADD COLUMN IF NOT EXISTS notas JSONB NOT NULL DEFAULT '[]'::jsonb`;
+  await sql`ALTER TABLE zap_funil ADD COLUMN IF NOT EXISTS ultima_conversa_em TIMESTAMP`;
+  await sql`ALTER TABLE zap_funil ADD COLUMN IF NOT EXISTS task_id INTEGER`;
+  await sql`ALTER TABLE zap_funil ADD COLUMN IF NOT EXISTS cidade TEXT`;
+  await sql`ALTER TABLE zap_funil ADD COLUMN IF NOT EXISTS uf TEXT`;
+  await sql`CREATE INDEX IF NOT EXISTS zap_funil_etiquetas_gin ON zap_funil USING GIN (etiquetas)`;
+  await sql`CREATE INDEX IF NOT EXISTS zap_funil_task_idx ON zap_funil(task_id) WHERE task_id IS NOT NULL`;
+  await ensureTagsOrigem();
+}
+
+async function ensureTagsOrigem() {
+  // IF EXISTS: num banco novo a tabela `tags` só nasce na migração longa (que também acrescenta a coluna).
+  await sql`ALTER TABLE IF EXISTS tags ADD COLUMN IF NOT EXISTS origem TEXT NOT NULL DEFAULT 'crm'`;
 }
 
 /** Vita Zap backup no CRM (03/12/2026): cópias gzip da extensão, partes temporárias e contador diário. Só tabelas novas (aditivo). */
@@ -402,7 +425,11 @@ async function ensureRecentSchema() {
           AND to_regclass('public.zap_opt_out_remocoes') IS NOT NULL AS zap_contatos_ok,
           to_regclass('public.auth_attempts') IS NOT NULL AS auth_attempts_ok,
           to_regclass('public.zap_funil') IS NOT NULL
-          AND to_regclass('public.zap_funil_historico') IS NOT NULL AS zap_funil_ok,
+          AND to_regclass('public.zap_funil_historico') IS NOT NULL
+          AND (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'zap_funil'
+                 AND column_name IN ('etiquetas', 'notas', 'ultima_conversa_em', 'task_id', 'cidade', 'uf')) = 6
+          AND (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'tags'
+                 AND column_name = 'origem') = 1 AS zap_funil_ok,
           to_regclass('public.zap_backups') IS NOT NULL
           AND to_regclass('public.zap_backup_partes') IS NOT NULL
           AND to_regclass('public.zap_backup_limite') IS NOT NULL AS zap_backup_ok`,
@@ -599,7 +626,7 @@ async function ensureRecentSchema() {
 
 // Bump this whenever the migrations below change to force exactly one re-run
 // across all serverless instances. Format: date + optional suffix.
-const SCHEMA_VERSION = '2026-12-03a';
+const SCHEMA_VERSION = '2026-12-03b';
 
 export async function ensureTablesExist() {
   // Antes de tudo (e antes do caminho rápido): garante o que foi criado por último.
@@ -785,6 +812,7 @@ export async function ensureTablesExist() {
       created_at TIMESTAMP DEFAULT NOW()
     )
   `;
+  await sql`ALTER TABLE tags ADD COLUMN IF NOT EXISTS origem TEXT NOT NULL DEFAULT 'crm'`;
 
   // task_deletion_logs: audit trail for task deletions made by attendants
   await sql`

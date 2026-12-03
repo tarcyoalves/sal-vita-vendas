@@ -82,6 +82,11 @@ export interface LinhaFunil {
   fase: FaseFunil | null;
   faseDesde: Date;
   responsavelUserId: number | null;
+  /**
+   * Carteira do Vita Zap (03/12/2026): o contato tem etiqueta comercial ou lead vinculado, mesmo sem fase. Nesse caso ele NÃO está
+   * "livre" para outro atendente pegar só porque a fase é nula. Ausente = false (comportamento anterior).
+   */
+  noCarteira?: boolean;
 }
 
 export interface Ator {
@@ -95,9 +100,9 @@ export function podeVerLinha(ator: Ator, linha: { responsavelUserId: number | nu
 }
 
 /** Atendente só altera o que é dele (ou o que está livre); staff altera tudo. */
-export function podeAlterarLinha(ator: Ator, linha: { fase: string | null; responsavelUserId: number | null }): boolean {
+export function podeAlterarLinha(ator: Ator, linha: { fase: string | null; responsavelUserId: number | null; noCarteira?: boolean }): boolean {
   if (ehStaffFunil(ator.papel)) return true;
-  return linha.fase === null || linha.responsavelUserId === null || linha.responsavelUserId === ator.id;
+  return (linha.fase === null && !linha.noCarteira) || linha.responsavelUserId === null || linha.responsavelUserId === ator.id;
 }
 
 export const motivoJaAcompanhado = (nome: string | null | undefined): string => `já é acompanhado por ${nome?.trim() || 'outro atendente'}`;
@@ -212,7 +217,7 @@ export function planejarSalvar(
     }
 
     const faseAntes = linha.fase;
-    const livre = faseAntes === null || linha.responsavelUserId === null;
+    const livre = (faseAntes === null && !linha.noCarteira) || linha.responsavelUserId === null;
     if (item.fase === faseAntes && !livre) {
       // Mesma fase, mesmo responsável: nada muda (não gasta escrita nem polui o histórico).
       resultados.push({ i, status: 'ok', fase: linha.fase, faseDesde: linha.faseDesde, ...resp(linha) });

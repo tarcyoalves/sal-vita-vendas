@@ -1,11 +1,12 @@
 // Funil de vendas da extensão Vita Zap no CRM (02/12/2026). ÁREA SEPARADA: tabelas zap_funil e zap_funil_historico; não toca em tasks
 // nem se liga a lead/tarefa/pedido/SMBI. Atendente vê e altera só os contatos de que é responsável; admin/gerente veem todos.
 // Sem polling: a extensão chama ao abrir o painel e ao mudar uma fase. Nada de texto de mensagem; nada sensível em log.
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { TRPCError } from '@trpc/server';
 import { router, protectedProcedure } from '../trpc';
 import { db } from '../db';
 import { sellers, users, zapFunil, zapFunilHistorico } from '../db/schema';
+import { FORA_DA_CARTEIRA, NA_CARTEIRA } from '../lib/zapCarteiraSql';
 import {
   acharLinha,
   cortarLista,
@@ -43,6 +44,8 @@ const colunasLinha = {
   fase: zapFunil.fase,
   faseDesde: zapFunil.faseDesde,
   responsavelUserId: zapFunil.responsavelUserId,
+  // Carteira do Vita Zap: contato com etiqueta/lead (mesmo sem fase) não está "livre" para outro atendente pegar.
+  noCarteira: sql<boolean>`${NA_CARTEIRA}`,
 };
 type LinhaBanco = Omit<LinhaFunil, 'fase'> & { fase: string | null };
 const paraLinha = (r: LinhaBanco): LinhaFunil => ({ ...r, fase: r.fase as FaseFunil | null });
@@ -74,6 +77,9 @@ export const zapFunilRouter = router({
    * Contatos do funil. Atendente: só os dele. Staff: todos (com o nome do responsável).
    * Sem `desde`: só quem está no funil (fase preenchida). Com `desde`: tudo que mudou desde então, INCLUSIVE quem saiu do funil
    * (item com `fase: null`) para a extensão apagar do cache. Limite 2000, mais recentes primeiro; `truncado` avisa o corte.
+   * CARTEIRA (03/12/2026): continua devolvendo SÓ quem tem fase (sem `desde`) e os MESMOS campos; contatos que estão na carteira só por
+   * etiqueta/lead (sem fase) NÃO aparecem aqui sem `desde` e, com `desde`, chegam como `fase: null` (a extensão antiga os ignora como
+   * "fora do funil"). Etiquetas, notas e lead vêm de `zapCarteira.listar`.
    */
   listar: protectedProcedure.input(listarFunilInput).query(async ({ ctx, input }) => {
     const ator = { id: ctx.user.id, papel: ctx.user.role };
@@ -150,7 +156,7 @@ export const zapFunilRouter = router({
     const atualizacoes = await Promise.all(plano.atualizar.map(async (l) => {
       const dono = ehStaffFunil(ator.papel)
         ? undefined
-        : or(isNull(zapFunil.fase), isNull(zapFunil.responsavelUserId), eq(zapFunil.responsavelUserId, ator.id));
+        : or(and(isNull(zapFunil.fase), FORA_DA_CARTEIRA), isNull(zapFunil.responsavelUserId), eq(zapFunil.responsavelUserId, ator.id));
       const feito = await db
         .update(zapFunil)
         .set({ fase: l.fase, faseDesde: l.faseDesde, nome: l.nome, telefone: l.telefone, responsavelUserId: l.responsavelUserId, atualizadoEm: agora, atualizadoPor: ator.id })

@@ -23,6 +23,7 @@ import {
   Loader2,
   ShieldCheck,
   MessageCircle,
+  Contact,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -108,6 +109,13 @@ const NAV_ITEMS: NavItem[] = [
     label: "Vita Zap",
     path: "/vita-zap",
     icon: <MessageCircle size={16} />,
+    roles: ["admin", "manager", "user"],
+    group: "Recursos",
+  },
+  {
+    label: "Carteira Vita Zap",
+    path: "/admin/carteira-vitazap",
+    icon: <Contact size={16} />,
     roles: ["admin", "manager", "user"],
     group: "Recursos",
   },
@@ -202,6 +210,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/analise-credito": "Análise de crédito",
   "/documentos": "Documentos & Fichas Técnicas",
   "/vita-zap": "Vita Zap",
+  "/admin/carteira-vitazap": "Carteira Vita Zap",
   "/ai-chat": "Chat IA",
   "/ai-settings": "Configurações IA",
   "/knowledge-base": "Base de Conhecimento",
