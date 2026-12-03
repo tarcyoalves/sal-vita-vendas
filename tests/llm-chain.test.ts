@@ -108,6 +108,20 @@ describe('buildProviderChain', () => {
     expect(buildProviderChain({ ANTIGRAVITY02_BASE_URL: 'x', ANTIGRAVITY02_MODEL: 'm', GROQ_API_KEY: 'g' }).map((c) => c.provider)).toEqual(['groq']);
   });
 
+  it('tokenrouter entra por último, só com as 3 variáveis; parcial é ignorado', () => {
+    const chain = buildProviderChain({
+      GROQ_API_KEY: 'g',
+      NVIDIA_API_KEY: 'n',
+      TOKENROUTER_BASE_URL: 'https://tr.exemplo.test/v1/',
+      TOKENROUTER_API_KEY: 'kt',
+      TOKENROUTER_MODEL: 'modelo-gratis',
+    });
+    expect(chain.map((c) => c.provider)).toEqual(['groq', 'nvidia', 'tokenrouter']);
+    expect(chain[2]).toMatchObject({ baseURL: 'https://tr.exemplo.test/v1', apiKey: 'kt', model: 'modelo-gratis' });
+    expect(buildProviderChain({ TOKENROUTER_BASE_URL: 'x', TOKENROUTER_API_KEY: 'k', GROQ_API_KEY: 'g' }).map((c) => c.provider)).toEqual(['groq']);
+    expect(buildProviderChain({ TOKENROUTER_BASE_URL: 'https://tr.exemplo.test/v1', TOKENROUTER_API_KEY: 'k', TOKENROUTER_MODEL: 'm' }).map((c) => c.provider)).toEqual(['tokenrouter']);
+  });
+
   it('respeita override de modelo por env, como o modelFor de ai.ts', () => {
     const chain = buildProviderChain({ GROQ_API_KEY: 'g', GROQ_MODEL: 'llama-custom' });
     expect(chain[0].model).toBe('llama-custom');

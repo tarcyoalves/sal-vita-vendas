@@ -2,7 +2,7 @@
 // e por outros routers (hoje: o Radar de Cargas).
 //
 // Cadeia: antigravity02 → antigravity (opcionais, endpoints do dono) → Groq → Cerebras →
-// OpenRouter → NVIDIA. `antigravity` só entra quando as 3 variáveis estiverem
+// OpenRouter → NVIDIA → TokenRouter (opcional, último recurso). `antigravity` só entra quando as 3 variáveis estiverem
 // configuradas; sem elas, o comportamento é idêntico ao de hoje.
 export interface LlmMessage {
   role: 'system' | 'user' | 'assistant';
@@ -103,6 +103,18 @@ export function buildProviderChain(env: Record<string, string | undefined>): Llm
     });
   }
 
+  // tokenrouter (chave gratuita do dono, 03/12/2026): último recurso da cadeia. Endpoint compatível
+  // com OpenAI; só entra com as 3 variáveis TOKENROUTER_* (configuração parcial = não configurado).
+  const { TOKENROUTER_BASE_URL, TOKENROUTER_API_KEY, TOKENROUTER_MODEL } = env;
+  if (TOKENROUTER_BASE_URL && TOKENROUTER_API_KEY && TOKENROUTER_MODEL) {
+    chain.push({
+      provider: 'tokenrouter',
+      baseURL: TOKENROUTER_BASE_URL.replace(/\/+$/, ''),
+      apiKey: TOKENROUTER_API_KEY,
+      model: TOKENROUTER_MODEL,
+    });
+  }
+
   return chain;
 }
 
@@ -155,7 +167,7 @@ export async function completeWithFallback(
   const chain = buildProviderChain(process.env);
   if (chain.length === 0) {
     throw new Error(
-      'completeWithFallback: nenhum provedor de IA configurado (defina GROQ_API_KEY, CEREBRAS_API_KEY, OPENROUTER_API_KEY, NVIDIA_API_KEY ou os 3 ANTIGRAVITY_* / ANTIGRAVITY02_*)',
+      'completeWithFallback: nenhum provedor de IA configurado (defina GROQ_API_KEY, CEREBRAS_API_KEY, OPENROUTER_API_KEY, NVIDIA_API_KEY ou os 3 ANTIGRAVITY_* / ANTIGRAVITY02_* / TOKENROUTER_*)',
     );
   }
 
