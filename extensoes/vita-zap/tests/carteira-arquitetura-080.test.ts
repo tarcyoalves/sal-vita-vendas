@@ -34,7 +34,7 @@ describe('uma porta só para o zapCarteira', () => {
 
   it('só o service worker, o painel e o WhatsApp chamam a Carteira, e só os arquivos da Carteira conhecem os métodos', () => {
     const chamadores = /carteiraSincronizar|carteiraListar|carteiraCriarEtiqueta|sincronizarCarteira|enviarCarteira|puxarCarteira/;
-    const permitidos = ['shared/carteira-sync.ts', 'shared/servico-carteira.ts', 'shared/servico-crm.ts', 'shared/leads.ts', 'shared/etiqueta-cliente.ts', 'sidepanel/CarteiraCrm.tsx', 'sidepanel/carteira.ts', 'background/service-worker.ts'];
+    const permitidos = ['shared/carteira-sync.ts', 'shared/servico-carteira.ts', 'shared/servico-crm.ts', 'shared/leads.ts', 'shared/etiqueta-cliente.ts', 'sidepanel/CarteiraCrm.tsx', 'sidepanel/carteira.ts', 'sidepanel/autoteste-motor.ts', 'background/service-worker.ts'];
     for (const a of todos(SRC)) {
       const rel = a.replace(`${SRC}/`, '');
       if (chamadores.test(sem(readFileSync(a, 'utf8')))) expect(permitidos, rel).toContain(rel);

@@ -133,11 +133,12 @@ function selos(): PassoAutoteste {
     // O elemento da prévia: a folha de texto cujo texto limpo é a prévia.
     const alvo = [...el.querySelectorAll<HTMLElement>('*')].find((f) => f.children.length === 0 && !seloHost.contains(f) && limparPreviaDeIcones((f.textContent ?? '').trim()) === l.previa);
     if (!alvo) continue;
-    const rs = caixa(seloHost);
+    // O host do selo tem 0x0 (os selos ficam soltos dentro da sombra dele): mede o que está desenhado lá dentro.
+    const desenhados = [...(seloHost.shadowRoot?.querySelectorAll('*') ?? [])].map(caixa).filter((r) => r.width > 0 && r.height > 0);
     const rp = caixa(alvo);
-    if (rs.width === 0 || rp.width === 0) continue;
+    if (desenhados.length === 0 || rp.width === 0) continue;
     medidas += 1;
-    if (cruza(rs, rp)) sobrepostos += 1;
+    if (desenhados.some((r) => cruza(r, rp))) sobrepostos += 1;
   }
   if (comSelo === 0) return passo(8, 'aviso', 'Nenhuma das 10 linhas visíveis tem selo da extensão (marque uma fase ou etiqueta num contato da lista para medir).');
   if (medidas === 0) return passo(8, 'aviso', `${comSelo} linha(s) com selo, mas não consegui medir as posições.`);

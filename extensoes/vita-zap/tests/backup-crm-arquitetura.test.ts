@@ -81,7 +81,7 @@ describe('nada de polling ao CRM', () => {
   });
 
   it('listar e baixar do CRM: só a aba Dados (clique) e o cartão de extensão vazia (App); nunca o service worker', () => {
-    expect(usam(/\.backupCrmListar\(/)).toEqual(['src/sidepanel/App.tsx', 'src/sidepanel/Dados.tsx', 'src/sidepanel/RecuperarEtiquetas.tsx']); // 0.7.79: o botão "Procurar nos backups do CRM" (clique na aba Dados)
+    expect(usam(/\.backupCrmListar\(/)).toEqual(['src/sidepanel/App.tsx', 'src/sidepanel/Dados.tsx', 'src/sidepanel/RecuperarEtiquetas.tsx', 'src/sidepanel/autoteste-motor.ts']); // 0.7.81: o autoteste (clique na aba Dados) só lista, para conferir que o CRM responde; // 0.7.79: o botão "Procurar nos backups do CRM" (clique na aba Dados)
     expect(usam(/\.backupCrmBaixarParte\(|backupCrmBaixarParte: \(p\)/)).toEqual(['src/sidepanel/App.tsx', 'src/sidepanel/Dados.tsx', 'src/sidepanel/RecuperarEtiquetas.tsx']); // 0.7.79: o botão "Procurar nos backups do CRM" (clique na aba Dados)
     for (const f of arquivos.filter((a) => a.caminho.startsWith('src/background/'))) expect(f.codigo, f.caminho).not.toMatch(/backupCrmListar|backupCrmBaixarParte/);
   });
@@ -129,7 +129,7 @@ describe('o que não pode vazar', () => {
 
   it('o manifesto: versão 0.7.77, só as permissões de sempre (alarms e downloads já existiam) e nenhum host novo', () => {
     const m = JSON.parse(readFileSync(join(RAIZ, 'public/manifest.json'), 'utf8')) as { version: string; permissions: string[]; host_permissions: string[] };
-    expect(m.version).toBe('0.7.80');
+    expect(m.version).toBe('0.7.81');
     expect([...m.permissions].sort()).toEqual(['alarms', 'downloads', 'notifications', 'scripting', 'sidePanel', 'storage']);
     expect(m.host_permissions).toEqual(['https://web.whatsapp.com/*', 'https://lembretes.salvitarn.com.br/*']);
     expect(JSON.stringify(m)).not.toContain('localhost');

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>WhatsApp falso 0.7.81 (fiel)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- HTML SINTÉTICO (dados fictícios). Lista VIRTUALIZADA: só ~12 das 60 conversas existem no HTML por vez. Nada é enviado de verdade. -->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 14px/1.35 system-ui, sans-serif; background: #f0f2f5; color: #111b21; }
+  #app { display: flex; height: 100vh; width: 100%; background: #fff; overflow: hidden; }
+  #side { width: 420px; display: flex; flex-direction: column; border-right: 1px solid #e9edef; position: relative; }
+  #side > header { padding: 12px 16px 4px; font-size: 20px; font-weight: 700; }
+  .busca { padding: 6px 12px; }
+  .busca input { width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: #f0f2f5; font: inherit; outline: none; }
+  #pane-side { flex: 1; overflow-y: auto; position: relative; }
+  #lista { position: relative; }
+  [role="listitem"] { position: absolute; left: 0; right: 0; height: 72px; padding: 10px 16px 10px 76px; border-bottom: 1px solid #e9edef; background: #fff; }
+  [role="listitem"]::before { content: ""; position: absolute; left: 14px; top: 11px; width: 49px; height: 49px; border-radius: 50%; background: #dfe5e7; }
+  .l1 { display: flex; justify-content: space-between; height: 22px; }
+  .l1 div { color: #667781; font-size: 12px; }
+  .interno { position: absolute; inset: 0; padding: 10px 16px 10px 76px; }
+  .l2 { display: flex; align-items: center; gap: 4px; color: #667781; height: 20px; margin-top: 2px; }
+  [data-icon] { display: inline-block; color: #53bdeb; font-size: 12px; }
+  [aria-label*="não lida"] { margin-left: auto; background: #00a884; color: #fff; border-radius: 999px; padding: 0 6px; font-size: 12px; }
+  #main { flex: 1; display: flex; flex-direction: column; background: #efeae2; min-width: 0; }
+  #main > header { height: 59px; padding: 0 16px; display: flex; align-items: center; gap: 8px; background: #fff; border-bottom: 1px solid #e9edef; }
+  #msgs { flex: 1; overflow: auto; padding: 16px 8%; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 60%; padding: 6px 10px; border-radius: 8px; background: #fff; }
+  .msg.minha { align-self: flex-end; background: #d9fdd3; }
+  #main footer { display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: #fff; }
+  #main footer .caixa { flex: 1; padding: 9px 12px; border-radius: 8px; background: #f0f2f5; min-height: 40px; }
+  #main footer [contenteditable] { outline: none; min-height: 20px; }
+  #main footer button { min-width: 40px; height: 40px; border-radius: 50%; border: 0; background: none; }
+  #vazio { margin: auto; color: #667781; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="side">
+    <header>Conversas</header>
+    <div class="busca"><input role="textbox" data-tab="3" aria-label="Pesquisar ou começar uma nova conversa"></div>
+    <div id="pane-side"><div id="lista"></div></div>
+  </div>
+  <div id="main"><div id="vazio">Nenhuma conversa aberta</div></div>
+</div>
+<script>
+(function () {
+  var JANELA = 12; // linhas que o "WhatsApp" renderiza por vez (virtualização)
+  var ALTURA = 72;
+  var DIAS = ['Ontem', 'Segunda', 'Terça', '10/10/2026', '02/10/2026', '20/09/2026'];
+  var convs = [];
+  var NOMES = ['Euzer Cliente Ibia Mg','Beto Cliente Lagoa Mg','Carla Padaria Natal RN','Davi Cliente Mossoró RN','Eva Mercado Assú RN','Fábio Corretor Teste','Gil Atacado Caicó RN','Hana Loja Currais Novos','Igor Cliente Macau RN','Joana Cliente Areia Branca'];
+  for (var i = 0; i < 40; i++) {
+    var nm = i < NOMES.length ? NOMES[i] : 'Cliente ' + ['Ana','Bruno','Carla','Davi','Eva'][i % 5] + ' ' + String(i).padStart(2, '0');
+    convs.push({ nome: nm, tel: '5584999' + String(900 + i).padStart(6, '0'), data: i < 4 ? '1' + i + ':0' + i : DIAS[i % DIAS.length], previa: i % 7 === 3 ? '' : 'Mensagem de teste ' + i, icone: i % 7 === 3 ? 'ic-keyboard-voice-filled' : (i % 5 === 0 ? 'wds-ic-read' : ''), minha: i % 3 === 0, naoLidas: i % 11 === 5 ? 2 : 0, grupo: false });
+  }
+  convs.splice(2, 0, { nome: 'Game Américas', tel: '5511900000001', data: '10:20', previa: 'Zé: bora?', icone: '', minha: false, naoLidas: 0, grupo: true });
+  convs.splice(5, 0, { nome: 'Grupo Euzer Cliente Ibia Mg Compras', tel: '5531900000009', data: 'Ontem', previa: 'Ana: oi', icone: '', minha: false, naoLidas: 0, grupo: true });
+  var soBusca = [
+    { nome: 'Alcivan Corretor Teste', tel: '5584988880001', data: '', previa: '', icone: '', minha: false, naoLidas: 0, grupo: false },
+    { nome: 'Mateus Corretor Teste', tel: '5584988880002', data: '', previa: '', icone: '', minha: false, naoLidas: 0, grupo: false },
+  ];
+  var termo = '';
+  var abertaNome = null;
+  var msgsPorNome = {};
+  var estado = window.__fake = { enviados: [], aberturas: [], redesenhos: 0, convs: convs, soBusca: soBusca };
+  var pane = document.getElementById('pane-side');
+  var lista = document.getElementById('lista');
+  var norm = function (s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
+  function itens() {
+    if (!termo) return convs;
+    var palavras = norm(termo).split(/\s+/).filter(Boolean);
+    return convs.concat(soBusca).filter(function (c) { var ws = norm(c.nome).split(/\s+/); return palavras.every(function (p) { return ws.some(function (w) { return w.indexOf(p) === 0; }); }); });
+  }
+  function ic(n) { return '<span data-icon="' + n + '"><svg viewBox="0 0 16 16" width="12" height="12"><title>' + n + '</title><path d="M0 0h1v1z"/></svg></span>'; }
+  function linhaHtml(c, y) {
+    var status = c.minha && c.previa ? ic('wds-ic-read') : '';
+    var extra = c.icone && !c.minha ? ic(c.icone) : (c.icone && c.minha ? ic(c.icone) : '');
+    var grupo = c.grupo ? '<span data-icon="default-group"></span>' : '';
+    var selo = c.naoLidas ? '<span aria-label="' + c.naoLidas + ' mensagens não lidas"><span>' + c.naoLidas + '</span></span>' : '';
+    return '<div role="listitem" data-nome="' + c.nome + '" style="transform: translateY(' + y + 'px)"><div class="interno" tabindex="-1">' + grupo +
+      '<div class="l1"><span dir="auto" title="' + c.nome + '">' + c.nome + '</span><div>' + c.data + '</div></div>' +
+      '<div class="l2">' + status + extra + (c.previa ? '<span title="' + c.previa + '"><span>' + c.previa + '</span></span>' : '') + selo + '</div></div></div>';
+  }
+  function secaoHtml(txt, y) { return '<div role="listitem" style="transform: translateY(' + y + 'px)"><div class="l1"><div>' + txt + '</div></div></div>'; }
+  function desenhar() {
+    estado.redesenhos++;
+    var lst = itens();
+    var html = '';
+    if (!termo) {
+      lista.style.height = lst.length * ALTURA + 'px';
+      var ini = Math.max(0, Math.floor(pane.scrollTop / ALTURA) - 1);
+      var fim = Math.min(lst.length, ini + JANELA);
+      for (var i = ini; i < fim; i++) html += linhaHtml(lst[i], i * ALTURA);
+    } else {
+      var conv = lst.filter(function (c) { return c.data; });
+      var ag = lst.filter(function (c) { return !c.data; });
+      var y = 0;
+      if (conv.length) { html += secaoHtml('Conversas', y); y += ALTURA; conv.forEach(function (c) { html += linhaHtml(c, y); y += ALTURA; }); }
+      if (ag.length) { html += secaoHtml('Contatos', y); y += ALTURA; ag.forEach(function (c) { html += linhaHtml(c, y); y += ALTURA; }); }
+      lista.style.height = y + 'px';
+    }
+    lista.innerHTML = html;
+  }
+  pane.addEventListener('scroll', desenhar);
+  lista.addEventListener('click', function (e) {
+    // Fiel ao real: evento disparado no contêiner EXTERNO (role=listitem) não abre nada; só o clique num elemento de DENTRO da linha.
+    if (e.target.getAttribute && e.target.getAttribute('role') === 'listitem') { estado.cliquesIgnorados = (estado.cliquesIgnorados || 0) + 1; return; }
+    var el = e.target.closest('[role="listitem"]');
+    if (el && el.getAttribute('data-nome')) abrir(el.getAttribute('data-nome'));
+  });
+  function achar(nome) { return convs.concat(soBusca).find(function (c) { return c.nome === nome; }); }
+  function abrir(nome) {
+    var c = achar(nome);
+    if (!c) return;
+    estado.aberturas.push(nome);
+    abertaNome = nome;
+    var m = msgsPorNome[nome] || (msgsPorNome[nome] = [
+      { id: 'A' + nome.length, minha: false, texto: 'Bom dia! Quanto fica o saco de sal?' },
+      { id: 'B' + nome.length, minha: true, texto: 'Bom dia, segue a tabela.' },
+    ]);
+    var main = document.getElementById('main');
+    main.innerHTML = '<header>' + (c.grupo ? '<span data-icon="default-group"></span>' : '') + '<span dir="auto" title="' + nome + '">' + nome + '</span></header><div id="msgs"></div>' +
+      '<footer><div class="caixa"><div contenteditable="true" role="textbox" data-tab="10"></div></div><span id="slotbtn"></span></footer>';
+    redesenharMsgs();
+    var caixa = main.querySelector('[contenteditable]');
+    var slot = main.querySelector('#slotbtn');
+    function botao() {
+      var tem = (caixa.textContent || '').trim() !== '';
+      slot.innerHTML = tem ? '<button type="button" aria-label="Programar mensagem"><span data-icon="schedule">⏱</span></button><button type="button" aria-label="Enviar"><span data-icon="send">➤</span></button>' : '<button type="button" aria-label="Mensagem de voz"><span data-icon="ptt">●</span></button>';
+    }
+    botao();
+    caixa.addEventListener('input', botao);
+    slot.addEventListener('click', function (e) {
+      var prog = e.target.closest('button[aria-label="Programar mensagem"]');
+      if (prog) { estado.programar = (estado.programar || 0) + 1; return; }
+      var b = e.target.closest('button[aria-label="Enviar"]');
+      if (!b) return;
+      var texto = (caixa.textContent || '').trim();
+      if (!texto) return;
+      estado.enviados.push({ nome: nome, texto: texto }); // NADA sai daqui: só registra
+      m.push({ id: 'S' + estado.enviados.length, minha: true, texto: texto });
+      c.previa = texto; c.minha = true; c.data = '12:00';
+      caixa.textContent = '';
+      botao();
+      redesenharMsgs();
+      desenhar();
+    });
+  }
+  function redesenharMsgs() {
+    var msgs = document.getElementById('msgs');
+    if (!msgs || !abertaNome) return;
+    var c = achar(abertaNome);
+    var m = msgsPorNome[abertaNome];
+    msgs.innerHTML = m.map(function (x) {
+      return '<div class="msg' + (x.minha ? ' minha' : '') + '" data-id="' + (x.minha ? 'true' : 'false') + '_' + c.tel + (c.grupo ? '-1600@g.us' : '@c.us') + '_' + x.id + '"><span class="selectable-text">' + x.texto + '</span></div>';
+    }).join('');
+  }
+  var busca = document.querySelector('.busca input');
+  busca.addEventListener('input', function () { termo = busca.value; pane.scrollTop = 0; desenhar(); });
+  desenhar();
+  abrir('Game Américas');
+  estado.aberturas.length = 0;
+})();
+</script>
+</body>
+</html>

@@ -179,3 +179,13 @@ describe('retrato anônimo da estrutura', () => {
     expect(t).not.toMatch(/9999/);
   });
 });
+
+describe('autoteste e retrato são só leitura (arquitetura)', () => {
+  it('nem o autoteste nem o retrato escrevem na página, colam, clicam ou usam o armazenamento', async () => {
+    const { readFileSync } = await import('node:fs');
+    for (const f of ['src/content/autoteste.ts', 'src/content/retrato.ts', 'src/shared/autoteste.ts']) {
+      const c = readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '');
+      expect(c, f).not.toMatch(/escreverNoCampo|colarComClipboard|colarArquivo|execCommand|\.click\(|dispatchEvent|chrome\.storage|\.value\s*=|insertText/);
+    }
+  });
+});

@@ -14,10 +14,10 @@ const ATRIBUTOS = ['role', 'aria-label', 'data-testid', 'data-icon', 'data-id', 
 
 /** Palavras de interface do WhatsApp que podem ficar num aria-label. Qualquer outra palavra (nome de pessoa, texto) apaga o rótulo inteiro. */
 const VOCABULARIO = new Set(
-  `pesquisar ou começar uma nova conversa enviar mensagem de voz lista conversas conversa não lida lidas lido mensagens anexar emoji emojis fechar menu mais opções
+  `pesquisar ou começar uma nova conversa mensagem de voz lista conversas conversa não lida lidas lido mensagens anexar emoji emojis fechar menu mais opções
   programar digite caixa texto perfil foto status ligar vídeo chamada buscar na pesquisa dados do contato grupo comunidade arquivadas arquivada favoritas todas filtrar
   responder encaminhar reagir apagar copiar fixar abrir voltar cancelar confirmar sim ok atalhos configurações sair novo nova chat gif adesivos figurinhas documento
-  câmera galeria contato enquete evento rolar para baixo cima ir início fim search new message voice list unread read attach close more options type a send
+  câmera galeria contato enquete evento rolar para baixo cima ir início fim search new message voice list unread read attach close more options type a
   chats archived status calls settings profile photo video call group community media search-results`
     .split(/\s+/)
     .filter(Boolean),

@@ -116,9 +116,9 @@ describe('sem timer novo', () => {
 describe('versão e manifesto', () => {
   it('0.7.75, com as mesmas permissões e os mesmos domínios de antes (a triagem não pede nada novo)', () => {
     const m = JSON.parse(readFileSync(join(RAIZ, 'public/manifest.json'), 'utf8')) as { version: string; host_permissions: string[]; permissions: string[] };
-    expect(m.version).toBe('0.7.80');
+    expect(m.version).toBe('0.7.81');
     expect(m.host_permissions).toEqual(['https://web.whatsapp.com/*', 'https://lembretes.salvitarn.com.br/*']);
-    expect(JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8')).version).toBe('0.7.80');
+    expect(JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8')).version).toBe('0.7.81');
   });
 });
 
