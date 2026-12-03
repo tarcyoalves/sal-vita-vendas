@@ -82,6 +82,17 @@ describe('cada etiqueta mostra se é de cliente ou interna', () => {
   });
 });
 
+describe('etiqueta de cliente criada agora, antes de o catálogo do CRM ser buscado de novo', () => {
+  it('a local com crmId já é "De cliente" na lista (não depende de o catálogo guardado a conhecer)', async () => {
+    await iniciar({ etiquetas: [{ id: 'nova', nome: 'Recém criada', cor: '#8e24aa', crmId: 77 }] }); // crmId 77 não está no catálogo que o CRM falso devolve
+    abrirPainelCliente();
+    await vi.waitFor(() => expect(linha('Recém criada')).not.toBeNull());
+    await vi.waitFor(() => expect(linha('Reativar')).not.toBeNull());
+    expect(linha('Recém criada').querySelector('[data-origem]')?.getAttribute('data-origem')).toBe('cliente');
+    expect(linha('Recém criada').querySelector('[data-tornar-cliente]')).toBeNull();
+  });
+});
+
 describe('criar etiqueta: o tipo é perguntado', () => {
   it('de cliente: cria no CRM (origem vitazap), guarda o crmId e marca o contato', async () => {
     await iniciar();

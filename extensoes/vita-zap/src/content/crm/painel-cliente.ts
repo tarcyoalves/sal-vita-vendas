@@ -238,6 +238,9 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
     secOferta.replaceChildren(...partes);
   };
 
+  /** De cliente = está no catálogo do CRM OU a etiqueta local já tem o id do CRM (criada há pouco: o catálogo guardado ainda não a conhece). */
+  const deCliente = (i: ItemCatalogo): boolean => i.doCrm || i.crmId != null;
+
   const renderEtiquetas = (): void => {
     const marcadas = new Set(contato()?.etiquetas ?? []);
     // O que o usuário já escolheu (nome, cor, tipo) e a mensagem de erro ficam guardados: o painel redesenha quando o catálogo do CRM chega.
@@ -276,12 +279,12 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
             h('input', { type: 'checkbox', checked: i.localId != null && marcadas.has(i.localId), 'aria-label': i.nome, onchange: () => void alternar(i) }),
             h('span', { class: 'eti-cor', style: `background:${i.cor}` }),
             h('span', {}, i.nome),
-            h('span', { class: `eti-origem ${i.doCrm ? 'cliente' : 'interna'}`, 'data-origem': i.doCrm ? 'cliente' : 'interna', title: DICA_ORIGEM[i.doCrm ? 'cliente' : 'interna'] }, ROTULO_ORIGEM[i.doCrm ? 'cliente' : 'interna']),
-            !i.doCrm && i.localId && repoEtiquetaCliente(ctx.estado.repo) ? h('button', { class: 'btn mini', type: 'button', 'data-tornar-cliente': i.nome, title: 'Cria esta etiqueta no CRM e passa a enviá-la com os contatos', onclick: (ev: Event) => { ev.preventDefault(); void tornarDeCliente(i); } }, 'Tornar de cliente') : null,
+            h('span', { class: `eti-origem ${deCliente(i) ? 'cliente' : 'interna'}`, 'data-origem': deCliente(i) ? 'cliente' : 'interna', title: DICA_ORIGEM[deCliente(i) ? 'cliente' : 'interna'] }, ROTULO_ORIGEM[deCliente(i) ? 'cliente' : 'interna']),
+            !deCliente(i) && i.localId && repoEtiquetaCliente(ctx.estado.repo) ? h('button', { class: 'btn mini', type: 'button', 'data-tornar-cliente': i.nome, title: 'Cria esta etiqueta no CRM e passa a enviá-la com os contatos', onclick: (ev: Event) => { ev.preventDefault(); void tornarDeCliente(i); } }, 'Tornar de cliente') : null,
           ),
         ),
       ),
-      h('div', { class: 'dica' }, leadDaConversa ? 'Este contato tem lead no CRM: marcar ou desmarcar aqui também muda as etiquetas do lead.' : 'As etiquetas ficam guardadas neste computador. Quando o contato tiver lead no CRM, elas também vão para o lead.'),
+      h('div', { class: 'dica' }, leadDaConversa ? 'Este contato tem lead no CRM: marcar ou desmarcar aqui também muda as etiquetas do lead.' : 'Etiqueta interna fica só neste computador; a de cliente vai para a Carteira do CRM (e para o lead, quando o contato tiver um).'),
       ...(msgEtiquetas ? [h('div', { class: 'msg', 'data-msg-etiquetas': '' }, msgEtiquetas)] : []),
       h('div', { class: 'linha2' }, h('button', { class: 'btn', type: 'button', onclick: () => { criandoEtiqueta = !criandoEtiqueta; redesenhar(renderEtiquetas); } }, icone('mais', 12), ' Nova')),
       ...(criandoEtiqueta

@@ -332,7 +332,7 @@ describe('painel do cliente: etiquetas do CRM e locais, com marcação múltipla
     caixa('Quente').click();
     await vi.waitFor(() => expect(chips()).toEqual(['Quente']));
     expect(crmFalso.chamadas('tasks.update')).toHaveLength(0);
-    expect(textoPopover()).toContain('ficam guardadas neste computador');
+    expect(textoPopover()).toContain('fica só neste computador');
     expect(ana()?.etiquetasPendentes).toBeUndefined();
   });
 
