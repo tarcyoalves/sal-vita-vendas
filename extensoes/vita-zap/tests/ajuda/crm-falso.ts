@@ -73,6 +73,11 @@ export interface CrmFalso {
   semSituacaoLembretes: boolean;
   /** zapCrm.* não existe (servidor anterior à 0.7.56). */
   semZapCrm: boolean;
+  /**
+   * zapCrm.ultimasCompras (0.7.78): espelho do servidor (uma linha por telefone dos leads com telefone; pedido faturado = compra; pedido
+   * `estimado` não conta). `semProcedure` = servidor anterior (404).
+   */
+  compras: { pedidos: Array<{ taskId: number; status: 'faturado' | 'estimado'; faturadoEm: string | null }>; truncado: boolean; semProcedure: boolean };
   /** O servidor devolve a lista cortada (limite). */
   agendamentosTruncados: boolean;
   /** zapContatos.* não existe (servidor anterior à 0.7.60). */
@@ -122,6 +127,7 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
     triagemIa: null,
     semSituacaoLembretes: false,
     semZapCrm: false,
+    compras: { pedidos: [], truncado: false, semProcedure: false },
     agendamentosTruncados: false,
     semZapContatos: false,
     equipe: { optOuts: [], envios: [] },
@@ -237,6 +243,16 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
       const linhas = crm.tasks.filter((t) => t.reminderDate && (t.phone ?? '').trim() !== '' && t.reminderEnabled !== false && t.status === 'pending' && (t.reminderDate.getTime() > t0 || !t.convertedAt));
       const itens = linhas.map((t) => ({ taskId: t.id, titulo: t.title, telefone: (t.phone ?? '').trim(), reminderDate: t.reminderDate, situacao: (t.reminderDate as Date).getTime() > t0 ? 'futuro' : 'vencido' }));
       return ok({ itens, truncado: crm.agendamentosTruncados, consultadoEm: new Date(t0) });
+    }
+    if (caminho === 'zapCrm.ultimasCompras' && !crm.semZapCrm && !crm.compras.semProcedure) {
+      const itens = crm.tasks
+        .filter((t) => (t.phone ?? '').trim() !== '')
+        .map((t) => {
+          const faturados = crm.compras.pedidos.filter((p) => p.taskId === t.id && p.status === 'faturado' && p.faturadoEm);
+          const ultima = faturados.map((p) => p.faturadoEm as string).sort().at(-1) ?? null;
+          return { telefone: (t.phone ?? '').trim(), ultimaCompraEm: ultima ? new Date(ultima) : null, totalPedidos: faturados.length, pedidosEmAberto: crm.compras.pedidos.filter((p) => p.taskId === t.id && p.status === 'estimado').length, nomeCliente: t.title.slice(0, 40) };
+        });
+      return ok({ itens, truncado: crm.compras.truncado, consultadoEm: new Date(agora()) });
     }
     if (caminho === 'zapCrm.agendamentosFuturos' && !crm.semZapCrm) {
       // Igual ao servidor: pendente, lembrete ligado (nulo conta como ligado) e data FUTURA, sem teto de antecedência.

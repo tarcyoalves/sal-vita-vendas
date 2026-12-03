@@ -24,6 +24,11 @@ import { conferirAutomaticamente, useConferenciaAuto } from './conferencia-autom
 import { CORES_ETIQUETA, FASES, type Fase } from '../shared/crm-tipos';
 import { chaveDaConversa } from '../shared/crm-regras';
 import { novaRotina, type Rotina } from '../shared/rotinas';
+import { CAMPANHA_ULTIMA, temExtras, type FiltrosExtras, type GrupoFiltravel } from '../shared/filtros-avancados';
+import type { SituacaoRelatorio } from '../shared/relatorio-campanha';
+import { ContadorAoVivo, ESTADO_EXTRAS_VAZIO, estadoDeExtras, MaisFiltros, paraFiltrosExtras, TagsExtras, type EstadoExtras, type SituacaoDasCompras } from './FiltrosAvancados';
+import { lerCacheCompras, obterCompras, type CacheCompras } from './compras-motor';
+import { gruposDaTriagem, resultadoDaCampanha, ultimaCampanhaComEnvios } from './previa-fontes';
 import { normalizarTexto } from '../shared/nomes';
 import { unirCatalogo } from '../shared/etiquetas-crm';
 import type { ResultadoTrava } from '../shared/trava-agendamento';
@@ -121,6 +126,62 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
   const [modalCriarRotina, setModalCriarRotina] = useState(false);
   const [tagsCrmRemotas, setTagsCrmRemotas] = useState<Array<{ id: number | string; nome: string; cor: string }>>([]);
 
+  // 0.7.78: filtros novos (tags com modo, última compra, grupo da Triagem, campanha anterior, faixa de dias).
+  const [extras, setExtras] = useState<EstadoExtras>(ESTADO_EXTRAS_VAZIO);
+  const [loginCrm, setLoginCrm] = useState(false);
+  const [cacheCompras, setCacheCompras] = useState<CacheCompras | null>(() => lerCacheCompras(Date.now()));
+  const [statusCompras, setStatusCompras] = useState<'ocioso' | 'consultando' | { erro: string }>('ocioso');
+  const [grupoMapa, setGrupoMapa] = useState<ReadonlyMap<string, GrupoFiltravel | 'naoEnviar'> | null>(null);
+  const [campanhaMapa, setCampanhaMapa] = useState<{ id: string; mapa: ReadonlyMap<string, SituacaoRelatorio> } | null>(null);
+  const [avisoRotina, setAvisoRotina] = useState<string | null>(null);
+  // Só leitura local (a conta fica no service worker, sem chamada ao CRM): refaz quando o CRM local muda.
+  useEffect(() => {
+    let vivo = true;
+    const repo = crm?.repo;
+    if (!repo || typeof repo.conta !== 'function') {
+      setLoginCrm(false);
+      return;
+    }
+    void repo.conta().then(
+      (c) => vivo && setLoginCrm(c.usuario != null),
+      () => vivo && setLoginCrm(false),
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [crm?.repo, crm?.dados]);
+  const ultimaCampanha = useMemo(() => ultimaCampanhaComEnvios(dados.campanhas), [dados.campanhas]);
+  const campanhasParaEscolher = useMemo(
+    () => dados.campanhas.filter((c) => c.tipo == null && c.itens.some((i) => i.status === 'enviado' || i.progresso?.textoEnviado === true)).sort((a, b) => b.criadaEm.localeCompare(a.criadaEm)).map((c) => ({ id: c.id, nome: `${c.nome} (${formatarDataBr(c.criadaEm.slice(0, 10))})`, criadaEm: c.criadaEm })),
+    [dados.campanhas],
+  );
+  const campanhaEscolhida = extras.campanhaId === '' ? null : extras.campanhaId === CAMPANHA_ULTIMA ? ultimaCampanha : (dados.campanhas.find((c) => c.id === extras.campanhaId) ?? null);
+  // Os grupos da Triagem só são calculados (leitura local, sem CRM) quando o filtro está ligado.
+  const precisaGrupos = extras.grupos.length > 0;
+  useEffect(() => {
+    if (!precisaGrupos || !crm?.repo) return;
+    let vivo = true;
+    void gruposDaTriagem(db, crm.repo, new Date()).then(
+      (m) => vivo && setGrupoMapa(m),
+      () => vivo && setGrupoMapa(null),
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [db, crm?.repo, crm?.dados, dados.contatos, dados.naoEnviar, precisaGrupos]);
+  useEffect(() => {
+    if (!campanhaEscolhida) return;
+    let vivo = true;
+    const id = campanhaEscolhida.id;
+    void resultadoDaCampanha(db, campanhaEscolhida, dados.envios).then(
+      (mapa) => vivo && setCampanhaMapa({ id, mapa }),
+      () => undefined,
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [db, campanhaEscolhida, dados.envios]);
+
   useEffect(() => {
     void crm?.repo?.catalogoTags?.().then((r) => {
       if (r?.ok && Array.isArray(r.tags) && r.tags.length > 0) {
@@ -213,14 +274,29 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
       palavraInteira,
       regiao: regiaoItens.length > 0 ? regiaoItens : undefined,
       regiaoMostrarIncertos: regiaoMostrarIncertos && regiaoItens.length > 0 ? true : undefined,
+      ...paraFiltrosExtras(extras, { comLogin: loginCrm, temTags: tagsSelecionadas.length > 0, campanhaReal: extras.campanhaId === '' ? null : (campanhaEscolhida?.id ?? '__sem-campanha__') }),
     }),
-    [palavraInteira, regiaoItens, regiaoMostrarIncertos, contem, naoContem, antesDe, depoisDe, dias, incluirSemConversa, tagsSelecionadas, fasesSelecionadas, aguardandoResposta, soMinha],
+    [palavraInteira, regiaoItens, regiaoMostrarIncertos, contem, naoContem, antesDe, depoisDe, dias, incluirSemConversa, tagsSelecionadas, fasesSelecionadas, aguardandoResposta, soMinha, extras, loginCrm, campanhaEscolhida?.id, extras.campanhaId],
   );
+  /** O que os filtros novos leem (só memória: nunca chama o CRM). */
+  const ctxExtras = useMemo(
+    () => ({
+      compras: cacheCompras?.mapa ?? null,
+      ...(typeof statusCompras === 'object' ? { semCompras: `não consegui consultar as compras do CRM (${statusCompras.erro})` } : {}),
+      grupoTriagemPorChave: grupoMapa,
+      resultadoCampanhaPorChave: campanhaEscolhida ? (campanhaMapa?.id === campanhaEscolhida.id ? campanhaMapa.mapa : new Map<string, SituacaoRelatorio>()) : null,
+      ...(campanhaEscolhida ? { nomeDaCampanha: campanhaEscolhida.nome } : {}),
+    }),
+    [cacheCompras, statusCompras, grupoMapa, campanhaEscolhida, campanhaMapa],
+  );
+  // Telefone por contato: também para o filtro de compra (casa só por telefone).
+  const precisaTelefone = regiaoItens.length > 0 || extras.compraTipo !== '';
+  const fontesProntas = (!precisaGrupos || grupoMapa != null) && (!campanhaEscolhida || campanhaMapa?.id === campanhaEscolhida.id);
 
   // Telefone conhecido por contato (CRM da extensão), só para o filtro de região. Sem região, nem calcula.
   const telefonePorChave = useMemo(
-    () => (regiaoItens.length > 0 ? telefonesConhecidosPorChave(crm?.dados, dados.contatos) : undefined),
-    [regiaoItens, crm?.dados, dados.contatos],
+    () => (precisaTelefone ? telefonesConhecidosPorChave(crm?.dados, dados.contatos) : undefined),
+    [precisaTelefone, crm?.dados, dados.contatos],
   );
 
   // Equipe (0.7.60): "não enviar mais" de qualquer atendente (vai para a lista local) e contato recente de qualquer atendente.
@@ -243,8 +319,9 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
         telefonePorChave,
         conversaMinhaPorChave,
         leadNoCrmPorChave,
+        ...ctxExtras,
       }),
-    [dados, filtros, tagsPorChave, fasePorChave, aguardandoPorChave, comRegistroDoAtendente, daEquipe, telefonePorChave, conversaMinhaPorChave, leadNoCrmPorChave],
+    [dados, filtros, tagsPorChave, fasePorChave, aguardandoPorChave, comRegistroDoAtendente, daEquipe, telefonePorChave, conversaMinhaPorChave, leadNoCrmPorChave, ctxExtras],
   );
 
   // Trava de agendamento (0.7.56): quem tem agendamento futuro no CRM NÃO entra na campanha (o agendamento prevalece).
@@ -288,8 +365,32 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     });
   const avaliados = useMemo(() => comTrava(avaliadosBase), [avaliadosBase, travas]);
 
+  const situacaoCompras: SituacaoDasCompras = !loginCrm
+    ? { tipo: 'sem-login' }
+    : statusCompras === 'consultando'
+      ? { tipo: 'consultando' }
+      : typeof statusCompras === 'object'
+        ? { tipo: 'falhou', motivo: statusCompras.erro }
+        : cacheCompras
+          ? { tipo: 'consultadas', em: cacheCompras.em, total: cacheCompras.total, truncado: cacheCompras.truncado }
+          : { tipo: 'nao-consultadas' };
+
+  /** UMA consulta ao CRM (cache de 30 min). Só por clique (Consultar/Atualizar compras) ou ao gerar a prévia com o filtro ligado. */
+  async function consultarCompras(forcar: boolean): Promise<CacheCompras | null> {
+    if (!crm?.repo || !loginCrm) return null;
+    setStatusCompras('consultando');
+    const r = await obterCompras(crm.repo, Date.now, forcar);
+    if (!r.ok) {
+      setStatusCompras({ erro: r.motivo });
+      return null;
+    }
+    setStatusCompras('ocioso');
+    setCacheCompras(r.cache);
+    return r.cache;
+  }
+
   const contagemPorRotina = useMemo(() => {
-    const res = new Map<string, number>();
+    const res = new Map<string, number | null>();
     const agora = new Date();
     const hojeIso = hojeNoFuso(agora);
 
@@ -309,7 +410,17 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
         palavraInteira,
         regiao: regiaoItens.length > 0 ? regiaoItens : undefined,
         regiaoMostrarIncertos: regiaoMostrarIncertos && regiaoItens.length > 0 ? true : undefined,
+        ...(r.extras ?? {}),
       };
+      // Rotina que depende de dado ainda não carregado (compras, grupos, campanha): sem número ("—"), para não prometer o que não se sabe.
+      const x = r.extras ?? {};
+      const faltaDado = (x.ultimaCompra != null && !cacheCompras) || ((x.gruposTriagem?.length ?? 0) > 0 && !grupoMapa);
+      const campanhaDaRotina = x.campanhaAnterior ? (x.campanhaAnterior.campanhaId === CAMPANHA_ULTIMA ? ultimaCampanha : (dados.campanhas.find((c) => c.id === x.campanhaAnterior?.campanhaId) ?? null)) : null;
+      if (faltaDado || (x.campanhaAnterior && (!campanhaDaRotina || campanhaMapa?.id !== campanhaDaRotina.id))) {
+        res.set(r.id, null);
+        continue;
+      }
+      if (x.campanhaAnterior && campanhaDaRotina) f.campanhaAnterior = { ...x.campanhaAnterior, campanhaId: campanhaDaRotina.id };
       const av = aplicarFiltros(dados.contatos, f, {
         agora,
         ...bloqueiosParaFiltro(dados.naoEnviar, new Date()),
@@ -319,13 +430,14 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
         fasePorChave,
         aguardandoPorChave,
         comRegistroDoAtendente,
-        telefonePorChave,
+        telefonePorChave: x.ultimaCompra ? telefonesConhecidosPorChave(crm?.dados, dados.contatos) : telefonePorChave,
+        ...ctxExtras,
       });
       const qtd = av.filter((x) => x.decisao.situacao === 'incluido').length;
       res.set(r.id, qtd);
     }
     return res;
-  }, [rotinas, dados, tagsPorChave, fasePorChave, aguardandoPorChave, comRegistroDoAtendente, contem, daEquipe, palavraInteira, regiaoItens, regiaoMostrarIncertos, telefonePorChave]);
+  }, [rotinas, dados, tagsPorChave, fasePorChave, aguardandoPorChave, comRegistroDoAtendente, contem, daEquipe, palavraInteira, regiaoItens, regiaoMostrarIncertos, telefonePorChave, ctxExtras, cacheCompras, grupoMapa, campanhaMapa, ultimaCampanha, crm?.dados]);
   const motivoPorChave = useMemo(() => new Map(avaliados.map((a) => [a.contato.chave, a.decisao.motivo])), [avaliados]);
   const contatoPorChave = useMemo(() => new Map(dados.contatos.map((c) => [c.chave, c])), [dados.contatos]);
 
@@ -392,12 +504,39 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
   );
   const itensMarcados = useMemo(() => (itens ?? []).filter((i) => i.marcado !== false), [itens]);
 
-  function gerarPrevia() {
+  async function gerarPrevia() {
     if (regiaoLida.erros.length > 0) return;
     salvarPreferencia('textoBase', base);
     setErrosAprovacao([]);
-    const contatosInc = incluidos.map((a) => a.contato);
-    const contatosRev = revisar.filter((a) => !a.contato.duplicado).map((a) => a.contato);
+    let listaIncluidos = incluidos;
+    let listaRevisar = revisar;
+    // 0.7.78: com o filtro "Última compra" ligado, UMA consulta ao CRM aqui (ou o cache de 30 min). Mexer nos filtros nunca consulta.
+    if (filtros.ultimaCompra) {
+      const cache = await consultarCompras(false);
+      if (cache && cache !== cacheCompras) {
+        const av = comTrava(
+          aplicarFiltros(dados.contatos, filtros, {
+            agora: new Date(),
+            ...bloqueiosParaFiltro(dados.naoEnviar, new Date()),
+            ultimoEnvioPorChave: ultimoEnvioPorChave(dados.envios),
+            contatadoPelaEquipePorChave: daEquipe,
+            tagsPorChave,
+            fasePorChave,
+            aguardandoPorChave,
+            comRegistroDoAtendente,
+            telefonePorChave,
+            conversaMinhaPorChave,
+            leadNoCrmPorChave,
+            ...ctxExtras,
+            compras: cache.mapa,
+          }),
+        );
+        listaIncluidos = av.filter((a) => a.decisao.situacao === 'incluido');
+        listaRevisar = av.filter((a) => a.decisao.situacao === 'revisar');
+      }
+    }
+    const contatosInc = listaIncluidos.map((a) => a.contato);
+    const contatosRev = listaRevisar.filter((a) => !a.contato.duplicado).map((a) => a.contato);
     const itensInc = criarItens(contatosInc, modelos, filtros.contem).map((i) => ({ ...i, marcado: true }));
     const itensRev = criarItens(contatosRev, modelos, filtros.contem).map((i) => ({
       ...i,
@@ -408,6 +547,17 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
   }
 
   function aplicarRotina(r: Rotina) {
+    setAvisoRotina(null);
+    // 0.7.78: rotina com filtros novos só CARREGA os filtros e o texto (nunca gera prévia nem envia): o atendente confere e gera.
+    const comExtras = r.extras != null && temExtras(r.extras);
+    if (comExtras && r.extras?.ultimaCompra && !loginCrm) {
+      setAvisoRotina('Esta rotina usa as compras do CRM. Entre no CRM (aba Dados) e escolha a rotina de novo.');
+      return;
+    }
+    if (comExtras && r.extras?.campanhaAnterior?.campanhaId === CAMPANHA_ULTIMA && !ultimaCampanha) {
+      setAvisoRotina('Esta rotina usa a última campanha enviada, e ainda não há campanha com envios nesta extensão.');
+      return;
+    }
     setRotinaAtivaId(r.id);
     setNome(`${r.nome} - ${hojeBr}`);
 
@@ -441,6 +591,13 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     setNaoContem('');
     setSoMinha(false);
     salvarSoComConversaMinha(false);
+    setExtras(estadoDeExtras(r.extras));
+    if (comExtras) {
+      setItens(null);
+      setErrosAprovacao([]);
+      setAvisoRotina(`Modelo "${r.nome}" carregado: confira os filtros e o texto e clique em Gerar prévia. Nada é enviado.`);
+      return;
+    }
 
     const filtrosRotina: Filtros = {
       contem: termos,
@@ -478,8 +635,13 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     setErrosAprovacao([]);
   }
 
+  /** Os filtros novos como ficam na rotina salva (a campanha "última" continua sendo "a última": vale para a próxima vez). */
+  const extrasParaRotina: FiltrosExtras = paraFiltrosExtras(extras, { comLogin: true, temTags: tagsSelecionadas.length > 0, campanhaReal: extras.campanhaId === '' ? null : extras.campanhaId });
+
   function desativarRotina() {
     setRotinaAtivaId(null);
+    setExtras(ESTADO_EXTRAS_VAZIO);
+    setAvisoRotina(null);
     setAntesDe('');
     setDepoisDe('');
     setFasesSelecionadas([]);
@@ -554,6 +716,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
       telefonePorChave,
       conversaMinhaPorChave,
       leadNoCrmPorChave,
+      ...ctxExtras,
     }));
     const contatosInc = av.filter((x) => x.decisao.situacao === 'incluido').map((x) => x.contato);
     const contatosRev = av.filter((x) => x.decisao.situacao === 'revisar' && !x.contato.duplicado).map((x) => x.contato);
@@ -708,6 +871,81 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     return <p className="ajuda">Faça a varredura primeiro (aba 1).</p>;
   }
 
+  const chipDaRotina = (r: Rotina) => {
+    const qtd = contagemPorRotina.get(r.id);
+    const ativa = rotinaAtivaId === r.id;
+    return (
+      <div
+        key={r.id}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          background: ativa ? '#166534' : '#fff',
+          color: ativa ? '#fff' : '#166534',
+          border: `1px solid ${ativa ? '#166534' : '#86efac'}`,
+          borderRadius: 6,
+          overflow: 'hidden',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => aplicarRotina(r)}
+          title={r.descricao}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '6px 10px',
+            fontSize: 12,
+            fontWeight: 600,
+            background: 'transparent',
+            border: 'none',
+            color: 'inherit',
+            cursor: 'pointer',
+          }}
+        >
+          {r.icone ? <span>{r.icone}</span> : null}
+          <span>{r.nome}</span>
+          <span
+            style={{
+              fontSize: 11,
+              background: ativa ? '#15803d' : '#dcfce7',
+              color: ativa ? '#fff' : '#166534',
+              padding: '1px 6px',
+              borderRadius: 10,
+              fontWeight: 700,
+            }}
+          >
+            {qtd ?? '—'}
+          </span>
+        </button>
+        {!r.padrao && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              removerRotinaCustom(r.id);
+            }}
+            title="Excluir rotina"
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: ativa ? '#fff' : '#991b1b',
+              padding: '4px 8px',
+              cursor: 'pointer',
+              fontSize: 12,
+              fontWeight: 700,
+            }}
+          >
+            ×
+          </button>
+        )}
+      </div>
+    );
+  };
+
+
   return (
     <section>
       <AvisoOptOutPendente naoEnviar={dados.naoEnviar} equipe={equipe} aoMudar={aoMudar} />
@@ -746,80 +984,23 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
         </p>
 
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {rotinas.map((r) => {
-            const qtd = contagemPorRotina.get(r.id) ?? 0;
-            const ativa = rotinaAtivaId === r.id;
-            return (
-              <div
-                key={r.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  background: ativa ? '#166534' : '#fff',
-                  color: ativa ? '#fff' : '#166534',
-                  border: `1px solid ${ativa ? '#166534' : '#86efac'}`,
-                  borderRadius: 6,
-                  overflow: 'hidden',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => aplicarRotina(r)}
-                  title={r.descricao}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '6px 10px',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'inherit',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <span>{r.icone}</span>
-                  <span>{r.nome}</span>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      background: ativa ? '#15803d' : '#dcfce7',
-                      color: ativa ? '#fff' : '#166534',
-                      padding: '1px 6px',
-                      borderRadius: 10,
-                      fontWeight: 700,
-                    }}
-                  >
-                    {qtd}
-                  </span>
-                </button>
-                {!r.padrao && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removerRotinaCustom(r.id);
-                    }}
-                    title="Excluir rotina"
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      color: ativa ? '#fff' : '#991b1b',
-                      padding: '4px 8px',
-                      cursor: 'pointer',
-                      fontSize: 12,
-                      fontWeight: 700,
-                    }}
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-            );
-          })}
+          {rotinas.filter((r) => !r.exemplo).map(chipDaRotina)}
         </div>
+
+        {rotinas.some((r) => r.exemplo) && (
+          <details data-rotinas-exemplo style={{ marginTop: 8 }}>
+            <summary style={{ fontSize: 12, fontWeight: 600, color: '#166534', cursor: 'pointer' }}>Modelos de exemplo ({rotinas.filter((r) => r.exemplo).length})</summary>
+            <p style={{ margin: '4px 0 6px', fontSize: 12, color: '#15803d' }}>
+              Eles só abrem os filtros e o texto para você conferir. Nada é gerado nem enviado até você clicar em Gerar prévia.
+            </p>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{rotinas.filter((r) => r.exemplo).map(chipDaRotina)}</div>
+          </details>
+        )}
+        {avisoRotina && (
+          <p className="aviso" role="status" data-aviso-rotina style={{ margin: '8px 0 0', fontSize: 12 }}>
+            {avisoRotina}
+          </p>
+        )}
 
         {rotinaAtivaId && (
           <div style={{ marginTop: 10, padding: '8px 10px', background: '#fff', border: '1px solid #86efac', borderRadius: 6, fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -942,6 +1123,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
                   fases: fasesSelecionadas.length > 0 ? fasesSelecionadas : undefined,
                   tags: tagsSelecionadas.length > 0 ? tagsSelecionadas : undefined,
                   aguardandoResposta: novaRotinaAguardando || undefined,
+                  ...(temExtras(extrasParaRotina) ? { extras: extrasParaRotina } : {}),
                   textoBase: novaRotinaTextoBase.trim(),
                   variacoes: [],
                 });
@@ -972,6 +1154,19 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
       )}
       <div className="cartao">
         <h3>Filtros</h3>
+        <ContadorAoVivo
+          entram={incluidos.length}
+          revisar={revisar.length}
+          aviso={
+            filtros.ultimaCompra && !cacheCompras
+              ? typeof statusCompras === 'object'
+                ? 'Não consegui consultar as compras do CRM: quem depende delas fica em "para revisar" (veja o motivo em "Última compra").'
+                : 'As compras do CRM ainda não foram consultadas: quem depende delas aparece em "para revisar" até você consultar (botão em "Última compra").'
+              : precisaGrupos && !grupoMapa
+                ? 'Calculando os grupos da Triagem...'
+                : null
+          }
+        />
         <label>
           Nome contém (separe por vírgula)
           <input value={contem} onChange={(e) => setContem(e.target.value)} />
@@ -1186,6 +1381,8 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
           )}
         </div>
 
+        <TagsExtras catalogo={catalogoTags} tagsSelecionadas={tagsSelecionadas} valor={extras} aoMudar={setExtras} />
+
         <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--borda)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
             <span style={{ fontWeight: 600, fontSize: 13 }}>Fase do Funil do CRM (opcional)</span>
@@ -1253,6 +1450,15 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
           />
           <span>Só contatos com conversa já feita por mim (atendente)</span>
         </label>
+        <MaisFiltros
+          valor={extras}
+          aoMudar={setExtras}
+          comLogin={loginCrm}
+          compras={situacaoCompras}
+          aoConsultarCompras={() => void consultarCompras(true)}
+          campanhas={campanhasParaEscolher}
+          nomeDaUltima={ultimaCampanha?.nome ?? null}
+        />
         {contatosLegados > 0 && (
           <p className="aviso" style={{ fontSize: 12, margin: '6px 0 0 0' }}>
             ⚠️ {contatosLegados} contato{contatosLegados > 1 ? 's foram varridos' : ' foi varrido'} antes da 0.7.21; varra de novo para o filtro 'conversa feita por mim' funcionar.
@@ -1459,8 +1665,8 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
         <button
           type="button"
           className="primario"
-          onClick={gerarPrevia}
-          disabled={errosTexto.length > 0 || regiaoLida.erros.length > 0 || (incluidos.length === 0 && revisar.length === 0)}
+          onClick={() => void gerarPrevia()}
+          disabled={errosTexto.length > 0 || regiaoLida.erros.length > 0 || !fontesProntas || statusCompras === 'consultando' || (incluidos.length === 0 && revisar.length === 0 && !filtros.ultimaCompra)}
         >
           {itens ? 'Gerar prévia de novo (novo sorteio)' : 'Gerar prévia'}
         </button>

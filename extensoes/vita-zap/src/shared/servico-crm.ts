@@ -47,6 +47,7 @@ import * as equipe from './servico-equipe';
 import * as funil from './servico-funil';
 import * as sugestaoIa from './servico-sugestao-resposta';
 import * as triagemCrm from './servico-triagem';
+import * as comprasCrm from './servico-compras';
 import * as backupCrm from './servico-backup';
 import type { EntradaEnvio } from './backup-crm';
 import type { PedidoSugestao } from './sugestao-resposta';
@@ -908,6 +909,19 @@ export class ServicoCrm implements LeadsCRM {
 
   situacaoLembretes(): Promise<triagemCrm.ResultadoSituacaoLembretes> {
     return this.exclusivo('triagem: situação dos lembretes (fim da varredura ou clique em Atualizar)', async () => triagemCrm.situacaoLembretes(await this.apoioTriagem()));
+  }
+
+  // ── Última compra por telefone (v0.7.78): uma consulta, só quando o atendente gera a prévia com o filtro ligado ou clica em Atualizar compras ──
+
+  ultimasCompras(): Promise<comprasCrm.ResultadoCompras> {
+    return this.exclusivo('compras: última compra por telefone (prévia com o filtro ligado ou Atualizar compras)', async () =>
+      comprasCrm.ultimasCompras({
+        temLogin: async () => (await this.lerConta()).usuario != null,
+        agora: this.relogio,
+        consultar: (c, e) => this.consultar(c, e),
+        chamar: (fn) => this.chamar(fn),
+      }),
+    );
   }
 
   triarConversa(pedido: triagemCrm.PedidoTriagemIa): Promise<triagemCrm.ResultadoTriagemIa> {

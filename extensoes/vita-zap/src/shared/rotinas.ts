@@ -3,6 +3,7 @@
 // Quem persiste as preferências de rotinas customizadas é src/sidepanel/preferencias.ts.
 
 import type { Fase } from './crm-tipos';
+import { CAMPANHA_ULTIMA, lerExtras, temExtras, type FiltrosExtras } from './filtros-avancados';
 import { novoId } from './id';
 
 export interface Rotina {
@@ -16,6 +17,13 @@ export interface Rotina {
   fases?: Fase[];
   tags?: string[];
   aguardandoResposta?: boolean;
+  /**
+   * 0.7.78: filtros novos (tags com modo, última compra, grupo da Triagem, campanha anterior, faixa de dias). Opcional: rotina salva antes
+   * não tem. Rotina COM estes filtros só carrega os filtros e o texto: quem gera a prévia é o atendente (pode precisar consultar o CRM).
+   */
+  extras?: FiltrosExtras;
+  /** Modelo de exemplo (0.7.78): vem pronto, abre os filtros e o texto e NUNCA gera prévia nem envia nada sozinho. */
+  exemplo?: boolean;
   // Textos
   textoBase: string;
   variacoes: string[];
@@ -65,11 +73,65 @@ export const ROTINAS_PADRAO: Rotina[] = [
   },
 ];
 
+/**
+ * Modelos de exemplo (0.7.78). Nascem prontos mas NÃO fazem nada sozinhos: ao clicar, só carregam os filtros e o texto; o atendente confere,
+ * ajusta e gera a prévia. Nenhum envia mensagem. Nome da tag "Cliente perdido" e a campanha "última com envios" são escolhas do modelo:
+ * o atendente pode trocar nos filtros.
+ */
+export const ROTINAS_EXEMPLO: Rotina[] = [
+  {
+    id: 'exemplo-reposicao-45d',
+    nome: 'Reposição: sem comprar há 45+ dias',
+    descricao: 'Clientes do CRM cuja última compra foi há mais de 45 dias (precisa de login no CRM)',
+    icone: '',
+    padrao: true,
+    exemplo: true,
+    extras: { ultimaCompra: { tipo: 'mais-de', dias: 45 } },
+    textoBase: 'Oi, {primeiro_nome}, tudo bem? Já faz um tempo desde o seu último pedido de sal. Como está o estoque por aí? Posso passar os valores de hoje.',
+    variacoes: ['Olá, {primeiro_nome}, boa tarde! Passando para saber se já está na hora de repor o sal. Qualquer coisa, é só me chamar.'],
+  },
+  {
+    id: 'exemplo-sumidos-sem-perdidos',
+    nome: 'Sumidos sem os perdidos',
+    descricao: 'Grupo Sumido da Triagem, deixando de fora quem tem a tag "Cliente perdido"',
+    icone: '',
+    padrao: true,
+    exemplo: true,
+    extras: { gruposTriagem: ['sumido'], tagsExcluir: ['Cliente perdido'] },
+    textoBase: 'Oi, {primeiro_nome}, tudo bem? Faz um tempo que não conversamos. Como estão por aí? Se precisar de sal, é só falar.',
+    variacoes: [],
+  },
+  {
+    id: 'exemplo-segundo-toque',
+    nome: 'Segundo toque: não responderam à última campanha',
+    descricao: 'Quem recebeu a última campanha e a extensão observou sem resposta',
+    icone: '',
+    padrao: true,
+    exemplo: true,
+    extras: { campanhaAnterior: { campanhaId: CAMPANHA_ULTIMA, resultado: 'nao-respondeu' } },
+    textoBase: 'Oi, {primeiro_nome}, tudo bem? Te mandei uma mensagem outro dia e não sei se chegou a ver. Posso te ajudar com sal por aí?',
+    variacoes: [],
+  },
+  {
+    id: 'exemplo-negociacao-parada',
+    nome: 'Negociação parada',
+    descricao: 'Grupo Negociação parada da Triagem (orçamento ou negociação sem andamento)',
+    icone: '',
+    padrao: true,
+    exemplo: true,
+    extras: { gruposTriagem: ['parada'] },
+    textoBase: 'Oi, {primeiro_nome}, tudo bem? Voltando à nossa conversa sobre o sal: ficou alguma dúvida ou quer que eu ajuste algo na proposta?',
+    variacoes: [],
+  },
+];
+
 export function mesclarComPadrao(salvas: Rotina[]): Rotina[] {
-  if (!Array.isArray(salvas) || salvas.length === 0) return [...ROTINAS_PADRAO];
-  const idsCustom = new Set(salvas.map((r) => r.id));
-  const padroesFaltando = ROTINAS_PADRAO.filter((p) => !idsCustom.has(p.id));
-  return [...salvas, ...padroesFaltando];
+  if (!Array.isArray(salvas) || salvas.length === 0) return [...ROTINAS_PADRAO, ...ROTINAS_EXEMPLO];
+  // Rotina salva com `extras` de formato estranho (edição à mão, versão futura) perde só os extras, nunca a rotina.
+  const limpas = salvas.map((r) => (r && typeof r === 'object' && 'extras' in r ? { ...r, extras: lerExtras((r as Rotina).extras) } : r)).map((r) => (r.extras && !temExtras(r.extras) ? { ...r, extras: undefined } : r));
+  const idsCustom = new Set(limpas.map((r) => r.id));
+  const padroesFaltando = [...ROTINAS_PADRAO, ...ROTINAS_EXEMPLO].filter((p) => !idsCustom.has(p.id));
+  return [...limpas, ...padroesFaltando];
 }
 
 export function novaRotina(dados: Omit<Rotina, 'id' | 'padrao'>): Rotina {

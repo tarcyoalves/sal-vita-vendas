@@ -13,8 +13,11 @@ import { conferenciaNegativaVale, PARTE_MOTIVO_ENTROU, PREFIXO_MOTIVO_CONFERIDO,
 import { diferencaDias, formatarDataBr, hojeNoFuso, type DataIso } from './datas';
 import { nomeTemTermo, normalizarTexto, palavrasDoNome } from './nomes';
 import { dddDoTelefone, lerRegiao, regiaoVazia } from './regiao';
+import { avaliarExtras, avaliarTagsExtras, type FiltrosExtras, type GrupoFiltravel, type MapaCompras } from './filtros-avancados';
+import type { SituacaoRelatorio } from './relatorio-campanha';
 
-export interface Filtros {
+/** 0.7.78: tags com modo, última compra, grupo da Triagem, campanha anterior e faixa de dias vêm de `FiltrosExtras` (todos opcionais). */
+export interface Filtros extends FiltrosExtras {
   /** Nome precisa conter TODOS estes termos (sem diferenciar maiúscula/acento). */
   contem: string[];
   /** Nome não pode conter NENHUM destes. */
@@ -103,6 +106,15 @@ export interface ContextoFiltro {
    * em memória (ver `chavesComLeadNoCrm`). Conta como sinal de que o atendente já falou com o contato; casamento por NOME nunca entra aqui.
    */
   leadNoCrmPorChave?: ReadonlySet<string>;
+  /** 0.7.78: compras do CRM por telefone (zapCrm.ultimasCompras), só do cache da extensão. Ausente/null = ainda não consultadas. */
+  compras?: MapaCompras | null;
+  /** 0.7.78: por que não há compras (sem login ou falha), para o motivo. */
+  semCompras?: string;
+  /** 0.7.78: grupo da Triagem por chave (o mesmo `triar()` da aba Hoje). Ausente/null = não calculado. */
+  grupoTriagemPorChave?: ReadonlyMap<string, GrupoFiltravel | 'naoEnviar'> | null;
+  /** 0.7.78: situação de cada contato na campanha escolhida (relatório da campanha). Ausente/null = campanha não achada. */
+  resultadoCampanhaPorChave?: ReadonlyMap<string, SituacaoRelatorio> | null;
+  nomeDaCampanha?: string;
 }
 
 export type Situacao = 'incluido' | 'excluido' | 'revisar';
@@ -332,7 +344,10 @@ function avaliarSemFiltroDeMensagemMinha(c: ContatoVarrido, filtros: Filtros, ct
 
   if (c.duplicado) return { situacao: 'revisar', motivo: 'mais de uma conversa com este nome' };
 
-  if (filtros.tags && filtros.tags.length > 0) {
+  // 0.7.78: "não tem nenhuma destas" e o modo "tem todas" (o "qualquer uma" abaixo é o de sempre).
+  const tagsExtras = avaliarTagsExtras(ctx.tagsPorChave?.get(c.chave), filtros.tags ?? [], filtros);
+  if (tagsExtras.excluir) return { situacao: 'excluido', motivo: tagsExtras.excluir };
+  if (filtros.tags && filtros.tags.length > 0 && filtros.tagsModo !== 'todas') {
     const tagsContato = ctx.tagsPorChave?.get(c.chave);
     const temTag = tagsContato && filtros.tags.some((t) => tagsContato.has(normalizarTexto(t)));
     if (!temTag) {
@@ -355,10 +370,23 @@ function avaliarSemFiltroDeMensagemMinha(c: ContatoVarrido, filtros: Filtros, ct
     }
   }
 
+  // 0.7.78: grupo da Triagem, campanha anterior, última compra e faixa de dias sem conversa.
+  const extras = avaliarExtras(c, filtros, {
+    agora: ctx.agora,
+    telefonePorChave: ctx.telefonePorChave,
+    compras: ctx.compras,
+    semCompras: ctx.semCompras,
+    grupoPorChave: ctx.grupoTriagemPorChave,
+    resultadoCampanhaPorChave: ctx.resultadoCampanhaPorChave,
+    nomeDaCampanha: ctx.nomeDaCampanha,
+  });
+  if (extras.excluir) return { situacao: 'excluido', motivo: extras.excluir };
+
   const usaData = filtros.ultimaConversaAntesDe != null || filtros.ultimaConversaDepoisDe != null;
   const partes: string[] = [];
   for (const termo of filtros.contem) partes.push(`contém ${descreverTermo(termo, inteira)}`);
   if (regiao.situacao === 'incluido' && regiao.motivo) partes.push(regiao.motivo);
+  partes.push(...extras.partes);
 
   if (usaData) {
     if (c.ultimaConversa == null) {
@@ -404,6 +432,9 @@ function avaliarSemFiltroDeMensagemMinha(c: ContatoVarrido, filtros: Filtros, ct
 
   // Região sem como conferir (sem a UF no nome e sem telefone conhecido): nunca entra sozinho e nunca some.
   if (regiao.situacao === 'revisar') return { situacao: 'revisar', motivo: regiao.motivo };
+
+  // 0.7.78: filtro novo sem como decidir (compras não consultadas, telefone desconhecido...): revisar, nunca entra sozinho.
+  if (extras.revisar) return { situacao: 'revisar', motivo: extras.revisar };
 
   // Grupo com foto não tem o ícone padrão: só a prévia "Fulano: texto" denuncia. Nunca entra sozinho.
   if (c.possivelGrupo) return { situacao: 'revisar', motivo: MOTIVO_POSSIVEL_GRUPO };

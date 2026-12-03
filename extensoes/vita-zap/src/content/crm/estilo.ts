@@ -36,15 +36,24 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .nota button { color: var(--verde); text-decoration: underline; }
 .aviso { margin: 4px 10px; padding: 5px 8px; border-radius: 6px; background: var(--aviso-fundo); color: var(--aviso); font-size: 11.5px; }
 
-/* Selo dentro de uma linha da lista */
-.linha { position: absolute; right: 8px; bottom: 5px; z-index: 5; display: flex; gap: 4px; }
-.mini { padding: 1px 8px; border-radius: 10px; font-size: 11px; background: var(--fundo2); color: var(--suave); border: 1px solid var(--borda); white-space: nowrap; }
+/* Selo dentro de uma linha da lista (0.7.78): FAIXA PRÓPRIA abaixo da prévia da mensagem.
+   Seletor: [data-vita-zap-linha] > shadow > .linha[data-faixa-selos]. A geometria vem de faixa-selos.ts (mede a linha) pelas variáveis
+   --vz-esq / --vz-dir (margens: coluna do texto e reserva para o contador de não lidas e o alfinete), --vz-baixo e --vz-alt.
+   A faixa nunca passa dessas margens (overflow oculto), não quebra linha e o texto longo vira reticências (nome inteiro no title). */
+.linha { position: absolute; left: var(--vz-esq, 76px); right: var(--vz-dir, 56px); bottom: var(--vz-baixo, 1px); height: var(--vz-alt, 16px); z-index: 5;
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; overflow: hidden; pointer-events: none; }
+.mini { padding: 1px 8px; border-radius: 10px; font-size: 11px; background: var(--fundo2); color: var(--suave); border: 1px solid var(--borda); white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 button.mini:hover { color: var(--verde); border-color: var(--verde); }
-.linha.so-fase { right: 52px; bottom: 6px; pointer-events: none; }
-.mini.fase-linha { pointer-events: none; color: #fff; border-color: transparent; font-weight: 600; font-size: 10.5px; padding: 0 7px; line-height: 16px; }
-.mini.etiqueta-linha { pointer-events: none; color: #fff; border-color: transparent; font-size: 10.5px; padding: 0 7px; line-height: 16px; max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
-.mini.etiqueta-mais { pointer-events: none; font-size: 10.5px; padding: 0 6px; line-height: 16px; }
-.mini.idade { color: var(--aviso); background: var(--aviso-fundo); border-color: transparent; }
+button.mini { pointer-events: auto; }
+.mini.fase-linha { pointer-events: none; color: #fff; border-color: transparent; font-weight: 600; font-size: 10.5px; padding: 0 7px; line-height: 16px; max-width: 96px; }
+.mini.etiqueta-linha { pointer-events: none; color: #fff; border-color: transparent; font-size: 10.5px; padding: 0 7px; line-height: 16px; max-width: 92px; }
+.mini.etiqueta-mais { pointer-events: none; font-size: 10.5px; padding: 0 6px; line-height: 16px; flex: 0 0 auto; }
+.mini.idade { color: var(--aviso); background: var(--aviso-fundo); border-color: transparent; margin-left: auto; flex: 0 0 auto; }
+.linha.modo-compacta .mini { font-size: 9px; padding: 0 5px; line-height: calc(var(--vz-alt, 12px) - 2px); }
+/* Lateral: linha sem espaço (ou ainda sem medida): sem texto; só barras de cor de 4 px na borda esquerda da linha. */
+.linha.modo-lateral { left: 0; right: auto; top: 8px; bottom: 8px; width: 4px; height: auto; flex-direction: column; gap: 2px; }
+.linha.modo-lateral .mini { font-size: 0; line-height: 0; padding: 0; border: 0; width: 4px; min-height: 4px; flex: 1 1 0; border-radius: 2px; }
+.linha.modo-lateral .mini.etiqueta-mais { display: none; }
 
 /* Botões do cabeçalho e da caixa de digitação */
 .topbtn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; color: var(--suave); position: relative; }

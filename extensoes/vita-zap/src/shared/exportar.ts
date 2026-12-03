@@ -150,6 +150,14 @@ const filtrosSchema = z.object({
   regiao: z.array(z.string()).optional(),
   // 0.7.66: opcional (backup antigo continua valendo). true = quem não dá para conferir a região vai para "revisar".
   regiaoMostrarIncertos: z.boolean().optional(),
+  // 0.7.78: filtros novos da Prévia, todos opcionais (backup antigo, sem eles, continua valendo).
+  tagsModo: z.enum(['qualquer', 'todas']).optional(),
+  tagsExcluir: z.array(z.string()).optional(),
+  ultimaCompra: z.object({ tipo: z.enum(['mais-de', 'nos-ultimos', 'nunca']), dias: z.number().optional(), mostrarSemTelefone: z.boolean().optional() }).optional(),
+  gruposTriagem: z.array(z.enum(['esperando', 'vencido', 'parada', 'agendado', 'sumido', 'emDia'])).optional(),
+  campanhaAnterior: z.object({ campanhaId: z.string().min(1), resultado: z.enum(['nao-respondeu', 'respondeu', 'recebeu']) }).optional(),
+  diasSemConversaDe: z.number().optional(),
+  diasSemConversaAte: z.number().optional(),
 });
 
 const itemSchema = z.object({

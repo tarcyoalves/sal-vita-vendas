@@ -1,7 +1,7 @@
 // Preferências de interface (último termo, rascunho de texto, rotinas). Só conveniência: se o
 // localStorage falhar, o painel funciona igual. Dados de campanha ficam no IndexedDB.
 
-import { mesclarComPadrao, ROTINAS_PADRAO, type Rotina } from '../shared/rotinas';
+import { mesclarComPadrao, type Rotina } from '../shared/rotinas';
 import { CONFIG_TRIAGEM_PADRAO, normalizarConfigTriagem, type ConfigTriagem } from '../shared/triagem';
 
 const PREFIXO = 'vitaZap:';
@@ -24,12 +24,12 @@ export function salvarPreferencia(chave: string, valor: string): void {
 
 export function carregarRotinasSalvas(): Rotina[] {
   const raw = lerPreferencia('rotinas', '');
-  if (!raw) return [...ROTINAS_PADRAO];
+  if (!raw) return mesclarComPadrao([]);
   try {
     const parsed = JSON.parse(raw) as Rotina[];
     return mesclarComPadrao(parsed);
   } catch {
-    return [...ROTINAS_PADRAO];
+    return mesclarComPadrao([]);
   }
 }
 

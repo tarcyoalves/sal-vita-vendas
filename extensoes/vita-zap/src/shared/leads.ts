@@ -21,6 +21,7 @@ import type { ResponsavelFunil } from './crm-tipos';
 import type { ResultadoEstadoSugestao, ResultadoSugestao } from './servico-sugestao-resposta';
 import type { PedidoTriagemIa, ResultadoSituacaoLembretes, ResultadoTriagemIa } from './servico-triagem';
 import type { PedidoSugestao } from './sugestao-resposta';
+import type { ResultadoCompras } from './servico-compras';
 import type { EntradaEnvio } from './backup-crm';
 import type { BackupNoCrm, ParteBaixada, RespostaEnviarParte, ResultadoBackupCrmServico } from './servico-backup';
 import type { ItemEnvioEquipe, ItemOptOutEquipe, ResultadoContatadosEquipe, ResultadoOptOutsEquipe, ResultadoSimplesEquipe } from './servico-equipe';
@@ -185,6 +186,9 @@ export interface LeadsCRM {
   // Triagem depois da varredura (v0.7.75, zapCrm.situacaoLembretes / zapIa.triarConversa). Nada aqui envia mensagem de WhatsApp.
   /** UMA consulta ao CRM: lembretes futuros e vencidos dos leads do atendente. Sem login: nenhuma chamada. */
   situacaoLembretes(): Promise<ResultadoSituacaoLembretes>;
+  // Última compra por telefone (v0.7.78, zapCrm.ultimasCompras). Só leitura; nada é enviado. Sem login: nenhuma chamada.
+  /** UMA consulta ao CRM: última compra faturada de cada lead DO PRÓPRIO atendente. Só ao gerar a prévia com o filtro ligado ou no botão "Atualizar compras". */
+  ultimasCompras(): Promise<ResultadoCompras>;
   /** A IA classifica UMA conversa (só sob pedido). Só devolve texto: nada é enviado, marcado ou agendado. */
   triarConversa(pedido: PedidoTriagemIa): Promise<ResultadoTriagemIa>;
   // Backup da extensão no CRM (v0.7.77, zapBackup.*). Nada aqui envia mensagem de WhatsApp. Sem login: nenhuma chamada.
@@ -205,7 +209,7 @@ export const METODOS_LEADS = [
   'emailDoLead', 'salvarEmailDoLead', 'modelosEmail', 'sequenciasEmail', 'inscricoesDoLead', 'mandarApresentacao', 'inscreverNaSequencia',
   'classificarRespostas', 'escreverCobranca', 'avaliarReativacao', 'verificarAgendamentos', 'registrarReativacao', 'desfazerAgendamento',
   'interpretarPedido', 'conferirPedido', 'orientacoesIa', 'salvarOrientacoesIa', 'sugestaoRespostaEstado', 'sugerirResposta',
-  'situacaoLembretes', 'triarConversa',
+  'situacaoLembretes', 'triarConversa', 'ultimasCompras',
   'optOutsDaEquipe', 'marcarOptOutsDaEquipe', 'desmarcarOptOutsDaEquipe', 'registrarEnviosDaEquipe', 'contatadosDaEquipe',
   'funilListar', 'funilSalvar', 'funilTransferir', 'funilAtendentes', 'funilHistorico',
   'backupCrmEnviarParte', 'backupCrmListar', 'backupCrmBaixarParte',

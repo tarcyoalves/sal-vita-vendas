@@ -507,6 +507,10 @@ saíram desta lista e estão no registro `coordenacao/registro/2026-10-07-claude
     **resultado por texto** (enviado/respondeu por texto do dono, só local, hash do conteúdo). Servidor (em `main`): tabelas NOVAS `zap_opt_outs` e
     `zap_contatos_enviados` + router `zapContatos` (`SCHEMA_VERSION` 2026-11-18a). Seção 14 do plano. Não validado com WhatsApp real nem com dois
     computadores reais; o site ainda publica a 0.7.46.
+    v0.7.78 (03/12/2026, branch `claude/magical-fermi-wrdxjy`): **filtros novos na Prévia** (tags todas/nenhuma, última compra do CRM, grupo da Triagem,
+    campanha anterior, faixa de dias, contador ao vivo, 4 modelos de rotina) e **selos da lista numa faixa própria** que não cobre a mensagem. Usa
+    `zapCrm.ultimasCompras` (servidor em `main`, `ef67f0f`). Impacto nos limites: 1 consulta (3 SELECTs curtos) só ao gerar a prévia com o filtro de
+    compra ou no botão, cache de 30 min no painel; sem polling. README 3.24. Não validado com WhatsApp real nem CRM real.
     Publicada no site do CRM em /vita-zap. Plano: docs/PLANO-CAMPANHAS-WHATSAPP.md.
 
 ### 🔵 Operacional
