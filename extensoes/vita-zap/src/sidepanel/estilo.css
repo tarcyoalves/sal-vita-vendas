@@ -1248,3 +1248,9 @@ button.pequeno {
   margin: 3px 0;
   font-size: 12px;
 }
+
+/* 0.7.80: Carteira do CRM */
+.lista-simples { list-style: none; margin: 4px 0 0; padding: 0; }
+.lista-simples li { padding: 3px 0; font-size: 13px; }
+.amostra-cor { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
+button.mini { padding: 1px 8px; font-size: 12px; }

@@ -163,7 +163,7 @@ export class BarraSuperior {
             title: t.alerta ? `${t.dica ?? t.rotulo} (há lembrete vencido)` : t.dica,
             onclick: () => a.escolherAba(t.id),
           },
-          t.tipo === 'funil' && t.cor ? h('span', { class: 'fase', style: `background:${t.cor}` }) : null,
+          (t.tipo === 'funil' || t.tipo === 'personalizada') && t.cor ? h('span', { class: 'fase', style: `background:${t.cor}`, ...(t.tipo === 'personalizada' ? { 'data-cor-aba-barra': t.cor } : {}) }) : null,
           t.rotulo,
           h('span', { class: 'n' }, String(t.n)),
           t.novidade ? h('span', { class: 'ponto', title: 'Novidade desde a última vez que você abriu esta aba' }) : null,

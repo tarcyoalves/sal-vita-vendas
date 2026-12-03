@@ -32,7 +32,7 @@ import { Funil } from './Funil';
 import { Hoje } from './Hoje';
 import { Lembretes } from './Lembretes';
 import { PedirIa } from './PedirIa';
-import { Previa } from './Previa';
+import { PreviaComCampanhaPorEtiqueta } from './CampanhaPorEtiqueta';
 import { Reativacao } from './Reativacao';
 import { ProvedorResultadosTexto } from './ResultadosTexto';
 import { Varredura } from './Varredura';
@@ -291,7 +291,7 @@ export function App() {
         {aba === 'funil' && <Funil crm={crm} db={db} etapaInicial={etapaFunil} />}
         {aba === 'varredura' && <Varredura db={db} dados={dados} aoMudar={recarregar} aoContinuar={() => setAba('previa')} crm={crm} irParaHoje={() => setAba('hoje')} />}
         {aba === 'previa' && (
-          <Previa
+          <PreviaComCampanhaPorEtiqueta
             db={db}
             dados={dados}
             crm={crm}

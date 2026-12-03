@@ -230,7 +230,8 @@ function sanearAbaPersonalizada(v: unknown): AbaPersonalizada | null {
   const nome = str(o?.nome, 40)?.trim();
   if (!o || !id || !nome) return null;
   const textos = (x: unknown): string[] => (Array.isArray(x) ? x : []).filter((e): e is string => typeof e === 'string');
-  return { id, nome, etiquetas: textos(o.etiquetas), fases: textos(o.fases).filter(ehFase) };
+  const cor = str(o.cor, 20);
+  return { id, nome, etiquetas: textos(o.etiquetas), fases: textos(o.fases).filter(ehFase), ...(cor && /^#[0-9a-f]{6}$/i.test(cor) ? { cor } : {}) };
 }
 
 function sanearConfig(v: unknown): ConfigCrm {

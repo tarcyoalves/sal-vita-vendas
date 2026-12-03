@@ -7,6 +7,7 @@ import { type Campanha, criarItens, type ItemCampanha, novoId, textoDoItem, vali
 import { DIAS_SEM_REPETIR, MARCADOR_PRIMEIRO_NOME, MAX_VARIACOES } from '../shared/constantes';
 import { formatarDataBr, lerDataIso, hojeNoFuso, somarDias, diferencaDias } from '../shared/datas';
 import { agruparForaPorOutraRegra, conferirContatos, exigeConfirmacao, formatarDataHoraBr, resumoDaVarredura, TEXTO_NENHUM_CONTATO_VARRIDO } from '../shared/conferir-contato';
+import { filtrosDaCampanhaPorEtiqueta, nomeDaCampanhaPorEtiqueta, type ModoEtiqueta } from '../shared/campanha-etiqueta';
 import { aplicarFiltros, type ContatoAvaliado, ehMotivoAConferir, ehMotivoSemMensagemMinha, type Filtros, MOTIVO_SEM_MENSAGEM_MINHA, MOTIVO_SINAL_DESCONHECIDO, temRegistroDoAtendente, ultimoEnvioPorChave } from '../shared/filtros';
 import { LIMITE_CONFERENCIA, mapaConversasMinhas, type ConversaMinha } from '../shared/conversa-minha';
 import { separarTermos } from '../shared/nomes';
@@ -48,15 +49,22 @@ interface Props {
   aoIrParaVarredura?: () => void;
   /** Os dados locais mudaram por fora (ex.: o "não enviar mais" de outro atendente chegou): recarrega. */
   aoMudar?: () => Promise<void>;
+  /** 0.7.80: campanha por etiqueta (lista, filtros e nome vêm do `CampanhaPorEtiqueta`; a Prévia normal não é alterada nem grava preferência). */
+  campanhaEtiqueta?: ModoEtiqueta | null;
   /** Só para testes: troca o pedido ao WhatsApp, a pausa e o sorteio da "Conferir nas conversas". */
   dependenciasConferir?: Partial<Pick<DependenciasConferir, 'pedir' | 'esperar' | 'aleatorio'>>;
 }
 
 const TEXTO_EXEMPLO = `Boa tarde, ${MARCADOR_PRIMEIRO_NOME}, tudo bem? Como estão de sal por aí?`;
 
-export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, dependenciasConferir }: Props) {
+export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, dependenciasConferir, campanhaEtiqueta }: Props) {
   const hojeBr = new Date().toLocaleDateString('pt-BR');
   const [nome, setNome] = useState(`Campanha ${hojeBr}`);
+  const chaveModoEtiqueta = campanhaEtiqueta ? JSON.stringify([campanhaEtiqueta.etiquetas, campanhaEtiqueta.modo, campanhaEtiqueta.naoTem]) : '';
+  useEffect(() => {
+    // O nome acompanha a escolha das etiquetas (o atendente pode trocar depois); ao sair do modo, volta ao nome padrão.
+    setNome(campanhaEtiqueta ? nomeDaCampanhaPorEtiqueta(campanhaEtiqueta, new Date()) : `Campanha ${new Date().toLocaleDateString('pt-BR')}`);
+  }, [chaveModoEtiqueta]); // eslint-disable-line react-hooks/exhaustive-deps
   const [contem, setContem] = useState(() => lerPreferencia('termo', 'CLIENTE'));
   const [incluirSemConversa, setIncluirSemConversa] = useState(false);
   const [naoContem, setNaoContem] = useState('');
@@ -259,8 +267,8 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     };
   }, [crm?.dados, dados.contatos, tagsCrmRemotas]);
 
-  const filtros: Filtros = useMemo(
-    () => ({
+  const filtros: Filtros = useMemo(() => {
+    const normal: Filtros = {
       contem: separarTermos(contem),
       naoContem: separarTermos(naoContem),
       ultimaConversaAntesDe: lerDataIso(antesDe),
@@ -275,8 +283,9 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
       regiao: regiaoItens.length > 0 ? regiaoItens : undefined,
       regiaoMostrarIncertos: regiaoMostrarIncertos && regiaoItens.length > 0 ? true : undefined,
       ...paraFiltrosExtras(extras, { comLogin: loginCrm, temTags: tagsSelecionadas.length > 0, campanhaReal: extras.campanhaId === '' ? null : (campanhaEscolhida?.id ?? '__sem-campanha__') }),
-    }),
-    [palavraInteira, regiaoItens, regiaoMostrarIncertos, contem, naoContem, antesDe, depoisDe, dias, incluirSemConversa, tagsSelecionadas, fasesSelecionadas, aguardandoResposta, soMinha, extras, loginCrm, campanhaEscolhida?.id, extras.campanhaId],
+    };
+    return campanhaEtiqueta ? filtrosDaCampanhaPorEtiqueta(normal, campanhaEtiqueta) : normal;
+  }, [campanhaEtiqueta, palavraInteira, regiaoItens, regiaoMostrarIncertos, contem, naoContem, antesDe, depoisDe, dias, incluirSemConversa, tagsSelecionadas, fasesSelecionadas, aguardandoResposta, soMinha, extras, loginCrm, campanhaEscolhida?.id, extras.campanhaId],
   );
   /** O que os filtros novos leem (só memória: nunca chama o CRM). */
   const ctxExtras = useMemo(

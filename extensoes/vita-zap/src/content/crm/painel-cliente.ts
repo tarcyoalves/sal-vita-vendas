@@ -51,6 +51,9 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
   let confirmandoExclusao: string | null = null;
   let criandoEtiqueta = false;
   let tipoNova: 'cliente' | 'interna' | null = null;
+  let nomeNovaTexto = '';
+  let corNova: string = CORES_ETIQUETA[0];
+  let msgCriar = '';
 
   // Depois de cada gravação o estado local já foi atualizado (estado.fazer): só redesenhar.
   const redesenhar = (...partes: Array<() => void>): void => {
@@ -237,9 +240,11 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
 
   const renderEtiquetas = (): void => {
     const marcadas = new Set(contato()?.etiquetas ?? []);
-    const nomeNova = h('input', { class: 'campo', placeholder: 'Nome da etiqueta', maxlength: 30, 'aria-label': 'Nome da nova etiqueta' });
-    let corNova: string = CORES_ETIQUETA[0];
-    const msg = h('div', { class: 'msg' });
+    // O que o usuário já escolheu (nome, cor, tipo) e a mensagem de erro ficam guardados: o painel redesenha quando o catálogo do CRM chega.
+    const nomeNova = h('input', { class: 'campo', placeholder: 'Nome da etiqueta', maxlength: 30, 'aria-label': 'Nome da nova etiqueta', value: nomeNovaTexto });
+    nomeNova.addEventListener('input', () => { nomeNovaTexto = nomeNova.value; });
+    const msg = h('div', { class: 'msg' }, msgCriar);
+    const falhaCriar = (t: string): void => { msgCriar = t; msg.textContent = t; };
     const paleta = h('div', { class: 'cores' });
     const pintar = (): void => {
       paleta.replaceChildren(
@@ -294,7 +299,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
                   h(
                     'label',
                     { class: 'eti-linha' },
-                    h('input', { type: 'radio', name: 'tipo-etiqueta', value: tipo, checked: tipoNova === tipo, 'data-tipo-etiqueta': tipo, onchange: () => { tipoNova = tipo; msg.textContent = ''; } }),
+                    h('input', { type: 'radio', name: 'tipo-etiqueta', value: tipo, checked: tipoNova === tipo, 'data-tipo-etiqueta': tipo, onchange: () => { tipoNova = tipo; falhaCriar(''); } }),
                     h('span', {}, tipo === 'cliente' ? 'De cliente (vai para o CRM)' : 'Interna (só neste computador)'),
                   ),
                 ),
@@ -310,7 +315,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
                     onclick: () =>
                       void (async () => {
                         if (tipoNova == null) {
-                          msg.textContent = 'Escolha o tipo: "De cliente" ou "Interna".';
+                          falhaCriar('Escolha o tipo: "De cliente" ou "Interna".');
                           return;
                         }
                         let etiqueta: Etiqueta;
@@ -318,12 +323,12 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
                           const repoC = repoEtiquetaCliente(ctx.estado.repo);
                           const pode = await podeCriarEtiquetaDeCliente(repoC);
                           if (!pode.pode || !repoC) {
-                            msg.textContent = pode.pode ? 'O CRM não está ligado.' : `${pode.motivo} Ou crie como interna.`;
+                            falhaCriar(pode.pode ? 'O CRM não está ligado.' : `${pode.motivo} Ou crie como interna.`);
                             return;
                           }
                           const r = await criarEtiquetaDeCliente(repoC, nomeNova.value, corNova);
                           if (!r.ok) {
-                            msg.textContent = r.motivo;
+                            falhaCriar(r.motivo);
                             return;
                           }
                           etiqueta = r.etiqueta;
@@ -331,7 +336,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
                         } else {
                           const r = await ctx.estado.fazer((repo) => repo.criarEtiqueta(nomeNova.value, corNova));
                           if ('erro' in r) {
-                            msg.textContent = r.erro;
+                            falhaCriar(r.erro);
                             return;
                           }
                           etiqueta = r.etiqueta;
@@ -340,6 +345,8 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
                         await levarAoLead([{ nome: etiqueta.nome, ligada }]);
                         criandoEtiqueta = false;
                         tipoNova = null;
+                        nomeNovaTexto = '';
+                        msgCriar = '';
                         redesenhar(renderChips, renderEtiquetas, renderOferta);
                       })(),
                   },

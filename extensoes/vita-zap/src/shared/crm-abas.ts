@@ -2,7 +2,8 @@
 // personalizadas do usuário. Regras puras: sem DOM, sem storage.
 
 import { contar, contatoTemAlgum, type FiltroLista } from './crm-regras';
-import { FASES, type AbaId, type AbaPersonalizada, type ConfigCrm, type Contato, type Conversa } from './crm-tipos';
+import { normalizarTexto } from './nomes';
+import { FASES, type AbaId, type AbaPersonalizada, type ConfigCrm, type Contato, type Conversa, type Fase } from './crm-tipos';
 
 export interface DefAba {
   id: string;
@@ -31,7 +32,7 @@ export const ABAS_DE_FUNIL: ReadonlyArray<DefAba> = FASES.map((f) => ({ id: idDa
 
 /** Todas as abas que existem (as escondidas também), na ordem em que aparecem. */
 export function todasAsAbas(config: ConfigCrm): DefAba[] {
-  const proprias = (config.abasPersonalizadas ?? []).map<DefAba>((a) => ({ id: idDaPersonalizada(a.id), rotulo: a.nome, tipo: 'personalizada' }));
+  const proprias = (config.abasPersonalizadas ?? []).map<DefAba>((a) => ({ id: idDaPersonalizada(a.id), rotulo: a.nome, tipo: 'personalizada', ...(a.cor ? { cor: a.cor } : {}) }));
   return [...ABAS_FIXAS, ABA_ACOMPANHAR, ...ABAS_DE_FUNIL, ...proprias];
 }
 
@@ -148,3 +149,46 @@ export function usaListaPropria(config: ConfigCrm, abaAtiva: string): boolean {
 export function temNovidade(contagem: number, base: number | undefined): boolean {
   return base != null && contagem > base;
 }
+
+// ── Criar e EDITAR aba personalizada (0.7.80) ────────────────────────────────
+
+export const LIMITE_ABAS_PERSONALIZADAS = 30;
+
+export interface DadosAba {
+  nome: string;
+  etiquetas: string[];
+  fases: Fase[];
+  /** #RRGGBB, ou null/ausente = sem cor. */
+  cor?: string | null;
+}
+
+/** Erro em português se os dados da aba não servem; null se estão bons. `ignorarId` = a própria aba que está sendo editada (pode manter o nome). */
+export function validarAba(config: ConfigCrm, d: DadosAba, ignorarId?: string): string | null {
+  const nome = d.nome.trim();
+  const proprias = config.abasPersonalizadas ?? [];
+  if (!nome) return 'Dê um nome à aba.';
+  if (d.etiquetas.length + d.fases.length === 0) return 'Marque ao menos uma etiqueta ou fase.';
+  if (ignorarId == null && proprias.length >= LIMITE_ABAS_PERSONALIZADAS) return `Limite de ${LIMITE_ABAS_PERSONALIZADAS} abas personalizadas.`;
+  const propriaId = ignorarId != null ? idDaPersonalizada(ignorarId) : null;
+  if (todasAsAbas(config).some((x) => x.id !== propriaId && normalizarTexto(x.rotulo) === normalizarTexto(nome))) return 'Já existe uma aba com esse nome.';
+  return null;
+}
+
+const corDaAba = (c: string | null | undefined): { cor?: string } => (c && /^#[0-9a-f]{6}$/i.test(c) ? { cor: c } : {});
+
+/** Troca nome, etiquetas, fases e cor de uma aba; a posição e o id ficam. */
+export function editarAba(abas: ReadonlyArray<AbaPersonalizada>, id: string, d: DadosAba): AbaPersonalizada[] {
+  return abas.map((a) => (a.id === id ? { id: a.id, nome: d.nome.trim(), etiquetas: [...d.etiquetas], fases: [...d.fases], ...corDaAba(d.cor) } : a));
+}
+
+/** Sobe (-1) ou desce (+1) a aba na ordem da barra. Nas pontas não faz nada. */
+export function moverAba(abas: ReadonlyArray<AbaPersonalizada>, id: string, delta: -1 | 1): AbaPersonalizada[] {
+  const i = abas.findIndex((a) => a.id === id);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= abas.length) return [...abas];
+  const copia = [...abas];
+  [copia[i], copia[j]] = [copia[j]!, copia[i]!];
+  return copia;
+}
+
+export const novaAba = (id: string, d: DadosAba): AbaPersonalizada => ({ id, nome: d.nome.trim(), etiquetas: [...d.etiquetas], fases: [...d.fases], ...corDaAba(d.cor) });

@@ -12,10 +12,9 @@ import { repositorioPadrao } from '../../shared/repositorio-local';
 import type { ItemVisto, RepositorioContatos } from '../../shared/repositorio';
 import type { ConfigCrm, Conversa, PedidoPainel, RefContato } from '../../shared/crm-tipos';
 import { resumoAcompanhando } from '../../shared/crm-acompanhar';
-import { abaEfetiva, abaVisivel, abasVisiveis, contarAbas, filtroDaConfig, filtroLigado as haFiltro, idDaPersonalizada, temNovidade, todasAsAbas, usaListaPropria } from '../../shared/crm-abas';
+import { abaEfetiva, abaVisivel, abasVisiveis, contarAbas, editarAba as editarAbaDe, filtroDaConfig, filtroLigado as haFiltro, idDaPersonalizada, moverAba as moverAbaDe, novaAba, temNovidade, todasAsAbas, usaListaPropria, validarAba } from '../../shared/crm-abas';
 import { montarListaPropria, type ItemListaPropria } from '../../shared/lista-propria';
 import { novoId } from '../../shared/crm-store';
-import { normalizarTexto } from '../../shared/nomes';
 import { textoDoCampo } from '../dom';
 import { lerLinhaCrm } from '../extrair';
 import { linhasDaLista } from '../lista';
@@ -401,17 +400,21 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
     config: () => estado.dados.config,
     etiquetas: () => estado.dados.etiquetas,
     criarAba: (a) => {
-      const nome = a.nome.trim();
       const c = estado.dados.config;
-      const proprias = c.abasPersonalizadas ?? [];
-      if (!nome) return 'Dê um nome à aba.';
-      if (a.etiquetas.length + a.fases.length === 0) return 'Marque ao menos uma etiqueta ou fase.';
-      if (proprias.length >= 30) return 'Limite de 30 abas personalizadas.';
-      if (todasAsAbas(c).some((x) => normalizarTexto(x.rotulo) === normalizarTexto(nome))) return 'Já existe uma aba com esse nome.';
+      const erro = validarAba(c, a);
+      if (erro) return erro;
       const id = novoId();
-      mudarConfig({ abasPersonalizadas: [...proprias, { id, nome, etiquetas: a.etiquetas, fases: a.fases }], aba: idDaPersonalizada(id) });
+      mudarConfig({ abasPersonalizadas: [...(c.abasPersonalizadas ?? []), novaAba(id, a)], aba: idDaPersonalizada(id) });
       return null;
     },
+    editarAba: (id, a) => {
+      const c = estado.dados.config;
+      const erro = validarAba(c, a, id);
+      if (erro) return erro;
+      mudarConfig({ abasPersonalizadas: editarAbaDe(c.abasPersonalizadas ?? [], id, a) });
+      return null;
+    },
+    moverAba: (id, delta) => mudarConfig({ abasPersonalizadas: moverAbaDe(estado.dados.config.abasPersonalizadas ?? [], id, delta) }),
     excluirAba: (id) => {
       const c = estado.dados.config;
       const aba = idDaPersonalizada(id);

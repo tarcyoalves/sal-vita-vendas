@@ -21,6 +21,7 @@ import { CONFIG_PADRAO, type ConfigPolitica } from '../shared/politica';
 import type { DadosLocais } from './App';
 import { ContaCrm } from './ContaCrm';
 import { CrmBackup } from './CrmBackup';
+import { CarteiraCrm } from './CarteiraCrm';
 import { RecuperarEtiquetas } from './RecuperarEtiquetas';
 import type { CrmPainel } from './crm';
 import { useEquipe } from './equipe';
@@ -349,6 +350,7 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
         )}
         <p className="ajuda">O backup leva campanhas, envios, contatos varridos, follow-up, reativação, funil, sugestões e "não enviar mais". Não leva os arquivos anexados nas campanhas (só o nome deles: anexe de novo depois de restaurar), senha, nem os contatos e notas do CRM (esses já estão no CRM). Restaurar sempre guarda antes uma cópia dos dados de agora em Downloads.</p>
       </div>
+      <CarteiraCrm crm={crm} />
       <RecuperarEtiquetas crm={crm} />
       <div className="cartao" aria-label="Backup em arquivo">
         <h3>Backup em arquivo no PC</h3>

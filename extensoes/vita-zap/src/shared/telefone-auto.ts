@@ -32,7 +32,7 @@ export function normalizarMapaTelefone(bruto: unknown): MapaTelefoneLido {
 /** Pode abrir "Dados do contato" deste contato agora? Não, se já abriu há menos de 7 dias (relógio voltando também conta como "recente"). */
 export function podeAbrirDados(mapa: MapaTelefoneLido, chave: string, agora: number): boolean {
   const em = mapa[chave]?.em;
-  return em == null || agora - em >= JANELA_DADOS_MS || agora < em - 60_000 ? true : false;
+  return em == null || agora - em >= JANELA_DADOS_MS;
 }
 
 function aparar(m: MapaTelefoneLido, agora: number): MapaTelefoneLido {

@@ -219,6 +219,8 @@ export interface AbaPersonalizada {
   /** Ids de Etiqueta. */
   etiquetas: string[];
   fases: Fase[];
+  /** 0.7.80: cor do selinho da aba na barra (#RRGGBB). Ausente = sem cor. */
+  cor?: string;
 }
 
 /** Pedido "abrir o painel lateral nesta aba": a página grava, o painel lê (ver sidepanel/App.tsx). */

@@ -3,7 +3,7 @@
 // nenhum deles envia mensagem.
 
 import { abaVisivel, todasAsAbas } from '../../shared/crm-abas';
-import { FASES, OPCOES_DIAS, type AbaPersonalizada, type ConfigCrm, type Etiqueta, type Fase } from '../../shared/crm-tipos';
+import { CORES_ETIQUETA, FASES, OPCOES_DIAS, type AbaPersonalizada, type ConfigCrm, type Etiqueta, type Fase } from '../../shared/crm-tipos';
 import { abrirPopover } from './popover';
 import { h } from './ui';
 
@@ -11,6 +11,10 @@ export interface ContextoAbas {
   config: () => ConfigCrm;
   etiquetas: () => Etiqueta[];
   criarAba: (aba: Omit<AbaPersonalizada, 'id'>) => string | null;
+  /** 0.7.80: troca nome, etiquetas, fases e cor de uma aba que já existe. Devolve o erro em texto, ou null. */
+  editarAba: (id: string, aba: Omit<AbaPersonalizada, 'id'>) => string | null;
+  /** 0.7.80: sobe (-1) ou desce (1) a aba na barra. */
+  moverAba: (id: string, delta: -1 | 1) => void;
   excluirAba: (id: string) => void;
   escolherDias: (dias: number | null) => void;
   alternarGrupos: () => void;
@@ -19,19 +23,41 @@ export interface ContextoAbas {
   contagens: () => Record<string, number>;
 }
 
-/** "+": cria uma aba que filtra por etiqueta e/ou fase. */
+/** "+": cria ou EDITA uma aba que filtra por etiqueta e/ou fase (nome, etiquetas, fases, cor e ordem). */
 export function abrirNovaAba(ancora: HTMLElement, ctx: ContextoAbas): void {
   const pop = abrirPopover({ ancora, titulo: 'Nova aba', largura: 340 });
   const marcadasEtiquetas = new Set<string>();
   const marcadasFases = new Set<Fase>();
+  let cor: string | null = null;
+  let editando: string | null = null;
   const nome = h('input', { class: 'campo', placeholder: 'Nome da aba (ex.: Padarias)', maxlength: 40, 'aria-label': 'Nome da aba' });
   const msg = h('div', { class: 'msg' });
+
+  const limpar = (): void => {
+    editando = null;
+    marcadasEtiquetas.clear();
+    marcadasFases.clear();
+    cor = null;
+    nome.value = '';
+    msg.textContent = '';
+  };
+  const editar = (a: AbaPersonalizada): void => {
+    editando = a.id;
+    marcadasEtiquetas.clear();
+    marcadasFases.clear();
+    for (const e of a.etiquetas) marcadasEtiquetas.add(e);
+    for (const f of a.fases) marcadasFases.add(f);
+    cor = a.cor ?? null;
+    nome.value = a.nome;
+    msg.textContent = '';
+    render();
+  };
 
   const render = (): void => {
     const etiquetas = ctx.etiquetas();
     const proprias = ctx.config().abasPersonalizadas ?? [];
     pop.corpo.replaceChildren(
-      h('div', { class: 'dica' }, 'A aba mostra as conversas dos contatos que têm alguma das etiquetas ou fases marcadas.'),
+      h('div', { class: 'dica' }, editando ? 'Editando a aba. Troque o nome, as etiquetas, as fases ou a cor e salve.' : 'A aba mostra as conversas dos contatos que têm alguma das etiquetas ou fases marcadas.'),
       h('div', { style: 'height:6px' }),
       nome,
       h('h5', {}, 'Etiquetas'),
@@ -50,6 +76,13 @@ export function abrirNovaAba(ancora: HTMLElement, ctx: ContextoAbas): void {
         { class: 'grade' },
         FASES.map((f) => h('button', { class: `chip${marcadasFases.has(f.id) ? ' ativo' : ''}`, type: 'button', onclick: () => { alternar(marcadasFases, f.id); render(); } }, f.rotulo)),
       ),
+      h('h5', {}, 'Cor da aba'),
+      h(
+        'div',
+        { class: 'cores', 'data-cores-aba': '' },
+        h('button', { class: `cor sem${cor == null ? ' sel' : ''}`, type: 'button', title: 'Sem cor', 'aria-label': 'Sem cor', 'data-cor-aba': '', onclick: () => { cor = null; render(); } }, '×'),
+        ...CORES_ETIQUETA.map((c) => h('button', { class: `cor${c === cor ? ' sel' : ''}`, type: 'button', style: `background:${c}`, title: c, 'data-cor-aba': c, onclick: () => { cor = c; render(); } })),
+      ),
       msg,
       h(
         'div',
@@ -57,16 +90,38 @@ export function abrirNovaAba(ancora: HTMLElement, ctx: ContextoAbas): void {
         h('button', {
           class: 'btn pri',
           type: 'button',
+          'data-salvar-aba': '',
           onclick: () => {
-            const erro = ctx.criarAba({ nome: nome.value.trim(), etiquetas: [...marcadasEtiquetas], fases: [...marcadasFases] });
-            if (erro) msg.textContent = erro;
-            else pop.fechar();
+            const dados = { nome: nome.value.trim(), etiquetas: [...marcadasEtiquetas], fases: [...marcadasFases], ...(cor ? { cor } : {}) };
+            const erro = editando ? ctx.editarAba(editando, dados) : ctx.criarAba(dados);
+            if (erro) {
+              msg.textContent = erro;
+              return;
+            }
+            if (editando) {
+              limpar();
+              msg.textContent = 'Aba salva.';
+              render();
+            } else pop.fechar();
           },
-        }, 'Criar aba'),
+        }, editando ? 'Salvar alterações' : 'Criar aba'),
+        editando ? h('button', { class: 'btn', type: 'button', onclick: () => { limpar(); render(); } }, 'Cancelar edição') : null,
       ),
       ...(proprias.length > 0 ? [h('h5', {}, 'Suas abas')] : []),
-      ...proprias.map((a) =>
-        h('div', { class: 'item' }, h('div', { class: 'txt' }, h('strong', {}, a.nome)), h('button', { class: 'btn perigo', type: 'button', onclick: () => { ctx.excluirAba(a.id); render(); } }, 'Excluir')),
+      ...proprias.map((a, i) =>
+        h(
+          'div',
+          { class: 'item', 'data-aba-propria': a.nome },
+          h('div', { class: 'txt' }, a.cor ? h('span', { class: 'fase', style: `background:${a.cor}` }) : null, h('strong', {}, a.nome)),
+          h(
+            'div',
+            { class: 'linha2' },
+            h('button', { class: 'btn mini', type: 'button', disabled: i === 0, 'data-subir-aba': a.nome, onclick: () => { ctx.moverAba(a.id, -1); render(); } }, 'Subir'),
+            h('button', { class: 'btn mini', type: 'button', disabled: i === proprias.length - 1, 'data-descer-aba': a.nome, onclick: () => { ctx.moverAba(a.id, 1); render(); } }, 'Descer'),
+            h('button', { class: 'btn mini', type: 'button', 'data-editar-aba': a.nome, onclick: () => editar(a) }, 'Editar'),
+            h('button', { class: 'btn perigo mini', type: 'button', onclick: () => { if (editando === a.id) limpar(); ctx.excluirAba(a.id); render(); } }, 'Excluir'),
+          ),
+        ),
       ),
     );
     pop.reposicionar();
