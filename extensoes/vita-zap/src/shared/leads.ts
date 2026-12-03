@@ -21,6 +21,8 @@ import type { ResponsavelFunil } from './crm-tipos';
 import type { ResultadoEstadoSugestao, ResultadoSugestao } from './servico-sugestao-resposta';
 import type { PedidoTriagemIa, ResultadoSituacaoLembretes, ResultadoTriagemIa } from './servico-triagem';
 import type { PedidoSugestao } from './sugestao-resposta';
+import type { EntradaEnvio } from './backup-crm';
+import type { BackupNoCrm, ParteBaixada, RespostaEnviarParte, ResultadoBackupCrmServico } from './servico-backup';
 import type { ItemEnvioEquipe, ItemOptOutEquipe, ResultadoContatadosEquipe, ResultadoOptOutsEquipe, ResultadoSimplesEquipe } from './servico-equipe';
 
 /** Chaves e valores guardados pela integração (só o RepositorioLocal toca em chrome.storage). */
@@ -185,6 +187,13 @@ export interface LeadsCRM {
   situacaoLembretes(): Promise<ResultadoSituacaoLembretes>;
   /** A IA classifica UMA conversa (só sob pedido). Só devolve texto: nada é enviado, marcado ou agendado. */
   triarConversa(pedido: PedidoTriagemIa): Promise<ResultadoTriagemIa>;
+  // Backup da extensão no CRM (v0.7.77, zapBackup.*). Nada aqui envia mensagem de WhatsApp. Sem login: nenhuma chamada.
+  /** UMA parte do backup compactado (alarme das 11:45/17:45, recuperação ao abrir, nova tentativa ou botão "agora"). */
+  backupCrmEnviarParte(entrada: EntradaEnvio): Promise<ResultadoBackupCrmServico<RespostaEnviarParte>>;
+  /** Metadados dos meus backups no CRM (só quando o atendente abre a lista ou a extensão está vazia). */
+  backupCrmListar(): Promise<ResultadoBackupCrmServico<BackupNoCrm[]>>;
+  /** UMA parte do backup escolhido (só ao restaurar). */
+  backupCrmBaixarParte(pedido: { id: number; parte: number }): Promise<ResultadoBackupCrmServico<ParteBaixada>>;
   /** Orientações fixas do dono (até 1500 caracteres): o serviço as manda em TODA chamada de IA. */
   orientacoesIa(): Promise<string>;
   salvarOrientacoesIa(texto: string): Promise<string>;
@@ -199,6 +208,7 @@ export const METODOS_LEADS = [
   'situacaoLembretes', 'triarConversa',
   'optOutsDaEquipe', 'marcarOptOutsDaEquipe', 'desmarcarOptOutsDaEquipe', 'registrarEnviosDaEquipe', 'contatadosDaEquipe',
   'funilListar', 'funilSalvar', 'funilTransferir', 'funilAtendentes', 'funilHistorico',
+  'backupCrmEnviarParte', 'backupCrmListar', 'backupCrmBaixarParte',
 ] as const satisfies ReadonlyArray<keyof LeadsCRM>;
 
 export function ehLeadsCRM(r: unknown): r is LeadsCRM {

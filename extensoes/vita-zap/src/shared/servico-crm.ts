@@ -47,6 +47,8 @@ import * as equipe from './servico-equipe';
 import * as funil from './servico-funil';
 import * as sugestaoIa from './servico-sugestao-resposta';
 import * as triagemCrm from './servico-triagem';
+import * as backupCrm from './servico-backup';
+import type { EntradaEnvio } from './backup-crm';
 import type { PedidoSugestao } from './sugestao-resposta';
 import type { Atendente, EventoHistorico, ItemParaSalvar, ListaRemota, ResultadoItemSalvar } from './funil-remoto';
 import type { RefEquipe } from './equipe';
@@ -910,6 +912,29 @@ export class ServicoCrm implements LeadsCRM {
 
   triarConversa(pedido: triagemCrm.PedidoTriagemIa): Promise<triagemCrm.ResultadoTriagemIa> {
     return this.exclusivo('triagem: a IA analisa uma conversa (clique do usuário)', async () => triagemCrm.triarConversaComIa(await this.apoioTriagem(), pedido));
+  }
+
+  // ── Backup da extensão no CRM (v0.7.77): só nos horários do alarme, ao recuperar, ao restaurar ou por clique; nada por timer do painel ──
+
+  private apoioBackup(): backupCrm.ApoioBackup {
+    return {
+      temLogin: async () => (await this.lerConta()).usuario != null,
+      consultar: (c, e) => this.consultar(c, e),
+      alterar: (c, e) => this.alterar(c, e),
+      chamar: (fn) => this.chamar(fn),
+    };
+  }
+
+  backupCrmEnviarParte(entrada: EntradaEnvio): Promise<backupCrm.ResultadoBackupCrmServico<backupCrm.RespostaEnviarParte>> {
+    return this.exclusivo(`backup no CRM: enviar parte ${entrada.parte} de ${entrada.totalPartes}`, async () => backupCrm.enviarParteBackup(this.apoioBackup(), entrada));
+  }
+
+  backupCrmListar(): Promise<backupCrm.ResultadoBackupCrmServico<backupCrm.BackupNoCrm[]>> {
+    return this.exclusivo('backup no CRM: listar os meus backups (ação do usuário)', async () => backupCrm.listarBackupsDoCrm(this.apoioBackup()));
+  }
+
+  backupCrmBaixarParte(pedido: { id: number; parte: number }): Promise<backupCrm.ResultadoBackupCrmServico<backupCrm.ParteBaixada>> {
+    return this.exclusivo(`backup no CRM: baixar parte ${pedido.parte} (restauração pedida pelo usuário)`, async () => backupCrm.baixarParteBackup(this.apoioBackup(), pedido));
   }
 
   // ── Pedir à IA e orientações do dono (v0.7.57) ──────────────────────────────

@@ -12,7 +12,7 @@ export interface ChromeFalso {
   ouvintes: Set<Ouvinte>;
   gravacoes: number;
   chrome: unknown;
-  alarmes: Map<string, { name: string; scheduledTime: number }>;
+  alarmes: Map<string, { name: string; scheduledTime: number; periodInMinutes?: number }>;
   notificacoes: Map<string, Record<string, unknown>>;
   selo: { texto: string; cor: string | null };
   abas: Array<{ id: number; windowId: number; active: boolean; url: string }>;
@@ -67,8 +67,9 @@ export function instalarChromeFalso(inicial: Record<string, unknown> = {}): Chro
     },
     runtime: { id: 'teste', sendMessage: () => Promise.resolve(), onMessage: { addListener: () => undefined, removeListener: () => undefined }, getURL: (p: string) => `chrome-extension://teste/${p}` },
     alarms: {
-      async create(name: string, info: { when: number }) {
-        estado.alarmes.set(name, { name, scheduledTime: info.when });
+      async create(name: string, info: { when?: number; delayInMinutes?: number; periodInMinutes?: number }) {
+        const quando = info.when ?? Date.now() + (info.delayInMinutes ?? 0) * 60_000;
+        estado.alarmes.set(name, { name, scheduledTime: quando, ...(info.periodInMinutes ? { periodInMinutes: info.periodInMinutes } : {}) });
       },
       async getAll() {
         return [...estado.alarmes.values()];

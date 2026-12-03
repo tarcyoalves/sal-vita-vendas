@@ -249,27 +249,27 @@ describe('Dados: backup automático', () => {
     await montarDados();
     expect(texto()).toContain('Seus dados ficam só neste computador. Nunca clique em Remover a extensão: isso apaga tudo. Para atualizar, descompacte por cima e recarregue.');
     expect(situacao().className).toBe('aviso');
-    expect(situacao().textContent).toContain('Ainda não foi feito nenhum backup automático');
+    expect(situacao().textContent).toContain('Ainda não foi feito nenhum backup em arquivo');
   });
 
   it('último backup de hoje: texto com hora e arquivo, sem aviso', async () => {
     const quando = new Date(Date.now() - 60_000).toISOString();
-    await db.put('followupConfig', { id: 'backupAuto', valor: { ...ESTADO_BACKUP_PADRAO, ultimoEm: quando, ultimoArquivo: 'VitaZap-backups/vita-zap-backup-ter.json' } });
+    await db.put('followupConfig', { id: 'backupAuto', valor: { ...ESTADO_BACKUP_PADRAO, frequencia: 'diaria', ultimoEm: quando, ultimoArquivo: 'VitaZap-backups/vita-zap-backup-ter.json' } });
     await montarDados();
     expect(situacao().className).toBe('info');
-    expect(situacao().textContent).toMatch(/^Último backup automático: hoje às \d\d:\d\d \(arquivo VitaZap-backups\/vita-zap-backup-ter\.json\)\.$/);
+    expect(situacao().textContent).toMatch(/^Último backup em arquivo: hoje às \d\d:\d\d \(arquivo VitaZap-backups\/vita-zap-backup-ter\.json\)\.$/);
   });
 
   it('mais de 2 dias sem backup: aviso âmbar', async () => {
-    await db.put('followupConfig', { id: 'backupAuto', valor: { ...ESTADO_BACKUP_PADRAO, ultimoEm: antes(5), ultimoArquivo: 'VitaZap-backups/x.json' } });
+    await db.put('followupConfig', { id: 'backupAuto', valor: { ...ESTADO_BACKUP_PADRAO, frequencia: 'diaria', ultimoEm: antes(5), ultimoArquivo: 'VitaZap-backups/x.json' } });
     await montarDados();
     expect(situacao().className).toBe('aviso');
-    expect(situacao().textContent).toContain('faz 5 dias sem backup');
+    expect(situacao().textContent).toContain('faz 5 dias sem backup em arquivo');
   });
 
   it('opção de desligar (ligada por padrão) é gravada', async () => {
     await montarDados();
-    const caixa = [...el.querySelectorAll('input[type="checkbox"]')].find((c) => c.parentElement?.textContent?.includes('Fazer um backup por dia')) as HTMLInputElement;
+    const caixa = [...el.querySelectorAll('input[type="checkbox"]')].find((c) => c.parentElement?.textContent?.includes('Fazer o backup em arquivo sozinho')) as HTMLInputElement;
     expect(caixa.checked).toBe(true);
     await clicar(caixa);
     expect((await lerEstadoBackupAuto(db)).ligado).toBe(false);
@@ -277,26 +277,26 @@ describe('Dados: backup automático', () => {
 
   it('"Fazer backup agora" com dados: grava pelo adaptador e mostra o arquivo; sem dados: avisa e não grava nada', async () => {
     await montarDados();
-    await clicar(botao('Fazer backup agora'));
+    await clicar(botao('Baixar backup agora'));
     expect(baixar).not.toHaveBeenCalled();
     expect(texto()).toContain('Não há nada para guardar ainda');
 
     await salvarCampanha(db, campanha('A', ['ana'], 2));
-    await clicar(botao('Fazer backup agora'));
+    await clicar(botao('Baixar backup agora'));
     expect(baixar).toHaveBeenCalledTimes(1);
-    expect(baixar.mock.calls[0][0]).toMatch(/^VitaZap-backups\/vita-zap-backup-(dom|seg|ter|qua|qui|sex|sab)\.json$/);
+    expect(baixar.mock.calls[0][0]).toBe('VitaZap-backups/vita-zap-backup-semanal.json'); // 0.7.77: o padrão é o arquivo semanal
     expect(JSON.parse(baixar.mock.calls[0][1] as string)).toMatchObject({ formato: 'vita-zap-backup', versao: 2 });
     expect(texto()).toMatch(/Backup feito: na pasta Downloads, em VitaZap-backups\/vita-zap-backup-/);
-    expect(situacao().textContent).toMatch(/Último backup automático: hoje às/);
+    expect(situacao().textContent).toMatch(/Último backup em arquivo: hoje às/);
   });
 
   it('falha no download: o painel NÃO quebra, mostra o erro e guarda para a próxima vez', async () => {
     await salvarCampanha(db, campanha('A', ['ana'], 2));
     baixar.mockRejectedValueOnce(new Error('o Chrome interrompeu o download (FILE_ACCESS_DENIED)'));
     await montarDados();
-    await clicar(botao('Fazer backup agora'));
+    await clicar(botao('Baixar backup agora'));
     expect(texto()).toContain('Não consegui fazer o backup: o Chrome interrompeu o download (FILE_ACCESS_DENIED)');
-    expect(texto()).toContain('O último backup automático falhou: o Chrome interrompeu o download (FILE_ACCESS_DENIED)');
+    expect(texto()).toContain('O último backup em arquivo falhou: o Chrome interrompeu o download (FILE_ACCESS_DENIED)');
     expect((await lerEstadoBackupAuto(db)).ultimoErro).toContain('FILE_ACCESS_DENIED');
     expect(el.querySelector('h3')).not.toBeNull(); // o resto da aba segue de pé
   });

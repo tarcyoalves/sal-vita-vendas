@@ -6,6 +6,7 @@ import { acharEnvioDaResposta, comResposta, idsParaPodarEnvios, type EnvioDoText
 import { type AcaoIa, type Julgamento, type MarcoOrientacoes, idsAcoesParaPodar, idsParaPodar } from './automaticos';
 import type { AnexoGuardado } from './anexos';
 import { normalizarEstadoBackupAuto, type EstadoBackupAuto } from './backup-automatico';
+import { normalizarEstadoBackupCrm, type EstadoBackupCrm } from './backup-crm';
 import type { Campanha } from './campanha';
 import { bloqueioVigente, ehDefinitivo } from './bloqueio';
 import { normalizarConversasMinhas, type ConversaMinha } from './conversa-minha';
@@ -27,7 +28,7 @@ interface EsquemaVitaZap extends DBSchema {
   config: { key: string; value: { id: 'politica'; valor: ConfigPolitica } };
   /** Follow-up (v0.7.54): um registro por contato/campanha de origem (`${campanhaId}:${chave}`). */
   followups: { key: string; value: Followup };
-  followupConfig: { key: string; value: { id: 'followup'; valor: ConfigFollowup } | { id: 'reativacao'; valor: ConfigReativacao } | { id: 'pedidos'; valor: EstadoPedidos } | { id: 'historico'; valor: { avisadoEm: string } } | { id: 'equipe'; valor: EstadoEquipe } | { id: 'aprovacaoPlacar'; valor: MarcoOrientacoes } | { id: 'conversasMinhas'; valor: ConversaMinha[] } | { id: 'backupAuto'; valor: EstadoBackupAuto } | { id: 'funil'; valor: EstadoFunilSync } | { id: 'sugestoes'; valor: ConfigSugestoes } | { id: 'triagem'; valor: EstadoTriagem } };
+  followupConfig: { key: string; value: { id: 'followup'; valor: ConfigFollowup } | { id: 'reativacao'; valor: ConfigReativacao } | { id: 'pedidos'; valor: EstadoPedidos } | { id: 'historico'; valor: { avisadoEm: string } } | { id: 'equipe'; valor: EstadoEquipe } | { id: 'aprovacaoPlacar'; valor: MarcoOrientacoes } | { id: 'conversasMinhas'; valor: ConversaMinha[] } | { id: 'backupAuto'; valor: EstadoBackupAuto } | { id: 'backupCrm'; valor: EstadoBackupCrm } | { id: 'funil'; valor: EstadoFunilSync } | { id: 'sugestoes'; valor: ConfigSugestoes } | { id: 'triagem'; valor: EstadoTriagem } };
   /** Reativação por inatividade (v0.7.56): um registro por contato (chave = nome normalizado). */
   reativacoes: { key: string; value: Reativacao };
   /** Modo Observação (v0.7.59): o que a IA faria + o julgamento do dono. Loja nova, aditiva. */
@@ -593,6 +594,17 @@ export async function lerEstadoBackupAuto(db: Banco): Promise<EstadoBackupAuto> 
 
 export async function salvarEstadoBackupAuto(db: Banco, estado: EstadoBackupAuto): Promise<void> {
   await db.put('followupConfig', { id: 'backupAuto', valor: normalizarEstadoBackupAuto(estado) });
+}
+
+// ── Backup no CRM (v0.7.77): estado deste computador (último envio, pendente sem login, erro, nova tentativa). followupConfig, id 'backupCrm'; NÃO vai no backup. ──
+
+export async function lerEstadoBackupCrm(db: Banco): Promise<EstadoBackupCrm> {
+  const r = await db.get('followupConfig', 'backupCrm');
+  return normalizarEstadoBackupCrm(r?.id === 'backupCrm' ? r.valor : undefined);
+}
+
+export async function salvarEstadoBackupCrm(db: Banco, estado: EstadoBackupCrm): Promise<void> {
+  await db.put('followupConfig', { id: 'backupCrm', valor: normalizarEstadoBackupCrm(estado) });
 }
 
 // ── Resultado por texto (v0.7.60) ────────────────────────────────────────────

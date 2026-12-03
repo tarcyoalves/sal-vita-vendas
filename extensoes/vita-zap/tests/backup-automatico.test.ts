@@ -55,7 +55,7 @@ async function bancoComDados(): Promise<Banco> {
 
 /** Dependências falsas com estado em memória e um "download" que só anota o que recebeu. */
 function falsas(inicial: Partial<EstadoBackupAuto> = {}, extra: Partial<DepsBackup> = {}, vazio = false) {
-  let estado: EstadoBackupAuto = { ...ESTADO_BACKUP_PADRAO, ...inicial };
+  let estado: EstadoBackupAuto = { ...ESTADO_BACKUP_PADRAO, frequencia: 'diaria', ...inicial }; // estes testes são do modo diário; o semanal tem o seu bloco abaixo
   const baixados: Array<{ nome: string; json: string }> = [];
   const deps: DepsBackup = {
     lerEstado: async () => estado,
@@ -91,25 +91,25 @@ describe('estado e avaliação (o texto da aba Dados)', () => {
   });
 
   it('"Último backup automático: hoje às HH:MM (arquivo …)"', () => {
-    const e = { ...ESTADO_BACKUP_PADRAO, ultimoEm: new Date(AGORA.getTime() - 30 * 60_000).toISOString(), ultimoArquivo: nomeDoArquivoDeBackup(AGORA) };
-    expect(avaliarBackup(e, AGORA)).toEqual({ nivel: 'ok', texto: 'Último backup automático: hoje às 09:30 (arquivo VitaZap-backups/vita-zap-backup-ter.json).', erro: null });
+    const e = { ...ESTADO_BACKUP_PADRAO, frequencia: 'diaria' as const, ultimoEm: new Date(AGORA.getTime() - 30 * 60_000).toISOString(), ultimoArquivo: nomeDoArquivoDeBackup(AGORA) };
+    expect(avaliarBackup(e, AGORA)).toEqual({ nivel: 'ok', texto: 'Último backup em arquivo: hoje às 09:30 (arquivo VitaZap-backups/vita-zap-backup-ter.json).', erro: null });
   });
 
   it('ontem e 2 dias atrás ainda são normais; mais de 2 dias vira aviso âmbar; nunca fez também', () => {
-    const em = (dias: number) => ({ ...ESTADO_BACKUP_PADRAO, ultimoEm: new Date(AGORA.getTime() - dias * 86_400_000).toISOString(), ultimoArquivo: 'VitaZap-backups/x.json' });
+    const em = (dias: number) => ({ ...ESTADO_BACKUP_PADRAO, frequencia: 'diaria' as const, ultimoEm: new Date(AGORA.getTime() - dias * 86_400_000).toISOString(), ultimoArquivo: 'VitaZap-backups/x.json' });
     expect(avaliarBackup(em(1), AGORA)).toMatchObject({ nivel: 'ok', texto: expect.stringContaining('ontem às 10:00') });
     expect(avaliarBackup(em(2), AGORA)).toMatchObject({ nivel: 'ok', texto: expect.stringContaining('em 15/11 às 10:00') });
     const velho = avaliarBackup(em(3), AGORA);
     expect(velho.nivel).toBe('aviso');
-    expect(velho.texto).toContain('faz 3 dias sem backup');
-    expect(velho.texto).toContain('Fazer backup agora');
-    expect(avaliarBackup(ESTADO_BACKUP_PADRAO, AGORA)).toMatchObject({ nivel: 'aviso', texto: expect.stringContaining('Ainda não foi feito nenhum backup automático') });
+    expect(velho.texto).toContain('faz 3 dias sem backup em arquivo');
+    expect(velho.texto).toContain('Baixar backup agora');
+    expect(avaliarBackup(ESTADO_BACKUP_PADRAO, AGORA)).toMatchObject({ nivel: 'aviso', texto: expect.stringContaining('Ainda não foi feito nenhum backup em arquivo') });
     expect(avaliarBackup({ ...ESTADO_BACKUP_PADRAO, ligado: false }, AGORA).texto).toContain('está desligado');
   });
 
   it('o último erro aparece em separado, em português', () => {
     const a = avaliarBackup({ ...ESTADO_BACKUP_PADRAO, ultimoErro: 'o Chrome interrompeu o download (FILE_ACCESS_DENIED)' }, AGORA);
-    expect(a.erro).toBe('O último backup automático falhou: o Chrome interrompeu o download (FILE_ACCESS_DENIED)');
+    expect(a.erro).toBe('O último backup em arquivo falhou: o Chrome interrompeu o download (FILE_ACCESS_DENIED)');
   });
 
   it('extensão vazia: nenhuma campanha e nenhum contato varrido', () => {

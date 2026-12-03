@@ -80,7 +80,7 @@ describe('App: extensão vazia e backup automático', () => {
     await pausa(150);
     expect(el.textContent).not.toContain('Parece que este Vita Zap está vazio');
     await vi.waitFor(() => expect(baixar).toHaveBeenCalledTimes(1), { timeout: 9000, interval: 200 });
-    expect(baixar.mock.calls[0][0]).toMatch(/^VitaZap-backups\/vita-zap-backup-[a-z]{3}\.json$/);
+    expect(baixar.mock.calls[0][0]).toBe('VitaZap-backups/vita-zap-backup-semanal.json'); // 0.7.77: primeiro arquivo (nunca fez) = semanal
     const db2 = await abrirBanco();
     await vi.waitFor(async () => expect((await lerEstadoBackupAuto(db2)).ultimoEm).not.toBeNull(), { timeout: 3000 });
   }, 20_000);

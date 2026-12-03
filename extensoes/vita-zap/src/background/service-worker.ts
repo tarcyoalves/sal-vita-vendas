@@ -4,6 +4,7 @@
 // A lógica da campanha roda no painel (que precisa estar aberto): fechar o painel pausa tudo,
 // o que é o comportamento seguro.
 
+import { aoAlarmeBackupCrm, iniciarBackupCrm, ligarBackupCrm } from './backup-crm';
 import { iniciarCrm, limparAlarmeSyncAntigo } from './crm-sync';
 import { criarAtendenteExterno } from './externo';
 import { aoAlarmeHistorico, aoClicarAvisoHistorico, garantirAlarmeHistorico, verificarHistorico } from './historico';
@@ -12,7 +13,9 @@ import { ehPedidoPainelAberto } from '../shared/mensagens';
 import { RepositorioLocal, repositorioPadrao, usarServicoCrm } from '../shared/repositorio-local';
 
 // O serviço do CRM Lembretes (rede, fila, sincronização) precisa estar registrado ANTES de qualquer repositorioPadrao().
-iniciarCrm(new RepositorioLocal(), usarServicoCrm);
+const servicoCrm = iniciarCrm(new RepositorioLocal(), usarServicoCrm);
+// Backup dos dados no CRM, 2x por dia (alarmes 11:45 e 17:45). Único módulo com esses alarmes: background/backup-crm.ts.
+ligarBackupCrm({ servico: servicoCrm, repo: repositorioPadrao() });
 
 function abrirPainelAoClicarNoIcone(): void {
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined);
@@ -21,6 +24,7 @@ function abrirPainelAoClicarNoIcone(): void {
 chrome.runtime.onInstalled.addListener(() => {
   abrirPainelAoClicarNoIcone();
   void garantirAlarmeHistorico().catch(() => undefined);
+  void iniciarBackupCrm().catch(() => undefined);
   void limparAlarmeSyncAntigo().catch(() => undefined); // até a 0.5.0 havia um alarme de 5 min que mantinha o banco do CRM ligado
   void sincronizar().catch(() => undefined);
 });
@@ -29,6 +33,7 @@ chrome.runtime.onStartup.addListener(() => {
   abrirPainelAoClicarNoIcone();
   void garantirAlarmeHistorico().catch(() => undefined);
   void verificarHistorico().catch(() => undefined); // computador desligado às 9h: avisa quando o Chrome abre (no máximo uma vez por dia)
+  void iniciarBackupCrm().catch(() => undefined); // computador desligado na janela do backup: recupera quando o Chrome abre
   void sincronizar().catch(() => undefined);
 });
 
@@ -56,8 +61,9 @@ chrome.runtime.onMessageExternal.addListener(
 
 chrome.alarms.onAlarm.addListener((alarme) => {
   // Alarme diário do aviso "histórico sumindo" (v0.7.59) ou alarme de lembrete.
-  void aoAlarmeHistorico(alarme.name)
-    .then((eraDoHistorico) => (eraDoHistorico ? undefined : aoAlarme(alarme.name)))
+  void aoAlarmeBackupCrm(alarme.name)
+    .then((eraDoBackup) => (eraDoBackup ? true : aoAlarmeHistorico(alarme.name)))
+    .then((tratado) => (tratado ? undefined : aoAlarme(alarme.name)))
     .catch(() => undefined);
 });
 
@@ -74,3 +80,4 @@ chrome.notifications.onButtonClicked.addListener((id) => {
 // O service worker pode ter sido reiniciado pelo Chrome: confere a agenda toda vez que carrega.
 void sincronizar().catch(() => undefined);
 void garantirAlarmeHistorico().catch(() => undefined);
+void iniciarBackupCrm().catch(() => undefined); // service worker reiniciado: alarmes do backup no CRM em dia e recuperação, se for o caso

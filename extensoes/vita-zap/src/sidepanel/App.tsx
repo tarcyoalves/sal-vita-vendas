@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { abrirBanco, aoMarcarNaoEnviar, listarCampanhas, listarContatos, listarEnvios, listarNaoEnviar, type Banco } from '../shared/banco';
+import { abrirBanco, aoMarcarNaoEnviar, exportarTudo, importarTudo, listarCampanhas, listarContatos, listarEnvios, listarNaoEnviar, type Banco } from '../shared/banco';
 import type { Campanha } from '../shared/campanha';
 import type { ContatoVarrido } from '../shared/contatos';
 import type { Envio, NaoEnviar } from '../shared/exportar';
@@ -12,6 +12,13 @@ import { AvisoVersao } from './AvisoVersao';
 import { extensaoVazia } from '../shared/backup-automatico';
 import { useBackupAutomatico } from './backup-automatico';
 import { CartaoVazio } from './CartaoVazio';
+import { useRecuperarBackupCrm } from './backup-crm';
+import { baixarArquivoJson } from './downloads';
+import { quandoCurto } from '../shared/backup-crm';
+import { restaurarBackupDoCrm } from './restaurar-crm';
+import { espelharPendencias } from '../shared/funil-sync';
+import { espelharSugestoes, restaurarSugestoes } from '../shared/sugestoes-backup';
+import type { BackupNoCrm } from '../shared/servico-backup';
 import { Automaticos } from './Automaticos';
 import { conectarAutomaticamente, dependenciasPadrao } from './conexao';
 import { useCrm } from './crm';
@@ -62,6 +69,10 @@ export function App() {
   const [carregouDados, setCarregouDados] = useState(false);
   const [vazioDispensado, setVazioDispensado] = useState(false);
   const [destacarRestauracao, setDestacarRestauracao] = useState(false);
+  // 0.7.77: extensão vazia + login + backup no CRM = restauração de 1 clique no cartão.
+  const [backupDoCrm, setBackupDoCrm] = useState<BackupNoCrm | null>(null);
+  const [restaurandoCrm, setRestaurandoCrm] = useState(false);
+  const [msgRestauracaoCrm, setMsgRestauracaoCrm] = useState<{ tipo: 'info' | 'aviso'; texto: string } | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -110,9 +121,59 @@ export function App() {
 
   // Backup automático: uma vez por dia, na primeira abertura do painel (falha nunca quebra o painel; a aba Dados mostra o erro).
   useBackupAutomatico(db, crm.repo);
+  // Backup no CRM (0.7.77): quem envia é o service worker (11:45 e 17:45). Ao abrir o painel, UM pedido de recuperação (se o PC estava desligado na janela).
+  useRecuperarBackupCrm(db != null);
   useEffect(() => {
     if (aba !== 'dados') setDestacarRestauracao(false);
   }, [aba]);
+
+  // Só pergunta ao CRM se há backup quando o cartão de "vazio" realmente aparece (e uma vez): extensão com dados não consulta nada.
+  const cartaoVazioVisivel = carregouDados && aba !== 'dados' && !vazioDispensado && extensaoVazia(dados);
+  const logadoNoCrm = conta?.usuario != null;
+  useEffect(() => {
+    if (!cartaoVazioVisivel || !logadoNoCrm) return;
+    let vivo = true;
+    crm.repo.backupCrmListar().then((r) => {
+      if (vivo && r.ok) setBackupDoCrm(r.valor[0] ?? null);
+    }).catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [cartaoVazioVisivel, logadoNoCrm, crm.repo]);
+
+  async function restaurarCartaoDoCrm() {
+    if (!db || !backupDoCrm) return;
+    if (!window.confirm(`Restaurar o backup do CRM de ${quandoCurto(backupDoCrm.criadoEm)}? Os dados dele serão trazidos para este computador. Antes, uma cópia dos dados atuais (se houver) é guardada em Downloads, por segurança.`)) return;
+    setRestaurandoCrm(true);
+    setMsgRestauracaoCrm(null);
+    try {
+      const r = await restaurarBackupDoCrm(
+        {
+          baixarParte: (p) => crm.repo.backupCrmBaixarParte(p),
+          gerarCopiaLocal: async () => {
+            await espelharPendencias(db, crm.repo).catch(() => undefined);
+            await espelharSugestoes(db, crm.repo).catch(() => undefined);
+            return exportarTudo(db, new Date(), versaoInstalada());
+          },
+          baixarArquivo: baixarArquivoJson,
+          aplicar: async (b, modo) => {
+            await importarTudo(db, b, modo);
+            await restaurarSugestoes(db, crm.repo, b.sugestoes, modo);
+            await crm.recarregar();
+            await recarregar();
+          },
+        },
+        backupDoCrm.id,
+        'mesclar',
+      );
+      if (r.ok) {
+        setMsgRestauracaoCrm({ tipo: 'info', texto: `Restaurado: ${r.backup.campanhas.length} campanhas, ${r.backup.envios.length} envios e ${r.backup.naoEnviar.length} "não enviar mais".` });
+        setVazioDispensado(true);
+      } else setMsgRestauracaoCrm({ tipo: 'aviso', texto: r.erro });
+    } finally {
+      setRestaurandoCrm(false);
+    }
+  }
 
   useEffect(() => {
     void recarregar();
@@ -178,8 +239,12 @@ export function App() {
         <span className="selo">CRM · você aperta o Enter</span>
       </header>
       <AvisoVersao />
-      {carregouDados && aba !== 'dados' && !vazioDispensado && extensaoVazia(dados) && (
+      {cartaoVazioVisivel && (
         <CartaoVazio
+          backupCrm={backupDoCrm ? { criadoEm: backupDoCrm.criadoEm, texto: `Restaurar o backup do CRM de ${quandoCurto(backupDoCrm.criadoEm)}` } : null}
+          aoRestaurarCrm={() => void restaurarCartaoDoCrm()}
+          restaurandoCrm={restaurandoCrm}
+          mensagemCrm={msgRestauracaoCrm}
           aoRestaurar={() => {
             setDestacarRestauracao(true);
             setAba('dados');

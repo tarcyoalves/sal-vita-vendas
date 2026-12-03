@@ -1,8 +1,9 @@
-// Backup automático diário em arquivo (v0.7.69). Regras PURAS + o orquestrador, sem chrome e sem DOM: quem gera o texto do backup
+// Backup automático em arquivo (v0.7.69; desde a 0.7.77 é SEMANAL por padrão, toda sexta, e o backup no CRM, 2x por dia, é o principal). Regras PURAS + o orquestrador, sem chrome e sem DOM: quem gera o texto do backup
 // (exportarTudo) e quem grava o arquivo (o adaptador sidepanel/downloads.ts) entram por `DepsBackup`.
 //
 // Por que existe: os dados do Vita Zap ficam só no IndexedDB deste Chrome. Remover a extensão apaga tudo (já aconteceu uma vez).
-// Uma cópia por dia, em 7 arquivos rotativos (um por dia da semana) na pasta Downloads/VitaZap-backups, é o seguro.
+// Semanal (padrão): UM arquivo, sobrescrito toda sexta-feira, em Downloads/VitaZap-backups. Diário (opção): 7 arquivos rotativos (um por
+// dia da semana). A cópia automática de 2x por dia no CRM (backup-crm.ts) é a principal; este arquivo é o seguro de quem está sem CRM.
 //
 // Regras de segurança:
 //  - é o MESMO backup completo da aba Dados (exportarTudo), sem anexos (os arquivos anexados nunca entram em backup);
@@ -17,12 +18,20 @@ export const PASTA_BACKUPS = 'VitaZap-backups';
 const DIAS_DA_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'] as const;
 /** Depois de uma falha, não tenta de novo (sozinho) antes disto: o painel aberto não fica pedindo download a cada minuto. */
 const ESPERA_APOS_ERRO_MS = 30 * 60_000;
-/** Mais que isto sem backup: aviso âmbar na aba Dados. */
+/** Mais que isto sem backup: aviso âmbar na aba Dados (no semanal, o aviso só vem depois de uma sexta perdida). */
 export const DIAS_SEM_BACKUP_AVISO = 2;
+export const DIAS_SEM_BACKUP_AVISO_SEMANAL = 8;
+const SEXTA = 5;
+export const ARQUIVO_SEMANAL = `${PASTA_BACKUPS}/vita-zap-backup-semanal.json`;
+
+/** 'semanal' (padrão): um arquivo, toda sexta. 'diaria': um arquivo por dia da semana, todo dia. */
+export type FrequenciaArquivo = 'semanal' | 'diaria';
 
 export interface EstadoBackupAuto {
   /** Ligado por padrão. */
   ligado: boolean;
+  /** 0.7.77: semanal (padrão; backup antigo sem o campo vira semanal) ou diária. */
+  frequencia: FrequenciaArquivo;
   /** Último backup que o navegador confirmou ter gravado (ISO). */
   ultimoEm: string | null;
   ultimoArquivo: string | null;
@@ -31,13 +40,14 @@ export interface EstadoBackupAuto {
   ultimoErroEm: string | null;
 }
 
-export const ESTADO_BACKUP_PADRAO: EstadoBackupAuto = { ligado: true, ultimoEm: null, ultimoArquivo: null, ultimoErro: null, ultimoErroEm: null };
+export const ESTADO_BACKUP_PADRAO: EstadoBackupAuto = { ligado: true, frequencia: 'semanal', ultimoEm: null, ultimoArquivo: null, ultimoErro: null, ultimoErroEm: null };
 
 const texto = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
 
 export function normalizarEstadoBackupAuto(v: Partial<EstadoBackupAuto> | null | undefined): EstadoBackupAuto {
   return {
     ligado: v?.ligado !== false,
+    frequencia: v?.frequencia === 'diaria' ? 'diaria' : 'semanal',
     ultimoEm: texto(v?.ultimoEm),
     ultimoArquivo: texto(v?.ultimoArquivo),
     ultimoErro: texto(v?.ultimoErro),
@@ -51,12 +61,23 @@ export function nomeDoArquivoDeBackup(agora: Date): string {
   return `${PASTA_BACKUPS}/vita-zap-backup-${dia}.json`;
 }
 
-/** O backup de hoje ainda não foi feito (e está ligado)? */
+/** O arquivo desta frequência: um só (semanal) ou o do dia da semana (diária). */
+export function arquivoDoBackup(e: Pick<EstadoBackupAuto, 'frequencia'>, agora: Date): string {
+  return e.frequencia === 'diaria' ? nomeDoArquivoDeBackup(agora) : ARQUIVO_SEMANAL;
+}
+
+/**
+ * O backup em arquivo está devendo (e está ligado)?
+ * - diária: ainda não fez hoje;
+ * - semanal: nunca fez, ou hoje é sexta e ainda não fez hoje, ou a última foi há 7 dias ou mais (sexta perdida: recupera na primeira abertura).
+ */
 export function devidoBackup(e: EstadoBackupAuto, agora: Date): boolean {
   if (!e.ligado) return false;
-  if (e.ultimoEm && hojeNoFuso(new Date(e.ultimoEm)) === hojeNoFuso(agora)) return false;
+  const hoje = hojeNoFuso(agora);
+  if (e.ultimoEm && hojeNoFuso(new Date(e.ultimoEm)) === hoje) return false;
   if (e.ultimoErroEm && agora.getTime() - new Date(e.ultimoErroEm).getTime() < ESPERA_APOS_ERRO_MS) return false;
-  return true;
+  if (e.frequencia === 'diaria' || !e.ultimoEm) return true;
+  return partesNoFuso(agora).diaSemana === SEXTA || diasDesde(e.ultimoEm, agora) >= 7;
 }
 
 /** Backup sem nada dentro (extensão vazia): não se grava por cima de um arquivo bom. */
@@ -78,13 +99,13 @@ export interface AvaliacaoBackup {
   erro: string | null;
 }
 
-/** O texto da aba Dados: quando foi o último backup automático, ou o aviso âmbar (nunca fez, desligado, mais de 2 dias). */
+/** O texto da aba Dados: quando foi o último backup em arquivo, ou o aviso âmbar (nunca fez, desligado, dias demais). */
 export function avaliarBackup(e: EstadoBackupAuto, agora: Date): AvaliacaoBackup {
-  const erro = e.ultimoErro ? `O último backup automático falhou: ${e.ultimoErro}` : null;
+  const erro = e.ultimoErro ? `O último backup em arquivo falhou: ${e.ultimoErro}` : null;
   if (!e.ultimoEm) {
     return {
       nivel: 'aviso',
-      texto: e.ligado ? 'Ainda não foi feito nenhum backup automático neste computador. Clique em "Fazer backup agora".' : 'Nenhum backup automático foi feito neste computador e ele está desligado. Ligue-o ou clique em "Fazer backup agora".',
+      texto: e.ligado ? 'Ainda não foi feito nenhum backup em arquivo neste computador. Clique em "Baixar backup agora".' : 'Nenhum backup em arquivo foi feito neste computador e ele está desligado. Ligue-o ou clique em "Baixar backup agora".',
       erro,
     };
   }
@@ -92,10 +113,10 @@ export function avaliarBackup(e: EstadoBackupAuto, agora: Date): AvaliacaoBackup
   const dias = diasDesde(e.ultimoEm, agora);
   const arquivo = e.ultimoArquivo ? ` (arquivo ${e.ultimoArquivo})` : '';
   const dataHora = dias === 0 ? `hoje às ${hora(quando)}` : dias === 1 ? `ontem às ${hora(quando)}` : `em ${formatarDataBr(hojeNoFuso(quando)).slice(0, 5)} às ${hora(quando)}`;
-  if (dias > DIAS_SEM_BACKUP_AVISO) {
-    return { nivel: 'aviso', texto: `Atenção: faz ${dias} dias sem backup (o último foi ${dataHora}${arquivo}). Clique em "Fazer backup agora".`, erro };
+  if (dias > (e.frequencia === 'diaria' ? DIAS_SEM_BACKUP_AVISO : DIAS_SEM_BACKUP_AVISO_SEMANAL)) {
+    return { nivel: 'aviso', texto: `Atenção: faz ${dias} dias sem backup em arquivo (o último foi ${dataHora}${arquivo}). Clique em "Baixar backup agora".`, erro };
   }
-  return { nivel: 'ok', texto: `Último backup automático: ${dataHora}${arquivo}.`, erro };
+  return { nivel: 'ok', texto: `Último backup em arquivo: ${dataHora}${arquivo}.`, erro };
 }
 
 // ── Orquestração ────────────────────────────────────────────────────────────
@@ -157,7 +178,7 @@ async function executar(deps: DepsBackup, agora: Date, forcar: boolean): Promise
   try {
     const backup = await deps.gerar(agora);
     if (backupVazio(backup)) return { status: 'pulado', motivo: 'vazio' };
-    const arquivo = nomeDoArquivoDeBackup(agora);
+    const arquivo = arquivoDoBackup(estado, agora);
     await deps.baixar(arquivo, JSON.stringify(backup, null, 2));
     await guardar({ ...estado, ultimoEm: agora.toISOString(), ultimoArquivo: arquivo, ultimoErro: null, ultimoErroEm: null });
     return { status: 'feito', arquivo };

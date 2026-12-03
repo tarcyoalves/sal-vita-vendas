@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { exportarTudo, importarTudo, lerConfig, lerEstadoBackupAuto, listarNaoEnviarTodos, salvarConfig, salvarEstadoBackupAuto, salvarNaoEnviar, type Banco } from '../shared/banco';
-import { avaliarBackup, ESTADO_BACKUP_PADRAO, MSG_BACKUP_VAZIO, type EstadoBackupAuto } from '../shared/backup-automatico';
+import { exportarTudo, importarTudo, lerConfig, lerEstadoBackupAuto, lerEstadoBackupCrm, listarNaoEnviarTodos, salvarConfig, salvarEstadoBackupAuto, salvarNaoEnviar, type Banco } from '../shared/banco';
+import { avaliarBackup, ESTADO_BACKUP_PADRAO, MSG_BACKUP_VAZIO, type EstadoBackupAuto, type FrequenciaArquivo } from '../shared/backup-automatico';
+import { avaliarBackupCrm, ESTADO_BACKUP_CRM_PADRAO, formatarTamanho, MSG_BACKUP_CRM_SEM_LOGIN, MSG_BACKUP_CRM_VAZIO, quandoCurto, type EstadoBackupCrm } from '../shared/backup-crm';
+import type { BackupNoCrm } from '../shared/servico-backup';
 import { aoMudarBackup, rodarBackup } from './backup-automatico';
+import { aoMudarBackupCrm, pedirBackupCrm } from './backup-crm';
+import { baixarArquivoJson } from './downloads';
+import { restaurarBackupDoCrm } from './restaurar-crm';
 import { dataLimite, editarNaoEnviar, ehPausa, passaNoFiltroPrazo, rotuloDoPrazo, TEXTO_PAUSA_SO_AQUI, type EscolhaBloqueio, type FiltroPrazo } from '../shared/bloqueio';
 import { hojeNoFuso } from '../shared/datas';
 import type { NaoEnviar } from '../shared/exportar';
 import { EscolherBloqueio } from './EscolherBloqueio';
 import { INTERVALO_MIN_SEG, TETO_DIARIO_MAXIMO } from '../shared/constantes';
-import { csvDasCampanhas, lerBackup } from '../shared/exportar';
+import { csvDasCampanhas, lerBackup, type Backup } from '../shared/exportar';
 import { espelharPendencias } from '../shared/funil-sync';
 import { espelharSugestoes, restaurarSugestoes } from '../shared/sugestoes-backup';
 import { Sugestoes } from './Sugestoes';
@@ -44,6 +49,13 @@ function carimbo(): string {
   return new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
 }
 
+function resumoDaImportacao(b: Backup): string {
+  return (
+    `${b.campanhas.length} campanhas, ${b.envios.length} envios, ${b.naoEnviar.length} "não enviar"` +
+    (b.versao === 2 ? `, ${b.followups?.length ?? 0} follow-ups, ${b.reativacoes?.length ?? 0} reativações, ${b.julgamentos?.length ?? 0} julgamentos, ${b.acoesIa?.length ?? 0} ações da IA, ${b.resultadosTexto?.length ?? 0} resultados por texto.` : '. Este backup é do formato antigo: follow-up, reativação e placar não estavam nele.')
+  );
+}
+
 export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
   const [cfg, setCfg] = useState<ConfigPolitica>(CONFIG_PADRAO);
   const [msgCfg, setMsgCfg] = useState<string | null>(null);
@@ -73,8 +85,8 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
     if (destacarRestauracao) restauracaoRef.current?.scrollIntoView?.({ block: 'start' });
   }, [destacarRestauracao]);
 
-  async function mudarBackupAuto(ligado: boolean) {
-    const novo = { ...backupAuto, ligado };
+  async function mudarBackupAuto(mudanca: { ligado?: boolean; frequencia?: FrequenciaArquivo }) {
+    const novo = { ...backupAuto, ...mudanca };
     setBackupAuto(novo);
     await salvarEstadoBackupAuto(db, novo);
   }
@@ -92,6 +104,85 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
     }
   }
   const avaliacao = avaliarBackup(backupAuto, new Date());
+
+  // Backup no CRM (0.7.77): quem faz é o service worker (alarmes 11:45 e 17:45); aqui só se mostra o estado e se pede "agora"/restaurar.
+  const [backupCrm, setBackupCrm] = useState<EstadoBackupCrm>(ESTADO_BACKUP_CRM_PADRAO);
+  const [msgCrm, setMsgCrm] = useState<{ tipo: 'info' | 'aviso'; texto: string } | null>(null);
+  const [enviandoCrm, setEnviandoCrm] = useState(false);
+  const [listaCrm, setListaCrm] = useState<BackupNoCrm[] | null>(null);
+  const [carregandoLista, setCarregandoLista] = useState(false);
+  const [restaurandoId, setRestaurandoId] = useState<number | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    const ler = () => void lerEstadoBackupCrm(db).then((e) => vivo && setBackupCrm(e), () => undefined);
+    ler();
+    const sair = aoMudarBackupCrm(ler);
+    return () => {
+      vivo = false;
+      sair();
+    };
+  }, [db]);
+  const avaliacaoCrm = avaliarBackupCrm(backupCrm, new Date());
+
+  async function fazerBackupCrmAgora() {
+    setMsgCrm(null);
+    setEnviandoCrm(true);
+    try {
+      const r = await pedirBackupCrm('fazer');
+      if (!r) setMsgCrm({ tipo: 'aviso', texto: 'O Vita Zap em segundo plano não respondeu. Recarregue a extensão em chrome://extensions e tente de novo.' });
+      else if (!r.ok) setMsgCrm({ tipo: 'aviso', texto: `Não consegui enviar o backup: ${r.erro}` });
+      else if (r.resultado.status === 'feito') {
+        setMsgCrm({ tipo: 'info', texto: r.resultado.duplicado ? 'O CRM já tinha uma cópia idêntica a esta; a data dela foi renovada.' : `Backup enviado ao CRM (${formatarTamanho(r.resultado.tamanhoBytes)}).` });
+        setListaCrm(null);
+      } else if (r.resultado.status === 'pulado') setMsgCrm({ tipo: 'aviso', texto: r.resultado.motivo === 'vazio' ? MSG_BACKUP_CRM_VAZIO : r.resultado.motivo === 'sem-login' ? MSG_BACKUP_CRM_SEM_LOGIN : 'Nada foi enviado agora.' });
+      else setMsgCrm({ tipo: 'aviso', texto: `Não consegui enviar o backup: ${r.resultado.erro}${r.resultado.novaTentativaEm ? ' Vou tentar de novo daqui a 10 minutos.' : ''}` });
+    } finally {
+      setEnviandoCrm(false);
+    }
+  }
+
+  async function verBackupsDoCrm() {
+    setMsgCrm(null);
+    setCarregandoLista(true);
+    try {
+      const r = await crm.repo.backupCrmListar();
+      if (r.ok) setListaCrm(r.valor);
+      else setMsgCrm({ tipo: 'aviso', texto: `Não consegui listar os backups do CRM: ${r.erro.mensagem}` });
+    } catch (e) {
+      setMsgCrm({ tipo: 'aviso', texto: `Não consegui listar os backups do CRM: ${e instanceof Error ? e.message : String(e)}` });
+    } finally {
+      setCarregandoLista(false);
+    }
+  }
+
+  async function restaurarDoCrm(item: BackupNoCrm) {
+    const aviso = modoImport === 'substituir'
+      ? 'Os dados atuais serão SUBSTITUÍDOS pelos do backup (a lista "não enviar mais" nunca é apagada).'
+      : 'Os dados do backup serão MESCLADOS com os atuais (nada que já existe é sobrescrito por um backup mais velho).';
+    if (!window.confirm(`Restaurar o backup do CRM de ${quandoCurto(item.criadoEm)}? ${aviso} Antes, uma cópia dos seus dados de agora será baixada para a pasta Downloads, por segurança.`)) return;
+    setMsgCrm(null);
+    setRestaurandoId(item.id);
+    try {
+      const r = await restaurarBackupDoCrm(
+        {
+          baixarParte: (p) => crm.repo.backupCrmBaixarParte(p),
+          gerarCopiaLocal: async () => {
+            await espelharPendencias(db, crm.repo).catch(() => undefined);
+            await espelharSugestoes(db, crm.repo).catch(() => undefined);
+            return exportarTudo(db, new Date(), versaoInstalada());
+          },
+          baixarArquivo: baixarArquivoJson,
+          aplicar: aplicarBackup,
+        },
+        item.id,
+        modoImport,
+      );
+      if (r.ok) setMsgCrm({ tipo: 'info', texto: `Restaurado do CRM (backup de ${quandoCurto(item.criadoEm)}): ${resumoDaImportacao(r.backup)}${r.copiaLocal ? ` Seus dados de antes ficaram em Downloads, em ${r.copiaLocal}.` : ''}` });
+      else setMsgCrm({ tipo: 'aviso', texto: r.erro });
+    } finally {
+      setRestaurandoId(null);
+    }
+  }
 
   useEffect(() => {
     void lerConfig(db).then(setCfg);
@@ -165,6 +256,15 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
     setArquivo(prepararArquivo(csvDasCampanhas(dados.campanhas, dados.envios), 'text/csv;charset=utf-8', `vita-zap-campanhas-${carimbo()}.csv`));
   }
 
+  /** importarTudo + sugestões + recarregar a tela: o mesmo caminho do arquivo e do backup do CRM. */
+  async function aplicarBackup(b: Backup, modo: 'mesclar' | 'substituir') {
+    await importarTudo(db, b, modo);
+    await restaurarSugestoes(db, crm.repo, b.sugestoes, modo);
+    await crm.recarregar();
+    setCfg(await lerConfig(db));
+    await aoMudar();
+  }
+
   async function importar(arquivoSelecionado: File | undefined) {
     setMsgImport(null);
     if (!arquivoSelecionado) return;
@@ -174,16 +274,8 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
       return;
     }
     if (modoImport === 'substituir' && !window.confirm('Substituir os dados locais por este backup? A lista "não enviar mais" nunca é apagada: ela sempre é mesclada.')) return;
-    await importarTudo(db, r.backup, modoImport);
-    await restaurarSugestoes(db, crm.repo, r.backup.sugestoes, modoImport);
-    await crm.recarregar();
-    setCfg(await lerConfig(db));
-    await aoMudar();
-    const b = r.backup;
-    setMsgImport(
-      `Importado (formato ${b.versao}): ${b.campanhas.length} campanhas, ${b.envios.length} envios, ${b.naoEnviar.length} "não enviar"` +
-        (b.versao === 2 ? `, ${b.followups?.length ?? 0} follow-ups, ${b.reativacoes?.length ?? 0} reativações, ${b.julgamentos?.length ?? 0} julgamentos, ${b.acoesIa?.length ?? 0} ações da IA, ${b.resultadosTexto?.length ?? 0} resultados por texto.` : '. Este backup é do formato antigo: follow-up, reativação e placar não estavam nele.'),
-    );
+    await aplicarBackup(r.backup, modoImport);
+    setMsgImport(`Importado (formato ${r.backup.versao}): ${resumoDaImportacao(r.backup)}`);
   }
 
   return (
@@ -204,27 +296,88 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
         </label>
         <p className="ajuda">Ligada (padrão): as abas, os lembretes e o login ficam numa barra no topo do WhatsApp Web. Desligada: volta ao layout antigo, com as abas acima da lista de conversas.</p>
       </div>
-      <div className="cartao" aria-label="Backup automático">
-        <h3>Backup automático</h3>
+      <div className="cartao" aria-label="Backup no CRM">
+        <h3>Backup no CRM</h3>
         <p className="ajuda">
-          <b>Seus dados ficam só neste computador.</b> Nunca clique em <b>Remover a extensão</b>: isso apaga tudo. Para atualizar, descompacte por cima e recarregue.
+          <b>Seus dados ficam só neste computador.</b> Nunca clique em <b>Remover a extensão</b>: isso apaga tudo. Para atualizar, descompacte por cima e recarregue. Para proteger os dados, o Vita Zap envia sozinho uma cópia compactada dos seus dados ao CRM <b>duas vezes por dia, às 11:45 e às 17:45</b> (horário de Fortaleza), mesmo com o painel fechado, desde que o Chrome esteja aberto e você esteja logado no CRM. Ficam guardadas as 4 últimas cópias. Se o computador estava desligado na hora, o envio sai quando o Chrome ou o painel abrir.
         </p>
+        <p className={avaliacaoCrm.nivel === 'aviso' ? 'aviso' : 'info'} role="status" data-testid="situacao-backup-crm">
+          {avaliacaoCrm.texto}
+        </p>
+        {avaliacaoCrm.pendente && <p className="aviso" role="alert" data-testid="backup-crm-pendente">{avaliacaoCrm.pendente}</p>}
+        {avaliacaoCrm.erro && <p className="aviso" role="alert">{avaliacaoCrm.erro}</p>}
+        <div className="botoes">
+          <button type="button" disabled={enviandoCrm} onClick={() => void fazerBackupCrmAgora()}>
+            {enviandoCrm ? 'Enviando ao CRM…' : 'Fazer backup no CRM agora'}
+          </button>
+          <button type="button" disabled={carregandoLista} onClick={() => void verBackupsDoCrm()}>
+            {carregandoLista ? 'Buscando…' : 'Ver meus backups no CRM'}
+          </button>
+        </div>
+        {msgCrm && <p className={msgCrm.tipo === 'aviso' ? 'aviso' : 'info'} role="status" data-testid="msg-backup-crm">{msgCrm.texto}</p>}
+        {listaCrm && (
+          <>
+            {listaCrm.length === 0 ? (
+              <p className="ajuda">O CRM ainda não tem nenhum backup seu.</p>
+            ) : (
+              <>
+                <label>
+                  Ao restaurar
+                  <select aria-label="Modo da restauração do CRM" value={modoImport} onChange={(e) => setModoImport(e.target.value === 'substituir' ? 'substituir' : 'mesclar')}>
+                    <option value="mesclar">mesclar com o que já existe</option>
+                    <option value="substituir">substituir tudo</option>
+                  </select>
+                </label>
+                <ul className="lista" aria-label="Backups no CRM">
+                  {listaCrm.map((b) => (
+                    <li key={b.id}>
+                      <div className="lista-topo">
+                        <span>
+                          <b>{quandoCurto(b.criadoEm)}</b> <small>— {formatarTamanho(b.tamanhoBytes)} · {b.origem === 'manual' ? 'feito pelo botão' : 'automático'}{b.versaoExtensao ? ` · versão ${b.versaoExtensao}` : ''}</small>
+                        </span>
+                        <button type="button" className="pequeno" disabled={restaurandoId !== null} onClick={() => void restaurarDoCrm(b)}>
+                          {restaurandoId === b.id ? 'Restaurando…' : 'Restaurar este'}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
+        )}
+        <p className="ajuda">O backup leva campanhas, envios, contatos varridos, follow-up, reativação, funil, sugestões e "não enviar mais". Não leva os arquivos anexados nas campanhas (só o nome deles: anexe de novo depois de restaurar), senha, nem os contatos e notas do CRM (esses já estão no CRM). Restaurar sempre guarda antes uma cópia dos dados de agora em Downloads.</p>
+      </div>
+      <div className="cartao" aria-label="Backup em arquivo">
+        <h3>Backup em arquivo no PC</h3>
+        {backupAuto.frequencia !== 'diaria' && (
+          <p className="aviso" role="note" data-testid="explica-arquivo-semanal">
+            O backup em arquivo agora é feito <b>uma vez por semana, toda sexta-feira</b> (um único arquivo, que é substituído a cada semana). O backup principal passou a ser o do CRM, feito sozinho 2 vezes por dia.
+          </p>
+        )}
         <p className={avaliacao.nivel === 'aviso' ? 'aviso' : 'info'} role="status" data-testid="situacao-backup">
           {avaliacao.texto}
         </p>
         {avaliacao.erro && <p className="aviso" role="alert">{avaliacao.erro}</p>}
         <label className="check">
-          <input type="checkbox" checked={backupAuto.ligado} onChange={(e) => void mudarBackupAuto(e.target.checked)} />
-          Fazer um backup por dia, sozinho (recomendado)
+          <input type="checkbox" checked={backupAuto.ligado} onChange={(e) => void mudarBackupAuto({ ligado: e.target.checked })} />
+          Fazer o backup em arquivo sozinho (recomendado)
+        </label>
+        <label>
+          Quando fazer
+          <select aria-label="Frequência do backup em arquivo" value={backupAuto.frequencia} onChange={(e) => void mudarBackupAuto({ frequencia: e.target.value === 'diaria' ? 'diaria' : 'semanal' })}>
+            <option value="semanal">toda sexta-feira (padrão)</option>
+            <option value="diaria">todo dia</option>
+          </select>
         </label>
         <div className="botoes">
           <button type="button" disabled={fazendoBackup} onClick={() => void fazerBackupAgora()}>
-            {fazendoBackup ? 'Fazendo o backup…' : 'Fazer backup agora'}
+            {fazendoBackup ? 'Fazendo o backup…' : 'Baixar backup agora'}
           </button>
         </div>
         {msgBackup && <p className={msgBackup.tipo === 'aviso' ? 'aviso' : 'info'} role="status">{msgBackup.texto}</p>}
         <p className="ajuda">
-          O arquivo vai para a pasta <b>Downloads</b>, dentro de <b>VitaZap-backups</b>, com o dia da semana no nome. São 7 arquivos que se revezam: o de hoje substitui o de 7 dias atrás. Ele leva campanhas, envios, contatos varridos, follow-up, reativação e "não enviar mais"; não leva os arquivos anexados nas campanhas (só o nome deles: anexe de novo depois de restaurar), nem os contatos e notas do CRM (esses têm backup à parte, no cartão "CRM: backup"). Para restaurar, use "Importar backup" mais abaixo.
+          O arquivo vai para a pasta <b>Downloads</b>, dentro de <b>VitaZap-backups</b>. {backupAuto.frequencia === 'diaria' ? 'No modo "todo dia" são 7 arquivos, com o dia da semana no nome: o de hoje substitui o de 7 dias atrás.' : 'No modo semanal é um arquivo só (vita-zap-backup-semanal.json): o de cada sexta-feira substitui o da anterior. Se o computador estava desligado na sexta, o arquivo sai na próxima abertura do painel.'} Ele leva o mesmo conteúdo do backup do CRM. Para restaurar, use "Importar backup" mais abaixo.
         </p>
       </div>
       <ContaCrm crm={crm} />

@@ -6,6 +6,7 @@ import superjson from 'superjson';
 import { executarTrpc, type Transporte } from '../../src/shared/crm-rede';
 import type { ArmazemChaves } from '../../src/shared/leads';
 import { criarFunilFalso, tratarFunil, type FunilFalso } from './funil-falso';
+import { criarServidorBackup, tratarBackup, type ServidorBackupFalso } from './servidor-backup-falso';
 // O servidor REAL decide o casamento do contato (telefone/hash do nome) e as janelas: o falso usa as mesmas funções (contrato de ponta a ponta).
 import { casarContatados, casarOptOuts, chaveDoContato, normalizarRef, prepararEnvios, type LinhaEnvio, type LinhaOptOut } from '../../../../server/lib/zapContatos';
 
@@ -88,6 +89,8 @@ export interface CrmFalso {
   marcarOptOutsChamadas: number;
   /** Funil da equipe (zapFunil.*, 0.7.72): servidor falso com vários usuários. O usuário do login falso é o id 7 (Ana). */
   funil: FunilFalso;
+  /** Backup da extensão no CRM (zapBackup.*, 0.7.77): espelho em memória do servidor. */
+  backup: ServidorBackupFalso;
   /** Papel do usuário logado (padrão 'user'; 'admin' ou 'manager' = gestor). */
   papel: string;
   fetch: typeof fetch;
@@ -127,6 +130,7 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
     marcarOptOutsIgnorar: null,
     marcarOptOutsChamadas: 0,
     funil: criarFunilFalso(),
+    backup: criarServidorBackup(),
     papel: 'user',
     fetch: undefined as unknown as typeof fetch,
     transporte: undefined as unknown as Transporte,
@@ -279,6 +283,10 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
         return ok({ ok: true, taskId: t.id });
       }
       return ok({ ok: false, codigo: 'mudou', mensagem: 'O agendamento já foi alterado ou concluído depois que a IA o criou. Não mexi em nada.' });
+    }
+    if (caminho.startsWith('zapBackup.') && !crm.backup.ausente) {
+      const r = tratarBackup(crm.backup, caminho, dados, { id: 7, papel: crm.papel }, new Date(agora()));
+      return r.ok ? ok(r.dados) : erroTrpc(r.status, r.code, r.message);
     }
     if (caminho.startsWith('zapFunil.') && !crm.funil.semProcedure) {
       const r = tratarFunil(crm.funil, caminho, dados, { id: 7, papel: crm.papel }, new Date(agora()));
