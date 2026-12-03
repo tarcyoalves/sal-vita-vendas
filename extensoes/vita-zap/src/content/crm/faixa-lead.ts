@@ -20,6 +20,9 @@ export interface AcoesFaixa {
   criar: (ancora: HTMLElement) => void;
   escolher: (ancora: HTMLElement) => void;
   email: (ancora: HTMLElement) => void;
+  /** 0.7.80: "Lead encontrado: TÍTULO. Vincular?" (telefone lido sozinho do WhatsApp). Nunca vincula sem o clique. */
+  vincularSugerido?: (lead: LeadCrm) => void;
+  recusarSugestao?: () => void;
 }
 
 const STATUS: Record<string, string> = { pending: 'Pendente', completed: 'Concluído', cancelled: 'Cancelado' };
@@ -86,6 +89,16 @@ export class FaixaLead {
         h('span', { class: 'dica' }, estado.semTelefone ? 'Sem lead no CRM (não achei o telefone desta conversa).' : 'Sem lead no CRM com este telefone.'),
         this.botao('Vincular a um lead', a.vincular),
         this.botao('Criar lead', a.criar, 'btn pri'),
+      );
+      return faixa;
+    }
+    if (estado.tipo === 'sugerido') {
+      const lead = estado.lead;
+      faixa.append(
+        h('span', { class: 'faixa-titulo', 'data-lead-sugerido': '', title: lead.titulo }, `Lead encontrado: ${lead.titulo}.`),
+        h('span', {}, 'Vincular?'),
+        h('button', { class: 'btn pri', type: 'button', 'data-vincular-sugerido': '', onclick: () => a.vincularSugerido?.(lead) }, 'Vincular'),
+        h('button', { class: 'btn', type: 'button', 'data-recusar-sugerido': '', onclick: () => a.recusarSugestao?.() }, 'Não'),
       );
       return faixa;
     }

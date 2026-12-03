@@ -45,6 +45,9 @@ import * as ia from './servico-ia';
 import * as agendamentos from './servico-agendamentos';
 import * as equipe from './servico-equipe';
 import * as funil from './servico-funil';
+import * as carteira from './servico-carteira';
+import type { ItemCarteira, PaginaListada, ResultadoItemCarteira } from './carteira-remoto';
+import { REVALIDAR_INDISPONIVEL_MS } from './carteira-remoto';
 import * as sugestaoIa from './servico-sugestao-resposta';
 import * as triagemCrm from './servico-triagem';
 import * as comprasCrm from './servico-compras';
@@ -510,7 +513,7 @@ export class ServicoCrm implements LeadsCRM {
 
   // ── Lead da conversa ───────────────────────────────────────────────────────
 
-  leadDoContato(ref: RefContato, opcoes: { forcar?: boolean } = {}): Promise<EstadoLead> {
+  leadDoContato(ref: RefContato, opcoes: { forcar?: boolean; semVincular?: boolean } = {}): Promise<EstadoLead> {
     return this.exclusivo(opcoes.forcar ? 'ler lead (forçado)' : 'abrir conversa', async () => {
       const c = await this.lerConta();
       if (!c.usuario) return { tipo: 'sem-login', ...(c.erro ? { erro: c.erro } : {}) } as EstadoLead;
@@ -562,6 +565,8 @@ export class ServicoCrm implements LeadsCRM {
         await this.guardarBusca(ref, { tipo: 'varios', candidatos: leads });
         return { tipo: 'varios', candidatos: leads };
       }
+      // 0.7.80: telefone lido sozinho do WhatsApp: mostra o lead achado, mas NÃO vincula (o usuário confirma).
+      if (opcoes.semVincular) return { tipo: 'sugerido', lead: leads[0] };
       await this.gravarVinculo(ref, leads[0].id);
       await this.guardarNoCache(leads[0]);
       return mostrar(leads[0], false);
@@ -1037,12 +1042,73 @@ export class ServicoCrm implements LeadsCRM {
     };
   }
 
+  // ── Carteira do Vita Zap (zapCarteira.*, v0.7.80): uma chamada por ação do usuário, nada por timer ──────────────
+
+  /** Disponibilidade da Carteira neste CRM, só do que está guardado (nenhuma chamada): true = já funcionou; false = não tem (vale 24 h); null = ainda não se sabe. */
+  async carteiraDisponivel(): Promise<boolean | null> {
+    const g = await this.ler<{ disponivel: boolean; em: number } | null>(CHAVES_CRM.carteira, null);
+    if (!g) return null;
+    if (g.disponivel) return true;
+    return this.relogio() - g.em < REVALIDAR_INDISPONIVEL_MS ? false : null;
+  }
+
+  private async marcarCarteira(disponivel: boolean): Promise<void> {
+    await this.gravarSeDiferente(CHAVES_CRM.carteira, { disponivel, em: disponivel ? 0 : this.relogio() });
+  }
+
+  /** Marca "tem"/"não tem" conforme o resultado de uma chamada à Carteira. */
+  private async anotarCarteira<T extends { ok: boolean; motivo?: string; tipo?: string }>(r: T): Promise<T> {
+    if (r.ok) await this.marcarCarteira(true);
+    else if (r.tipo === 'nao-encontrado' && /Carteira do Vita Zap/.test(r.motivo ?? '')) await this.marcarCarteira(false);
+    return r;
+  }
+
+  carteiraCriarEtiqueta(p: { nome: string; cor?: string }): Promise<funil.ResultadoFunil<{ etiqueta: carteira.EtiquetaCriada }>> {
+    return this.exclusivo('carteira: criar etiqueta de cliente (ação do usuário)', async () => this.anotarCarteira(await carteira.criarEtiqueta(this.apoioFunil(), p)));
+  }
+
+  carteiraSincronizar(itens: ItemCarteira[], motivo: string): Promise<funil.ResultadoFunil<{ resultados: ResultadoItemCarteira[] }>> {
+    return this.exclusivo(`carteira: enviar contatos (${motivo})`, async () => this.anotarCarteira(await carteira.sincronizar(this.apoioFunil(), itens)));
+  }
+
+  carteiraListar(p: carteira.PedidoListar, motivo: string): Promise<funil.ResultadoFunil<{ pagina: PaginaListada }>> {
+    return this.exclusivo(`carteira: ler o que mudou no CRM (${motivo})`, async () => this.anotarCarteira(await carteira.listar(this.apoioFunil(), p)));
+  }
+
+  /** Leads do CRM com este telefone, SEM vincular nada (a pergunta "Vincular?" é do usuário). */
+  leadsPorTelefone(telefone: string): Promise<ResultadoBusca> {
+    return this.exclusivo('lead pelo telefone lido da conversa (sem vincular)', async () => {
+      const c = await this.lerConta();
+      if (!c.usuario) return { ok: false, erro: { tipo: 'nao-autenticado', mensagem: 'Sem login no CRM.' } } as ResultadoBusca;
+      const tel = normalizarTelefone(telefone);
+      if (!tel) return { ok: true, leads: [] } as ResultadoBusca;
+      const r = await this.chamar(() => this.consultar<unknown[]>('tasks.findForWhatsapp', { phone: tel }));
+      if (!r.ok) return { ok: false, erro: r.erro } as ResultadoBusca;
+      return { ok: true, leads: (Array.isArray(r.valor) ? r.valor : []).map(leadDeTask).filter((l): l is LeadCrm => l != null) } as ResultadoBusca;
+    });
+  }
+
   funilListar(): Promise<funil.ResultadoFunil<{ lista: ListaRemota }>> {
-    return this.exclusivo('funil: listar (abrir a aba Funil ou "Atualizar do CRM")', () => funil.listarFunil(this.apoioFunil()));
+    return this.exclusivo('funil: listar (abrir a aba Funil ou "Atualizar do CRM")', async () => {
+      // Fase com fonte única: a Carteira, quando o CRM a tem; senão o zapFunil (reserva).
+      if ((await this.carteiraDisponivel()) === true) {
+        const r = await carteira.listarFunilPelaCarteira(this.apoioFunil());
+        if (r.ok || !/Carteira do Vita Zap/.test(r.motivo)) return r;
+        await this.marcarCarteira(false);
+      }
+      return funil.listarFunil(this.apoioFunil());
+    });
   }
 
   funilSalvar(itens: ItemParaSalvar[]): Promise<funil.ResultadoFunil<{ resultados: ResultadoItemSalvar[] }>> {
-    return this.exclusivo('funil: salvar fases (ação do usuário)', () => funil.salvarFunil(this.apoioFunil(), itens));
+    return this.exclusivo('funil: salvar fases (ação do usuário)', async () => {
+      if ((await this.carteiraDisponivel()) === true) {
+        const r = await carteira.salvarFasesPelaCarteira(this.apoioFunil(), itens);
+        if (r.ok || !/Carteira do Vita Zap/.test(r.motivo)) return r;
+        await this.marcarCarteira(false);
+      }
+      return funil.salvarFunil(this.apoioFunil(), itens);
+    });
   }
 
   funilTransferir(pedido: funil.PedidoTransferencia): Promise<funil.ResultadoFunil<{ responsavel: ResponsavelFunil }>> {

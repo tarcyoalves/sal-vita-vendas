@@ -4,6 +4,8 @@
 // regravam as coleções que de fato mudaram.
 
 import { CHAVE_PARAR_VARREDURA } from './constantes';
+import { aplicarEnvioCarteira, aplicarPuxadaCarteira, type ResultadoEnvioContato, type ResumoAplicarEnvio, type ResumoPuxada } from './carteira-contatos';
+import type { EntradaCarteira } from './carteira-remoto';
 import {
   acharContato,
   adicionarNota as opAdicionarNota,
@@ -224,6 +226,20 @@ export class RepositorioLocal implements RepositorioContatos, ArmazemChaves {
 
   aplicarFunil(entradas: EntradaFunil[]): Promise<ResumoAplicarFunil> {
     return this.mutar((d) => opAplicarFunil(d, entradas, this.relogio()));
+  }
+
+  aplicarEnvioCarteira(resultados: ResultadoEnvioContato[]): Promise<ResumoAplicarEnvio> {
+    return this.mutar((d) => aplicarEnvioCarteira(d, resultados, this.relogio()));
+  }
+
+  aplicarPuxadaCarteira(entradas: EntradaCarteira[], catalogo: ReadonlyArray<TagDoCrm>, vinculos: Record<string, number> | undefined): Promise<ResumoPuxada> {
+    return this.mutar((d) => aplicarPuxadaCarteira(d, entradas, catalogo, vinculos, this.relogio()));
+  }
+
+  esquecerCarteira(): Promise<void> {
+    return this.mutar((d) => {
+      for (const c of Object.values(d.contatos)) delete c.carteira;
+    });
   }
 
   criarEtiqueta(nome: string, cor: string, crmId?: number): Promise<{ erro: string } | { etiqueta: Etiqueta }> {

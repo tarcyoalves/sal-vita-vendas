@@ -81,7 +81,7 @@ export function garantirContato(dados: DadosCrm, ref: RefContato, agora: number)
   const alias = aliasDoNome(ref.nome);
   let c = acharContato(dados, ref);
   if (!c) {
-    c = { id: novoId(), nome: ref.nome, ...(tel ? { telefone: tel } : {}), aliases: alias ? [alias] : [], etiquetas: [], notas: [], criadoEm: agora, atualizadoEm: agora };
+    c = { id: novoId(), nome: ref.nome, ...(tel ? { telefone: tel, telefoneOrigem: 'automatico' as const } : {}), aliases: alias ? [alias] : [], etiquetas: [], notas: [], criadoEm: agora, atualizadoEm: agora };
     dados.contatos[c.id] = c;
     return c;
   }
@@ -90,6 +90,7 @@ export function garantirContato(dados: DadosCrm, ref: RefContato, agora: number)
     const outro = Object.values(dados.contatos).find((x) => x.id !== c?.id && x.telefone && chaveDoTelefone(x.telefone) === chaveDoTelefone(tel));
     if (outro) c = juntarContatos(dados, c.id, outro.id, agora);
     c.telefone = tel;
+    c.telefoneOrigem = 'automatico';
   }
   if (alias && !c.aliases.includes(alias)) c.aliases.push(alias);
   if (!telefoneDoNomeExibido(ref.nome) && telefoneDoNomeExibido(c.nome)) c.nome = ref.nome; // agora o contato tem nome salvo
@@ -119,7 +120,10 @@ export function juntarContatos(dados: DadosCrm, origemId: string, destinoId: str
     o.etiquetasPendentes = { adicionar, remover };
   }
   o.aliases = [...new Set([...o.aliases, ...d.aliases])];
-  o.telefone = o.telefone ?? d.telefone;
+  if (!o.telefone && d.telefone) {
+    o.telefone = d.telefone;
+    if (d.telefoneOrigem) o.telefoneOrigem = d.telefoneOrigem;
+  }
   if (!o.fase && d.fase) {
     o.fase = d.fase;
     if (d.faseDesde) o.faseDesde = d.faseDesde;
@@ -152,6 +156,7 @@ export function vincularContato(dados: DadosCrm, contatoId: string, destino: Des
     const outro = Object.values(dados.contatos).find((x) => x.id !== c.id && x.telefone && chaveDoTelefone(x.telefone) === chaveDoTelefone(tel));
     const resultado = outro ? juntarContatos(dados, c.id, outro.id, agora) : c;
     resultado.telefone = tel;
+    resultado.telefoneOrigem = 'manual';
     resultado.atualizadoEm = agora;
     return { contato: resultado };
   }

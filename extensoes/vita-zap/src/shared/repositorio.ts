@@ -18,6 +18,8 @@ import type { Colecao } from './crm-store';
 import type { AcaoPendente, ConfigCrm, Contato, Conversa, DadosCrm, Etiqueta, Fase, Lembrete, PendenciaEtiquetas, RefContato } from './crm-tipos';
 import type { TagDoCrm } from './etiquetas-crm';
 import type { AnotacoesAntigas, PrevisaoRecuperacao } from './recuperar-etiquetas';
+import type { ResultadoEnvioContato, ResumoAplicarEnvio, ResumoPuxada } from './carteira-contatos';
+import type { EntradaCarteira } from './carteira-remoto';
 import type { DestinoVinculo, EntradaFunil, EstadoFase, ResumoAplicarFunil } from './crm-contatos';
 
 export type { DestinoVinculo, EntradaFunil, EstadoFase, RefContato, ResumoAplicarFunil };
@@ -69,6 +71,12 @@ export interface RepositorioContatos {
   restaurarFase(ref: RefContato, antes: EstadoFase): Promise<void>;
   /** Aplica de uma vez o que o CRM respondeu sobre o funil (0.7.72): confirmações, recusas, listagem do servidor, transferências. Uma gravação só. */
   aplicarFunil(entradas: EntradaFunil[]): Promise<ResumoAplicarFunil>;
+  /** 0.7.80: o CRM respondeu ao envio da Carteira: aceitos viram a nova foto confirmada; recusados guardam o motivo. Uma gravação só. */
+  aplicarEnvioCarteira(resultados: ResultadoEnvioContato[]): Promise<ResumoAplicarEnvio>;
+  /** 0.7.80: o que o CRM tem da Carteira (listar) entra nos contatos: etiquetas de cliente, notas, e "saiu da Carteira" limpa só o que veio do CRM. Nunca apaga etiqueta interna. */
+  aplicarPuxadaCarteira(entradas: EntradaCarteira[], catalogo: ReadonlyArray<TagDoCrm>, vinculos: Record<string, number> | undefined): Promise<ResumoPuxada>;
+  /** 0.7.80: outro usuário entrou no CRM neste computador: o que o CRM sabia do anterior não vale (as fotos confirmadas e as recusas somem; as marcações ficam e sobem de novo). */
+  esquecerCarteira(): Promise<void>;
   /** `crmId`: cria a etiqueta como espelho de uma do CRM Lembretes (0.7.76). */
   criarEtiqueta(nome: string, cor: string, crmId?: number): Promise<{ erro: string } | { etiqueta: Etiqueta }>;
   /** 0.7.76: põe o catálogo do CRM (tags.list) em dia nas etiquetas locais: renomeou no CRM, vale o nome novo (casa por id). Devolve true se mudou. */

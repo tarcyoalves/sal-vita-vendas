@@ -11,6 +11,7 @@ import { CHAVES_CRM, ehLembreteCrm, idLembreteCrm, lembreteParaCentral, taskIdDo
 import type { Colecao } from './crm-store';
 import type { DadosCrm, Lembrete } from './crm-tipos';
 import type { ArmazemChaves, LeadsCRM } from './leads';
+import { agendarEnvioCarteira } from './carteira-sync';
 import type { RepositorioContatos } from './repositorio';
 
 export type RepositorioComCrm = RepositorioContatos & LeadsCRM & ArmazemChaves;
@@ -99,14 +100,29 @@ export class RepositorioCRM {
  * Junta o RepositorioLocal, o RepositorioCRM (lembretes) e o serviço (LeadsCRM) num objeto só:
  * os métodos que o RepositorioCRM não define caem no RepositorioLocal; os de LeadsCRM vão ao serviço.
  */
+/**
+ * 0.7.80: as ações do USUÁRIO que mudam o que a Carteira do CRM guarda (etiqueta, nota, fase, telefone, vínculo com lead). Depois de cada uma, o envio à
+ * Carteira é agendado para 3 s depois da última marcação (um disparo só; ver carteira-sync.ts). Nenhuma outra escrita (leitura da lista, backup,
+ * respostas do CRM) dispara envio.
+ */
+export const ACOES_QUE_ENVIAM_CARTEIRA: ReadonlySet<string> = new Set(['alternarEtiqueta', 'adicionarNota', 'editarNota', 'excluirNota', 'definirFase', 'restaurarFase', 'vincular', 'excluirEtiqueta', 'vincularLead', 'desvincularLead', 'recuperarEtiquetas', 'sincronizarEtiquetasCrm']);
+
 export function criarRepositorioCRM(local: RepositorioContatos & ArmazemChaves, servico: LeadsCRM, relogio: () => number = Date.now): RepositorioComCrm {
   const crm = new RepositorioCRM(local, servico, relogio);
-  return new Proxy(crm as unknown as RepositorioComCrm, {
+  const proxy: RepositorioComCrm = new Proxy(crm as unknown as RepositorioComCrm, {
     get(alvo, nome) {
       if (nome in alvo) return Reflect.get(alvo, nome, alvo) as unknown;
       const fonte = (nome in servico ? servico : local) as unknown as Record<string | symbol, unknown>;
       const v = fonte[nome];
-      return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(fonte) : v;
+      if (typeof v !== 'function') return v;
+      const ligada = (v as (...a: unknown[]) => unknown).bind(fonte);
+      if (typeof nome !== 'string' || !ACOES_QUE_ENVIAM_CARTEIRA.has(nome)) return ligada;
+      return async (...args: unknown[]): Promise<unknown> => {
+        const r = await ligada(...args);
+        agendarEnvioCarteira(proxy);
+        return r;
+      };
     },
   });
+  return proxy;
 }

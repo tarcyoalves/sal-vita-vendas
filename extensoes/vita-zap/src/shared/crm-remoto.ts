@@ -69,6 +69,12 @@ export const CHAVES_CRM = {
   optouts: 'vz.crm.optouts',
   /** Atendentes que podem receber um contato do funil (zapFunil.atendentes): { em, usuarioId, itens }. Só cache de 1 hora. */
   funilAtendentes: 'vz.crm.funilAtendentes',
+  /** A Carteira do Vita Zap existe neste CRM? { disponivel, em }. `false` vale 24 h (depois tenta de novo); `true` vale até falhar. */
+  carteira: 'vz.crm.carteira',
+  /** Carteira: estado da sincronização neste computador (ver carteira-sync.ts). */
+  carteiraEstado: 'vz.crm.carteiraEstado',
+  /** Telefone lido do WhatsApp por conversa (chave → quando abriu os Dados do contato), para não repetir em 7 dias. */
+  telefoneLido: 'vz.crm.telefoneLido',
 } as const;
 
 /** Etiqueta do CRM dos clientes prestes a fechar que não podem ser esquecidos (botão "Acompanhar"). */

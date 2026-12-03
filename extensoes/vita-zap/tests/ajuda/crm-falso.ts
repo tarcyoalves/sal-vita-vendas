@@ -5,6 +5,7 @@
 import superjson from 'superjson';
 import { executarTrpc, type Transporte } from '../../src/shared/crm-rede';
 import type { ArmazemChaves } from '../../src/shared/leads';
+import { criarCarteiraFalsa, tratarCarteira, type CarteiraFalsa } from './carteira-falsa';
 import { criarFunilFalso, tratarFunil, type FunilFalso } from './funil-falso';
 import { criarServidorBackup, tratarBackup, type ServidorBackupFalso } from './servidor-backup-falso';
 // O servidor REAL decide o casamento do contato (telefone/hash do nome) e as janelas: o falso usa as mesmas funções (contrato de ponta a ponta).
@@ -94,6 +95,8 @@ export interface CrmFalso {
   marcarOptOutsChamadas: number;
   /** Funil da equipe (zapFunil.*, 0.7.72): servidor falso com vários usuários. O usuário do login falso é o id 7 (Ana). */
   funil: FunilFalso;
+  /** Carteira do Vita Zap (zapCarteira.*, 0.7.80): sobre as mesmas linhas do funil. `semProcedure` = servidor anterior à Carteira. */
+  carteira: CarteiraFalsa;
   /** Backup da extensão no CRM (zapBackup.*, 0.7.77): espelho em memória do servidor. */
   backup: ServidorBackupFalso;
   /** Papel do usuário logado (padrão 'user'; 'admin' ou 'manager' = gestor). */
@@ -136,6 +139,7 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
     marcarOptOutsIgnorar: null,
     marcarOptOutsChamadas: 0,
     funil: criarFunilFalso(),
+    carteira: criarCarteiraFalsa(),
     backup: criarServidorBackup(),
     papel: 'user',
     fetch: undefined as unknown as typeof fetch,
@@ -304,6 +308,10 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
       const r = tratarBackup(crm.backup, caminho, dados, { id: 7, papel: crm.papel }, new Date(agora()));
       return r.ok ? ok(r.dados) : erroTrpc(r.status, r.code, r.message);
     }
+    if (caminho.startsWith('zapCarteira.') && !crm.carteira.semProcedure) {
+      const r = tratarCarteira(crm.funil, crm.carteira, caminho, dados, { id: 7, papel: crm.papel }, new Date(agora()));
+      return r.ok ? ok(r.dados) : erroTrpc(r.status, r.code, r.message);
+    }
     if (caminho.startsWith('zapFunil.') && !crm.funil.semProcedure) {
       const r = tratarFunil(crm.funil, caminho, dados, { id: 7, papel: crm.papel }, new Date(agora()));
       return r.ok ? ok(r.dados) : erroTrpc(r.status, r.code, r.message);
@@ -349,12 +357,7 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
       }
     }
     if (caminho === 'tags.list') {
-      return ok([
-        { id: 1, name: 'Cliente Ativo', color: '#16a34a' },
-        { id: 2, name: 'Acompanhar', color: '#0284c7' },
-        { id: 3, name: 'Quente', color: '#ef4444' },
-        { id: 4, name: 'Reativar', color: '#ea580c' },
-      ]);
+      return ok(crm.carteira.catalogo);
     }
     return erroTrpc(404, 'NOT_FOUND', `procedure ${caminho} desconhecida`);
   }) as typeof fetch;

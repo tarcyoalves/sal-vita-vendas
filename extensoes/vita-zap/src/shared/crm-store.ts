@@ -3,7 +3,7 @@
 // repositório (repositorio-local.ts): este arquivo não acessa o storage.
 
 import { normalizarTelefone } from './telefone';
-import { CORES_ETIQUETA, ehFase, type PendenciaEtiquetas, type PendenciaFunil, type RecusaFunil, type ResponsavelFunil, type AbaId, type AbaPersonalizada, type AcaoPendente, type ConfigCrm, type Contato, type Conversa, type DadosCrm, type Etiqueta, type Lembrete, type Nota, type RespostaRapida } from './crm-tipos';
+import { CORES_ETIQUETA, ehFase, type CarteiraContato, type PendenciaEtiquetas, type PendenciaFunil, type RecusaFunil, type ResponsavelFunil, type AbaId, type AbaPersonalizada, type AcaoPendente, type ConfigCrm, type Contato, type Conversa, type DadosCrm, type Etiqueta, type Lembrete, type Nota, type RespostaRapida } from './crm-tipos';
 import { novoId } from './id';
 import { normalizarConfigSugestoes } from './sugestoes';
 
@@ -51,7 +51,8 @@ function sanearNota(v: unknown): Nota | null {
   const criadaEm = num(o?.criadaEm);
   if (!o || !id || texto == null || criadaEm == null) return null;
   const editadaEm = num(o.editadaEm);
-  return { id, texto, criadaEm, ...(editadaEm != null ? { editadaEm } : {}) };
+  const autor = str(o.autor, 120);
+  return { id, texto, criadaEm, ...(editadaEm != null ? { editadaEm } : {}), ...(autor ? { autor } : {}) };
 }
 
 function sanearResponsavel(v: unknown): ResponsavelFunil | null {
@@ -88,6 +89,28 @@ function sanearRecusa(v: unknown): RecusaFunil | null {
   return o && motivo && em != null ? { motivo, em } : null;
 }
 
+function sanearCarteira(v: unknown): CarteiraContato | null {
+  const o = obj(v);
+  if (!o) return null;
+  const r: CarteiraContato = {};
+  const f = obj(o.enviado);
+  if (f) {
+    const ids = [...new Set((Array.isArray(f.etiquetas) ? f.etiquetas : []).filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x > 0))].sort((a, b) => a - b).slice(0, 60);
+    const notas: Record<string, string> = {};
+    for (const [k, t] of Object.entries(obj(f.notas) ?? {})) if (typeof t === 'string' && k.length <= 80) notas[k] = t.slice(0, 2000);
+    const taskId = typeof f.taskId === 'number' && Number.isInteger(f.taskId) ? f.taskId : null;
+    const tel = normalizarTelefone(str(f.telefone, 40));
+    r.enviado = { etiquetas: ids, notas, taskId, telefone: tel ?? null };
+  }
+  const x = obj(o.recusa);
+  const motivo = str(x?.motivo, 300);
+  const codigo = str(x?.codigo, 60);
+  const em = num(x?.em);
+  const ass = str(x?.ass, 4000);
+  if (x && motivo && codigo && em != null && ass != null) r.recusa = { codigo, motivo, em, ass, bloqueia: x.bloqueia === true };
+  return r.enviado || r.recusa ? r : null;
+}
+
 function sanearContato(v: unknown): Contato | null {
   const o = obj(v);
   const id = str(o?.id, 80);
@@ -100,6 +123,9 @@ function sanearContato(v: unknown): Contato | null {
   const c: Contato = { id, nome, aliases, etiquetas, notas, criadoEm: num(o.criadoEm) ?? agora, atualizadoEm: num(o.atualizadoEm) ?? agora };
   const telefone = normalizarTelefone(str(o.telefone, 40));
   if (telefone) c.telefone = telefone;
+  if (telefone && (o.telefoneOrigem === 'manual' || o.telefoneOrigem === 'automatico')) c.telefoneOrigem = o.telefoneOrigem;
+  const carteira = sanearCarteira(o.carteira);
+  if (carteira) c.carteira = carteira;
   const ultimo = num(o.ultimoContatoEm);
   if (ultimo != null) c.ultimoContatoEm = ultimo;
   const convertido = num(o.convertidoEm);

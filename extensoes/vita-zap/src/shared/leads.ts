@@ -17,6 +17,8 @@ import type { EmailDoLead, EnvioApresentacao, PedidoApresentacao, ResultadoEmail
 import type { RefEquipe } from './equipe';
 import type { Atendente, EventoHistorico, ItemParaSalvar, ListaRemota, ResultadoItemSalvar } from './funil-remoto';
 import type { PedidoTransferencia, ResultadoFunil } from './servico-funil';
+import type { EtiquetaCriada, PedidoListar } from './servico-carteira';
+import type { ItemCarteira, PaginaListada, ResultadoItemCarteira } from './carteira-remoto';
 import type { ResponsavelFunil } from './crm-tipos';
 import type { ResultadoEstadoSugestao, ResultadoSugestao } from './servico-sugestao-resposta';
 import type { PedidoTriagemIa, ResultadoSituacaoLembretes, ResultadoTriagemIa } from './servico-triagem';
@@ -64,6 +66,8 @@ export type EstadoLead =
   | { tipo: 'lead'; lead: LeadCrm; desatualizado: boolean; pendentes: number; aviso?: ErroCrm }
   | { tipo: 'nao-encontrado'; semTelefone: boolean }
   | { tipo: 'varios'; candidatos: LeadCrm[] }
+  /** 0.7.80: o telefone foi lido sozinho do WhatsApp e há exatamente 1 lead com ele. Nada foi vinculado: quem decide é o usuário ("Vincular?"). */
+  | { tipo: 'sugerido'; lead: LeadCrm }
   | { tipo: 'erro'; erro: ErroCrm };
 
 export type ResultadoBusca = { ok: true; leads: LeadCrm[] } | { ok: false; erro: ErroCrm };
@@ -108,7 +112,9 @@ export interface LeadsCRM {
   sair(): Promise<EstadoConta>;
 
   /** Só consulta o CRM se o cache do contato tem mais de 30 min (ou com `forcar`). */
-  leadDoContato(ref: RefContato, opcoes?: { forcar?: boolean }): Promise<EstadoLead>;
+  leadDoContato(ref: RefContato, opcoes?: { forcar?: boolean; semVincular?: boolean }): Promise<EstadoLead>;
+  /** 0.7.80: leads com este telefone, sem vincular nada (telefone lido sozinho do WhatsApp). */
+  leadsPorTelefone(telefone: string): Promise<ResultadoBusca>;
   procurarLeads(q: string): Promise<ResultadoBusca>;
   vincularLead(ref: RefContato, taskId: number): Promise<ResultadoLead>;
   desvincularLead(ref: RefContato): Promise<void>;
@@ -173,6 +179,16 @@ export interface LeadsCRM {
   funilAtendentes(): Promise<ResultadoFunil<{ itens: Atendente[] }>>;
   funilHistorico(pedido: { telefone?: string; nomeHash: string; limite?: number }): Promise<ResultadoFunil<{ itens: EventoHistorico[] }>>;
 
+  // Carteira do Vita Zap (v0.7.80, zapCarteira.*): cada método é UMA chamada ao CRM e só por ação do usuário (ver carteira-sync.ts). Nada aqui envia mensagem de WhatsApp.
+  /** A Carteira existe neste CRM? Só lê o que está guardado (sem chamada): true = já funcionou; false = não tem (24 h); null = ainda não se sabe. */
+  carteiraDisponivel(): Promise<boolean | null>;
+  /** Cria (ou acha pelo nome) a etiqueta de cliente no catálogo do CRM. */
+  carteiraCriarEtiqueta(p: { nome: string; cor?: string }): Promise<ResultadoFunil<{ etiqueta: EtiquetaCriada }>>;
+  /** UM lote (até 200) de contatos da Carteira. `motivo` só vai para o registro de auditoria. */
+  carteiraSincronizar(itens: ItemCarteira[], motivo: string): Promise<ResultadoFunil<{ resultados: ResultadoItemCarteira[] }>>;
+  /** UMA página do que mudou no CRM. */
+  carteiraListar(p: PedidoListar, motivo: string): Promise<ResultadoFunil<{ pagina: PaginaListada }>>;
+
   // "Pedir à IA" e orientações do dono (v0.7.57). Nada aqui envia mensagem de WhatsApp.
   /** Passo 1: o pedido em português vira um plano (zapIa.interpretarPedido). Não lê conversa nenhuma. */
   interpretarPedido(texto: string): Promise<ResultadoIa<PedidoInterpretado>>;
@@ -212,6 +228,7 @@ export const METODOS_LEADS = [
   'situacaoLembretes', 'triarConversa', 'ultimasCompras',
   'optOutsDaEquipe', 'marcarOptOutsDaEquipe', 'desmarcarOptOutsDaEquipe', 'registrarEnviosDaEquipe', 'contatadosDaEquipe',
   'funilListar', 'funilSalvar', 'funilTransferir', 'funilAtendentes', 'funilHistorico',
+  'carteiraDisponivel', 'carteiraCriarEtiqueta', 'carteiraSincronizar', 'carteiraListar', 'leadsPorTelefone',
   'backupCrmEnviarParte', 'backupCrmListar', 'backupCrmBaixarParte',
 ] as const satisfies ReadonlyArray<keyof LeadsCRM>;
 

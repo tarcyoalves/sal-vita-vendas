@@ -44,6 +44,8 @@ export interface Nota {
   texto: string;
   criadaEm: number;
   editadaEm?: number;
+  /** 0.7.80: quem escreveu, quando a nota veio do CRM (escrita pelo admin na Carteira). Nota feita aqui não tem autor. */
+  autor?: string;
 }
 
 /** Como se refere a um contato: o id interno, se já se sabe, ou o que o WhatsApp mostra (nome e/ou telefone). */
@@ -79,6 +81,35 @@ export interface RecusaFunil {
   em: number;
 }
 
+/** 0.7.80: o que a Carteira do CRM já confirmou deste contato (a última foto aceita). O que está pendente é a diferença entre isto e o contato de agora. */
+export interface FotoCarteira {
+  /** Ids (no CRM) das etiquetas de cliente do contato. Ordenados. */
+  etiquetas: number[];
+  /** Nota (id estável) → texto que o CRM tem. */
+  notas: Record<string, string>;
+  taskId: number | null;
+  telefone: string | null;
+}
+
+/**
+ * 0.7.80: o CRM recusou (ou ignorou) o que foi enviado. `ass` identifica o que foi enviado: com a mesma assinatura não se tenta de novo.
+ * `bloqueia`: "já é acompanhado por X" não se insiste até o CRM mostrar que o contato passou a ser seu.
+ */
+export interface RecusaCarteira {
+  codigo: string;
+  motivo: string;
+  em: number;
+  ass: string;
+  bloqueia: boolean;
+}
+
+export interface CarteiraContato {
+  enviado?: FotoCarteira;
+  recusa?: RecusaCarteira;
+}
+
+export type OrigemTelefone = 'manual' | 'automatico';
+
 export interface Contato {
   /** Id interno, opaco e imutável. NÃO é o nome nem o telefone: ambos podem mudar ou ser vinculados depois. */
   id: string;
@@ -86,6 +117,10 @@ export interface Contato {
   nome: string;
   /** Só dígitos, com DDI 55 (ver telefone.ts). Pode faltar: contato salvo só com nome. */
   telefone?: string;
+  /** 0.7.80: como o telefone foi guardado: digitado/vinculado pelo usuário ('manual') ou lido do WhatsApp ('automatico'). Ausente: antes da 0.7.80. */
+  telefoneOrigem?: OrigemTelefone;
+  /** 0.7.80: Carteira do CRM (ver FotoCarteira). */
+  carteira?: CarteiraContato;
   /** Nomes (normalizados) pelos quais este contato já foi visto na lista. */
   aliases: string[];
   fase?: Fase;
