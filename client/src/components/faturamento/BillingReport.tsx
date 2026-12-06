@@ -1,6 +1,7 @@
 import { rotuloNumeroCrm, casaNumeroCrm } from "../../lib/faturamento/numeroCrm";
 import { corLinhaPedido, LEGENDA_CORES_PEDIDO } from "../../lib/faturamento/corPedido";
 import { foldText } from "../../../../shared/searchText";
+import { neutralizarFormulaCsv } from "../../../../shared/csvSeguro";
 import { AvisoMesSemPedidos } from "./AvisoMesSemPedidos";
 import { useEffect, useState, useMemo } from "react";
 import { seloPendenciaSmbi } from "../../lib/faturamento/smbiPendencia";
@@ -33,7 +34,7 @@ const MONTH_NAMES = [
 // ── CSV export helper (same pattern as AdminDashboard) ─────────────────────
 function exportCsv(filename: string, headers: string[], rows: (string | number)[][]) {
   const escapeCell = (cell: string | number) => {
-    const s = String(cell ?? "");
+    const s = neutralizarFormulaCsv(cell);
     return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const lines = [headers, ...rows].map((row) => row.map(escapeCell).join(";"));
