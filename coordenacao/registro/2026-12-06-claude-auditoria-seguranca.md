@@ -25,3 +25,7 @@ Aqui entram só correções pequenas e de baixo risco, propostas nesta branch pa
 
 - [x] Leitura do código e do histórico
 - [ ] Patches com teste
+
+
+## Aplicado em main (06/12/2026)
+O dono autorizou aplicar as correções de baixo risco: no-store na API, CSV sem fórmula, dompurify 3.5.1 e secret-scan no portão. Demais achados seguem só no relatório.
