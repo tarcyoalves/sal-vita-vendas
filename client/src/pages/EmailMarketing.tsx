@@ -38,6 +38,7 @@ import {
   Clock, CalendarClock,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { neutralizarFormulaCsv } from "../../../shared/csvSeguro";
 
 type Source = "leads" | "clients" | "contacts" | "both" | "all";
 
@@ -4646,7 +4647,8 @@ type ExportRow = {
 
 // Escapes a single CSV field for Excel PT-BR (`;` separator): wraps in quotes
 // when the value contains `;`, `"` or a newline, doubling internal quotes.
-function csvEscape(value: string): string {
+function csvEscape(raw: string): string {
+  const value = neutralizarFormulaCsv(raw);
   if (/[;"\n\r]/.test(value)) {
     return `"${value.replace(/"/g, '""')}"`;
   }
@@ -5513,7 +5515,7 @@ function CampaignStatsRow({ campaignId, name, onRevenue }: { campaignId: number;
       r.name ?? "", r.email, r.status, String(r.opens), String(r.clicks),
       r.bounced ? "sim" : "não", formatDateTime(r.firstOpen), formatDateTime(r.lastEvent),
     ]);
-    const csv = [header, ...rows].map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const csv = [header, ...rows].map(row => row.map(c => `"${neutralizarFormulaCsv(c).replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -5706,7 +5708,7 @@ function SequenceStatsRow({ sequenceId, name }: { sequenceId: number; name: stri
       r.name ?? "", r.email, r.status, String(r.currentStep), String(r.sentCount),
       String(r.opens), String(r.clicks), formatDateTime(r.firstOpen), formatDateTime(r.lastEvent),
     ]);
-    const csv = [header, ...rows].map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const csv = [header, ...rows].map(row => row.map(c => `"${neutralizarFormulaCsv(c).replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

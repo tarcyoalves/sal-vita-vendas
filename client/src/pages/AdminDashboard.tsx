@@ -36,6 +36,7 @@ import AttendantDetailModal from '../components/AttendantDetailModal';
 import { useFatStore } from '../lib/faturamento/store';
 import { computeDashboardAgg, type DashSeller, type DashTask } from '../lib/dashboardAgg';
 import { resumoAtrasadas } from '../../../shared/tarefasAtrasadas';
+import { neutralizarFormulaCsv } from '../../../shared/csvSeguro';
 import { QueryError } from '../components/QueryError';
 import { panoramaPorAtendente, somarResumos, mesAtual, formatBRL } from '../lib/faturamento/calc';
 import { OrderDetailDialog } from '../components/faturamento/OrderDetailDialog';
@@ -54,7 +55,7 @@ function effectiveDailyGoal(dailyGoal?: number | null): number {
 // ── CSV export helper ────────────────────────────────────────────────────────
 function exportCsv(filename: string, headers: string[], rows: (string | number)[][]) {
   const escapeCell = (cell: string | number) => {
-    const s = String(cell ?? '');
+    const s = neutralizarFormulaCsv(cell);
     return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const lines = [headers, ...rows].map(row => row.map(escapeCell).join(';'));
