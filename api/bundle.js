@@ -357457,6 +357457,14 @@ function origensDeExtensao(env) {
   return validas.length > 0 ? [...new Set(validas)] : [EXTENSAO_VITA_ZAP_ORIGIN];
 }
 
+// server/lib/apiSemCache.ts
+var CACHE_CONTROL_API = "no-store, no-cache, must-revalidate, private";
+var apiSemCache = (_req, res, next) => {
+  res.setHeader("Cache-Control", CACHE_CONTROL_API);
+  res.setHeader("Pragma", "no-cache");
+  next();
+};
+
 // api/index.ts
 init_storeUrl();
 init_paymentTransition();
@@ -357558,6 +357566,7 @@ app.use((0, import_cors.default)({
   methods: ["GET", "POST", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "Cookie"]
 }));
+app.use("/api", apiSemCache);
 app.get("/api/db-health", async (req, res) => {
   const deep = req.query.deep === "1" && isAuthorized(process.env.CRON_SECRET, req.headers["authorization"]);
   if (!deep) {

@@ -195,6 +195,9 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'Cookie'],
 }));
 
+// Resposta da API nunca vai para cache (o `headers` do vercel.json é ignorado quando há `routes`).
+app.use('/api', apiSemCache);
+
 // DB connectivity probe — não espera (nem dispara) a migração de propósito.
 // Por padrão NÃO consulta o banco (cada SELECT 1 acorda o Neon, cobrado por CU-hora): responde 200 com
 // `banco: 'nao_verificado'`. Só `?deep=1` COM `Authorization: Bearer CRON_SECRET` faz o SELECT 1.
@@ -266,6 +269,7 @@ import { corpoIgnoravel, responderFalhaTemporaria } from '../server/lib/webhookR
 import { isForbiddenBatch, emailFromTrpcBody } from '../server/lib/trpcBatchGuard';
 import { csrfRejection } from '../server/lib/csrfGuard';
 import { origensDeExtensao } from '../shared/extensao';
+import { apiSemCache } from '../server/lib/apiSemCache';
 import { STORE_URL } from '../server/lib/storeUrl';
 import { idPagamentoMpValido, estornoPertenceAoPedido, telefoneNormalizado } from '../server/lib/paymentTransition';
 import { confirmApprovedPayment, deveReenviarWebhook } from '../server/lib/confirmApprovedPayment';
