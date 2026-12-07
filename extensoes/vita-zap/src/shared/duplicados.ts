@@ -159,8 +159,8 @@ export function refDeRemocaoDaCarteira(antigo: { nome: string; telefone?: string
 
 /** A frase que fecha o aviso de sucesso da fusão (vazia quando não há o que dizer da Carteira). */
 export function fraseCarteiraDaFusao(s: SituacaoCarteiraAntiga | undefined): string {
-  if (s === 'saiu') return 'Juntado. O registro antigo também saiu da Carteira do CRM.';
-  if (s === 'pendente') return 'Juntado. O registro antigo sai da Carteira do CRM na próxima sincronização.';
+  if (s === 'saiu') return 'O registro antigo também saiu da Carteira do CRM.';
+  if (s === 'pendente') return 'O registro antigo sai da Carteira do CRM na próxima sincronização.';
   if (s === 'continua') return 'O registro antigo continua na Carteira do CRM (ele pertence a outro atendente).';
   return '';
 }

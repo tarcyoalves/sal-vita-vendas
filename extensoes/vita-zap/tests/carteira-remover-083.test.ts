@@ -99,7 +99,7 @@ describe('juntar: o registro antigo sai da Carteira do CRM', () => {
     expect(linhaServidor(ANTIGO).fase).toBeNull();
     expect(linhaServidor(ATUAL).fase).toBe('negociando');
     expect(r.carteira).toBe('saiu');
-    expect(fraseCarteiraDaFusao(r.carteira)).toBe('Juntado. O registro antigo também saiu da Carteira do CRM.');
+    expect(fraseCarteiraDaFusao(r.carteira)).toBe('O registro antigo também saiu da Carteira do CRM.');
     expect(fila()).toEqual([]);
   });
 
@@ -139,7 +139,7 @@ describe('juntar: falhas', () => {
     crm.semRede = true;
     const r = await juntar();
     expect(r.carteira).toBe('pendente');
-    expect(fraseCarteiraDaFusao(r.carteira)).toBe('Juntado. O registro antigo sai da Carteira do CRM na próxima sincronização.');
+    expect(fraseCarteiraDaFusao(r.carteira)).toBe('O registro antigo sai da Carteira do CRM na próxima sincronização.');
     expect(fila()).toHaveLength(1);
     expect(linhaServidor(ANTIGO).fase).toBe('negociando');
     crm.semRede = false;
