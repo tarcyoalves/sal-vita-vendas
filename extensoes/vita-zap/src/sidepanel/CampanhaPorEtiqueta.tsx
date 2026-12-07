@@ -3,6 +3,7 @@
 // nome, região, data e "só conversa minha" (só para esta campanha: a Prévia normal não muda). O resto (texto com variações, anexos, prévia com entram/fora e o motivo,
 // todas as travas, envio manual ou automático, histórico e relatório) é a própria Prévia. Nada aqui envia mensagem.
 
+import { agruparPorAba, grupoDaEtiqueta } from '../shared/grupos-etiqueta';
 import { useMemo, useState, type ComponentProps } from 'react';
 import { contatosDaCampanhaPorEtiqueta, descreverModoEtiqueta, MODO_ETIQUETA_VAZIO, type ModoEtiqueta } from '../shared/campanha-etiqueta';
 import { origemDaEtiqueta, ROTULO_ORIGEM } from '../shared/carteira-remoto';
@@ -21,6 +22,7 @@ export function PreviaComCampanhaPorEtiqueta(props: PropsPrevia) {
   const [erro, setErro] = useState<string | null>(null);
 
   const etiquetas = crm?.dados?.etiquetas ?? [];
+  const personalizados = crm?.dados?.config.gruposEtiqueta ?? [];
   const contagem = useMemo(() => {
     const m = new Map<string, number>();
     for (const c of Object.values(crm?.dados?.contatos ?? {})) for (const id of c.etiquetas) m.set(id, (m.get(id) ?? 0) + 1);
@@ -76,15 +78,20 @@ export function PreviaComCampanhaPorEtiqueta(props: PropsPrevia) {
         {escolhendo && (
           <div data-testid="campanha-etiqueta-escolha">
             <h4>Etiquetas da campanha</h4>
-            <ul className="lista-simples">
-              {etiquetas.map((e) => (
-                <li key={e.id}>
-                  <label>
-                    <input type="checkbox" checked={marcadas.includes(e.id)} onChange={() => alternar(marcadas, e.id, setMarcadas)} data-etiqueta-escolha={e.nome} /> <span className="amostra-cor" style={{ background: e.cor }} aria-hidden="true" /> {e.nome} ({ROTULO_ORIGEM[origemDaEtiqueta(e)].toLowerCase()}, {contagem.get(e.id) ?? 0} {(contagem.get(e.id) ?? 0) === 1 ? 'contato' : 'contatos'})
-                  </label>
-                </li>
-              ))}
-            </ul>
+            {agruparPorAba(etiquetas, (e) => grupoDaEtiqueta(e, personalizados), personalizados).map((g) => (
+              <div key={g.aba.id} data-aba-etiquetas={g.aba.id}>
+                <h5 className="ajuda" style={{ margin: '8px 0 2px' }}>{g.aba.nome}</h5>
+                <ul className="lista-simples">
+                  {g.itens.map((e) => (
+                    <li key={e.id}>
+                      <label>
+                        <input type="checkbox" checked={marcadas.includes(e.id)} onChange={() => alternar(marcadas, e.id, setMarcadas)} data-etiqueta-escolha={e.nome} /> <span className="amostra-cor" style={{ background: e.cor }} aria-hidden="true" /> {e.nome} ({ROTULO_ORIGEM[origemDaEtiqueta(e)].toLowerCase()}, {contagem.get(e.id) ?? 0} {(contagem.get(e.id) ?? 0) === 1 ? 'contato' : 'contatos'})
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
             <label>
               Quem entra
               <select value={modoTags} onChange={(e) => setModoTags(e.target.value === 'todas' ? 'todas' : 'qualquer')} data-testid="campanha-etiqueta-modo">

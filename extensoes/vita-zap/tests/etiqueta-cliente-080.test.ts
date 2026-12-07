@@ -48,12 +48,15 @@ async function iniciar(opcoes: { logar?: boolean; etiquetas?: Etiqueta[]; semCar
   ctrl = await iniciarCrm({ agora: () => AGORA, periodicoMs: 0, repositorio: repo });
 }
 
+/** 0.7.83: o tipo vem da ABA aberta: Cliente = etiqueta de cliente; qualquer outra aba = interna. */
+const abrirAba = (id: string): void => (popover().querySelector(`[data-aba-etiqueta="${id}"]`) as HTMLButtonElement).click();
+
 async function novaEtiqueta(nome: string, tipo: 'cliente' | 'interna' | null): Promise<void> {
   abrirPainelCliente();
   await vi.waitFor(() => expect(botao('Nova')).toBeDefined());
+  if (tipo) abrirAba(tipo === 'cliente' ? 'cliente' : 'corretor');
   botao('Nova').click();
   (popover().querySelector('input[aria-label="Nome da nova etiqueta"]') as HTMLInputElement).value = nome;
-  if (tipo) (popover().querySelector(`input[data-tipo-etiqueta="${tipo}"]`) as HTMLInputElement).click();
   botao('Criar e aplicar').click();
 }
 
@@ -67,15 +70,16 @@ describe('cada etiqueta mostra se é de cliente ou interna', () => {
   it('as do CRM e as com crmId são "De cliente"; as locais são "Interna" e só elas oferecem "Tornar de cliente"; o chip também diz o tipo', async () => {
     await iniciar({ etiquetas: [{ id: 'loc', nome: 'Atacado', cor: '#0288d1' }, { id: 'esp', nome: 'Quente', cor: '#ef4444', crmId: 3 }] });
     abrirPainelCliente();
-    await vi.waitFor(() => expect(linha('Reativar')).not.toBeNull()); // veio do catálogo do CRM
-    expect(linha('Atacado').querySelector('[data-origem]')?.getAttribute('data-origem')).toBe('interna');
-    expect(linha('Atacado').textContent).toContain('Interna');
+    await vi.waitFor(() => expect(linha('Reativar')).not.toBeNull()); // veio do catálogo do CRM (aba Cliente)
     expect(linha('Quente').querySelector('[data-origem]')?.getAttribute('data-origem')).toBe('cliente');
     expect(linha('Reativar').textContent).toContain('De cliente');
-    expect(linha('Atacado').querySelector('[data-tornar-cliente]')).not.toBeNull();
     expect(linha('Quente').querySelector('[data-tornar-cliente]')).toBeNull();
-    (linha('Atacado').querySelector('input') as HTMLInputElement).click();
     (linha('Quente').querySelector('input') as HTMLInputElement).click();
+    abrirAba('outras'); // a interna mora na aba "Outras"
+    expect(linha('Atacado').querySelector('[data-origem]')?.getAttribute('data-origem')).toBe('interna');
+    expect(linha('Atacado').textContent).toContain('Interna');
+    expect(linha('Atacado').querySelector('[data-tornar-cliente]')).not.toBeNull();
+    (linha('Atacado').querySelector('input') as HTMLInputElement).click();
     await vi.waitFor(() => expect(popover().querySelectorAll('[data-chip-etiqueta]')).toHaveLength(2));
     expect(popover().querySelector('[data-chip-etiqueta="Atacado"]')?.getAttribute('data-origem')).toBe('interna');
     expect(popover().querySelector('[data-chip-etiqueta="Quente"]')?.getAttribute('data-origem')).toBe('cliente');
@@ -86,7 +90,7 @@ describe('etiqueta de cliente criada agora, antes de o catálogo do CRM ser busc
   it('a local com crmId já é "De cliente" na lista (não depende de o catálogo guardado a conhecer)', async () => {
     await iniciar({ etiquetas: [{ id: 'nova', nome: 'Recém criada', cor: '#8e24aa', crmId: 77 }] }); // crmId 77 não está no catálogo que o CRM falso devolve
     abrirPainelCliente();
-    await vi.waitFor(() => expect(linha('Recém criada')).not.toBeNull());
+    await vi.waitFor(() => expect(linha('Recém criada')).not.toBeNull()); // crmId: já está na aba Cliente
     await vi.waitFor(() => expect(linha('Reativar')).not.toBeNull());
     expect(linha('Recém criada').querySelector('[data-origem]')?.getAttribute('data-origem')).toBe('cliente');
     expect(linha('Recém criada').querySelector('[data-tornar-cliente]')).toBeNull();
@@ -114,10 +118,15 @@ describe('criar etiqueta: o tipo é perguntado', () => {
     expect(crm.carteira.catalogo.some((t) => t.name === 'Só meu')).toBe(false);
   });
 
-  it('sem escolher o tipo: não cria e pede a escolha', async () => {
+  it('o tipo segue a aba aberta: na aba Cliente a etiqueta é de cliente; nas outras, interna (sem perguntar)', async () => {
     await iniciar();
-    await novaEtiqueta('Indecisa', null);
-    await vi.waitFor(() => expect(popover().textContent).toContain('Escolha o tipo'));
+    abrirPainelCliente();
+    await vi.waitFor(() => expect(botao('Nova')).toBeDefined());
+    botao('Nova').click();
+    expect(popover().querySelector('[data-tipo-da-aba]')?.getAttribute('data-tipo-da-aba')).toBe('cliente');
+    abrirAba('transportadoras');
+    botao('Nova').click();
+    expect(popover().querySelector('[data-tipo-da-aba]')?.getAttribute('data-tipo-da-aba')).toBe('interna');
     expect(etiquetasLocais()).toHaveLength(0);
   });
 
@@ -125,7 +134,7 @@ describe('criar etiqueta: o tipo é perguntado', () => {
     await iniciar({ logar: false });
     await novaEtiqueta('Lote Natal', 'cliente');
     await vi.waitFor(() => expect(popover().textContent).toContain('Entre no CRM'));
-    expect(popover().textContent).toContain('crie como interna');
+    expect(popover().textContent).toContain('outra aba (etiqueta interna)');
     expect(etiquetasLocais()).toHaveLength(0);
     expect(crm.requisicoes).toHaveLength(0);
   });
@@ -150,6 +159,8 @@ describe('Tornar etiqueta de cliente (a interna vai para o CRM)', () => {
   it('cria no CRM pelo nome, adota o id e os contatos que já tinham a etiqueta passam a levá-la à Carteira', async () => {
     await iniciar({ etiquetas: [{ id: 'loc', nome: 'Atacado', cor: '#0288d1' }] });
     abrirPainelCliente();
+    await vi.waitFor(() => expect(popover().querySelector('[data-aba-etiqueta="outras"]')).not.toBeNull());
+    abrirAba('outras');
     await vi.waitFor(() => expect(linha('Atacado')).not.toBeNull());
     (linha('Atacado').querySelector('input') as HTMLInputElement).click();
     await vi.waitFor(() => expect(ana()?.etiquetas).toEqual(['loc']));

@@ -1,7 +1,7 @@
 // Telefone da conversa aberta, descoberto sozinho (0.7.80). Duas fontes, nesta ordem:
 //  1) o `data-id` das mensagens (`true_<número>@c.us_...`): leitura pura do que o WhatsApp já desenhou (`@lid` e grupos `@g.us` não são telefone) — isto já
 //     está em conversa-aberta.ts e chega aqui como `ref.telefone`;
-//  2) sem número ali, abre "Dados do contato" (clique no cabeçalho), lê o número exibido e fecha — no MÁXIMO uma vez por contato a cada 7 dias, só com a
+//  2) sem número ali, abre "Dados do contato" (clique no cabeçalho), lê o número exibido e fecha — no MÁXIMO uma vez por contato a cada 7 dias (se a leitura falhar, de novo só depois de 1 dia), só com a
 //     conversa parada (nada de envio, varredura, conferência, triagem ou painel usando o WhatsApp) e só se o atendente não estiver digitando. Só para
 //     contatos "CLIENTE" ou que o atendente já anotou (conversa pessoal nunca é aberta por isto).
 // O telefone novo é guardado no contato (origem 'automatico') pela memória de telefones (telefone-conhecido.ts) e vai para a Carteira. Um telefone lido
@@ -12,7 +12,7 @@ import { acharContato } from '../../shared/crm-contatos';
 import { CHAVES_CRM } from '../../shared/crm-remoto';
 import type { RefContato } from '../../shared/crm-tipos';
 import type { ArmazemChaves } from '../../shared/leads';
-import { marcarLeitura, marcarNaoVincular, normalizarMapaTelefone, podeAbrirDados, vinculaSemPerguntar, type MapaTelefoneLido } from '../../shared/telefone-auto';
+import { marcarFalha, marcarLeitura, marcarNaoVincular, marcarSucesso, normalizarMapaTelefone, podeAbrirDados, vinculaSemPerguntar, type LeituraDados, type MapaTelefoneLido, type MotivoLeitura } from '../../shared/telefone-auto';
 import { operacaoLongaEmAndamento, painelSegurandoWhatsapp } from '../ocupacao';
 import { encontrar } from '../selectors';
 import type { Estado } from './estado';
@@ -20,8 +20,8 @@ import type { Estado } from './estado';
 export interface DepsTelefoneAuto {
   estado: Estado;
   agora: () => number;
-  /** Abre "Dados do contato", lê o número e fecha (dados-do-contato.ts). */
-  lerDados: () => Promise<string | null>;
+  /** Abre "Dados do contato", lê o número e fecha (dados-do-contato.ts). Pode devolver só o telefone ou, melhor, o telefone com o motivo da falha. */
+  lerDados: () => Promise<string | null | LeituraDados>;
   /** Redesenha (o telefone novo muda a faixa do lead). */
   aoMudar: () => void;
   /** Quanto a conversa precisa estar aberta antes de abrir os Dados (as mensagens levam um instante para aparecer). */
@@ -71,6 +71,14 @@ export class TelefoneAutomatico {
     return !vinculaSemPerguntar(acharContato(this.d.estado.dados, ref));
   }
 
+  /** 0.7.83: o usuário clicou em "Ler telefone desta conversa": o resultado conta como a leitura do contato (sucesso vale 7 dias; falha, 1 dia). */
+  registrarLeitura(ref: RefContato, r: LeituraDados): void {
+    const chave = chaveDaConversa(ref.nome);
+    this.mapa = r.telefone ? marcarSucesso(this.mapa, chave, this.d.agora()) : marcarFalha(this.mapa, chave, this.d.agora(), r.motivo);
+    if (r.telefone) this.feitos.add(chave);
+    this.guardar();
+  }
+
   /** O usuário já respondeu "Não" para este contato. */
   recusado(ref: RefContato): boolean {
     return this.mapa[chaveDaConversa(ref.nome)]?.naoVincular === true;
@@ -110,15 +118,30 @@ export class TelefoneAutomatico {
     if (arm && (await painelSegurandoWhatsapp((k) => arm.lerChave(k), this.d.agora()))) return;
     // Pode ter começado a digitar ou a conversa pode ter mudado enquanto lia a trava.
     if (this.digitando() || operacaoLongaEmAndamento(this.d.agora()) || this.chaveAtual !== chave) return;
-    // Anota ANTES de abrir: se algo falhar no meio, não tenta de novo antes de 7 dias.
+    // Anota ANTES de abrir, já como FALHA: se algo travar no meio, só espera 1 dia (0.7.83: antes eram 7 dias, e uma leitura que não achava o número
+    // bloqueava o contato por uma semana sem ninguém saber).
     this.feitos.add(chave);
     this.mapa = marcarLeitura(this.mapa, chave, this.d.agora());
     this.guardar();
+    let motivo: MotivoLeitura = 'sem-numero';
+    let achou = false;
     try {
-      await this.d.lerDados(); // guarda o número na memória de telefones (e no contato, se ele já existe)
+      const r = await this.d.lerDados(); // guarda o número na memória de telefones (e no contato, se ele já existe)
+      if (typeof r === 'string') achou = true;
+      else if (r && typeof r === 'object') {
+        achou = r.telefone != null;
+        motivo = r.motivo;
+      }
     } catch {
-      /* sem número desta vez */
+      motivo = 'painel-nao-abriu';
     }
+    if (achou) {
+      this.mapa = marcarSucesso(this.mapa, chave, this.d.agora()); // leitura boa vale 7 dias
+    } else {
+      this.mapa = marcarFalha(this.mapa, chave, this.d.agora(), motivo); // falha: tenta de novo em 1 dia
+      this.feitos.delete(chave);
+    }
+    this.guardar();
     this.d.aoMudar();
   }
 }

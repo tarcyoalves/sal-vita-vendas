@@ -37,6 +37,11 @@ export type PedidoConteudo =
        */
       conferir?: boolean;
     }
+  /**
+   * "Buscar telefones dos clientes sem número" (0.7.83), SÓ LEITURA: abre a conversa de `nome` pelo caminho ESTRITO (identidade conferida, só individual),
+   * lê o telefone (id das mensagens e, se preciso, o painel "Dados do contato", que é fechado em seguida) e devolve `telefone`. Não digita, não cola e não envia.
+   */
+  | { tipo: 'lerTelefone'; nome: string }
   /** Diagnóstico (0.7.64): rótulo/ícone/data-testid/título svg dos botões do rodapé, sem texto de mensagem. Volta em `avisos`. */
   | { tipo: 'diagnosticarRodape' }
   /**
@@ -95,6 +100,8 @@ export type RespostaConteudo =
       mensagens?: MensagemLida[];
       /** lerConversa: telefone da conversa (dígitos com DDI), lido do id das mensagens ou do título quando é só o número. Ausente = não deu para ler. */
       telefone?: string;
+      /** lerTelefone: por que o telefone não veio (painel não abriu, não achou número, grupo...). Só o código. */
+      motivoTelefone?: 'ok' | 'sem-conversa' | 'grupo' | 'painel-nao-abriu' | 'sem-numero';
       /** autoteste: os passos feitos na página (ver shared/autoteste.ts). */
       passos?: Array<{ id: number; titulo: string; ok: boolean | 'aviso'; motivo: string }>;
       /** autoteste: nomes citados nos passos (o relatório para copiar troca por "Contato n"). */

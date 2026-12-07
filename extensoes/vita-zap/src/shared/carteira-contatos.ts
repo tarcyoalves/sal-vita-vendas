@@ -10,7 +10,7 @@ import { telefoneCanonico } from './equipe';
 import { idDoCrm, type TagDoCrm } from './etiquetas-crm';
 import { garantirEtiquetaDoCrm } from './etiquetas-crm';
 import { diferencas, ehEtiquetaDeCliente, estadoAtual, taskIdDoContato, type EntradaCarteira, type NotaRemota } from './carteira-remoto';
-import { normalizarTelefone } from './telefone';
+import { chaveDoTelefone, normalizarTelefone } from './telefone';
 
 export interface ResultadoEnvioContato {
   contatoId: string;
@@ -179,4 +179,24 @@ export function aplicarPuxadaCarteira(dados: DadosCrm, entradas: ReadonlyArray<E
     }
   }
   return resumo;
+}
+
+/**
+ * 0.7.83: o telefone do LEAD vinculado vai para o contato que ainda não tem telefone (origem 'lead'). Revalida na hora de gravar (o contato pode ter ganhado
+ * telefone, ou o número ser de outro contato, entre o planejamento e a gravação): nunca sobrescreve e nunca deixa dois contatos com o mesmo número.
+ */
+export function aplicarTelefonesDeLeads(dados: DadosCrm, itens: ReadonlyArray<{ contatoId: string; telefone: string }>, agora: number): number {
+  let guardados = 0;
+  for (const i of itens) {
+    const c = dados.contatos[i.contatoId];
+    const tel = normalizarTelefone(i.telefone);
+    if (!c || c.telefone || !tel) continue;
+    const chave = chaveDoTelefone(tel);
+    if (Object.values(dados.contatos).some((x) => x.id !== c.id && x.telefone && chaveDoTelefone(x.telefone) === chave)) continue;
+    c.telefone = tel;
+    c.telefoneOrigem = 'lead';
+    c.atualizadoEm = agora;
+    guardados += 1;
+  }
+  return guardados;
 }

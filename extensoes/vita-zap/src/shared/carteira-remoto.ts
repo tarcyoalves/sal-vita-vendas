@@ -13,7 +13,9 @@ import { hashDoNome, telefoneCanonico } from './equipe';
 import { idDoCrm } from './etiquetas-crm';
 import { identidadeNoFio } from './funil-remoto';
 import { DDDS_POR_UF, dddDoTelefone } from './regiao';
-import { chavesDoVinculo } from './crm-remoto';
+import { chavesDoVinculo, type LeadCrm } from './crm-remoto';
+import { normalizarTexto } from './nomes';
+import { chaveDoTelefone, normalizarTelefone } from './telefone';
 
 /** Contatos por chamada `sincronizar` (o servidor também limita a 200). */
 export const LOTE_CARTEIRA = 200;
@@ -85,10 +87,67 @@ export function notasDoContato(c: Pick<Contato, 'notas'>): Record<string, string
   return r;
 }
 
-export function taskIdDoContato(c: Pick<Contato, 'nome' | 'telefone' | 'id'>, vinculos: Record<string, number> | undefined): number | null {
+/**
+ * Índice dos vínculos por NOME normalizado (sem acento, minúsculo): serve a quem tem só o alias do contato. Nome que aponta para leads DIFERENTES fica de fora
+ * (ambíguo: nunca se adivinha). Só é montado quando as chaves diretas do contato não acharam nada.
+ */
+function indiceDeNomes(vinculos: Record<string, number>): Map<string, number | null> {
+  const m = new Map<string, number | null>();
+  for (const [k, id] of Object.entries(vinculos)) {
+    if (!k.startsWith('nome:') || typeof id !== 'number') continue;
+    const n = normalizarTexto(k.slice(5));
+    const antes = m.get(n);
+    m.set(n, antes === undefined || antes === id ? id : null);
+  }
+  return m;
+}
+
+/**
+ * O lead vinculado ao contato. Chaves, nesta ordem: id interno, telefone e nome do contato; depois (0.7.83) os OUTROS nomes pelos quais o contato já foi visto
+ * (aliases). A faixa do WhatsApp acha o lead pelo nome da CONVERSA aberta, que pode não ser o `nome` guardado no contato; sem os aliases a Carteira não via o vínculo.
+ */
+export function taskIdDoContato(c: Pick<Contato, 'nome' | 'telefone' | 'id'> & { aliases?: readonly string[] }, vinculos: Record<string, number> | undefined): number | null {
   if (!vinculos) return null;
   for (const k of chavesDoVinculo({ contatoId: c.id, nome: c.nome, ...(c.telefone ? { telefone: c.telefone } : {}) })) if (typeof vinculos[k] === 'number') return vinculos[k];
-  return null;
+  const nomes = indiceDeNomes(vinculos);
+  const achados = new Set<number>();
+  for (const nome of [c.nome, ...(c.aliases ?? [])]) {
+    const id = nomes.get(normalizarTexto(nome));
+    if (typeof id === 'number') achados.add(id);
+  }
+  return achados.size === 1 ? [...achados][0]! : null;
+}
+
+export interface TelefoneDeLead {
+  contatoId: string;
+  taskId: number;
+  /** Dígitos com DDI, normalizado. */
+  telefone: string;
+}
+
+/**
+ * Contatos SEM telefone cujo lead vinculado (vínculo que já existe: confirmado ou achado de forma inequívoca; "Lead encontrado. Vincular?" sem resposta nunca
+ * gera vínculo) tem telefone. Nunca sobrescreve telefone existente. Se o mesmo número serviria a dois contatos, ou já é de outro contato, ninguém recebe
+ * (os dois registros só são unidos por quem o usuário escolher).
+ */
+export function telefonesDeLeads(dados: Pick<DadosCrm, 'contatos'>, vinculos: Record<string, number> | undefined, leads: ReadonlyArray<Pick<LeadCrm, 'id' | 'telefone'>>): TelefoneDeLead[] {
+  if (!vinculos) return [];
+  const telDoLead = new Map<number, string>();
+  for (const l of leads) {
+    const t = normalizarTelefone(l.telefone);
+    if (t) telDoLead.set(l.id, t);
+  }
+  const existentes = new Set(Object.values(dados.contatos).filter((c) => c.telefone).map((c) => chaveDoTelefone(c.telefone as string)));
+  const propostas: TelefoneDeLead[] = [];
+  for (const c of Object.values(dados.contatos)) {
+    if (c.telefone) continue;
+    const taskId = taskIdDoContato(c, vinculos);
+    const tel = taskId != null ? telDoLead.get(taskId) : undefined;
+    if (taskId != null && tel && !existentes.has(chaveDoTelefone(tel))) propostas.push({ contatoId: c.id, taskId, telefone: tel });
+  }
+  const contagem = new Map<string, number>();
+  for (const p of propostas) contagem.set(chaveDoTelefone(p.telefone), (contagem.get(chaveDoTelefone(p.telefone)) ?? 0) + 1);
+  return propostas.filter((p) => contagem.get(chaveDoTelefone(p.telefone)) === 1);
 }
 
 export function estadoAtual(c: Contato, dados: Pick<DadosCrm, 'etiquetas'>, taskId: number | null): EstadoAtual {

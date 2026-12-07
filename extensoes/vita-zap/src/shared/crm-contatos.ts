@@ -7,6 +7,7 @@
 
 import { normalizarTexto } from './nomes';
 import { chaveDoTelefone, normalizarTelefone, telefoneDoNomeExibido } from './telefone';
+import { grupoDaEtiqueta } from './grupos-etiqueta';
 import { novoId } from './id';
 import { unirCatalogo, type TagDoCrm } from './etiquetas-crm';
 import { CORES_ETIQUETA, FASES, type Contato, type DadosCrm, type Etiqueta, type Fase, type Lembrete, type Nota, type RefContato, type ResponsavelFunil } from './crm-tipos';
@@ -206,12 +207,14 @@ export function excluirNota(c: Contato, notaId: string, agora: number): void {
 // ── Etiquetas ────────────────────────────────────────────────────────────────
 
 /** Cria a etiqueta. Erro (texto) se o nome é vazio, comprido ou repetido (sem diferenciar maiúscula/acento). */
-export function criarEtiqueta(dados: DadosCrm, nome: string, cor: string, id = novoId(), crmId?: number): { erro: string } | { etiqueta: Etiqueta } {
+export function criarEtiqueta(dados: DadosCrm, nome: string, cor: string, id = novoId(), crmId?: number, grupo?: string): { erro: string } | { etiqueta: Etiqueta } {
   const n = nome.trim();
   if (n === '') return { erro: 'Dê um nome à etiqueta.' };
   if (n.length > MAX_ETIQUETA) return { erro: `O nome passa de ${MAX_ETIQUETA} caracteres.` };
   if (dados.etiquetas.some((e) => normalizarTexto(e.nome) === normalizarTexto(n))) return { erro: 'Já existe uma etiqueta com esse nome.' };
   const etiqueta: Etiqueta = { id, nome: n, cor: (CORES_ETIQUETA as readonly string[]).includes(cor) || /^#[0-9a-f]{6}$/i.test(cor) ? cor : CORES_ETIQUETA[0], ...(crmId != null && crmId > 0 ? { crmId } : {}) };
+  // 0.7.83: a aba. Etiqueta de cliente nasce na aba Cliente; interna, na aba escolhida (ou na classificação por nome). Aba que não existe vira "Outras".
+  etiqueta.grupo = grupoDaEtiqueta({ ...etiqueta, ...(grupo ? { grupo } : {}) }, dados.config.gruposEtiqueta ?? []);
   dados.etiquetas.push(etiqueta);
   return { etiqueta };
 }
@@ -285,6 +288,18 @@ export function definirFase(c: Contato, fase: Fase | null, agora: number): void 
     delete c.faseDesde;
   }
   if (fase === 'fechado') c.convertidoEm = c.convertidoEm ?? agora;
+  else delete c.convertidoEm;
+  c.atualizadoEm = agora;
+  marcarPendencia(c, antes, agora);
+}
+
+/** 0.7.83: o contato passa a ter a fase (e a data de entrada) de OUTRO registro da mesma pessoa. Marca como pendente para o funil, como qualquer mudança de fase do usuário. */
+export function herdarFase(c: Contato, nova: { fase: Fase; faseDesde?: string }, agora: number): void {
+  const antes = estadoDaFase(c);
+  c.fase = nova.fase;
+  if (nova.faseDesde) c.faseDesde = nova.faseDesde;
+  else c.faseDesde = new Date(agora).toISOString();
+  if (nova.fase === 'fechado') c.convertidoEm = c.convertidoEm ?? agora;
   else delete c.convertidoEm;
   c.atualizadoEm = agora;
   marcarPendencia(c, antes, agora);

@@ -385,6 +385,23 @@ export class ServicoCrm implements LeadsCRM {
     await this.guardarBusca(ref, null); // o "não achei" de antes não vale mais
   }
 
+  /**
+   * 0.7.83: o lead desta conversa foi achado por UMA chave do vínculo (por exemplo só pelo telefone). Grava também as outras chaves da mesma referência (id
+   * interno do contato, telefone, nome), SÓ onde ainda não há vínculo: assim a Carteira (que procura pelo contato) enxerga o mesmo lead que a faixa. Só
+   * armazenamento local; chave que já aponta para outro lead não é tocada.
+   */
+  private async completarVinculo(ref: RefContato, taskId: number): Promise<void> {
+    const v = await this.ler<Record<string, number>>(CHAVES_CRM.vinculos, {});
+    let mudou = false;
+    for (const k of chavesDoVinculo(ref)) {
+      if (v[k] === undefined) {
+        v[k] = taskId;
+        mudou = true;
+      }
+    }
+    if (mudou) await this.arm.gravarChave(CHAVES_CRM.vinculos, v);
+  }
+
   async desvincularLead(ref: RefContato): Promise<void> {
     await this.exclusivo('desvincular lead', async () => {
       const v = await this.ler<Record<string, number>>(CHAVES_CRM.vinculos, {});
@@ -526,6 +543,7 @@ export class ServicoCrm implements LeadsCRM {
 
       const taskId = await this.taskDoVinculo(ref);
       if (taskId != null) {
+        await this.completarVinculo(ref, taskId);
         // Teto de consumo: lead visto há menos de 30 min vem do cache local, sem ir ao CRM.
         const guardado = opcoes.forcar ? null : await this.entradaDoCache(taskId);
         if (guardado && this.relogio() >= guardado.em && this.relogio() - guardado.em < VALIDADE_LEAD_MS) {

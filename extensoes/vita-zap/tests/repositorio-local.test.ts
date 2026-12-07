@@ -212,7 +212,7 @@ describe('exportar e importar JSON', () => {
     await repo.adicionarNota({ nome: 'Ana', telefone: '84 99999-0000' }, 'nota');
     await repo.criarLembrete({ ref: { nome: 'Ana' }, venceEm: AGORA.getTime() + 1000, rascunho: 'Oi' }, AGORA);
     const json = await repo.exportarJson();
-    expect(Object.keys(JSON.parse(json)).sort()).toEqual(['app', 'contatos', 'etiquetas', 'exportadoEm', 'lembretes', 'respostas', 'versao']);
+    expect(Object.keys(JSON.parse(json)).sort()).toEqual(['app', 'contatos', 'etiquetas', 'exportadoEm', 'gruposEtiqueta', 'lembretes', 'respostas', 'versao']);
 
     chrome = instalarChromeFalso();
     const outro = new RepositorioLocal();

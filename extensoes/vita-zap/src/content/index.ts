@@ -7,6 +7,7 @@ import type { EventoConteudo, PedidoConteudo, RespostaConteudo } from '../shared
 import { abrirConversaPorTelefoneSemRecarregar } from './abrir-por-telefone';
 import { marcarOcupado } from './ocupacao';
 import { diagnosticarRodape } from './envio-humano';
+import { lerTelefoneDaConversa } from './buscar-telefone';
 import { abrirEColar, colarAnexo, consultarEnvio, lerConversa, limparCaixa, pararObservacao, registrarBatimento } from './execucao';
 import { ErroSeletor } from './lista';
 import { autotesteWhatsApp } from './autoteste';
@@ -69,6 +70,8 @@ async function tratar(pedido: PedidoConteudo): Promise<RespostaConteudo> {
       return consultarEnvio(pedido.nome, pedido.texto, pedido.idsAntes);
     case 'lerConversa':
       return lerConversa(pedido.nome, pedido.conferir === true);
+    case 'lerTelefone':
+      return lerTelefoneDaConversa(pedido.nome);
     case 'verificar':
       return verificar();
     case 'pararObservacao':
@@ -105,7 +108,7 @@ if (!jaCarregado) chrome.runtime.onMessage.addListener((mensagem: PedidoConteudo
     responder({ ok: false, codigo: 'nao_pronto', erro: 'O Vita Zap foi desligado nesta aba ("Usar o WhatsApp sem a extensão"). Recarregue o WhatsApp Web e entre no CRM para usar.' });
     return false;
   }
-  const longo = mensagem.tipo === 'varrer' || mensagem.tipo === 'abrirEColar' || mensagem.tipo === 'abrirPorTelefone' || mensagem.tipo === 'consultarEnvio' || mensagem.tipo === 'lerConversa' || mensagem.tipo === 'autoteste';
+  const longo = mensagem.tipo === 'varrer' || mensagem.tipo === 'abrirEColar' || mensagem.tipo === 'abrirPorTelefone' || mensagem.tipo === 'consultarEnvio' || mensagem.tipo === 'lerConversa' || mensagem.tipo === 'lerTelefone' || mensagem.tipo === 'autoteste';
   if (longo && ocupado) {
     responder({ ok: false, codigo: 'ocupado', erro: 'Outra operação ainda está em andamento.' });
     return false;

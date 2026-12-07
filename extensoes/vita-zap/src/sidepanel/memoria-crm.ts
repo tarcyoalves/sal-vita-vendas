@@ -54,6 +54,24 @@ export async function guardarTelefoneLido(repo: RepoMemoria, nome: string, telef
 }
 
 /**
+ * 0.7.83: "Buscar telefones dos clientes sem número": o telefone lido da conversa vai para ESTE contato (pelo id, não pelo nome), com origem 'automatico'.
+ * Mesmas salvaguardas: nunca sobrescreve telefone que o contato já tem e nunca grava número que já é de OUTRO contato (os dois registros só se unem pelo botão
+ * "Vincular" do usuário).
+ */
+export async function guardarTelefoneDoContato(repo: RepoMemoria, contatoId: string, telefone: string | null | undefined): Promise<DesfechoTelefone> {
+  const tel = normalizarTelefone(telefone);
+  if (!tel) return 'invalido';
+  const dados = await repo.carregar(['contatos']);
+  const c = dados.contatos[contatoId];
+  if (!c) return 'fora-do-escopo';
+  if (c.telefone) return 'ja-tinha';
+  const chave = chaveDoTelefone(tel);
+  if (Object.values(dados.contatos).some((x) => x.id !== c.id && x.telefone && chaveDoTelefone(x.telefone) === chave)) return 'de-outro-contato';
+  await repo.registrarContato({ contatoId: c.id, nome: c.nome, telefone: tel });
+  return 'guardado';
+}
+
+/**
  * Uma conversa foi lida (por qualquer fluxo que já abre a conversa): procura, só nas mensagens do CLIENTE, um pedido de retorno com prazo ("me procura em
  * dois meses") e guarda como SUGESTÃO de lembrete. Nada é criado nem enviado: a Triagem mostra e o usuário confirma com um clique.
  */

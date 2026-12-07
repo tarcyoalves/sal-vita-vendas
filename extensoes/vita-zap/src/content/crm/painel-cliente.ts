@@ -5,7 +5,9 @@
 import { acharContato, opcoesDeFiltro } from '../../shared/crm-contatos';
 import { chaveDaConversa, classificar, estaDispensada } from '../../shared/crm-regras';
 import { CORES_ETIQUETA, FASES, rotuloDaFase, type Contato, type Etiqueta, type RefContato } from '../../shared/crm-tipos';
-import type { LeadCrm } from '../../shared/crm-remoto';
+import { CHAVES_CRM, type LeadCrm } from '../../shared/crm-remoto';
+import { candidatosDoContato, candidatosRepetidos, textoDoAviso } from '../../shared/duplicados';
+import { abaEhDeCliente, abasDeEtiquetas, GRUPO_CLIENTE, GRUPO_OUTRAS, grupoDaEtiqueta, nomeDoGrupo } from '../../shared/grupos-etiqueta';
 import { DICA_ORIGEM, origemDaEtiqueta, ROTULO_ORIGEM } from '../../shared/carteira-remoto';
 import { criarEtiquetaDeCliente, podeCriarEtiquetaDeCliente, repoEtiquetaCliente, tornarEtiquetaDeCliente } from '../../shared/etiqueta-cliente';
 import { ehReservada, idDoCrm, nomesDasEtiquetas, paraLevarAoLead, registrarPendencia, totalPendente, unirCatalogo, type ItemCatalogo, type TagDoCrm } from '../../shared/etiquetas-crm';
@@ -50,7 +52,13 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
   let editando: string | null = null;
   let confirmandoExclusao: string | null = null;
   let criandoEtiqueta = false;
-  let tipoNova: 'cliente' | 'interna' | null = null;
+  // 0.7.83: a aba de etiquetas aberta ('cliente' = etiquetas de cliente, que vão para a Carteira). "+ Nova" cria na aba aberta.
+  let abaEtiqueta: string = GRUPO_CLIENTE;
+  let criandoAba = false;
+  let nomeAbaTexto = '';
+  let renomeandoAba = false;
+  let confirmandoExcluirAba = false;
+  let msgAba = '';
   let nomeNovaTexto = '';
   let corNova: string = CORES_ETIQUETA[0];
   let msgCriar = '';
@@ -241,9 +249,17 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
   /** De cliente = está no catálogo do CRM OU a etiqueta local já tem o id do CRM (criada há pouco: o catálogo guardado ainda não a conhece). */
   const deCliente = (i: ItemCatalogo): boolean => i.doCrm || i.crmId != null;
 
+  /** 0.7.83: a aba em que o item aparece (etiqueta de cliente sempre na aba Cliente). */
+  const abaDoItem = (i: ItemCatalogo): string => {
+    if (deCliente(i)) return GRUPO_CLIENTE;
+    const local = i.localId ? dados().etiquetas.find((e) => e.id === i.localId) : undefined;
+    return local ? grupoDaEtiqueta(local, dados().config.gruposEtiqueta ?? []) : GRUPO_OUTRAS;
+  };
+
   const renderEtiquetas = (): void => {
     const marcadas = new Set(contato()?.etiquetas ?? []);
-    // O que o usuário já escolheu (nome, cor, tipo) e a mensagem de erro ficam guardados: o painel redesenha quando o catálogo do CRM chega.
+    const personalizados = dados().config.gruposEtiqueta ?? [];
+    // O que o usuário já escolheu (nome, cor, aba) e a mensagem de erro ficam guardados: o painel redesenha quando o catálogo do CRM chega.
     const nomeNova = h('input', { class: 'campo', placeholder: 'Nome da etiqueta', maxlength: 30, 'aria-label': 'Nome da nova etiqueta', value: nomeNovaTexto });
     nomeNova.addEventListener('input', () => { nomeNovaTexto = nomeNova.value; });
     const msg = h('div', { class: 'msg' }, msgCriar);
@@ -259,28 +275,132 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
     pintar();
     const q = normalizarTexto(buscaEtiqueta);
     const catalogo = unirCatalogo(dados().etiquetas, catalogoCrm);
-    const itens = catalogo.filter((i) => q === '' || normalizarTexto(i.nome).includes(q));
-    const busca = h('input', { class: 'campo', placeholder: 'Buscar etiquetas', 'aria-label': 'Buscar etiquetas', value: buscaEtiqueta });
+    const abas = abasDeEtiquetas(dados().etiquetas, personalizados);
+    if (!abas.some((a) => a.id === abaEtiqueta)) abaEtiqueta = GRUPO_CLIENTE;
+    // A busca procura em TODAS as abas (e mostra o nome da aba ao lado); sem busca, só a aba aberta.
+    const itens = catalogo.filter((i) => (q === '' ? abaDoItem(i) === abaEtiqueta : normalizarTexto(i.nome).includes(q)));
+    const marcadasNaAba = (id: string): number => catalogo.filter((i) => abaDoItem(i) === id && i.localId != null && marcadas.has(i.localId)).length;
+    const busca = h('input', { class: 'campo', placeholder: 'Buscar etiquetas (em todas as abas)', 'aria-label': 'Buscar etiquetas', value: buscaEtiqueta });
     busca.addEventListener('input', () => {
       buscaEtiqueta = busca.value;
       redesenhar(renderEtiquetas);
       secEtiquetas.querySelector('input')?.focus();
     });
+    const irParaAba = (id: string): void => {
+      abaEtiqueta = id;
+      criandoAba = false;
+      renomeandoAba = false;
+      confirmandoExcluirAba = false;
+      msgAba = '';
+      criandoEtiqueta = false;
+      msgCriar = '';
+      redesenhar(renderEtiquetas);
+    };
+    const abaPersonalizada = personalizados.find((g) => g.id === abaEtiqueta);
+    const nomeAba = h('input', { class: 'campo', placeholder: 'Nome da aba (ex.: Corretor de imóveis)', maxlength: 24, 'aria-label': 'Nome da aba', value: nomeAbaTexto });
+    nomeAba.addEventListener('input', () => { nomeAbaTexto = nomeAba.value; });
+    const barraDeAbas = h(
+      'div',
+      { class: 'eti-abas', 'data-abas-etiquetas': '' },
+      ...abas.map((a) => {
+        const n = marcadasNaAba(a.id);
+        return h('button', { class: `eti-aba${a.id === abaEtiqueta && q === '' ? ' sel' : ''}`, type: 'button', 'data-aba-etiqueta': a.id, title: a.id === GRUPO_CLIENTE ? 'Etiquetas de cliente: vão para a Carteira do CRM' : 'Etiquetas internas: ficam só neste computador', onclick: () => irParaAba(a.id) }, n > 0 ? `${a.nome} (${n})` : a.nome);
+      }),
+      h('button', { class: 'eti-aba', type: 'button', 'data-nova-aba': '', title: 'Criar uma aba nova de etiquetas', onclick: () => { criandoAba = !criandoAba; renomeandoAba = false; nomeAbaTexto = ''; msgAba = ''; redesenhar(renderEtiquetas); } }, '+'),
+    );
+    const acaoDeAba = (): HTMLElement[] => {
+      const saida: HTMLElement[] = [];
+      if (criandoAba || (renomeandoAba && abaPersonalizada)) {
+        saida.push(
+          h(
+            'div',
+            { class: 'linha2', 'data-form-aba': '' },
+            nomeAba,
+            h('button', { class: 'btn mini pri', type: 'button', 'data-salvar-aba': '', onclick: () => void (async () => {
+              if (criandoAba) {
+                const r = await ctx.estado.fazer((repo) => repo.criarGrupoEtiqueta(nomeAba.value));
+                if ('erro' in r) { msgAba = r.erro; return redesenhar(renderEtiquetas); }
+                abaEtiqueta = r.grupo.id;
+              } else {
+                const erro = await ctx.estado.fazer((repo) => repo.renomearGrupoEtiqueta(abaEtiqueta, nomeAba.value));
+                if (erro) { msgAba = erro; return redesenhar(renderEtiquetas); }
+              }
+              criandoAba = false; renomeandoAba = false; nomeAbaTexto = ''; msgAba = '';
+              redesenhar(renderEtiquetas);
+            })() }, criandoAba ? 'Criar aba' : 'Salvar nome'),
+          ),
+        );
+      } else if (abaPersonalizada && q === '') {
+        saida.push(
+          h(
+            'div',
+            { class: 'linha2', 'data-acoes-aba': '' },
+            h('button', { class: 'btn mini', type: 'button', 'data-renomear-aba': '', onclick: () => { renomeandoAba = true; nomeAbaTexto = abaPersonalizada.nome; msgAba = ''; redesenhar(renderEtiquetas); } }, 'Renomear aba'),
+            confirmandoExcluirAba
+              ? h('button', { class: 'btn mini', type: 'button', 'data-confirmar-excluir-aba': '', onclick: () => void (async () => {
+                  const n = await ctx.estado.fazer((repo) => repo.excluirGrupoEtiqueta(abaEtiqueta));
+                  msgAba = n > 0 ? `Aba excluída. ${n === 1 ? 'A etiqueta dela foi' : `As ${n} etiquetas dela foram`} para a aba "Outras" (nenhuma etiqueta foi apagada).` : 'Aba excluída.';
+                  abaEtiqueta = GRUPO_CLIENTE; confirmandoExcluirAba = false;
+                  redesenhar(renderChips, renderEtiquetas);
+                })() }, 'Confirmar: excluir (as etiquetas vão para "Outras")')
+              : h('button', { class: 'btn mini', type: 'button', 'data-excluir-aba': '', onclick: () => { confirmandoExcluirAba = true; redesenhar(renderEtiquetas); } }, 'Excluir aba'),
+          ),
+        );
+      }
+      if (msgAba) saida.push(h('div', { class: 'msg', 'data-msg-aba': '' }, msgAba));
+      return saida;
+    };
+    /** Mover uma etiqueta INTERNA: para outra aba interna (grava) ou para a aba Cliente (= "Tornar de cliente", com confirmação). */
+    const mover = (i: ItemCatalogo, destino: string): void => {
+      void (async () => {
+        if (destino === GRUPO_CLIENTE) {
+          if (!window.confirm(`Mover "${i.nome}" para a aba Cliente faz esta etiqueta ir para o CRM e para a Carteira. Continuar?`)) return redesenhar(renderEtiquetas);
+          return void (await tornarDeCliente(i));
+        }
+        if (!i.localId) return;
+        const erro = await ctx.estado.fazer((repo) => repo.moverEtiquetaDeGrupo(i.localId as string, destino));
+        msgEtiquetas = erro ?? `A etiqueta "${i.nome}" foi para a aba "${nomeDoGrupo(destino, personalizados)}".`;
+        redesenhar(renderEtiquetas);
+      })();
+    };
+    const opcoesMover = (i: ItemCatalogo): HTMLElement => {
+      const atual = abaDoItem(i);
+      const sel = h(
+        'select',
+        { class: 'campo mini', 'aria-label': `Mover ${i.nome} para outra aba`, 'data-mover-etiqueta': i.nome, onchange: (ev: Event) => { const v = (ev.currentTarget as HTMLSelectElement).value; if (v) mover(i, v); } },
+        h('option', { value: '' }, 'Mover para...'),
+        ...[...abas.filter((a) => a.id !== GRUPO_OUTRAS || atual !== GRUPO_OUTRAS), ...(abas.some((a) => a.id === GRUPO_OUTRAS) ? [] : [{ id: GRUPO_OUTRAS, nome: 'Outras' }])]
+          .filter((a) => a.id !== atual)
+          .map((a) => h('option', { value: a.id }, a.id === GRUPO_CLIENTE ? 'Cliente (vai para o CRM)' : a.nome)),
+      );
+      return sel;
+    };
+    const naAbaCliente = abaEhDeCliente(abaEtiqueta);
     secEtiquetas.replaceChildren(
       busca,
+      barraDeAbas,
+      ...acaoDeAba(),
       h(
         'div',
         { class: 'eti-lista', 'data-lista-etiquetas': '' },
-        ...(catalogo.length === 0 ? [h('span', { class: 'dica' }, 'Nenhuma etiqueta criada ainda.')] : itens.length === 0 ? [h('span', { class: 'dica' }, 'Sem resultados')] : []),
+        ...(catalogo.length === 0 ? [h('span', { class: 'dica' }, 'Nenhuma etiqueta criada ainda.')] : itens.length === 0 ? [h('span', { class: 'dica' }, q === '' ? 'Nenhuma etiqueta nesta aba ainda. Use "+ Nova".' : 'Sem resultados')] : []),
         ...itens.map((i) =>
           h(
             'label',
             { class: 'eti-linha', 'data-etiqueta': i.nome },
             h('input', { type: 'checkbox', checked: i.localId != null && marcadas.has(i.localId), 'aria-label': i.nome, onchange: () => void alternar(i) }),
             h('span', { class: 'eti-cor', style: `background:${i.cor}` }),
-            h('span', {}, i.nome),
+            h('span', { class: 'eti-nome', title: i.nome }, i.nome),
+            ...(q !== '' ? [h('span', { class: 'eti-grupo', 'data-aba-do-item': abaDoItem(i), title: 'A aba desta etiqueta' }, nomeDoGrupo(abaDoItem(i), personalizados))] : []),
             h('span', { class: `eti-origem ${deCliente(i) ? 'cliente' : 'interna'}`, 'data-origem': deCliente(i) ? 'cliente' : 'interna', title: DICA_ORIGEM[deCliente(i) ? 'cliente' : 'interna'] }, ROTULO_ORIGEM[deCliente(i) ? 'cliente' : 'interna']),
-            !deCliente(i) && i.localId && repoEtiquetaCliente(ctx.estado.repo) ? h('button', { class: 'btn mini', type: 'button', 'data-tornar-cliente': i.nome, title: 'Cria esta etiqueta no CRM e passa a enviá-la com os contatos', onclick: (ev: Event) => { ev.preventDefault(); void tornarDeCliente(i); } }, 'Tornar de cliente') : null,
+            !deCliente(i) && i.localId
+              ? h(
+                  'span',
+                  { class: 'eti-acoes' },
+                  repoEtiquetaCliente(ctx.estado.repo) ? h('button', { class: 'btn mini', type: 'button', 'data-tornar-cliente': i.nome, title: 'Cria esta etiqueta no CRM e passa a enviá-la com os contatos', onclick: (ev: Event) => { ev.preventDefault(); void tornarDeCliente(i); } }, 'Tornar de cliente') : null,
+                  opcoesMover(i),
+                )
+              : null,
           ),
         ),
       ),
@@ -294,19 +414,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
               { 'data-nova-etiqueta': '' },
               nomeNova,
               paleta,
-              h('div', { class: 'dica' }, 'Que tipo de etiqueta é?'),
-              h(
-                'div',
-                { class: 'tipo-etiqueta' },
-                ...(['cliente', 'interna'] as const).map((tipo) =>
-                  h(
-                    'label',
-                    { class: 'eti-linha' },
-                    h('input', { type: 'radio', name: 'tipo-etiqueta', value: tipo, checked: tipoNova === tipo, 'data-tipo-etiqueta': tipo, onchange: () => { tipoNova = tipo; falhaCriar(''); } }),
-                    h('span', {}, tipo === 'cliente' ? 'De cliente (vai para o CRM)' : 'Interna (só neste computador)'),
-                  ),
-                ),
-              ),
+              h('div', { class: 'dica', 'data-tipo-da-aba': naAbaCliente ? 'cliente' : 'interna' }, naAbaCliente ? 'Será criada na aba Cliente: etiqueta de cliente (vai para o CRM e para a Carteira).' : `Será criada na aba "${nomeDoGrupo(abaEtiqueta, personalizados)}": etiqueta interna (só neste computador).`),
               h(
                 'div',
                 { class: 'linha2' },
@@ -317,16 +425,12 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
                     type: 'button',
                     onclick: () =>
                       void (async () => {
-                        if (tipoNova == null) {
-                          falhaCriar('Escolha o tipo: "De cliente" ou "Interna".');
-                          return;
-                        }
                         let etiqueta: Etiqueta;
-                        if (tipoNova === 'cliente') {
+                        if (naAbaCliente) {
                           const repoC = repoEtiquetaCliente(ctx.estado.repo);
                           const pode = await podeCriarEtiquetaDeCliente(repoC);
                           if (!pode.pode || !repoC) {
-                            falhaCriar(pode.pode ? 'O CRM não está ligado.' : `${pode.motivo} Ou crie como interna.`);
+                            falhaCriar(pode.pode ? 'O CRM não está ligado.' : `${pode.motivo} Ou crie em outra aba (etiqueta interna).`);
                             return;
                           }
                           const r = await criarEtiquetaDeCliente(repoC, nomeNova.value, corNova);
@@ -337,7 +441,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
                           etiqueta = r.etiqueta;
                           await ctx.estado.recarregar();
                         } else {
-                          const r = await ctx.estado.fazer((repo) => repo.criarEtiqueta(nomeNova.value, corNova));
+                          const r = await ctx.estado.fazer((repo) => repo.criarEtiqueta(nomeNova.value, corNova, undefined, abaEtiqueta));
                           if ('erro' in r) {
                             falhaCriar(r.erro);
                             return;
@@ -347,7 +451,6 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
                         const ligada = await ctx.estado.fazer((repo) => repo.alternarEtiqueta(refAtual(), etiqueta.id));
                         await levarAoLead([{ nome: etiqueta.nome, ligada }]);
                         criandoEtiqueta = false;
-                        tipoNova = null;
                         nomeNovaTexto = '';
                         msgCriar = '';
                         redesenhar(renderChips, renderEtiquetas, renderOferta);
@@ -599,8 +702,43 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
     badgeResp.textContent = resp ?? '';
   };
 
+  const secRepetido = h('div', { 'data-aviso-repetido': '' });
+  // 0.7.83: "mesma pessoa, nome mudou": avisa (nunca junta sozinho) e deixa o usuário decidir.
+  const renderRepetido = async (): Promise<void> => {
+    const c = contato();
+    if (!c) return secRepetido.replaceChildren();
+    const repo = ctx.estado.repo as unknown as Partial<{ lerChave: (k: string) => Promise<unknown> }>;
+    const vinculos = typeof repo.lerChave === 'function' ? (((await repo.lerChave(CHAVES_CRM.vinculos).catch(() => undefined)) as Record<string, number> | undefined) ?? undefined) : undefined;
+    const meus = candidatosDoContato(candidatosRepetidos(dados(), vinculos), c.id);
+    secRepetido.replaceChildren(
+      ...meus.map((m) =>
+        h(
+          'div',
+          { class: 'oferta', 'data-repetido': m.par },
+          h('span', {}, textoDoAviso(m, dados(), c.id)),
+          h(
+            'div',
+            { class: 'linha2' },
+            h('button', { class: 'btn pri', type: 'button', 'data-juntar': '', onclick: () => void (async () => {
+              const r = await ctx.estado.fazer((rep) => rep.juntarRepetidos(m.atualId, m.antigoId));
+              msgEtiquetas = 'erro' in r ? r.erro : `Juntei "${r.nomeAntigo}" em "${r.nomeAtual}". Fase: ${r.fase}.`;
+              await ctx.estado.recarregar();
+              redesenhar(renderBadge, renderDispensa, renderFase, renderEquipe, renderChips, renderOferta, renderEtiquetas, renderNotas);
+              void renderRepetido();
+            })() }, 'Juntar'),
+            h('button', { class: 'btn', type: 'button', 'data-nao-sao-iguais': '', onclick: () => void (async () => {
+              await ctx.estado.fazer((rep) => rep.recusarRepetido(m.atualId, m.antigoId));
+              void renderRepetido();
+            })() }, 'Não são a mesma pessoa'),
+          ),
+        ),
+      ),
+    );
+  };
+
   pop.corpo.append(
     badge,
+    secRepetido,
     secChips,
     secDispensa,
     h('h5', {}, 'Fase do funil'),
@@ -626,6 +764,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
   renderEtiquetas();
   renderNotas();
   renderTelefone();
+  void renderRepetido().then(() => pop.reposicionar());
   pop.reposicionar();
   void prepararEtiquetasDoCrm();
 }

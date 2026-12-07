@@ -4,7 +4,9 @@
 // regravam as coleções que de fato mudaram.
 
 import { CHAVE_PARAR_VARREDURA } from './constantes';
-import { aplicarEnvioCarteira, aplicarPuxadaCarteira, type ResultadoEnvioContato, type ResumoAplicarEnvio, type ResumoPuxada } from './carteira-contatos';
+import { CHAVE_FUSOES, juntarRepetidos as opJuntarRepetidos, recusarRepetido as opRecusarRepetido, registrarFusaoPendente, type FusaoPendente, type ResumoFusao } from './duplicados';
+import { criarGrupo as opCriarGrupo, excluirGrupo as opExcluirGrupo, moverEtiqueta as opMoverEtiqueta, renomearGrupo as opRenomearGrupo } from './grupos-etiqueta';
+import { aplicarEnvioCarteira, aplicarPuxadaCarteira, aplicarTelefonesDeLeads, type ResultadoEnvioContato, type ResumoAplicarEnvio, type ResumoPuxada } from './carteira-contatos';
 import type { EntradaCarteira } from './carteira-remoto';
 import {
   acharContato,
@@ -34,7 +36,7 @@ import { exportarJson, lerImportacao, mesclarDados, substituirDados } from './cr
 import { adiarLembrete, criarLembrete as opCriarLembrete, type ResultadoLembrete } from './crm-lembretes';
 import { excluirResposta as opExcluirResposta, MODELOS_INICIAIS, salvarResposta as opSalvarResposta } from './crm-modelos';
 import { CHAVE_ACAO_PENDENTE, CHAVES, COLECOES, CONFIG_PADRAO, dadosVazios, ehAcaoPendente, novoId, sanearDados, type Colecao } from './crm-store';
-import type { AcaoPendente, ConfigCrm, Contato, Conversa, DadosCrm, Etiqueta, Fase, Lembrete, PendenciaEtiquetas, RefContato } from './crm-tipos';
+import type { AcaoPendente, ConfigCrm, Contato, Conversa, DadosCrm, Etiqueta, Fase, GrupoEtiqueta, Lembrete, PendenciaEtiquetas, RefContato } from './crm-tipos';
 import { aplicarRecuperacao, type AnotacoesAntigas, type PrevisaoRecuperacao } from './recuperar-etiquetas';
 import { garantirEtiquetaDoCrm, sincronizarCatalogo, type TagDoCrm } from './etiquetas-crm';
 import { PREFIXO_CHAVES_CRM } from './crm-remoto';
@@ -236,14 +238,54 @@ export class RepositorioLocal implements RepositorioContatos, ArmazemChaves {
     return this.mutar((d) => aplicarPuxadaCarteira(d, entradas, catalogo, vinculos, this.relogio()));
   }
 
+  guardarTelefonesDeLeads(itens: Array<{ contatoId: string; telefone: string }>): Promise<number> {
+    if (itens.length === 0) return Promise.resolve(0);
+    return this.mutar((d) => aplicarTelefonesDeLeads(d, itens, this.relogio()));
+  }
+
   esquecerCarteira(): Promise<void> {
     return this.mutar((d) => {
       for (const c of Object.values(d.contatos)) delete c.carteira;
     });
   }
 
-  criarEtiqueta(nome: string, cor: string, crmId?: number): Promise<{ erro: string } | { etiqueta: Etiqueta }> {
-    return this.mutar((d) => opCriarEtiqueta(d, nome, cor, undefined, crmId));
+  criarEtiqueta(nome: string, cor: string, crmId?: number, grupo?: string): Promise<{ erro: string } | { etiqueta: Etiqueta }> {
+    return this.mutar((d) => opCriarEtiqueta(d, nome, cor, undefined, crmId, grupo));
+  }
+
+  async juntarRepetidos(atualId: string, antigoId: string): Promise<{ erro: string } | ResumoFusao> {
+    const r = await this.mutar((d) => opJuntarRepetidos(d, atualId, antigoId, this.relogio()));
+    if ('erro' in r) return r;
+    // O vínculo de lead feito pelo id do registro antigo passa a valer para o que ficou (as chaves de nome e telefone já valem pelos aliases).
+    const v = await this.lerChave<Record<string, number>>(`${PREFIXO_CHAVES_CRM}vinculos`);
+    if (v && typeof v[`id:${antigoId}`] === 'number') {
+      const novo = { ...v };
+      if (typeof novo[`id:${atualId}`] !== 'number') novo[`id:${atualId}`] = v[`id:${antigoId}`]!;
+      delete novo[`id:${antigoId}`];
+      await this.gravarChave(`${PREFIXO_CHAVES_CRM}vinculos`, novo);
+    }
+    await this.gravarChave(CHAVE_FUSOES, registrarFusaoPendente(await this.lerChave<FusaoPendente[]>(CHAVE_FUSOES), { antigo: r.nomeAntigo, atual: r.nomeAtual, em: this.relogio() }));
+    return r;
+  }
+
+  recusarRepetido(idA: string, idB: string): Promise<void> {
+    return this.mutar((d) => opRecusarRepetido(d, idA, idB));
+  }
+
+  criarGrupoEtiqueta(nome: string): Promise<{ erro: string } | { grupo: GrupoEtiqueta }> {
+    return this.mutar((d) => opCriarGrupo(d, nome));
+  }
+
+  renomearGrupoEtiqueta(id: string, nome: string): Promise<string | null> {
+    return this.mutar((d) => opRenomearGrupo(d, id, nome));
+  }
+
+  excluirGrupoEtiqueta(id: string): Promise<number> {
+    return this.mutar((d) => opExcluirGrupo(d, id));
+  }
+
+  moverEtiquetaDeGrupo(etiquetaId: string, grupoId: string): Promise<string | null> {
+    return this.mutar((d) => opMoverEtiqueta(d, etiquetaId, grupoId));
   }
 
   recuperarEtiquetas(antigas: AnotacoesAntigas): Promise<PrevisaoRecuperacao> {

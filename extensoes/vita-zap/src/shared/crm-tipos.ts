@@ -108,7 +108,8 @@ export interface CarteiraContato {
   recusa?: RecusaCarteira;
 }
 
-export type OrigemTelefone = 'manual' | 'automatico';
+/** 'lead' (0.7.83): o telefone veio do lead do CRM que o contato já tem vinculado (vínculo confirmado ou inequívoco). */
+export type OrigemTelefone = 'manual' | 'automatico' | 'lead';
 
 export interface Contato {
   /** Id interno, opaco e imutável. NÃO é o nome nem o telefone: ambos podem mudar ou ser vinculados depois. */
@@ -177,6 +178,14 @@ export interface Etiqueta {
   cor: string;
   /** 0.7.76: id da etiqueta no CRM Lembretes (tags.list), quando esta etiqueta local espelha uma do CRM. Casa por id mesmo se o CRM renomear. */
   crmId?: number;
+  /** 0.7.83: a aba de etiquetas em que ela aparece (ver grupos-etiqueta.ts). Ausente = antes da 0.7.83 (classificada ao ler os dados). */
+  grupo?: string;
+}
+
+/** 0.7.83: aba de etiquetas personalizada (as padrão são fixas: ver grupos-etiqueta.ts). */
+export interface GrupoEtiqueta {
+  id: string;
+  nome: string;
 }
 
 /**
@@ -248,6 +257,10 @@ export interface ConfigCrm {
   pedidoPainel?: PedidoPainel;
   /** 0.7.73: sugestões com um clique (regras, interruptor geral, silenciadas). Ausente = padrão (desligado, com as 4 regras de exemplo desligadas). */
   sugestoes?: ConfigSugestoes;
+  /** 0.7.83: abas de etiquetas criadas pelo usuário (além de Cliente, Corretor de sal, Transportadoras e Outras). */
+  gruposEtiqueta?: GrupoEtiqueta[];
+  /** 0.7.83: pares de contatos que o usuário disse que NÃO são a mesma pessoa (`idA|idB`, ids em ordem): não se pergunta de novo. */
+  naoSaoIguais?: string[];
 }
 
 export interface DadosCrm {

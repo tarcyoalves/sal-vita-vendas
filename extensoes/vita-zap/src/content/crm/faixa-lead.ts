@@ -20,6 +20,8 @@ export interface AcoesFaixa {
   criar: (ancora: HTMLElement) => void;
   escolher: (ancora: HTMLElement) => void;
   email: (ancora: HTMLElement) => void;
+  /** 0.7.83: sem telefone conhecido, lê o painel "Dados do contato" desta conversa agora (só leitura) para então buscar o lead pelo telefone. */
+  lerTelefone?: (ancora: HTMLElement) => void;
   /** 0.7.80: "Lead encontrado: TÍTULO. Vincular?" (telefone lido sozinho do WhatsApp). Nunca vincula sem o clique. */
   vincularSugerido?: (lead: LeadCrm) => void;
   recusarSugestao?: () => void;
@@ -87,6 +89,7 @@ export class FaixaLead {
     if (estado.tipo === 'nao-encontrado') {
       faixa.append(
         h('span', { class: 'dica' }, estado.semTelefone ? 'Sem lead no CRM (não achei o telefone desta conversa).' : 'Sem lead no CRM com este telefone.'),
+        ...(estado.semTelefone && a.lerTelefone ? [this.botao('Ler telefone desta conversa', a.lerTelefone)] : []),
         this.botao('Vincular a um lead', a.vincular),
         this.botao('Criar lead', a.criar, 'btn pri'),
       );

@@ -2,7 +2,8 @@
 // gravar ficam com o repositório.
 
 import { acharNoIndice, criarIndice, juntarContatos } from './crm-contatos';
-import { sanearDados } from './crm-store';
+import { CONFIG_PADRAO, sanearDados } from './crm-store';
+import { sanearGrupos } from './grupos-etiqueta';
 import type { Contato, DadosCrm } from './crm-tipos';
 
 export const VERSAO_EXPORTACAO = 1;
@@ -22,6 +23,8 @@ export function exportarJson(dados: DadosCrm, agora: Date = new Date()): string 
       etiquetas: dados.etiquetas,
       lembretes: dados.lembretes,
       respostas: dados.respostas,
+      // 0.7.83: abas de etiquetas personalizadas (a aba de cada etiqueta vai dentro da própria etiqueta, em `grupo`).
+      gruposEtiqueta: dados.config.gruposEtiqueta ?? [],
     },
     null,
     2,
@@ -48,6 +51,8 @@ export function lerImportacao(texto: string): ResultadoImportacao {
   if (!o || o.app !== 'vita-zap-crm') return { ok: false, erro: 'Este arquivo não é uma exportação do CRM do Vita Zap.' };
   if (typeof o.versao === 'number' && o.versao > VERSAO_EXPORTACAO) return { ok: false, erro: 'Exportação de uma versão mais nova da extensão. Atualize o Vita Zap.' };
   const dados = sanearDados({ contatos: o.contatos ?? {}, etiquetas: o.etiquetas ?? [], lembretes: o.lembretes ?? [], respostas: o.respostas ?? [] });
+  // 0.7.83: exportação antiga não tem as abas: tudo segue valendo (cada etiqueta é classificada ao ler).
+  if (Array.isArray(o.gruposEtiqueta)) dados.config = { ...CONFIG_PADRAO, gruposEtiqueta: sanearGrupos(o.gruposEtiqueta) };
   return {
     ok: true,
     dados,
@@ -92,6 +97,7 @@ export function mesclarDados(atual: DadosCrm, importado: Partial<DadosCrm>): Dad
   return {
     ...r,
     etiquetas: mesclarPorId(atual.etiquetas, importado.etiquetas ?? []),
+    config: { ...atual.config, gruposEtiqueta: mesclarPorId(atual.config.gruposEtiqueta ?? [], importado.config?.gruposEtiqueta ?? []) },
     lembretes: mesclarPorId(r.lembretes, lembretes),
     respostas: mesclarPorId(atual.respostas, importado.respostas ?? []),
   };
@@ -105,5 +111,6 @@ export function substituirDados(atual: DadosCrm, importado: Partial<DadosCrm>): 
     etiquetas: importado.etiquetas ?? [],
     lembretes: importado.lembretes ?? [],
     respostas: importado.respostas ?? [],
+    config: { ...atual.config, gruposEtiqueta: importado.config?.gruposEtiqueta ?? [] },
   };
 }

@@ -9,7 +9,7 @@
 //  - Fase: caminho do funil (0.7.72), que com a Carteira disponível grava e lista pela mesma porta (fonte única). Aqui a fase só é APLICADA ao puxar.
 //  - Nada aqui envia mensagem de WhatsApp nem manda texto de mensagem.
 
-import { CHAVES_CRM } from './crm-remoto';
+import { CHAVES_CRM, type LeadCrm } from './crm-remoto';
 import type { DadosCrm } from './crm-tipos';
 import type { ResultadoEnvioContato } from './carteira-contatos';
 import {
@@ -19,6 +19,7 @@ import {
   contarPendentesCarteira,
   frasearRecusa,
   planejarEnvio,
+  telefonesDeLeads,
   textoResumoEnvio,
   type EntradaCarteira,
   type ItemListado,
@@ -98,6 +99,27 @@ const mensagemDe = (e: unknown): string => (e instanceof Error ? e.message : Str
 
 const vinculosDe = (repo: ArmazemChaves): Promise<Record<string, number> | undefined> => repo.lerChave<Record<string, number>>(CHAVES_CRM.vinculos);
 
+/**
+ * 0.7.83: o lead que o contato JÁ tem vinculado (vínculo que existe: nunca o "Lead encontrado. Vincular?" sem resposta) conhece o telefone; o contato sem telefone
+ * o recebe (origem 'lead') e ele sobe na mesma sincronização. Só leitura local: os leads vêm do cache que a faixa e a lista Acompanhar já guardaram (nenhuma
+ * consulta nova ao CRM). Falha aqui nunca impede o envio do resto.
+ */
+export async function guardarTelefonesDosLeads(repo: ArmazemChaves & Partial<Pick<RepositorioContatos, 'carregar' | 'guardarTelefonesDeLeads'>>, vinculos: Record<string, number> | undefined): Promise<number> {
+  try {
+    if (!vinculos || typeof repo.carregar !== 'function' || typeof repo.guardarTelefonesDeLeads !== 'function') return 0;
+    const [cache, acomp] = await Promise.all([
+      repo.lerChave<Record<string, { lead?: LeadCrm }>>(CHAVES_CRM.leads),
+      repo.lerChave<{ leads?: LeadCrm[] }>(CHAVES_CRM.acompanhando),
+    ]);
+    const leads = [...Object.values(cache ?? {}).map((e) => e?.lead).filter((l): l is LeadCrm => l != null), ...(acomp?.leads ?? [])];
+    if (leads.length === 0) return 0;
+    const itens = telefonesDeLeads(await repo.carregar(['contatos']), vinculos, leads);
+    return itens.length === 0 ? 0 : await repo.guardarTelefonesDeLeads(itens.map((i) => ({ contatoId: i.contatoId, telefone: i.telefone })));
+  } catch {
+    return 0;
+  }
+}
+
 export type Indisponivel = 'sem-login' | 'indisponivel' | 'rede' | 'local';
 
 export interface ResultadoEnvioCarteira {
@@ -151,8 +173,9 @@ async function enviarAgora(d: DepsCarteira, motivo: string): Promise<ResultadoEn
   let dados: DadosCrm;
   let vinculos: Record<string, number> | undefined;
   try {
-    dados = await d.repo.carregar(['contatos', 'etiquetas']);
     vinculos = await vinculosDe(d.repo);
+    await guardarTelefonesDosLeads(d.repo, vinculos); // 0.7.83: o lead vinculado sabe o telefone que o contato ainda não tem
+    dados = await d.repo.carregar(['contatos', 'etiquetas']);
   } catch (e) {
     return { ...SEM_ENVIO, ok: false, motivo: mensagemDe(e), tipo: 'local' };
   }

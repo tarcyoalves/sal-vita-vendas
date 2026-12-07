@@ -7,6 +7,7 @@ import { contarPendentesDaCarteira, enviarCarteira, lerEstadoCarteira, repoDaCar
 import { DICA_ORIGEM, origemDaEtiqueta, ROTULO_ORIGEM, textoPendentesCarteira } from '../shared/carteira-remoto';
 import { podeCriarEtiquetaDeCliente, repoEtiquetaCliente, tornarEtiquetaDeCliente } from '../shared/etiqueta-cliente';
 import { quandoCurto } from '../shared/backup-crm';
+import { BuscarTelefones } from './BuscarTelefones';
 import type { CrmPainel } from './crm';
 
 export function CarteiraCrm({ crm }: { crm: CrmPainel }) {
@@ -97,6 +98,7 @@ export function CarteiraCrm({ crm }: { crm: CrmPainel }) {
         </button>
       </div>
       {msg && <p className={msg.tipo === 'aviso' ? 'aviso' : 'info'}>{msg.texto}</p>}
+      <BuscarTelefones crm={crm} aoAcharTelefones={async () => void (await enviarCarteira({ repo: repoC, agora: () => Date.now() }, 'busca de telefones dos clientes'))} />
       {recusados.length > 0 && (
         <>
           <h4>O CRM não aceitou ({recusados.length})</h4>

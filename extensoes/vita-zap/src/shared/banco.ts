@@ -477,10 +477,10 @@ async function lerAnotacoesCrmParaBackup(): Promise<Record<string, unknown> | nu
   try {
     const g = (globalThis as { chrome?: { storage?: { local?: { get: (k: string[]) => Promise<Record<string, unknown>> } } } }).chrome;
     if (!g?.storage?.local) return null;
-    const bruto = await g.storage.local.get(['vz.contatos', 'vz.etiquetas', 'vz.lembretes', 'vz.respostas']);
-    const s = sanearDados({ contatos: bruto['vz.contatos'], etiquetas: bruto['vz.etiquetas'], lembretes: bruto['vz.lembretes'], respostas: bruto['vz.respostas'] });
+    const bruto = await g.storage.local.get(['vz.contatos', 'vz.etiquetas', 'vz.lembretes', 'vz.respostas', 'vz.config']);
+    const s = sanearDados({ contatos: bruto['vz.contatos'], etiquetas: bruto['vz.etiquetas'], lembretes: bruto['vz.lembretes'], respostas: bruto['vz.respostas'], config: bruto['vz.config'] });
     if (Object.keys(s.contatos ?? {}).length === 0 && (s.etiquetas ?? []).length === 0) return null;
-    return { contatos: s.contatos ?? {}, etiquetas: s.etiquetas ?? [], lembretes: s.lembretes ?? [], respostas: s.respostas ?? [] };
+    return { contatos: s.contatos ?? {}, etiquetas: s.etiquetas ?? [], lembretes: s.lembretes ?? [], respostas: s.respostas ?? [], gruposEtiqueta: s.config?.gruposEtiqueta ?? [] };
   } catch {
     return null;
   }

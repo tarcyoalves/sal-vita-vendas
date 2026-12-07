@@ -149,7 +149,7 @@ describe('etiquetas com cor', () => {
   it('cria, recusa nome vazio e repetido (sem diferenciar maiúscula/acento)', () => {
     const d = dadosVazios();
     expect('erro' in criarEtiqueta(d, '  ', '#00a884')).toBe(true);
-    expect(criarEtiqueta(d, 'Cliente fiel', '#8e24aa', 'e1')).toEqual({ etiqueta: { id: 'e1', nome: 'Cliente fiel', cor: '#8e24aa' } });
+    expect(criarEtiqueta(d, 'Cliente fiel', '#8e24aa', 'e1')).toEqual({ etiqueta: { id: 'e1', nome: 'Cliente fiel', cor: '#8e24aa', grupo: 'outras' } });
     expect(criarEtiqueta(d, 'CLIENTE FIEL', '#00a884')).toEqual({ erro: 'Já existe uma etiqueta com esse nome.' });
     expect(criarEtiqueta(d, 'Orçamento enviado', 'cor-invalida', 'e2')).toMatchObject({ etiqueta: { cor: '#00a884' } });
     expect(d.etiquetas).toHaveLength(2);

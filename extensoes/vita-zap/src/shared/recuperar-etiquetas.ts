@@ -5,11 +5,14 @@
 import { acharNoIndice, criarIndice, criarEtiqueta } from './crm-contatos';
 import { normalizarTexto } from './nomes';
 import { sanearDados } from './crm-store';
-import type { Contato, DadosCrm, Etiqueta } from './crm-tipos';
+import type { Contato, DadosCrm, Etiqueta, GrupoEtiqueta } from './crm-tipos';
+import { sanearGrupos } from './grupos-etiqueta';
 
 export interface AnotacoesAntigas {
   contatos: Record<string, Contato>;
   etiquetas: Etiqueta[];
+  /** 0.7.83: abas de etiquetas personalizadas do backup (ausente em backup antigo). */
+  gruposEtiqueta?: GrupoEtiqueta[];
 }
 
 export interface PrevisaoRecuperacao {
@@ -33,7 +36,7 @@ export function lerAnotacoesAntigas(bruto: unknown): AnotacoesAntigas | null {
   const s = sanearDados({ contatos: alvo.contatos ?? {}, etiquetas: alvo.etiquetas ?? [] });
   const contatos = s.contatos ?? {};
   if (Object.keys(contatos).length === 0) return null;
-  return { contatos, etiquetas: s.etiquetas ?? [] };
+  return { contatos, etiquetas: s.etiquetas ?? [], gruposEtiqueta: sanearGrupos(alvo.gruposEtiqueta) };
 }
 
 function planejar(atual: DadosCrm, antigas: AnotacoesAntigas, mutar: boolean, agora: number): PrevisaoRecuperacao {
@@ -41,6 +44,12 @@ function planejar(atual: DadosCrm, antigas: AnotacoesAntigas, mutar: boolean, ag
   const catalogoAntigo = new Map(antigas.etiquetas.map((e) => [e.id, e]));
   const r: PrevisaoRecuperacao = { contatos: 0, etiquetas: 0, recriadas: 0, itens: [] };
   const recriadas = new Set<string>();
+  // As abas personalizadas do backup que não existem mais voltam (só as que faltam), para as etiquetas recriadas caírem na aba certa.
+  if (mutar) {
+    const atuais = atual.config.gruposEtiqueta ?? [];
+    const faltam = (antigas.gruposEtiqueta ?? []).filter((g) => !atuais.some((a) => a.id === g.id));
+    if (faltam.length > 0) atual.config = { ...atual.config, gruposEtiqueta: [...atuais, ...faltam] };
+  }
   for (const velho of Object.values(antigas.contatos)) {
     const c = acharNoIndice(indice, { contatoId: velho.id, nome: velho.nome, telefone: velho.telefone });
     if (!c) continue;
@@ -52,7 +61,7 @@ function planejar(atual: DadosCrm, antigas: AnotacoesAntigas, mutar: boolean, ag
       if (!local) {
         recriadas.add(normalizarTexto(et.nome));
         if (mutar) {
-          const criada = criarEtiqueta(atual, et.nome, et.cor, et.id, et.crmId);
+          const criada = criarEtiqueta(atual, et.nome, et.cor, et.id, et.crmId, et.grupo);
           if ('etiqueta' in criada) local = criada.etiqueta;
         }
       }

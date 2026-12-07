@@ -143,7 +143,7 @@ describe('backup (JSON do CRM): ida e volta', () => {
     const lido = lerImportacao(exportarJson(d, new Date('2026-12-02T12:00:00Z')));
     expect(lido.ok).toBe(true);
     if (!lido.ok) return;
-    expect(lido.dados.etiquetas).toEqual([etq('l1', 'Quente', '#ef4444', 3), etq('l2', 'Atacado')]);
+    expect(lido.dados.etiquetas).toEqual([{ ...etq('l1', 'Quente', '#ef4444', 3), grupo: 'cliente' }, { ...etq('l2', 'Atacado'), grupo: 'outras' }]); // 0.7.83: cada etiqueta leva a aba
     const ana = Object.values(lido.dados.contatos ?? {})[0] as Contato;
     expect(ana.etiquetas).toEqual(['l1', 'l2']);
     expect(ana.etiquetasPendentes).toEqual({ adicionar: ['Quente'], remover: ['Antiga'] });
@@ -257,6 +257,7 @@ const chips = (): string[] => [...popover().querySelectorAll('[data-chip-etiquet
 const ana = () => gravadoPorNome(chrome, 'Ana Souza Cliente');
 const etiquetasLocais = () => (chrome.dados.get('vz.etiquetas') ?? []) as Etiqueta[];
 const textoPopover = () => popover().textContent ?? '';
+const abaDe = (id: string): void => (popover().querySelector(`[data-aba-etiqueta="${id}"]`) as HTMLButtonElement).click();
 const botaoTexto = (t: string): HTMLButtonElement => {
   const b = [...popover().querySelectorAll<HTMLButtonElement>('button')].find((x) => x.textContent?.trim() === t);
   if (!b) throw new Error(`botão "${t}" não encontrado`);
@@ -290,8 +291,10 @@ describe('painel do cliente: etiquetas do CRM e locais, com marcação múltipla
     abrirPainelCliente();
     await vi.waitFor(() => expect(caixa('Quente')).not.toBeNull());
     expect(crmFalso.chamadas('tags.list')).toHaveLength(1);
-    expect(caixa('Atacado')).not.toBeNull();
     expect(caixa('Reativar')).not.toBeNull();
+    abaDe('outras'); // 0.7.83: a interna mora na aba "Outras"
+    expect(caixa('Atacado')).not.toBeNull();
+    abaDe('cliente');
     expect(popover().querySelector('[data-etiqueta="ativo"]')).toBeNull();
     expect(popover().querySelector('[data-etiqueta="Quente"] .eti-cor')?.getAttribute('style')).toContain('#ef4444');
     // fechar e abrir de novo dentro de 1 h: usa o guardado
@@ -341,9 +344,9 @@ describe('painel do cliente: etiquetas do CRM e locais, com marcação múltipla
     abrirPainelCliente();
     await new Promise((r) => setTimeout(r, 60));
     expect(crmFalso.requisicoes).toHaveLength(0);
+    abaDe('corretor'); // aba de etiquetas internas
     botaoTexto('Nova').click();
     (popover().querySelector('input[aria-label="Nome da nova etiqueta"]') as HTMLInputElement).value = 'Só local';
-    (popover().querySelector('input[data-tipo-etiqueta="interna"]') as HTMLInputElement).click();
     botaoTexto('Criar e aplicar').click();
     await vi.waitFor(() => expect(chips()).toEqual(['Só local']));
     expect(crmFalso.requisicoes).toHaveLength(0);

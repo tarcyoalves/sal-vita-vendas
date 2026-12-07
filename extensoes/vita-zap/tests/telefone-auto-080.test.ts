@@ -12,7 +12,7 @@ import { esquecerOcupacao, marcarOcupado } from '../src/content/ocupacao';
 import { CHAVES_CRM } from '../src/shared/crm-remoto';
 import { dadosVazios } from '../src/shared/crm-store';
 import { telefoneDoJid } from '../src/shared/telefone';
-import { JANELA_DADOS_MS, marcarLeitura, marcarNaoVincular, normalizarMapaTelefone, podeAbrirDados, vinculaSemPerguntar } from '../src/shared/telefone-auto';
+import { JANELA_DADOS_MS, marcarLeitura, marcarNaoVincular, marcarSucesso, normalizarMapaTelefone, podeAbrirDados, vinculaSemPerguntar } from '../src/shared/telefone-auto';
 import { criarRepositorioCRM } from '../src/shared/repositorio-crm';
 import { RepositorioLocal } from '../src/shared/repositorio-local';
 import { ServicoCrm } from '../src/shared/servico-crm';
@@ -38,6 +38,10 @@ describe('regras puras', () => {
     let m = {};
     expect(podeAbrirDados(m, 'ana', t0)).toBe(true);
     m = marcarLeitura(m, 'ana', t0);
+    // 0.7.83: antes de saber o resultado vale como falha (1 dia); só leitura com SUCESSO vale 7 dias.
+    expect(podeAbrirDados(m, 'ana', t0 + 0.5 * DIA)).toBe(false);
+    expect(podeAbrirDados(m, 'ana', t0 + 1 * DIA)).toBe(true);
+    m = marcarSucesso(m, 'ana', t0);
     expect(podeAbrirDados(m, 'ana', t0 + 6 * DIA)).toBe(false);
     expect(podeAbrirDados(m, 'ana', t0 + 7 * DIA)).toBe(true);
     expect(podeAbrirDados(m, 'ana', t0 - 3_600_000)).toBe(false);

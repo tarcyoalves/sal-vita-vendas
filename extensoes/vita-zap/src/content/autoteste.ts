@@ -2,11 +2,12 @@
 // (até 3, escolhidas pelo atendente) pelo mesmo caminho estrito da lista própria e do envio, e voltar à conversa que estava aberta antes.
 // Devolve passos com OK/FALHOU e o motivo em português. Os passos 6 e 7 (abas e CRM) são do painel; aqui ficam 1, 2, 3, 4, 5 e 8.
 
-import { passo, type AlvoAutoteste, type PassoAutoteste } from '../shared/autoteste';
+import { passo, textoLeituraDados, type AlvoAutoteste, type PassoAutoteste } from '../shared/autoteste';
 import { mesmaConversa } from '../shared/abrir-por-telefone';
 import { normalizarTelefone, telefoneDoJid } from '../shared/telefone';
 import { limparPreviaDeIcones } from '../shared/previa-icones';
 import { abrirConversaDaListaPropria } from './crm/acao-pendente';
+import { lerDadosDoContato } from './crm/dados-do-contato';
 import { esperarAte } from './dom';
 import { diagnosticarRodape } from './envio-humano';
 import { classificarConversa, reabrirConversa, tituloAberto } from './execucao';
@@ -87,13 +88,22 @@ async function abrirAlvos(alvos: AlvoAutoteste[]): Promise<{ p3: PassoAutoteste;
       await esperarAte(() => encontrarTodos(document, 'mensagem').length > 0, 2500, 150);
       const tel = telefoneDaConversa();
       const esperado = a.telefone ? normalizarTelefone(a.telefone) : null;
+      // Nenhum número aparece no relatório: só o que funcionou e, se falhou, o motivo.
       if (!tel) {
         avisou4 = true;
-        r4.push(`${a.nome}: o telefone não aparece no id das mensagens (a extensão tenta o painel "Dados do contato")`);
+        r4.push(`${a.nome}: o telefone não aparece no id das mensagens`);
       } else if (esperado && !tel.endsWith(esperado.slice(-8)) && !esperado.endsWith(tel.slice(-8))) {
         falhou4 = true;
-        r4.push(`${a.nome}: o telefone lido (${tel}) não é o guardado (${esperado})`);
-      } else r4.push(`${a.nome}: telefone lido (${tel})`);
+        r4.push(`${a.nome}: o telefone lido nas mensagens NÃO é o telefone guardado deste contato`);
+      } else r4.push(`${a.nome}: telefone lido do id das mensagens`);
+      // 0.7.83: o painel "Dados do contato" (o que o telefone automático e o botão "Buscar telefones" usam quando o id das mensagens não traz o número).
+      // Abre e fecha o painel desta conversa, só para ler (se o usuário já o deixou aberto, ele continua aberto).
+      const dados = classificarConversa(ids) === 'grupo' ? { telefone: null, motivo: 'grupo' as const } : await lerDadosDoContato();
+      if (dados.telefone) r4.push(`${a.nome}: painel Dados do contato: ${textoLeituraDados('ok')}`);
+      else {
+        avisou4 = true;
+        r4.push(`${a.nome}: painel Dados do contato: NÃO leu o número. ${textoLeituraDados(dados.motivo)}`);
+      }
     }
     let volta = '';
     if (antes && !mesmaConversa(tituloAberto(), antes)) volta = (await reabrirConversa(antes)) ? ` Voltei à conversa "${antes}".` : ` Não consegui voltar à conversa "${antes}": abra-a você mesmo.`;

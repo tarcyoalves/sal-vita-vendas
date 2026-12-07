@@ -32,6 +32,7 @@ import { lerCacheCompras, obterCompras, type CacheCompras } from './compras-moto
 import { gruposDaTriagem, resultadoDaCampanha, ultimaCampanhaComEnvios } from './previa-fontes';
 import { normalizarTexto } from '../shared/nomes';
 import { unirCatalogo } from '../shared/etiquetas-crm';
+import { agruparPorAba, grupoDaEtiqueta } from '../shared/grupos-etiqueta';
 import type { ResultadoTrava } from '../shared/trava-agendamento';
 import { useTrava } from './trava';
 import { useEquipe, useVersaoEquipe } from './equipe';
@@ -255,7 +256,12 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     }
 
     // 0.7.76: um catálogo só (locais + CRM): a etiqueta local que espelha uma do CRM aparece uma vez, com o nome atual do CRM.
-    const catalogo = unirCatalogo(etiquetasCrm, tagsCrmRemotas.map((t) => ({ id: t.id, name: t.nome, color: t.cor }))).map((i) => ({ id: i.localId ?? i.chave, nome: i.nome, cor: i.cor, contagem: contagemPorTag.get(normalizarTexto(i.nome)) ?? 0 }));
+    const catalogo = unirCatalogo(etiquetasCrm, tagsCrmRemotas.map((t) => ({ id: t.id, name: t.nome, color: t.cor }))).map((i) => {
+      const local = i.localId ? etiquetasCrm.find((e) => e.id === i.localId) : undefined;
+      // 0.7.83: a aba de etiquetas (Cliente, Corretor de sal...) para o agrupamento dos chips.
+      const aba = i.doCrm || i.crmId != null ? 'cliente' : local ? grupoDaEtiqueta(local, crm?.dados?.config.gruposEtiqueta ?? []) : 'outras';
+      return { id: i.localId ?? i.chave, nome: i.nome, cor: i.cor, aba, contagem: contagemPorTag.get(normalizarTexto(i.nome)) ?? 0 };
+    });
 
     return {
       tagsPorChave: mapaNorm,
@@ -1346,8 +1352,11 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
               Nenhuma tag cadastrada ainda. Clique em <b>+ Nova tag</b> acima para criar.
             </p>
           ) : (
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-              {catalogoTags.map((t) => {
+            <div data-tags-por-aba>
+              {agruparPorAba(catalogoTags, (t) => t.aba, crm?.dados?.config.gruposEtiqueta ?? []).map((g) => (
+                <div key={g.aba.id} data-aba-tags={g.aba.id} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', margin: '4px 0' }}>
+                  <span className="ajuda" style={{ fontSize: 11, margin: 0, minWidth: 92 }}>{g.aba.nome}:</span>
+              {g.itens.map((t) => {
                 const ativa = tagsSelecionadas.includes(t.nome);
                 return (
                   <button
@@ -1377,6 +1386,8 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
                   </button>
                 );
               })}
+                </div>
+              ))}
               {tagsSelecionadas.length > 0 && (
                 <button
                   type="button"

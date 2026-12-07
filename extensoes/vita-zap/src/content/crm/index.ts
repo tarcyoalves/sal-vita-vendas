@@ -26,7 +26,7 @@ import { algumaRelevante } from '../mutacoes';
 import { desligarNestaAba } from '../desligada';
 import { abrirConversaComRascunho, abrirConversaDaListaPropria, abrirConversaPorTelefoneNaPagina, avisoDeFalhaAoAbrir, consumirAcaoPendente } from './acao-pendente';
 import { ligarTelefones } from './telefone-conhecido';
-import { lerTelefoneDosDadosDoContato } from './dados-do-contato';
+import { lerDadosDoContato, lerTelefoneDosDadosDoContato } from './dados-do-contato';
 import { FaixaLead, type AcoesFaixa } from './faixa-lead';
 import { TelefoneAutomatico } from './telefone-automatico';
 import { SugestoesDaConversa } from './sugestoes-conversa';
@@ -49,6 +49,7 @@ import { fecharPopover, mostrarAviso, popoverAbertoEm } from './popover';
 import { anotarLinha, removerSelo, seloDeEtiquetas } from './linha-extra';
 import { rolarELer } from './rolagem';
 import { avisarUmaVez } from './ui';
+import { TEXTO_MOTIVO_LEITURA } from '../../shared/telefone-auto';
 import { BloqueioTelaCrm } from './bloqueio-tela';
 
 export interface OpcoesCrm {
@@ -121,8 +122,9 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
   // Lead do CRM Lembretes (só existe com login; sem login a faixa não aparece e tudo segue local).
   const leads: LeadsCRM | null = ehLeadsCRM(repo) ? repo : null;
   const faixa = new FaixaLead();
+  let lendoTelefone = false;
   // 0.7.80: telefone descoberto sozinho (data-id das mensagens; senão "Dados do contato", no máximo 1 vez por contato a cada 7 dias, só com a conversa parada).
-  const telefoneAuto = new TelefoneAutomatico({ estado, agora: () => Date.now(), lerDados: lerTelefoneDosDadosDoContato, aoMudar: () => ciclo() });
+  const telefoneAuto = new TelefoneAutomatico({ estado, agora: () => Date.now(), lerDados: lerDadosDoContato, aoMudar: () => ciclo() });
   // 0.7.73: sugestões com um clique (só avaliadas aqui, quando a conversa aberta é desenhada; desligadas por padrão).
   const sugestoes = new SugestoesDaConversa({ estado, agora: agoraFn, caixa: () => encontrar(document, 'caixaMensagem'), redesenhar: () => ciclo() });
   // 0.7.74: sugestão de resposta com IA (opcional, desligada por padrão; só sugere texto; a IA só é chamada no clique).
@@ -177,8 +179,10 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
     leadCache.em = Date.now();
     // Telefone lido sozinho: o CRM só MOSTRA o lead achado ("Vincular?"); nunca vincula sem o clique. Quem já disse "Não" não é perguntado de novo.
     const semVincular = telefoneAuto.confirmarVinculo(ref);
+    // 0.7.83: leva o id interno do contato (se ele já existe): o vínculo achado pela faixa também é guardado para o contato, e a Carteira o enxerga.
+    const idDoContato = acharContato(estado.dados, ref)?.id;
     leads
-      .leadDoContato(ref, semVincular ? { semVincular: true } : undefined)
+      .leadDoContato(idDoContato ? { ...ref, contatoId: idDoContato } : ref, semVincular ? { semVincular: true } : undefined)
       .then(
         (e) => {
           if (leadCache.chave !== chave) return;
@@ -246,6 +250,22 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
         void alternarAcompanhar(ctxLead, ref, lead).finally(() => {
           acompOcupado = false;
         });
+      },
+      lerTelefone: () => {
+        if (lendoTelefone) return;
+        lendoTelefone = true;
+        void lerDadosDoContato()
+          .then((r) => {
+            // Guarda no contato com as mesmas salvaguardas de sempre (só contato que já existe; número de outro contato não é misturado) e a faixa busca o lead de novo.
+            telefoneAuto.registrarLeitura(ref, r);
+            if (r.telefone) mostrarAviso('Li o telefone desta conversa. Procurando o lead no CRM...');
+            else mostrarAviso(`Não consegui ler o telefone. ${TEXTO_MOTIVO_LEITURA[r.motivo]}`, 'erro');
+          })
+          .catch((e: unknown) => avisarUmaVez('ler-telefone', 'Não consegui ler o telefone desta conversa.', e))
+          .finally(() => {
+            lendoTelefone = false;
+            ciclo();
+          });
       },
       vincular: sobre((a) => abrirVincular(a, ctxLead, ref)),
       criar: sobre((a) => abrirCriarLead(a, ctxLead, ref)),

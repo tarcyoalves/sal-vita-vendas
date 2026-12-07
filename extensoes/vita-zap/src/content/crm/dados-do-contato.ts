@@ -4,16 +4,14 @@
 // código abre o painel (clique no nome do cabeçalho), lê o "+55 ..." e fecha o painel de novo (clique no X dele).
 // Nada é escrito nem enviado. Os dois cliques ficam em abrir-conversa.ts (único arquivo que simula clique).
 
-import { normalizarTelefone } from '../../shared/telefone';
+import { telefoneSoDoTexto } from '../../shared/telefone';
+import type { LeituraDados, MotivoLeitura } from '../../shared/telefone-auto';
 import { abrirPainelDadosDoContato, fecharPainelDadosDoContato } from '../abrir-conversa';
-import { esperarAte, limparMarcas } from '../dom';
+import { esperarAte } from '../dom';
 import { nomeDaConversaAberta } from '../execucao';
 import { encontrar, existeAlgum } from '../selectors';
 import { ignorarCliquesForaPor } from './popover';
 import { memorizarTelefone } from './telefone-conhecido';
-
-/** "+55 84 99999-0000" (sempre com "+", como o WhatsApp mostra no painel). */
-const PADRAO_TELEFONE = /^\+\d[\d\s().-]{9,}$/;
 
 /** Títulos do painel de grupo/comunidade (que lista participantes). */
 const PADRAO_PAINEL_DE_GRUPO = /dados d[oa] (grupo|comunidade)|group info|community info|participantes|participants/i;
@@ -21,14 +19,31 @@ const PADRAO_PAINEL_DE_GRUPO = /dados d[oa] (grupo|comunidade)|group info|commun
 /** Tempos (ms) da leitura. Exportado para os testes encurtarem. */
 export const TEMPOS_DADOS = { abrir: 3500, ler: 2500 };
 
+/** Elemento "pequeno": o texto dele cabe num telefone. Blocos grandes (o painel inteiro) nunca são lidos como número. */
+const MAX_TEXTO_ELEMENTO = 60;
+
+/**
+ * 0.7.83: o primeiro elemento do painel cujo conteúdo, limpo das marcas invisíveis, é SÓ um telefone "+DDI ...". Vale o texto do elemento (com ou sem filhos:
+ * o número pode estar dentro de span com span, ou ter marcas LRM/RLM, espaços especiais e "~") e também `title`/`aria-label` quando forem só o telefone.
+ * Texto com mais coisa junto ("Telefone +55...") não conta.
+ */
 function telefoneNoPainel(painel: ParentNode): string | null {
-  for (const f of painel.querySelectorAll<HTMLElement>('span, div')) {
-    if (f.children.length > 0) continue;
-    const t = limparMarcas(f.textContent ?? '');
-    if (PADRAO_TELEFONE.test(t)) return normalizarTelefone(t);
+  for (const el of painel.querySelectorAll<HTMLElement>('*')) {
+    if (/^(script|style|svg|path|title)$/i.test(el.tagName)) continue;
+    const texto = el.textContent ?? '';
+    if (texto.length <= MAX_TEXTO_ELEMENTO) {
+      const t = telefoneSoDoTexto(texto);
+      if (t) return t;
+    }
+    for (const atributo of ['title', 'aria-label']) {
+      const t = telefoneSoDoTexto(el.getAttribute(atributo));
+      if (t) return t;
+    }
   }
   return null;
 }
+
+const pareceGrupo = (painel: ParentNode | null): boolean => painel != null && PADRAO_PAINEL_DE_GRUPO.test(painel.textContent ?? '');
 
 /**
  * Painel à direita da conversa. Primeiro pelos seletores conhecidos; se o WhatsApp mudou o HTML, procura entre os
@@ -51,45 +66,65 @@ export function painelDeDadosDoContato(): HTMLElement | null {
   return conhecido;
 }
 
-/** Telefone que o painel "Dados do contato" mostra agora (se estiver aberto), normalizado; senão null. */
+/**
+ * Telefone que o painel "Dados do contato" mostra agora (se estiver aberto), normalizado; senão null. Painel de GRUPO/comunidade nunca devolve número
+ * (ele lista participantes: o número não é da conversa).
+ */
 export function telefoneDoPainelDeDados(): string | null {
   const painel = painelDeDadosDoContato();
-  return painel ? telefoneNoPainel(painel) : null;
+  if (!painel || pareceGrupo(painel)) return null;
+  return telefoneNoPainel(painel);
 }
 
 /**
- * Abre "Dados do contato" da conversa aberta, lê o número, fecha o painel e devolve o telefone (ou null).
- * Se o painel já estava aberto, só lê e deixa como está. Em grupo não faz nada.
+ * Abre "Dados do contato" da conversa aberta, lê o número, fecha o painel e diz o que aconteceu (0.7.83: com o MOTIVO quando não deu). Se o painel já
+ * estava aberto, só lê e deixa como está. Em grupo não faz nada.
  */
-export async function lerTelefoneDosDadosDoContato(): Promise<string | null> {
+export async function lerDadosDoContato(): Promise<LeituraDados> {
+  const falha = (motivo: MotivoLeitura): LeituraDados => ({ telefone: null, motivo });
   const nome = nomeDaConversaAberta();
   const cabecalho = encontrar(document, 'cabecalhoConversa');
-  if (!nome || !cabecalho || existeAlgum(cabecalho, 'iconeGrupo')) return null;
+  if (!nome || !cabecalho) return falha('sem-conversa');
+  if (existeAlgum(cabecalho, 'iconeGrupo')) return falha('grupo');
 
   const jaAberto = telefoneDoPainelDeDados();
   if (jaAberto) {
     memorizarTelefone(nome, jaAberto);
-    return jaAberto;
+    return { telefone: jaAberto, motivo: 'ok' };
   }
 
   const titulo = encontrar(document, 'tituloCabecalho');
-  if (!titulo) return null;
+  if (!titulo) return falha('sem-conversa');
   ignorarCliquesForaPor(TEMPOS_DADOS.abrir + TEMPOS_DADOS.ler + 2000); // o clique sintético não pode fechar o popover aberto
   abrirPainelDadosDoContato(titulo);
   let telefone: string | null = null;
-  let pareceGrupo = false;
+  let grupo = false;
+  let abriuPainel = false;
   try {
-    telefone = await esperarAte(() => telefoneDoPainelDeDados(), TEMPOS_DADOS.abrir + TEMPOS_DADOS.ler);
-    // Painel de grupo lista participantes com telefone: esse número NÃO é da conversa.
-    pareceGrupo = PADRAO_PAINEL_DE_GRUPO.test(painelDeDadosDoContato()?.textContent ?? '');
+    // Para cedo se for painel de grupo (nada a esperar): lista participantes, o número não é desta conversa.
+    const lido = await esperarAte<{ grupo: true } | { tel: string }>(() => {
+      const painel = painelDeDadosDoContato();
+      if (painel) abriuPainel = true;
+      if (pareceGrupo(painel)) return { grupo: true as const };
+      const t = painel ? telefoneNoPainel(painel) : null;
+      return t ? { tel: t } : null;
+    }, TEMPOS_DADOS.abrir + TEMPOS_DADOS.ler);
+    if (lido && 'tel' in lido) telefone = lido.tel;
+    else if (lido) grupo = true;
   } finally {
     const painel = painelDeDadosDoContato();
     const fechar = painel ? encontrar(painel, 'botaoFecharPainel') : null;
     if (fechar) fecharPainelDadosDoContato(fechar);
   }
-  if (telefone && nomeDaConversaAberta() === nome && !pareceGrupo) {
+  if (grupo) return falha('grupo');
+  if (telefone && nomeDaConversaAberta() === nome) {
     memorizarTelefone(nome, telefone);
-    return telefone;
+    return { telefone, motivo: 'ok' };
   }
-  return null;
+  return falha(abriuPainel ? 'sem-numero' : 'painel-nao-abriu');
+}
+
+/** Como antes: só o telefone (ou null). Quem precisa do motivo usa `lerDadosDoContato`. */
+export async function lerTelefoneDosDadosDoContato(): Promise<string | null> {
+  return (await lerDadosDoContato()).telefone;
 }

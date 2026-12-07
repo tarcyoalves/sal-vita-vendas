@@ -15,7 +15,8 @@
 import type { ResumoImportacao } from './crm-importacao';
 import type { ResultadoLembrete } from './crm-lembretes';
 import type { Colecao } from './crm-store';
-import type { AcaoPendente, ConfigCrm, Contato, Conversa, DadosCrm, Etiqueta, Fase, Lembrete, PendenciaEtiquetas, RefContato } from './crm-tipos';
+import type { ResumoFusao } from './duplicados';
+import type { AcaoPendente, ConfigCrm, Contato, Conversa, DadosCrm, Etiqueta, Fase, GrupoEtiqueta, Lembrete, PendenciaEtiquetas, RefContato } from './crm-tipos';
 import type { TagDoCrm } from './etiquetas-crm';
 import type { AnotacoesAntigas, PrevisaoRecuperacao } from './recuperar-etiquetas';
 import type { ResultadoEnvioContato, ResumoAplicarEnvio, ResumoPuxada } from './carteira-contatos';
@@ -75,10 +76,23 @@ export interface RepositorioContatos {
   aplicarEnvioCarteira(resultados: ResultadoEnvioContato[]): Promise<ResumoAplicarEnvio>;
   /** 0.7.80: o que o CRM tem da Carteira (listar) entra nos contatos: etiquetas de cliente, notas, e "saiu da Carteira" limpa só o que veio do CRM. Nunca apaga etiqueta interna. */
   aplicarPuxadaCarteira(entradas: EntradaCarteira[], catalogo: ReadonlyArray<TagDoCrm>, vinculos: Record<string, number> | undefined): Promise<ResumoPuxada>;
+  /** 0.7.83: o telefone do lead vinculado vai para o contato sem telefone (origem 'lead'). Devolve quantos guardou. Nunca sobrescreve nem repete número de outro contato. */
+  guardarTelefonesDeLeads(itens: Array<{ contatoId: string; telefone: string }>): Promise<number>;
   /** 0.7.80: outro usuário entrou no CRM neste computador: o que o CRM sabia do anterior não vale (as fotos confirmadas e as recusas somem; as marcações ficam e sobem de novo). */
   esquecerCarteira(): Promise<void>;
   /** `crmId`: cria a etiqueta como espelho de uma do CRM Lembretes (0.7.76). */
-  criarEtiqueta(nome: string, cor: string, crmId?: number): Promise<{ erro: string } | { etiqueta: Etiqueta }>;
+  /** `grupo` (0.7.83): a aba de etiquetas (só para etiqueta interna; a de cliente fica sempre na aba Cliente). */
+  criarEtiqueta(nome: string, cor: string, crmId?: number, grupo?: string): Promise<{ erro: string } | { etiqueta: Etiqueta }>;
+  /** 0.7.83: junta o registro ANTIGO ao ATUAL (só por clique do usuário; ver duplicados.ts). Também move o vínculo de lead e avisa o painel para juntar o histórico (IndexedDB). */
+  juntarRepetidos(atualId: string, antigoId: string): Promise<{ erro: string } | ResumoFusao>;
+  /** 0.7.83: "não são a mesma pessoa": o par não é perguntado de novo. */
+  recusarRepetido(idA: string, idB: string): Promise<void>;
+  /** 0.7.83: abas de etiquetas. Todas devolvem o erro em texto (ou null). Excluir a aba NÃO apaga etiquetas: elas vão para "Outras". */
+  criarGrupoEtiqueta(nome: string): Promise<{ erro: string } | { grupo: GrupoEtiqueta }>;
+  renomearGrupoEtiqueta(id: string, nome: string): Promise<string | null>;
+  excluirGrupoEtiqueta(id: string): Promise<number>;
+  /** Etiqueta INTERNA para outra aba interna (para a aba Cliente é "Tornar de cliente"). */
+  moverEtiquetaDeGrupo(etiquetaId: string, grupoId: string): Promise<string | null>;
   /** 0.7.76: põe o catálogo do CRM (tags.list) em dia nas etiquetas locais: renomeou no CRM, vale o nome novo (casa por id). Devolve true se mudou. */
   sincronizarEtiquetasCrm(tags: ReadonlyArray<TagDoCrm>): Promise<boolean>;
   /** 0.7.76: a etiqueta local desta etiqueta do CRM (por id ou nome); cria se não houver. */

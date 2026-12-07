@@ -126,7 +126,16 @@ textarea.campo { resize: vertical; min-height: 60px; }
 .eti-origem.cliente { color: var(--texto); border-color: var(--texto); }
 .btn.mini { padding: 1px 7px; font-size: 11px; }
 .tipo-etiqueta { display: flex; flex-direction: column; gap: 2px; margin: 4px 0; }
-.eti-linha { display: flex; align-items: center; gap: 7px; padding: 3px 2px; cursor: pointer; font-size: 12.5px; }
+.eti-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; padding: 3px 2px; cursor: pointer; font-size: 12.5px; min-width: 0; }
+/* 0.7.83: nome longo quebra a linha (nunca passa por cima dos selos); selo e botões ficam inteiros e a linha de ações desce para baixo do nome. */
+.eti-nome { flex: 1 1 0; min-width: 90px; overflow-wrap: anywhere; line-height: 1.25; }
+.eti-grupo { flex: none; font-size: 11px; color: var(--suave); white-space: nowrap; }
+.eti-origem { flex: none; }
+.eti-acoes { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 17px; }
+select.campo.mini { width: auto; padding: 1px 4px; font-size: 11px; }
+.eti-abas { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+.eti-aba { border: 1px solid var(--borda); background: transparent; color: var(--texto); border-radius: 12px; padding: 1px 9px; font-size: 11.5px; cursor: pointer; line-height: 18px; }
+.eti-aba.sel { background: var(--texto); color: var(--fundo2); border-color: var(--texto); }
 .eti-cor { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .cores { display: flex; gap: 5px; margin: 4px 0; }
 .cor { width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent; }

@@ -6,6 +6,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { autotesteWhatsApp } from '../src/content/autoteste';
+import { TEMPOS_DADOS } from '../src/content/crm/dados-do-contato';
 import { gerarRetrato } from '../src/content/retrato';
 import { conferirAbas, relatorioAnonimo, sugerirAlvos } from '../src/shared/autoteste';
 import { CONFIG_PADRAO } from '../src/shared/crm-store';
@@ -25,7 +26,11 @@ const CONTATOS: ContatoReal[] = [
   { nome: 'Carla Só Busca', telefone: '5531988880003', conversa: false },
 ];
 
-beforeEach(() => instalarChromeFalso());
+beforeEach(() => {
+  instalarChromeFalso();
+  TEMPOS_DADOS.abrir = 100;
+  TEMPOS_DADOS.ler = 100;
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe('autoteste no WhatsApp (content script)', () => {
@@ -38,7 +43,12 @@ describe('autoteste no WhatsApp (content script)', () => {
     expect(por(2).motivo).not.toMatch(/ic-/);
     expect(por(3).ok).toBe(true);
     expect(por(3).motivo).toContain('Voltei à conversa "Game Américas"');
-    expect(por(4).ok).toBe(true);
+    // 0.7.83: o telefone veio do id das mensagens; o painel Dados do contato não existe neste WhatsApp falso: aviso claro, sem número.
+    expect(por(4).ok).toBe('aviso');
+    expect(por(4).motivo).toContain('telefone lido do id das mensagens');
+    expect(por(4).motivo).toContain('painel Dados do contato');
+    expect(por(4).motivo).toContain('NÃO leu o número');
+    expect(por(4).motivo).not.toMatch(/\d{8,}/);
     expect(por(5).ok).toBe(true);
     expect(wa.aberta()).toBe('Game Américas');
     expect(wa.busca()).toBe('');

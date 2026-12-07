@@ -1,3 +1,4 @@
+import { aplicarFusoesPendentes } from '../shared/fusao-banco';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { abrirBanco, aoMarcarNaoEnviar, exportarTudo, importarTudo, listarCampanhas, listarContatos, listarEnvios, listarNaoEnviar, type Banco } from '../shared/banco';
 import type { Campanha } from '../shared/campanha';
@@ -109,6 +110,10 @@ export function App() {
       }),
     [crm.repo, db],
   );
+  // 0.7.83: contatos juntados no popover do WhatsApp deixam um aviso: aqui o histórico (envios, "não enviar mais", memória de conversa) acompanha.
+  useEffect(() => {
+    if (db) void aplicarFusoesPendentes(crm.repo, db).catch(() => undefined);
+  }, [crm.repo, db]);
   useCarteiraAoAbrir(crm.repo, conectado);
   useTravaDoPainelParaOWhatsapp(crm.repo);
 

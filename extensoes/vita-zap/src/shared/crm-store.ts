@@ -5,6 +5,7 @@
 import { limparPreviaDeIcones } from './previa-icones';
 import { normalizarTelefone } from './telefone';
 import { CORES_ETIQUETA, ehFase, type CarteiraContato, type PendenciaEtiquetas, type PendenciaFunil, type RecusaFunil, type ResponsavelFunil, type AbaId, type AbaPersonalizada, type AcaoPendente, type ConfigCrm, type Contato, type Conversa, type DadosCrm, type Etiqueta, type Lembrete, type Nota, type RespostaRapida } from './crm-tipos';
+import { grupoInicial, sanearGrupos } from './grupos-etiqueta';
 import { novoId } from './id';
 import { normalizarConfigSugestoes } from './sugestoes';
 
@@ -124,7 +125,7 @@ function sanearContato(v: unknown): Contato | null {
   const c: Contato = { id, nome, aliases, etiquetas, notas, criadoEm: num(o.criadoEm) ?? agora, atualizadoEm: num(o.atualizadoEm) ?? agora };
   const telefone = normalizarTelefone(str(o.telefone, 40));
   if (telefone) c.telefone = telefone;
-  if (telefone && (o.telefoneOrigem === 'manual' || o.telefoneOrigem === 'automatico')) c.telefoneOrigem = o.telefoneOrigem;
+  if (telefone && (o.telefoneOrigem === 'manual' || o.telefoneOrigem === 'automatico' || o.telefoneOrigem === 'lead')) c.telefoneOrigem = o.telefoneOrigem;
   const carteira = sanearCarteira(o.carteira);
   if (carteira) c.carteira = carteira;
   const ultimo = num(o.ultimoContatoEm);
@@ -186,7 +187,12 @@ function sanearEtiqueta(v: unknown): Etiqueta | null {
   if (!o || !id || !nome) return null;
   const cor = str(o.cor, 20);
   const crmId = num(o.crmId);
-  return { id, nome, cor: cor && /^#[0-9a-f]{3,8}$/i.test(cor) ? cor : CORES_ETIQUETA[0], ...(crmId != null && Number.isInteger(crmId) && crmId > 0 ? { crmId } : {}) };
+  const corFinal = cor && /^#[0-9a-f]{3,8}$/i.test(cor) ? cor : CORES_ETIQUETA[0];
+  const crm = crmId != null && Number.isInteger(crmId) && crmId > 0 ? crmId : undefined;
+  const gravado = str(o.grupo, 40);
+  // 0.7.83: backup/dados de antes não têm aba: a classificação inicial é feita aqui, uma vez (grupos-etiqueta.ts).
+  const grupo = gravado || grupoInicial({ nome, ...(crm != null ? { crmId: crm } : {}) });
+  return { id, nome, cor: corFinal, ...(crm != null ? { crmId: crm } : {}), grupo };
 }
 
 function sanearPendenciaEtiquetas(v: unknown): PendenciaEtiquetas | null {
@@ -255,6 +261,8 @@ function sanearConfig(v: unknown): ConfigCrm {
     abasMostradas: lista(o?.abasMostradas),
     abasPersonalizadas: (Array.isArray(o?.abasPersonalizadas) ? o.abasPersonalizadas : []).map(sanearAbaPersonalizada).filter((x): x is AbaPersonalizada => x != null).slice(0, 30),
     abasVistas: vistas,
+    ...(Array.isArray(o?.gruposEtiqueta) ? { gruposEtiqueta: sanearGrupos(o.gruposEtiqueta) } : {}),
+    ...(Array.isArray(o?.naoSaoIguais) ? { naoSaoIguais: o.naoSaoIguais.filter((x): x is string => typeof x === 'string' && x.length <= 100 && x.includes('|')).slice(-500) } : {}),
     ...(pedidoAba && pedidoTs != null ? { pedidoPainel: { aba: pedidoAba, ts: pedidoTs } } : {}),
     ...(o?.sugestoes !== undefined ? { sugestoes: normalizarConfigSugestoes(o.sugestoes) } : {}),
   };

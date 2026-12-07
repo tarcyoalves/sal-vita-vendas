@@ -5,6 +5,8 @@
 
 import { encontrar, encontrarTodos } from './selectors';
 import { linhasDaLista } from './lista';
+import { painelDeDadosDoContato } from './crm/dados-do-contato';
+import { telefoneSoDoTexto } from '../shared/telefone';
 
 export const VERSAO_RETRATO = 1;
 const MAX_NOS = 4000;
@@ -25,6 +27,11 @@ const VOCABULARIO = new Set(
 
 const semAcento = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const VOCAB_SEM_ACENTO = new Set([...VOCABULARIO].map(semAcento));
+
+/** 0.7.83: texto que é SÓ um telefone ("+55 84 99999-0000") sai com a forma e os dígitos viram 0 ("[fone:+00 00 00000-0000]"): o suporte vê o formato, nunca o número. */
+function formaDeTelefone(t: string): string | null {
+  return telefoneSoDoTexto(t) ? `[fone:${t.replace(/\d/g, '0').replace(/[^+0\s().-]/g, 'x')}]` : null;
+}
 
 export const textoAnonimo = (n: number): string => `[txt:${n}]`;
 
@@ -75,13 +82,13 @@ function serializar(el: Element, contador: { n: number }): NoRetrato | null {
     if (v != null) a[nome] = valorSeguro(nome, v);
   }
   const titulo = el.getAttribute('title');
-  if (titulo != null && tag !== 'svg') a.title = textoAnonimo(titulo.length);
+  if (titulo != null && tag !== 'svg') a.title = formaDeTelefone(titulo) ?? textoAnonimo(titulo.length);
   if (Object.keys(a).length > 0) no.a = a;
   const filhos: Array<NoRetrato | string> = [];
   for (const f of el.childNodes) {
     if (f.nodeType === 3) {
       const t = (f.textContent ?? '').trim();
-      if (t) filhos.push(textoAnonimo(t.length));
+      if (t) filhos.push(formaDeTelefone(t) ?? textoAnonimo(t.length));
     } else if (f.nodeType === 1) {
       const ftag = (f as Element).tagName.toLowerCase();
       if (ftag === 'script' || ftag === 'style' || ftag === 'img' || ftag === 'video' || ftag === 'audio' || ftag === 'canvas') {
@@ -110,7 +117,8 @@ export function gerarRetrato(versaoExtensao: string, agora: Date = new Date()): 
   const linhas = linhasDaLista().slice(0, 20).map((l) => serializar(l, c)).filter((n): n is NoRetrato => n != null);
   const painel = encontrar(document, 'painelConversa');
   const msgs = encontrarTodos(document, 'mensagem').slice(-8).map((m) => serializar(m, c)).filter((n): n is NoRetrato => n != null);
-  const gaveta = encontrar(document, 'painelDadosContato');
+  // 0.7.83: a gaveta "Dados do contato" também quando o WhatsApp mudou o HTML e os seletores conhecidos não a acham (o bloco ao lado da conversa que mostra um +DDI).
+  const gaveta = encontrar(document, 'painelDadosContato') ?? painelDeDadosDoContato();
   return {
     retratoDeEstrutura: VERSAO_RETRATO,
     extensao: versaoExtensao,

@@ -53,3 +53,19 @@ export function telefoneDoJid(id: string): string | null {
   const m = /(\d{10,15})@c\.us/.exec(id);
   return m ? m[1] : null; // o id do WhatsApp já traz o DDI: não presume Brasil
 }
+
+/** Marcas invisíveis de direção/largura zero que o WhatsApp põe em volta do número (LRM, RLM, isolados, zero-width, BOM). */
+const MARCAS_INVISIVEIS = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+/** Espaços "especiais" (sem quebra, estreitos, de figura...) que o WhatsApp usa dentro do número. */
+const ESPACOS_ESPECIAIS = /[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g;
+
+/**
+ * 0.7.83: o texto É só um telefone no formato "+DDI ..."? ("+55 84 99999-0000", com marcas invisíveis, espaços especiais e "~" na frente, como o painel
+ * "Dados do contato" mostra.) Texto com mais coisa junto ("Telefone +55 ...", dois números) NÃO conta. Devolve os dígitos normalizados, ou null.
+ */
+export function telefoneSoDoTexto(texto: string | null | undefined): string | null {
+  if (!texto || texto.length > 60) return null;
+  const limpo = texto.replace(MARCAS_INVISIVEIS, '').replace(ESPACOS_ESPECIAIS, ' ').replace(/^\s*~\s*/, '').replace(/\s+/g, ' ').trim();
+  if (!/^\+\d[\d\s().-]{9,}$/.test(limpo)) return null;
+  return normalizarTelefone(limpo);
+}

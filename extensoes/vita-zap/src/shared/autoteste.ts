@@ -6,6 +6,7 @@ import { acharNoIndice, criarIndice } from './crm-contatos';
 import type { Conversa, DadosCrm } from './crm-tipos';
 import type { ContatoVarrido } from './contatos';
 import { montarListaPropria } from './lista-propria';
+import { TEXTO_MOTIVO_LEITURA, type MotivoLeitura } from './telefone-auto';
 import { fundirContato, saiuDoWhatsapp, temMemoriaDeConversa } from './memoria-contato';
 
 export type SituacaoPasso = boolean | 'aviso';
@@ -30,6 +31,9 @@ export const TITULOS_AUTOTESTE: Record<number, string> = {
   8: 'Selos sobre a prévia (10 linhas visíveis)',
   9: 'Memória de contato (quem já teve conversa não se perde)',
 };
+
+/** Frase do passo 4 sobre a leitura do painel "Dados do contato" (nunca traz número). */
+export const textoLeituraDados = (m: MotivoLeitura): string => TEXTO_MOTIVO_LEITURA[m];
 
 export const passo = (id: number, ok: SituacaoPasso, motivo: string): PassoAutoteste => ({ id, titulo: TITULOS_AUTOTESTE[id] ?? `Passo ${id}`, ok, motivo });
 

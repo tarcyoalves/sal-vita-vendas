@@ -3,11 +3,13 @@
 // lista do WhatsApp Web e do que você anotou lá; nada sai deste navegador.
 
 import { useMemo, useState } from 'react';
+import { agruparPorAba, grupoDaEtiqueta } from '../shared/grupos-etiqueta';
 import { abrirConversaNoWhatsApp } from '../shared/crm-acoes';
 import { montarClientes, ORDENS, type OrdemClientes } from '../shared/crm-clientes';
 import { formatarVencimento } from '../shared/crm-lembretes';
 import { CORES_ETIQUETA, corDaFase, FASES, rotuloDaFase, type Fase } from '../shared/crm-tipos';
 import type { CrmPainel } from './crm';
+import { Repetidos } from './Repetidos';
 
 const POR_PAGINA = 80;
 
@@ -16,6 +18,7 @@ function GerenciarEtiquetas({ crm }: { crm: CrmPainel }) {
   const [novoNome, setNovoNome] = useState('');
   const [novaCor, setNovaCor] = useState<string>(CORES_ETIQUETA[0]);
   const etiquetas = crm.dados?.etiquetas ?? [];
+  const personalizados = crm.dados?.config.gruposEtiqueta ?? [];
 
   async function criarTag(ev: React.FormEvent) {
     ev.preventDefault();
@@ -58,8 +61,11 @@ function GerenciarEtiquetas({ crm }: { crm: CrmPainel }) {
         </button>
       </form>
       {etiquetas.length === 0 && <p className="ajuda">Nenhuma etiqueta ainda.</p>}
+      {agruparPorAba(etiquetas, (e) => grupoDaEtiqueta(e, personalizados), personalizados).map((g) => (
+      <div key={g.aba.id} data-aba-etiquetas={g.aba.id}>
+      <h5 className="ajuda" style={{ margin: '8px 0 2px' }}>{g.aba.nome}</h5>
       <ul className="lista">
-        {etiquetas.map((e) => (
+        {g.itens.map((e) => (
           <li key={e.id}>
             <div className="lista-topo">
               <span className="etq" style={{ background: e.cor }}>
@@ -102,6 +108,8 @@ function GerenciarEtiquetas({ crm }: { crm: CrmPainel }) {
           </li>
         ))}
       </ul>
+      </div>
+      ))}
       {erro && <p className="erro">{erro}</p>}
     </details>
   );
@@ -284,6 +292,10 @@ export function Clientes({ crm, faseInicial }: { crm: CrmPainel; faseInicial?: F
       )}
 
       <GerenciarEtiquetas crm={crm} />
+      <div className="cartao">
+        <p className="ajuda">Se você mudou o nome de um contato na agenda do celular, o WhatsApp mostra o nome novo e a extensão pode ter dois registros da mesma pessoa. Aqui você confere os pares e decide: nada é juntado sem o seu clique.</p>
+        <Repetidos crm={crm} comBotao />
+      </div>
     </section>
   );
 }
