@@ -1,8 +1,8 @@
 {
   "name": "vita-zap",
-  "version": "0.7.84",
+  "version": "0.7.85",
   "private": true,
-  "description": "Vita Zap — copiloto comercial no WhatsApp Web (fase 1, sem IA). Projeto separado do CRM.",
+  "description": "Vita Zap: copiloto comercial no WhatsApp Web (CRM, funil, campanhas e IA assistida). Projeto separado do CRM.",
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build && vite build -c vite.content.config.ts",
@@ -14,10 +14,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "clsx": "^2.1.1",
-    "lucide-react": "^0.453.0",
+    "idb": "^8.0.4",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "superjson": "^2.2.6",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.280",

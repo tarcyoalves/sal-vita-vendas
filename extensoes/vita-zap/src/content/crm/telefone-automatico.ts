@@ -2,12 +2,12 @@
 //  1) o `data-id` das mensagens (`true_<número>@c.us_...`): leitura pura do que o WhatsApp já desenhou (`@lid` e grupos `@g.us` não são telefone) — isto já
 //     está em conversa-aberta.ts e chega aqui como `ref.telefone`;
 //  2) sem número ali, abre "Dados do contato" (clique no cabeçalho), lê o número exibido e fecha — no MÁXIMO uma vez por contato a cada 7 dias (se a leitura falhar, de novo só depois de 1 dia), só com a
-//     conversa parada (nada de envio, varredura, conferência, triagem ou painel usando o WhatsApp) e só se o atendente não estiver digitando. Só para
-//     contatos "CLIENTE" ou que o atendente já anotou (conversa pessoal nunca é aberta por isto).
+//     conversa parada (nada de envio, varredura, conferência, triagem ou painel usando o WhatsApp) e só se o atendente não estiver digitando. Desde a
+//     0.7.85, para toda conversa individual (antes só "CLIENTE" ou contato anotado); grupo nunca.
 // O telefone novo é guardado no contato (origem 'automatico') pela memória de telefones (telefone-conhecido.ts) e vai para a Carteira. Um telefone lido
 // sozinho NUNCA vincula o lead sem perguntar (ver `confirmarVinculo`).
 
-import { chaveDaConversa, ehContatoCliente } from '../../shared/crm-regras';
+import { chaveDaConversa } from '../../shared/crm-regras';
 import { acharContato } from '../../shared/crm-contatos';
 import { CHAVES_CRM } from '../../shared/crm-remoto';
 import type { RefContato } from '../../shared/crm-tipos';
@@ -29,6 +29,8 @@ export interface DepsTelefoneAuto {
 }
 
 const DIGITACAO_RECENTE_MS = 5000;
+/** Quanto a conversa precisa estar aberta antes de ler (as mensagens e o cabeçalho levam um instante para aparecer). */
+export const ESPERA_PADRAO_MS = 1200;
 
 export class TelefoneAutomatico {
   private chaveAtual = '';
@@ -104,9 +106,10 @@ export class TelefoneAutomatico {
       this.abertaEm = this.d.agora();
     }
     if (ref.telefone || this.lendo || this.feitos.has(chave)) return;
-    if (this.d.agora() - this.abertaEm < (this.d.esperaMs ?? 2500)) return;
-    const importa = ehContatoCliente(ref.nome) || acharContato(this.d.estado.dados, ref) != null;
-    if (!importa || operacaoLongaEmAndamento(this.d.agora()) || this.digitando() || !podeAbrirDados(this.mapa, chave, this.d.agora())) return;
+    if (this.d.agora() - this.abertaEm < (this.d.esperaMs ?? ESPERA_PADRAO_MS)) return;
+    // 0.7.85 (pedido do dono): toda conversa INDIVIDUAL aberta tem o número lido logo ao abrir, não só a de cliente. Grupo é recusado em
+    // lerDadosDoContato (ícone de grupo e painel de grupo). O número fica na memória deste computador; só vai ao CRM se o contato estiver na Carteira.
+    if (operacaoLongaEmAndamento(this.d.agora()) || this.digitando() || !podeAbrirDados(this.mapa, chave, this.d.agora())) return;
     this.lendo = true;
     void this.lerOsDados(ref, chave).finally(() => {
       this.lendo = false;

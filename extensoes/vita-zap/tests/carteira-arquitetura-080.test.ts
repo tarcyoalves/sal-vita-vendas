@@ -3,7 +3,7 @@
 // o service worker não chama o CRM por conta própria; a leitura da lista do WhatsApp nunca envia; etiqueta interna nunca sobe.
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { METODOS_LEADS } from '../src/shared/leads';
 import { ACOES_QUE_ENVIAM_CARTEIRA } from '../src/shared/repositorio-crm';
@@ -36,7 +36,7 @@ describe('uma porta só para o zapCarteira', () => {
     const chamadores = /carteiraSincronizar|carteiraListar|carteiraCriarEtiqueta|sincronizarCarteira|enviarCarteira|puxarCarteira/;
     const permitidos = ['shared/carteira-sync.ts', 'shared/servico-carteira.ts', 'shared/servico-crm.ts', 'shared/leads.ts', 'shared/etiqueta-cliente.ts', 'sidepanel/CarteiraCrm.tsx', 'sidepanel/carteira.ts', 'sidepanel/autoteste-motor.ts', 'background/service-worker.ts'];
     for (const a of todos(SRC)) {
-      const rel = a.replace(`${SRC}/`, '');
+      const rel = relative(SRC, a).split(sep).join('/'); // funciona no Windows (\\) e no Linux (/)
       if (chamadores.test(sem(readFileSync(a, 'utf8')))) expect(permitidos, rel).toContain(rel);
     }
   });

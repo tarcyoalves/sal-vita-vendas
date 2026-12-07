@@ -90,8 +90,8 @@ async function abrirAlvos(alvos: AlvoAutoteste[]): Promise<{ p3: PassoAutoteste;
       const esperado = a.telefone ? normalizarTelefone(a.telefone) : null;
       // Nenhum número aparece no relatório: só o que funcionou e, se falhou, o motivo.
       if (!tel) {
-        avisou4 = true;
-        r4.push(`${a.nome}: o telefone não aparece no id das mensagens`);
+        // Normal desde o WhatsApp de 12/2026 (o id das mensagens não traz mais o número): não é aviso; quem decide é o painel Dados do contato, abaixo.
+        r4.push(`${a.nome}: o id das mensagens não traz o número (normal no WhatsApp atual)`);
       } else if (esperado && !tel.endsWith(esperado.slice(-8)) && !esperado.endsWith(tel.slice(-8))) {
         falhou4 = true;
         r4.push(`${a.nome}: o telefone lido nas mensagens NÃO é o telefone guardado deste contato`);

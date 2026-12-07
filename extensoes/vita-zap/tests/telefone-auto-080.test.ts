@@ -122,7 +122,7 @@ describe('abrir "Dados do contato" só nas condições certas', () => {
     c.parar();
   });
 
-  it('não lê se já há telefone, se o contato é pessoal (sem CLIENTE e sem anotação) ou se a conversa mudou', async () => {
+  it('não lê se já há telefone; desde a 0.7.85 lê também a conversa individual sem CLIENTE e sem anotação', async () => {
     const a = novo();
     a.atualizar({ nome: 'Ana Souza Cliente', telefone: '5584999990000' });
     await passar(2600);
@@ -133,7 +133,7 @@ describe('abrir "Dados do contato" só nas condições certas', () => {
     await passar(2600);
     a.atualizar({ nome: 'Tio João' });
     await passar(10);
-    expect(lidos).toBe(0);
+    expect(lidos).toBe(1);
     a.parar();
   });
 
