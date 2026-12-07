@@ -5,7 +5,9 @@ description: Integração resiliente com o DOM do WhatsApp Web (estilo WAPlus). 
 
 # DOM real do WhatsApp Web (coletado pelo dono, out/2026)
 
-Regra nº 1: **o repositório oficial é `extensoes/vita-zap` no GitHub (main)**. Antes de editar: `git pull origin main`.
+Regra nº 1: o código atual da extensão fica em `extensoes/vita-zap`, na branch **`claude/magical-fermi-wrdxjy`** (a `main` ainda tem a 0.7.46). Antes de editar: `git fetch origin claude/magical-fermi-wrdxjy && git checkout claude/magical-fermi-wrdxjy && git pull`. Leia `HANDOFF-ANTIGRAVITY.md` e a skill `vita-zap`.
+
+**Mudança de 12/2026 (retrato real do dono):** o cabeçalho da conversa tem `button[data-testid="conversation-info-header-button"]` transparente POR CIMA do nome; só ele abre "Dados do contato" (gaveta `[data-testid="chat-info-drawer"]`, número em `[data-testid="contact-info-secondary-title"]`). O `data-id` das mensagens não traz mais o telefone.
 Nunca crie pasta paralela nem copie a extensão para outro lugar: duas cópias fizeram uma IA desfazer o trabalho da outra.
 
 ## Fatos observados (não presuma outros)
