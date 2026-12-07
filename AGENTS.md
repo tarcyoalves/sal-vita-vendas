@@ -1,3 +1,15 @@
+> # EXTENSÃO VITA ZAP E CONTINUIDADE: LEIA `HANDOFF-ANTIGRAVITY.md`
+>
+> - **Handoff completo (Vita Zap + CRM):** `HANDOFF-ANTIGRAVITY.md` na raiz.
+> - **Skills:** `.agents/skills/vita-zap/SKILL.md` (extensão do Chrome, versão 0.7.84) e
+>   `.agents/skills/sal-vita-crm/SKILL.md` (CRM Lembretes e loja Premium, branch `main`).
+> - **Branch da extensão:** `claude/magical-fermi-wrdxjy`. Ela diverge de `main` e **não
+>   deve ser mesclada nem rebaseada em `main`**. Trabalho na extensão: commite só nela.
+>   Trabalho no CRM/loja: `main`, com todos os portões abaixo.
+> - Antes de alterar qualquer coisa, em qualquer branch: leia `coordenacao/ativo/`,
+>   publique a sua reivindicação, e ao terminar mova-a para `coordenacao/registro/`.
+> - Repositório público: nunca escreva segredo, e-mail, telefone ou nome de cliente.
+
 > # ⚠️ PARE — LEIA `HANDOFF-HERMES.md` PRIMEIRO
 >
 > Este repositório tem **dois produtos distintos** (CRM de Lembretes e loja
