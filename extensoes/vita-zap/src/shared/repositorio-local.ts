@@ -39,7 +39,8 @@ import { CHAVE_ACAO_PENDENTE, CHAVES, COLECOES, CONFIG_PADRAO, dadosVazios, ehAc
 import type { AcaoPendente, ConfigCrm, Contato, Conversa, DadosCrm, Etiqueta, Fase, GrupoEtiqueta, Lembrete, PendenciaEtiquetas, RefContato } from './crm-tipos';
 import { aplicarRecuperacao, type AnotacoesAntigas, type PrevisaoRecuperacao } from './recuperar-etiquetas';
 import { garantirEtiquetaDoCrm, sincronizarCatalogo, type TagDoCrm } from './etiquetas-crm';
-import { PREFIXO_CHAVES_CRM } from './crm-remoto';
+import { CHAVES_CRM, PREFIXO_CHAVES_CRM } from './crm-remoto';
+import { entrarNaFilaDeRemocao, type RemocaoPendente } from './remocao-carteira';
 import { criarProxyLeads } from './crm-transporte';
 import type { ArmazemChaves, LeadsCRM } from './leads';
 import { criarRepositorioCRM, type RepositorioComCrm } from './repositorio-crm';
@@ -265,6 +266,8 @@ export class RepositorioLocal implements RepositorioContatos, ArmazemChaves {
       await this.gravarChave(`${PREFIXO_CHAVES_CRM}vinculos`, novo);
     }
     await this.gravarChave(CHAVE_FUSOES, registrarFusaoPendente(await this.lerChave<FusaoPendente[]>(CHAVE_FUSOES), { antigo: r.nomeAntigo, atual: r.nomeAtual, em: this.relogio() }));
+    // 0.7.83: o registro antigo também tem de sair da Carteira do CRM (a fila persiste; quem fala com o CRM é o carteira-sync.ts).
+    if (r.remocaoCarteira) await this.gravarChave(CHAVES_CRM.carteiraRemover, entrarNaFilaDeRemocao(await this.lerChave<RemocaoPendente[]>(CHAVES_CRM.carteiraRemover), r.remocaoCarteira, this.relogio()));
     return r;
   }
 

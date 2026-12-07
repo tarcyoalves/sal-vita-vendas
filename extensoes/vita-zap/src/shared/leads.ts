@@ -188,6 +188,8 @@ export interface LeadsCRM {
   carteiraSincronizar(itens: ItemCarteira[], motivo: string): Promise<ResultadoFunil<{ resultados: ResultadoItemCarteira[] }>>;
   /** UMA página do que mudou no CRM. */
   carteiraListar(p: PedidoListar, motivo: string): Promise<ResultadoFunil<{ pagina: PaginaListada }>>;
+  /** 0.7.83: tira UM contato da Carteira (o registro antigo de uma fusão). `removido: false` = já não estava. Só o responsável ou staff; senão `tipo: 'proibido'`. */
+  carteiraRemover(ref: { telefone?: string; nomeHash: string }, motivo: string): Promise<ResultadoFunil<{ removido: boolean }>>;
 
   // "Pedir à IA" e orientações do dono (v0.7.57). Nada aqui envia mensagem de WhatsApp.
   /** Passo 1: o pedido em português vira um plano (zapIa.interpretarPedido). Não lê conversa nenhuma. */
@@ -228,7 +230,7 @@ export const METODOS_LEADS = [
   'situacaoLembretes', 'triarConversa', 'ultimasCompras',
   'optOutsDaEquipe', 'marcarOptOutsDaEquipe', 'desmarcarOptOutsDaEquipe', 'registrarEnviosDaEquipe', 'contatadosDaEquipe',
   'funilListar', 'funilSalvar', 'funilTransferir', 'funilAtendentes', 'funilHistorico',
-  'carteiraDisponivel', 'carteiraCriarEtiqueta', 'carteiraSincronizar', 'carteiraListar', 'leadsPorTelefone',
+  'carteiraDisponivel', 'carteiraCriarEtiqueta', 'carteiraSincronizar', 'carteiraListar', 'carteiraRemover', 'leadsPorTelefone',
   'backupCrmEnviarParte', 'backupCrmListar', 'backupCrmBaixarParte',
 ] as const satisfies ReadonlyArray<keyof LeadsCRM>;
 

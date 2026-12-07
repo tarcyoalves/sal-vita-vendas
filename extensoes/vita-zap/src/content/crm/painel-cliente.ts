@@ -6,7 +6,7 @@ import { acharContato, opcoesDeFiltro } from '../../shared/crm-contatos';
 import { chaveDaConversa, classificar, estaDispensada } from '../../shared/crm-regras';
 import { CORES_ETIQUETA, FASES, rotuloDaFase, type Contato, type Etiqueta, type RefContato } from '../../shared/crm-tipos';
 import { CHAVES_CRM, type LeadCrm } from '../../shared/crm-remoto';
-import { candidatosDoContato, candidatosRepetidos, textoDoAviso } from '../../shared/duplicados';
+import { candidatosDoContato, candidatosRepetidos, fraseCarteiraDaFusao, textoDoAviso } from '../../shared/duplicados';
 import { abaEhDeCliente, abasDeEtiquetas, GRUPO_CLIENTE, GRUPO_OUTRAS, grupoDaEtiqueta, nomeDoGrupo } from '../../shared/grupos-etiqueta';
 import { DICA_ORIGEM, origemDaEtiqueta, ROTULO_ORIGEM } from '../../shared/carteira-remoto';
 import { criarEtiquetaDeCliente, podeCriarEtiquetaDeCliente, repoEtiquetaCliente, tornarEtiquetaDeCliente } from '../../shared/etiqueta-cliente';
@@ -721,7 +721,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
             { class: 'linha2' },
             h('button', { class: 'btn pri', type: 'button', 'data-juntar': '', onclick: () => void (async () => {
               const r = await ctx.estado.fazer((rep) => rep.juntarRepetidos(m.atualId, m.antigoId));
-              msgEtiquetas = 'erro' in r ? r.erro : `Juntei "${r.nomeAntigo}" em "${r.nomeAtual}". Fase: ${r.fase}.`;
+              msgEtiquetas = 'erro' in r ? r.erro : [`Juntei "${r.nomeAntigo}" em "${r.nomeAtual}". Fase: ${r.fase}.`, fraseCarteiraDaFusao(r.carteira)].filter(Boolean).join(' ');
               await ctx.estado.recarregar();
               redesenhar(renderBadge, renderDispensa, renderFase, renderEquipe, renderChips, renderOferta, renderEtiquetas, renderNotas);
               void renderRepetido();

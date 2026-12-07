@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { abrirBanco } from '../shared/banco';
-import { candidatosRepetidos, textoDoAviso, type CandidatoRepetido, type ResumoFusao } from '../shared/duplicados';
+import { candidatosRepetidos, fraseCarteiraDaFusao, textoDoAviso, type CandidatoRepetido, type ResumoFusao } from '../shared/duplicados';
 import { aplicarFusoesPendentes } from '../shared/fusao-banco';
 import { CHAVES_CRM } from '../shared/crm-remoto';
 import type { CrmPainel } from './crm';
@@ -15,6 +15,8 @@ export const textoDoResumoFusao = (r: ResumoFusao): string => {
   if (r.lembretes > 0) partes.push(`${r.lembretes} lembrete${r.lembretes === 1 ? '' : 's'} passou para este contato.`);
   if (r.telefone === 'herdado') partes.push('O telefone veio do registro antigo.');
   partes.push(`Fase: ${r.fase}.`);
+  const carteira = fraseCarteiraDaFusao(r.carteira);
+  if (carteira) partes.push(carteira);
   return partes.join(' ');
 };
 

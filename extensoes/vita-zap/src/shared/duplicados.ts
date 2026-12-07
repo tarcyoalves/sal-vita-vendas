@@ -10,6 +10,7 @@ import { taskIdDoContato } from './carteira-remoto';
 import { chaveDaConversa } from './crm-regras';
 import { herdarFase, juntarContatos } from './crm-contatos';
 import { FASES, rotuloDaFase, type Contato, type DadosCrm, type Fase } from './crm-tipos';
+import { hashDoNome, telefoneCanonico, telefoneNoFio } from './equipe';
 import { normalizarTexto } from './nomes';
 import { chaveDoTelefone } from './telefone';
 
@@ -127,6 +128,41 @@ export interface ResumoFusao {
   telefone: 'herdado' | 'ja-tinha' | 'nenhum';
   /** Qual fase ficou e por quê (texto para o usuário). */
   fase: string;
+  /** Quem deve sair da Carteira do CRM (o registro do nome antigo); null = o antigo e o atual são a MESMA linha no servidor (mesmo telefone), então nada sai. */
+  remocaoCarteira: RefRemocaoCarteira | null;
+  /** Preenchido por quem falou com o CRM logo depois de juntar (repositorio-crm.ts): saiu, ficou na fila ou continua lá. */
+  carteira?: SituacaoCarteiraAntiga;
+}
+
+export interface RefRemocaoCarteira {
+  telefone?: string;
+  nomeHash: string;
+}
+
+export type SituacaoCarteiraAntiga = 'saiu' | 'pendente' | 'continua';
+
+/**
+ * Identidade do registro ANTIGO na Carteira (o que `zapCarteira.remover` espera), ou null se ele é a mesma linha do atual. O servidor casa por telefone quando os dois
+ * têm; sem telefone, pelo hash do nome. Por isso: telefone canônico igual (ou nome igual sem telefones diferentes) = mesma linha = NÃO remover, senão apagaria o atual.
+ * O telefone do antigo só vai junto se for diferente do do atual.
+ */
+export function refDeRemocaoDaCarteira(antigo: { nome: string; telefone?: string | null }, atual: { nome: string; telefone?: string | null }): RefRemocaoCarteira | null {
+  const telAntigo = telefoneCanonico(antigo.telefone);
+  const telAtual = telefoneCanonico(atual.telefone);
+  const hashAntigo = hashDoNome(antigo.nome);
+  const mesmoTelefone = telAntigo != null && telAntigo === telAtual;
+  const mesmoNome = hashAntigo === hashDoNome(atual.nome) && (telAntigo == null || telAtual == null || mesmoTelefone);
+  if (mesmoTelefone || mesmoNome) return null;
+  const telefone = telAntigo != null ? telefoneNoFio(telAntigo) : undefined;
+  return { ...(telefone ? { telefone } : {}), nomeHash: hashAntigo };
+}
+
+/** A frase que fecha o aviso de sucesso da fusão (vazia quando não há o que dizer da Carteira). */
+export function fraseCarteiraDaFusao(s: SituacaoCarteiraAntiga | undefined): string {
+  if (s === 'saiu') return 'Juntado. O registro antigo também saiu da Carteira do CRM.';
+  if (s === 'pendente') return 'Juntado. O registro antigo sai da Carteira do CRM na próxima sincronização.';
+  if (s === 'continua') return 'O registro antigo continua na Carteira do CRM (ele pertence a outro atendente).';
+  return '';
 }
 
 const ordemDaFase = (f: Fase): number => FASES.findIndex((x) => x.id === f);
@@ -161,6 +197,7 @@ export function juntarRepetidos(dados: DadosCrm, atualId: string, antigoId: stri
   const lembretes = dados.lembretes.filter((l) => l.contatoId === o.id).length;
   const tinhaTelefone = a.telefone != null;
   const nomeAntigo = o.nome;
+  const telefoneAntigo = o.telefone;
   // Quem fica: o atual. juntarContatos(origem=atual, destino=antigo) soma notas, etiquetas, aliases, repontando os lembretes; a fase é decidida abaixo.
   const delaOriginal = { fase: a.fase, faseDesde: a.faseDesde, convertidoEm: a.convertidoEm };
   juntarContatos(dados, a.id, o.id, agora);
@@ -185,6 +222,7 @@ export function juntarRepetidos(dados: DadosCrm, atualId: string, antigoId: stri
   }
   dados.config = { ...dados.config, naoSaoIguais: (dados.config.naoSaoIguais ?? []).filter((p) => !p.split('|').includes(o.id)) };
   return {
+    remocaoCarteira: refDeRemocaoDaCarteira({ nome: nomeAntigo, telefone: telefoneAntigo }, ficou),
     atualId: ficou.id,
     nomeAtual: ficou.nome,
     nomeAntigo,

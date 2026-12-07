@@ -1093,6 +1093,10 @@ export class ServicoCrm implements LeadsCRM {
     return this.exclusivo(`carteira: ler o que mudou no CRM (${motivo})`, async () => this.anotarCarteira(await carteira.listar(this.apoioFunil(), p)));
   }
 
+  carteiraRemover(ref: { telefone?: string; nomeHash: string }, motivo: string): Promise<funil.ResultadoFunil<{ removido: boolean }>> {
+    return this.exclusivo(`carteira: tirar o registro antigo (${motivo})`, async () => this.anotarCarteira(await carteira.remover(this.apoioFunil(), ref)));
+  }
+
   /** Leads do CRM com este telefone, SEM vincular nada (a pergunta "Vincular?" é do usuário). */
   leadsPorTelefone(telefone: string): Promise<ResultadoBusca> {
     return this.exclusivo('lead pelo telefone lido da conversa (sem vincular)', async () => {

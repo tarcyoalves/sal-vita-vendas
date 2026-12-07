@@ -28,10 +28,12 @@ import {
 import type { EntradaFunil } from './crm-contatos';
 import { acharPorIdentidade, indiceDeIdentidade } from './funil-remoto';
 import { repoDoFunil, subirPendentes } from './funil-sync';
+import type { SituacaoCarteiraAntiga } from './duplicados';
 import type { ArmazemChaves, LeadsCRM } from './leads';
+import { normalizarFilaDeRemocao, type RemocaoPendente } from './remocao-carteira';
 import type { RepositorioContatos } from './repositorio';
 
-export type RepoCarteira = RepositorioContatos & ArmazemChaves & Pick<LeadsCRM, 'conta' | 'carteiraDisponivel' | 'carteiraSincronizar' | 'carteiraListar' | 'catalogoTags'>;
+export type RepoCarteira = RepositorioContatos & ArmazemChaves & Pick<LeadsCRM, 'conta' | 'carteiraDisponivel' | 'carteiraSincronizar' | 'carteiraListar' | 'catalogoTags'> & Partial<Pick<LeadsCRM, 'carteiraRemover'>>;
 
 export interface DepsCarteira {
   repo: RepoCarteira;
@@ -168,6 +170,7 @@ export function enviarCarteira(d: DepsCarteira, motivo: string): Promise<Resulta
 async function enviarAgora(d: DepsCarteira, motivo: string): Promise<ResultadoEnvioCarteira> {
   const conta = await prepararConta(d);
   if (!conta.ok) return conta.res;
+  await removerPendentes(d).catch(() => undefined); // 0.7.83: o registro antigo de contatos juntados sai antes de o atual subir
   const funil = repoDoFunil(d.repo);
   if (funil) await subirPendentes({ repo: funil, agora: d.agora }).catch(() => undefined); // a fase vai antes (mesma porta); se falhar, fica pendente lá
   let dados: DadosCrm;
@@ -238,6 +241,84 @@ async function enviarAgora(d: DepsCarteira, motivo: string): Promise<ResultadoEn
   }
   await mudarEstado(d.repo, (s) => ({ ...s, ultimoErro: null, sincronizadoEm: d.agora() }));
   return { ok: true, enviados, recusados, soAqui: plano.soAqui };
+}
+
+// ── Tirar da Carteira o registro antigo de contatos juntados (0.7.83) ────────
+
+export interface ResultadoRemocoes {
+  /** Saíram (ou já não estavam na Carteira). */
+  removidos: number;
+  /** Ficaram na fila para a próxima vez (sem rede, sem login, CRM com erro). */
+  pendentes: number;
+  /** O CRM recusou (o contato é de outro atendente): não volta para a fila. */
+  recusados: number;
+  /** O CRM não tem a Carteira (ou o endpoint): a fila fica como está e nada é dito ao usuário. */
+  indisponivel: boolean;
+}
+
+const SEM_REMOCOES: ResultadoRemocoes = { removidos: 0, pendentes: 0, recusados: 0, indisponivel: false };
+const chaveDaRemocao = (r: RemocaoPendente): string => `${r.telefone ?? ''}|${r.nomeHash}`;
+
+const lerFilaDeRemocao = async (repo: ArmazemChaves): Promise<RemocaoPendente[]> => normalizarFilaDeRemocao(await repo.lerChave(CHAVES_CRM.carteiraRemover));
+
+/** A situação do registro antigo, para a frase do aviso (undefined = nada a dizer). */
+export function situacaoDasRemocoes(r: ResultadoRemocoes): SituacaoCarteiraAntiga | undefined {
+  if (r.pendentes > 0) return 'pendente';
+  if (r.removidos > 0) return 'saiu';
+  if (r.recusados > 0) return 'continua';
+  return undefined;
+}
+
+/** Uma chamada por item da fila, com a conta já preparada. Falha de rede/login/servidor: o item (e os que faltam) ficam; "não pode" ou "não existe": saem da fila. */
+async function removerPendentes(d: DepsCarteira): Promise<ResultadoRemocoes> {
+  const fila = await lerFilaDeRemocao(d.repo);
+  if (fila.length === 0) return SEM_REMOCOES;
+  const remover = d.repo.carteiraRemover;
+  if (typeof remover !== 'function') return { ...SEM_REMOCOES, indisponivel: true };
+  const r: ResultadoRemocoes = { ...SEM_REMOCOES };
+  const prontos = new Set<string>();
+  for (let i = 0; i < fila.length; i += 1) {
+    const item = fila[i]!;
+    let res;
+    try {
+      res = await remover.call(d.repo, { ...(item.telefone ? { telefone: item.telefone } : {}), nomeHash: item.nomeHash }, 'fusão de contatos');
+    } catch {
+      r.pendentes += fila.length - i; // sem rede: este e os que faltam ficam
+      break;
+    }
+    if (res.ok) {
+      r.removidos += 1;
+      prontos.add(chaveDaRemocao(item));
+    } else if (res.tipo === 'proibido') {
+      r.recusados += 1;
+      prontos.add(chaveDaRemocao(item));
+    } else if (res.tipo === 'nao-encontrado') {
+      r.indisponivel = true; // o servidor não tem o endpoint: não adianta insistir agora; a fila segue (o CRM pode ser atualizado)
+      break;
+    } else if (res.tipo === 'validacao') {
+      prontos.add(chaveDaRemocao(item)); // o CRM nunca vai aceitar esta identidade
+    } else {
+      r.pendentes += fila.length - i;
+      break;
+    }
+  }
+  if (prontos.size > 0) await d.repo.gravarChave(CHAVES_CRM.carteiraRemover, (await lerFilaDeRemocao(d.repo)).filter((x) => !prontos.has(chaveDaRemocao(x))));
+  return r;
+}
+
+/** Tenta tirar da Carteira o que está na fila (logo depois de "Juntar"). Nunca lança. */
+export function removerPendentesDaCarteira(d: DepsCarteira): Promise<ResultadoRemocoes> {
+  return emSerie(async () => {
+    try {
+      const fila = await lerFilaDeRemocao(d.repo);
+      if (fila.length === 0) return SEM_REMOCOES;
+      const conta = await prepararConta(d);
+      if (!conta.ok) return conta.res.tipo === 'indisponivel' ? { ...SEM_REMOCOES, indisponivel: true } : { ...SEM_REMOCOES, pendentes: fila.length };
+      return await removerPendentes(d);
+    } catch {
+      return { ...SEM_REMOCOES, pendentes: 1 };
+    }
+  });
 }
 
 // ── Puxar do CRM ─────────────────────────────────────────────────────────────

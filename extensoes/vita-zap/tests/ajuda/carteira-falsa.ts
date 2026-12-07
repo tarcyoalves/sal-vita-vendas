@@ -169,6 +169,20 @@ export function tratarCarteira(f: FunilFalso, c: CarteiraFalsa, caminho: string,
     return ok({ gravados: resultados.filter((r) => r.status === 'ok').length, itens: resultados });
   }
 
+  if (proc === 'remover') {
+    // Espelha zapCarteira.remover: fora da Carteira = removido:false; só o responsável ou staff; zera fase, etiquetas e vínculo (lead e notas ficam).
+    const ref = normalizarRef(d as { telefone?: string; nomeHash: string });
+    const linha = f.linhas.find((l) => mesmoContato(ref, l)) as LinhaCarteira | undefined;
+    if (!linha || !naCarteiraFalsa(linha)) return ok({ ok: true, removido: false });
+    if (!staff(ator.papel) && linha.responsavelUserId !== ator.id) return erro(403, 'FORBIDDEN', 'Este contato é acompanhado por outro atendente.');
+    linha.fase = null;
+    linha.faseDesde = agora;
+    linha.etiquetas = [];
+    linha.taskId = null;
+    linha.atualizadoEm = agora;
+    return ok({ ok: true, removido: true });
+  }
+
   if (proc === 'listar') {
     const desde = d.desde instanceof Date ? d.desde : null;
     const depois = typeof d.depois === 'number' ? d.depois : 0;

@@ -78,6 +78,16 @@ export async function listar(ap: ApoioCarteira, p: PedidoListar): Promise<Result
   return pagina ? { ok: true, pagina } : RESPOSTA_ESTRANHA('listar a Carteira');
 }
 
+/** Tira UM contato da Carteira (zera fase, etiquetas e vínculo; não apaga lead nem notas). `removido: false` = ele já não estava lá. Só depois de juntar contatos repetidos. */
+export async function remover(ap: ApoioCarteira, ref: { telefone?: string; nomeHash: string }): Promise<ResultadoCarteira<{ removido: boolean }>> {
+  if (!(await ap.usuario())) return SEM_LOGIN;
+  const entrada = { ...(ref.telefone ? { telefone: ref.telefone } : {}), nomeHash: ref.nomeHash };
+  const r = await ap.chamar(() => ap.alterar<unknown>('zapCarteira.remover', entrada));
+  if (!r.ok) return falha(r.erro);
+  const o = (typeof r.valor === 'object' && r.valor !== null ? r.valor : {}) as Record<string, unknown>;
+  return typeof o.removido === 'boolean' ? { ok: true, removido: o.removido } : RESPOSTA_ESTRANHA('tirar da Carteira');
+}
+
 // ── A fase do funil pela Carteira (fonte única) ──────────────────────────────
 
 const PAGINAS_MAX = 10;

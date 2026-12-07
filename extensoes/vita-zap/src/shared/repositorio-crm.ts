@@ -10,8 +10,9 @@
 import { CHAVES_CRM, ehLembreteCrm, idLembreteCrm, lembreteParaCentral, taskIdDoLembrete, type LembreteCrm, type UsuarioCrm } from './crm-remoto';
 import type { Colecao } from './crm-store';
 import type { DadosCrm, Lembrete } from './crm-tipos';
+import type { ResumoFusao } from './duplicados';
 import type { ArmazemChaves, LeadsCRM } from './leads';
-import { agendarEnvioCarteira } from './carteira-sync';
+import { agendarEnvioCarteira, removerPendentesDaCarteira, repoDaCarteira, situacaoDasRemocoes } from './carteira-sync';
 import type { RepositorioContatos } from './repositorio';
 
 export type RepositorioComCrm = RepositorioContatos & LeadsCRM & ArmazemChaves;
@@ -116,6 +117,20 @@ export function criarRepositorioCRM(local: RepositorioContatos & ArmazemChaves, 
       const v = fonte[nome];
       if (typeof v !== 'function') return v;
       const ligada = (v as (...a: unknown[]) => unknown).bind(fonte);
+      if (nome === 'juntarRepetidos') {
+        // 0.7.83: depois de juntar, o registro do nome antigo sai da Carteira do CRM (uma chamada, só por causa do clique) e o atual sobe pela sincronização normal.
+        return async (...args: unknown[]): Promise<unknown> => {
+          const r = (await ligada(...args)) as { erro: string } | ResumoFusao;
+          if ('erro' in r) return r;
+          const rc = repoDaCarteira(proxy);
+          if (rc && r.remocaoCarteira) {
+            const situacao = situacaoDasRemocoes(await removerPendentesDaCarteira({ repo: rc, agora: relogio }));
+            if (situacao) r.carteira = situacao;
+          }
+          agendarEnvioCarteira(proxy);
+          return r;
+        };
+      }
       if (typeof nome !== 'string' || !ACOES_QUE_ENVIAM_CARTEIRA.has(nome)) return ligada;
       return async (...args: unknown[]): Promise<unknown> => {
         const r = await ligada(...args);

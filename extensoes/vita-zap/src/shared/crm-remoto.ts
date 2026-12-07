@@ -73,6 +73,8 @@ export const CHAVES_CRM = {
   carteira: 'vz.crm.carteira',
   /** Carteira: estado da sincronização neste computador (ver carteira-sync.ts). */
   carteiraEstado: 'vz.crm.carteiraEstado',
+  /** 0.7.83: registros antigos de contatos juntados que ainda faltam sair da Carteira do CRM (fila pequena: { telefone?, nomeHash, em }[]). */
+  carteiraRemover: 'vz.crm.carteiraRemover',
   /** Telefone lido do WhatsApp por conversa (chave → quando abriu os Dados do contato), para não repetir em 7 dias. */
   telefoneLido: 'vz.crm.telefoneLido',
   /** O painel está usando o WhatsApp (campanha, follow-up, reativação, conferência, triagem...)? { dono, em } ou null. Vale 2 h (painel que fechou no meio). */
