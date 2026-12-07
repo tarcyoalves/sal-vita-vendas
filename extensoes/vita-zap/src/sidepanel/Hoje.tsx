@@ -9,6 +9,7 @@ import { useVersaoEquipe } from './equipe';
 import type { Fase } from '../shared/crm-tipos';
 import type { CrmPainel } from './crm';
 import { NaFase } from './NaFase';
+import { SumiuDoWhatsapp } from './SumiuDoWhatsapp';
 import { Triagem } from './Triagem';
 import { aoMudarSaude, falhaAtualDaIa } from './saude-painel';
 import { contatadoPelaEquipe, indisponibilidadeDaEquipe } from './sincronia-equipe';
@@ -109,6 +110,7 @@ export function Hoje({ db, ativa, logadoNoCrm, ir, crm, verFase, abrirFunil }: P
         </div>
       )}
       {crm && <Triagem db={db} crm={crm} ativa={ativa} />}
+      {crm && <SumiuDoWhatsapp db={db} crm={crm} ativa={ativa} irParaPrevia={() => ir('previa')} />}
       {crm && (
         <>
           <NaFase crm={crm} fase="negociando" titulo="Em negociação" mostrarVazio verTodos={(f) => verFase?.(f)} abrirFunil={abrirFunil} />

@@ -2,6 +2,8 @@ import { gravarPausaVarredura } from './crm';
 import { useEffect, useState } from 'react';
 import { limparContatos, salvarContatos, type Banco } from '../shared/banco';
 import { linhasParaContatos } from '../shared/contatos';
+import { levarDatasDeQuemSaiuParaOCrm } from './memoria-crm';
+import { saiuDoWhatsapp, temMemoriaDeConversa } from '../shared/memoria-contato';
 import { ehEventoConteudo } from '../shared/mensagens';
 import type { DadosLocais } from './App';
 import { lerPreferencia, lerSoComConversaMinha, salvarPreferencia, salvarSoComConversaMinha } from './preferencias';
@@ -70,8 +72,13 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
         setErro(r.erro);
         return;
       }
-      const contatos = linhasParaContatos(r.linhas ?? [], new Date());
-      await salvarContatos(db, contatos);
+      const agora = new Date();
+      const contatos = linhasParaContatos(r.linhas ?? [], agora);
+      // 0.7.82: a gravação FUNDE com a memória (quem já teve conversa não é rebaixado). Só a lista inteira, sem termo e lida até o fim, prova que quem não
+      // apareceu saiu do WhatsApp Web.
+      const listaInteira = termo.trim() === '' && varreduraCompleta(r.avisos ?? []);
+      await salvarContatos(db, contatos, { listaCompleta: listaInteira, agora });
+      if (crm) await levarDatasDeQuemSaiuParaOCrm(db, crm);
       setAvisos([...(v.avisos ?? []), ...(r.avisos ?? [])]);
       await aoMudar();
       varreduraCompleta0 = varreduraCompleta(r.avisos ?? []);
@@ -139,6 +146,8 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
     soNumero: c.filter((x) => x.soNumero).length,
     grupos: c.filter((x) => x.pareceGrupo).length,
     semConversa: c.filter((x) => !x.temConversa).length,
+    saiuDoWhatsapp: c.filter((x) => saiuDoWhatsapp(x)).length,
+    comMemoria: c.filter((x) => temMemoriaDeConversa(x) && !x.pareceGrupo && !x.soNumero).length,
     duplicados: c.filter((x) => x.duplicado).length,
   };
   const varridoEm = c[0]?.varridoEm ? new Date(c[0].varridoEm).toLocaleString('pt-BR') : null;
@@ -266,27 +275,51 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
         <div className="cartao">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
             <h3 style={{ margin: 0 }}>💾 Contatos na memória ({resumo.total})</h3>
-            <button
-              type="button"
-              className="pequeno"
-              style={{ fontSize: 11, color: '#dc2626' }}
-              onClick={async () => {
-                if (window.confirm(`Deseja apagar os ${resumo.total} contatos salvos da memória?`)) {
-                  await limparContatos(db);
-                  await aoMudar();
-                }
-              }}
-            >
-              Limpar lista
-            </button>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                type="button"
+                className="pequeno"
+                style={{ fontSize: 11, color: '#dc2626' }}
+                data-limpar-lista
+                onClick={async () => {
+                  const aviso = resumo.comMemoria > 0
+                    ? `Limpar a lista de contatos? Os ${resumo.comMemoria} contatos que já tiveram conversa com data FICAM guardados (é a memória de com quem você já falou, mesmo quando o WhatsApp Web não mostra mais a conversa). Só saem os que não têm conversa (contatos da agenda, grupos, só número).`
+                    : `Deseja apagar os ${resumo.total} contatos salvos da memória?`;
+                  if (window.confirm(aviso)) {
+                    await limparContatos(db);
+                    await aoMudar();
+                  }
+                }}
+              >
+                Limpar lista
+              </button>
+              {resumo.comMemoria > 0 && (
+                <button
+                  type="button"
+                  className="pequeno"
+                  style={{ fontSize: 11, color: '#dc2626' }}
+                  data-apagar-memoria
+                  onClick={async () => {
+                    const aviso = `Apagar TUDO, inclusive a memória? Você vai perder a data e o histórico de ${resumo.comMemoria} contatos que já tiveram conversa. Se o WhatsApp Web já não mostra essas conversas, não há como recuperar essas datas depois (só por um backup). Esta ação não pode ser desfeita.`;
+                    if (window.confirm(aviso)) {
+                      await limparContatos(db, { tudo: true });
+                      await aoMudar();
+                    }
+                  }}
+                >
+                  Apagar também a memória
+                </button>
+              )}
+            </div>
           </div>
           <p className="ajuda" style={{ margin: '0 0 8px 0', fontSize: 12 }}>
-            {varridoEm ? `Gravados em ${varridoEm}. ` : ''}Ficam salvos aqui para envio geral: você não precisa varrer a cada envio nem no mesmo dia.
+            {varridoEm ? `Gravados em ${varridoEm}. ` : ''}Ficam salvos aqui para envio geral: você não precisa varrer a cada envio nem no mesmo dia. Quem já teve conversa continua guardado com a data, mesmo quando o WhatsApp Web deixa de mostrar a conversa.
           </p>
           <ul className="numeros">
             <li><b>{resumo.total}</b> salvos</li>
             <li><b>{resumo.comData}</b> com conversa</li>
             <li><b>{resumo.semConversa}</b> contatos da agenda</li>
+            {resumo.saiuDoWhatsapp > 0 && <li data-resumo-saiu><b>{resumo.saiuDoWhatsapp}</b> já tiveram conversa e saíram do WhatsApp Web (a data fica guardada)</li>}
             {resumo.soNumero > 0 && <li><b>{resumo.soNumero}</b> só número (fora)</li>}
             {resumo.grupos > 0 && <li><b>{resumo.grupos}</b> grupos (fora)</li>}
           </ul>

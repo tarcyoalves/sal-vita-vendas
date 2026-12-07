@@ -15,6 +15,7 @@ import type { ContatoVarrido } from './contatos';
 import { instanteNoFuso } from './crm-lembretes';
 import { diferencaDias, hojeNoFuso, somarDias, type DataIso } from './datas';
 import type { Envio } from './exportar';
+import { naoDaParaLer } from './memoria-contato';
 import { avaliarContato, DIAS_SEM_REPETIR_PADRAO_REATIVACAO, FILTROS_PADRAO, type ContextoFiltro, type Filtros } from './filtros';
 import type { ClassificacaoIa, Followup } from './followup';
 import { normalizarEstilo, normalizarTextos, type ModoCobranca, type OrigemTexto } from './followup-estilo';
@@ -327,6 +328,8 @@ export function candidatosEtapa1(contatos: ReadonlyArray<ContatoVarrido>, config
   const filtros = filtrosDaReativacao(config, ctx.agora);
   const r: ResultadoCandidatos = { elegiveis: [], aRevisarNaVarredura: 0, emAndamento: 0 };
   for (const c of contatos) {
+    // 0.7.82: a reativação LÊ a conversa para escrever a mensagem; quem saiu do WhatsApp Web não dá para ler (fica na lista "Falei e sumiu do WhatsApp").
+    if (naoDaParaLer(c)) continue;
     const d = avaliarContato(c, filtros, ctx);
     if (d.situacao === 'revisar') {
       r.aRevisarNaVarredura += 1;

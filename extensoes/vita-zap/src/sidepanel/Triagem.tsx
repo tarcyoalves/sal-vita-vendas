@@ -34,6 +34,7 @@ import { lerConfigTriagem, salvarConfigTriagem } from './preferencias';
 import { assinarTrava, donoDaTrava, liberar, ROTULO_DONO, tentarTravar } from './trava-whatsapp';
 import { atualizarCrmDaTriagem, montarTriagem, MotorTriagemIa, type ResumoAnalise, type TriagemMontada } from './triagem-motor';
 import { pedir } from './whatsapp';
+import { RetornosSugeridos } from './RetornosSugeridos';
 
 interface Props {
   db: Banco;
@@ -317,6 +318,8 @@ export function Triagem({ db, crm, ativa, esperar }: Props) {
       {bloqueando && (
         <EscolherBloqueio titulo="Não enviar mais" alvo={bloqueando.nome} aoConfirmar={confirmarBloqueio} aoCancelar={() => setBloqueando(null)} />
       )}
+
+      <RetornosSugeridos db={db} crm={crm} ativa={ativa} />
 
       {montada.temContatos &&
         ORDEM_NA_TELA.map((g) => {

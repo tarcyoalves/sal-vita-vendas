@@ -1,10 +1,11 @@
 // Motor do "Verificar se está tudo funcionando" e do "Gerar retrato do WhatsApp (para suporte)" (0.7.81). SÓ LEITURA no WhatsApp e no CRM:
 // nada é digitado nem enviado a ninguém. Os passos de página (1 a 5 e 8) vêm do content script; aqui entram o 6 (abas) e o 7 (CRM).
 
-import { conferirAbas, passo, relatorioAnonimo, type AlvoAutoteste, type PassoAutoteste } from '../shared/autoteste';
+import { conferirAbas, conferirMemoria, passo, relatorioAnonimo, type AlvoAutoteste, type PassoAutoteste } from '../shared/autoteste';
 import type { DadosCrm } from '../shared/crm-tipos';
 import type { PedidoConteudo, RespostaConteudo } from '../shared/mensagens';
 import type { RepositorioComCrm } from '../shared/repositorio-crm';
+import { listarContatos, type Banco } from '../shared/banco';
 import { baixarArquivoJson } from './downloads';
 import { donoDaTrava, liberar, ROTULO_DONO, tentarTravar } from './trava-whatsapp';
 
@@ -14,6 +15,8 @@ export interface DepsAutoteste {
   dados: DadosCrm | null;
   agora: Date;
   versao: string;
+  /** 0.7.82: o banco local, para o passo 9 (memória de contato). Sem ele o passo 9 não roda. */
+  db?: Banco;
 }
 
 export interface ResultadoAutoteste {
@@ -93,6 +96,7 @@ export async function rodarAutoteste(d: DepsAutoteste, alvos: AlvoAutoteste[]): 
     if (d.dados) passos.push(conferirAbas(d.dados, d.agora));
     else passos.push(passo(6, 'aviso', 'Os dados do CRM ainda não carregaram no painel.'));
     passos.push(await passoCrm(d.repo));
+    if (d.db) passos.push(await listarContatos(d.db).then(conferirMemoria, (e: unknown) => passo(9, false, `Não consegui ler os contatos guardados: ${msgErro(e)}`)));
     passos.sort((a, b) => a.id - b.id);
     return { passos, relatorio: relatorioAnonimo(passos, nomes, d.versao) };
   } finally {

@@ -16,6 +16,7 @@ import { aplicarFiltros, ehMotivoAConferir, FILTROS_PADRAO, type Filtros } from 
 import type { ArmazemChaves } from '../shared/leads';
 import type { PedidoConteudo, RespostaConteudo } from '../shared/mensagens';
 import { separarTermos } from '../shared/nomes';
+import { naoDaParaLer } from '../shared/memoria-contato';
 import { lerRegiao } from '../shared/regiao';
 import { conferirConversas, resumoDaConferencia, type ResumoConferencia } from './conferir-conversas-motor';
 import { lerConferirAutomaticamente, lerPreferencia, lerSoComConversaMinha } from './preferencias';
@@ -96,7 +97,7 @@ export async function alvosDaConferencia(d: Pick<DependenciasAuto, 'db' | 'repo'
   const lista = contatos ?? (await listarContatos(d.db));
   const ctx = await contextoDeSinais({ db: d.db, repo: d.repo, dadosCrm: d.dadosCrm, agora: d.agora() }, lista);
   return aplicarFiltros([...lista], filtrosDaConferencia(), ctx)
-    .filter((a) => a.decisao.situacao === 'revisar' && ehMotivoAConferir(a.decisao.motivo) && !a.contato.duplicado && !falhouNaSessao.has(a.contato.chave))
+    .filter((a) => a.decisao.situacao === 'revisar' && ehMotivoAConferir(a.decisao.motivo) && !a.contato.duplicado && !naoDaParaLer(a.contato) && !falhouNaSessao.has(a.contato.chave))
     .map((a) => ({ chave: a.contato.chave, nome: a.contato.nome }));
 }
 

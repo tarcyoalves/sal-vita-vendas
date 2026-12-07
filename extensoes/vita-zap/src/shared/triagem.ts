@@ -131,6 +131,8 @@ export interface ItemTriagem {
   /** 0.7.76: até 2 etiquetas do contato (as do CRM e as locais, juntas) e quantas sobram. */
   etiquetas?: Array<{ nome: string; cor: string }>;
   maisEtiquetas?: number;
+  /** 0.7.82: a conversa saiu do WhatsApp Web (só a data ficou): não dá para abrir e ler agora. */
+  saiuDoWhatsapp?: true;
 }
 
 export interface ResultadoTriagem {
@@ -290,6 +292,7 @@ export function triar(contatos: ReadonlyArray<ContatoVarrido>, ctx: ContextoTria
       ...(crmDoContato ? { taskId: crmDoContato.a.taskId, como: crmDoContato.como } : {}),
       ...(local?.telefone ? { telefone: local.telefone } : {}),
       ultimaDoCliente,
+      ...(c.saiuDoWhatsappEm ? { saiuDoWhatsapp: true as const } : {}),
       ...(relacao ? { relacao } : {}),
       ...(etq.etiquetas.length > 0 ? { etiquetas: etq.etiquetas, ...(etq.mais > 0 ? { maisEtiquetas: etq.mais } : {}) } : {}),
     });

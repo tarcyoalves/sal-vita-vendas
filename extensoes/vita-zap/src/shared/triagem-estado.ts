@@ -176,8 +176,10 @@ export function resultadoVigente(r: ResultadoIaContato | undefined, agora: numbe
  * no máximo 30. `refazer` = chaves que o atendente pediu para analisar de novo.
  */
 export function escolherParaAnalisar(itens: ReadonlyArray<ItemTriagem>, ia: Readonly<Record<string, ResultadoIaContato>>, agora: number, refazer: ReadonlySet<string> = new Set()): { escolhidos: ItemTriagem[]; jaAnalisados: number; restantes: number } {
-  const precisam = itens.filter((i) => refazer.has(i.chave) || !resultadoVigente(ia[i.chave], agora));
-  return { escolhidos: precisam.slice(0, MAX_ANALISE), jaAnalisados: itens.length - precisam.length, restantes: Math.max(0, precisam.length - MAX_ANALISE) };
+  // 0.7.82: a análise abre a conversa para ler; quem saiu do WhatsApp Web não dá para ler agora.
+  const lidos = itens.filter((i) => i.saiuDoWhatsapp !== true);
+  const precisam = lidos.filter((i) => refazer.has(i.chave) || !resultadoVigente(ia[i.chave], agora));
+  return { escolhidos: precisam.slice(0, MAX_ANALISE), jaAnalisados: lidos.length - precisam.length, restantes: Math.max(0, precisam.length - MAX_ANALISE) };
 }
 
 // ── Backup ───────────────────────────────────────────────────────────────────

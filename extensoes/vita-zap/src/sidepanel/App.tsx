@@ -23,6 +23,8 @@ import { Automaticos } from './Automaticos';
 import { conectarAutomaticamente, dependenciasPadrao } from './conexao';
 import { useCarteiraAoAbrir, useTravaDoPainelParaOWhatsapp } from './carteira';
 import { useCrm } from './crm';
+import { aoLerConversa } from './whatsapp';
+import { guardarSugestaoDeRetorno, guardarTelefoneLido } from './memoria-crm';
 import { ABA_INICIAL, ABAS, LINHAS_DE_ABAS, type Aba } from './abas';
 import { Dados } from './Dados';
 import { useEquipe } from './equipe';
@@ -97,6 +99,16 @@ export function App() {
       .finally(() => setConectado(true));
   }, [crm.repo]);
   // 0.7.80: Carteira do CRM: ao abrir o painel, envia o que ficou pendente e puxa o que o admin mudou (no máximo 1 puxada a cada 10 min).
+  // 0.7.82: toda leitura de conversa que já acontece (conferência, Triagem, follow-up...) devolve o telefone (guarda o de quem ainda não tem, origem "automatico") e o texto (sugestão de lembrete).
+  useEffect(
+    () =>
+      aoLerConversa((c) => {
+        if (c.telefone) void guardarTelefoneLido(crm.repo, c.nome, c.telefone).catch(() => undefined);
+        // 0.7.82: pedido de retorno com prazo no texto do cliente vira SUGESTÃO de lembrete (a Triagem mostra; nada é criado sozinho).
+        if (db) void guardarSugestaoDeRetorno(db, c.nome, c.mensagens).catch(() => undefined);
+      }),
+    [crm.repo, db],
+  );
   useCarteiraAoAbrir(crm.repo, conectado);
   useTravaDoPainelParaOWhatsapp(crm.repo);
 

@@ -1,6 +1,6 @@
 // Ponte painel → content script da aba do WhatsApp Web.
 
-import type { PedidoConteudo, RespostaConteudo } from '../shared/mensagens';
+import type { MensagemLida, PedidoConteudo, RespostaConteudo } from '../shared/mensagens';
 
 const URL_WHATSAPP = 'https://web.whatsapp.com/*';
 
@@ -22,7 +22,40 @@ export function pedidoNaoEntregue(e: unknown): boolean {
   return /Receiving end does not exist|Could not establish connection/i.test(msg);
 }
 
+export interface ConversaLida {
+  nome: string;
+  /** Telefone da conversa (dígitos com DDI), se a leitura o trouxe. */
+  telefone?: string;
+  mensagens: MensagemLida[];
+}
+type OuvinteConversaLida = (c: ConversaLida) => void;
+const ouvintesDeConversaLida = new Set<OuvinteConversaLida>();
+
+/**
+ * 0.7.82: avisa quando uma leitura de conversa (`lerConversa`, a que o follow-up, a Triagem, a reativação, o Pedir à IA, a conferência e a releitura antes
+ * do envio já fazem) termina bem. Não abre nada: aproveita a leitura que já aconteceu, para guardar o telefone de quem ainda não tem e para achar pedidos
+ * de retorno com prazo no texto. Devolve a função que cancela.
+ */
+export function aoLerConversa(fn: OuvinteConversaLida): () => void {
+  ouvintesDeConversaLida.add(fn);
+  return () => ouvintesDeConversaLida.delete(fn);
+}
+
 export async function pedir(pedido: PedidoConteudo, trazerParaFrente = false): Promise<RespostaConteudo> {
+  const r = await pedirAoWhatsapp(pedido, trazerParaFrente);
+  if (pedido.tipo === 'lerConversa' && r.ok && (r.telefone || (r.mensagens?.length ?? 0) > 0)) {
+    for (const fn of ouvintesDeConversaLida) {
+      try {
+        fn({ nome: pedido.nome, ...(r.telefone ? { telefone: r.telefone } : {}), mensagens: r.mensagens ?? [] });
+      } catch {
+        /* guardar o que a leitura trouxe nunca atrapalha a leitura */
+      }
+    }
+  }
+  return r;
+}
+
+async function pedirAoWhatsapp(pedido: PedidoConteudo, trazerParaFrente: boolean): Promise<RespostaConteudo> {
   const aba = await abaDoWhatsApp().catch(() => null);
   if (!aba?.id) return { ok: false, codigo: 'nao_pronto', erro: 'Abra o WhatsApp Web (web.whatsapp.com) nesta janela do Chrome.' };
   const tabId = aba.id;

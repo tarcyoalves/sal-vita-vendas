@@ -64,6 +64,11 @@ export interface FiltrosExtras {
   diasSemConversaDe?: number;
   /** Sem conversa há no máximo Y dias (inclusive). */
   diasSemConversaAte?: number;
+  /**
+   * 0.7.82: conversas que SAÍRAM do WhatsApp Web (só a memória ficou). 'so' = só esses; 'esconder' = tira esses; ausente = todos (padrão). Combina com a faixa
+   * de dias acima ("saiu do WhatsApp e o último contato foi entre 45 e 90 dias atrás").
+   */
+  saiuDoWhatsapp?: 'so' | 'esconder';
 }
 
 /** O que o servidor sabe da compra de um telefone (já reduzido ao que o filtro usa). */
@@ -137,6 +142,7 @@ export function lerExtras(v: unknown): FiltrosExtras {
   const ate = inteiroOuNada(o.diasSemConversaAte);
   if (de != null) r.diasSemConversaDe = de;
   if (ate != null) r.diasSemConversaAte = ate;
+  if (o.saiuDoWhatsapp === 'so' || o.saiuDoWhatsapp === 'esconder') r.saiuDoWhatsapp = o.saiuDoWhatsapp;
   return r;
 }
 
@@ -149,7 +155,8 @@ export function temExtras(f: FiltrosExtras): boolean {
     (f.gruposTriagem?.length ?? 0) > 0 ||
     f.campanhaAnterior != null ||
     f.diasSemConversaDe != null ||
-    f.diasSemConversaAte != null
+    f.diasSemConversaAte != null ||
+    f.saiuDoWhatsapp != null
   );
 }
 
@@ -198,7 +205,7 @@ export function avaliarTagsExtras(tagsDoContato: ReadonlySet<string> | undefined
 
 /** Avalia os filtros de compra, grupo da Triagem, campanha anterior e faixa de dias. (As tags ficam em `avaliarTagsExtras`.) */
 export function avaliarExtras(
-  c: { chave: string; ultimaConversa: DataIso | null; temConversa: boolean },
+  c: { chave: string; ultimaConversa: DataIso | null; temConversa: boolean; saiuDoWhatsappEm?: string },
   f: FiltrosExtras,
   ctx: ContextoExtras,
 ): DecisaoExtras {
@@ -241,6 +248,13 @@ export function avaliarExtras(
     if (r.excluir) return { excluir: r.excluir, partes };
     if (r.revisar) pedirRevisao(r.revisar);
     if (r.parte) partes.push(r.parte);
+  }
+
+  if (f.saiuDoWhatsapp === 'so') {
+    if (!c.saiuDoWhatsappEm) return { excluir: 'a conversa ainda está no WhatsApp Web (o filtro pede só quem saiu)', partes };
+    partes.push('conversa saiu do WhatsApp Web');
+  } else if (f.saiuDoWhatsapp === 'esconder' && c.saiuDoWhatsappEm) {
+    return { excluir: 'a conversa saiu do WhatsApp Web (o filtro esconde quem saiu)', partes };
   }
 
   if (f.diasSemConversaDe != null || f.diasSemConversaAte != null) {

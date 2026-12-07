@@ -10,7 +10,8 @@ import { abrirBanco, lerAvisoHistorico, lerConfigReativacao, listarContatos, lis
 import { instanteNoFuso } from '../shared/crm-lembretes';
 import { hojeNoFuso, somarDias } from '../shared/datas';
 import { ultimoEnvioPorChave } from '../shared/filtros';
-import { historicoSumindo, textoDoAviso, type HistoricoSumindo } from '../shared/historico-sumindo';
+import { repositorioDoServiceWorker } from './lembretes';
+import { historicoSumindo, textoDoAviso, type CrmParaAviso, type HistoricoSumindo } from '../shared/historico-sumindo';
 
 export const ALARME_HISTORICO = 'vz-historico';
 export const NOTIFICACAO_HISTORICO = 'hist-aviso';
@@ -22,6 +23,18 @@ export interface DependenciasHistorico {
   /** Mostra a notificação. Se lançar erro, o aviso cai para o selo do ícone. */
   notificar: (texto: string) => Promise<void>;
   selo: (texto: string) => Promise<void>;
+  /** 0.7.82: contatos, etiquetas e lembretes do CRM da extensão (só leitura local). Ausente ou null = sem o aviso das negociações. */
+  lerCrm?: () => Promise<CrmParaAviso | null>;
+}
+
+/** Lê as anotações do CRM local pelo repositório (nada de rede). Qualquer falha = sem o aviso das negociações. */
+async function lerCrmLocal(): Promise<CrmParaAviso | null> {
+  try {
+    const d = await repositorioDoServiceWorker().carregar(['contatos', 'etiquetas', 'lembretes']);
+    return { contatos: d.contatos, etiquetas: d.etiquetas, lembretes: d.lembretes };
+  } catch {
+    return null;
+  }
 }
 
 const dependenciasPadrao = (): DependenciasHistorico => ({
@@ -39,12 +52,14 @@ const dependenciasPadrao = (): DependenciasHistorico => ({
     await chrome.action.setBadgeText({ text: texto });
     await chrome.action.setBadgeBackgroundColor({ color: '#b45309' });
   },
+  lerCrm: lerCrmLocal,
 });
 
 /** Conta, só com o que está salvo no IndexedDB, quem está para perder o histórico. */
-export async function calcularHistoricoSumindo(db: Banco, agora: Date): Promise<HistoricoSumindo> {
+export async function calcularHistoricoSumindo(db: Banco, agora: Date, lerCrm?: () => Promise<CrmParaAviso | null>): Promise<HistoricoSumindo> {
   const [contatos, config, registros, naoEnviar, envios] = await Promise.all([listarContatos(db), lerConfigReativacao(db), listarReativacoes(db), listarNaoEnviar(db), listarEnvios(db)]);
-  return historicoSumindo(contatos, config, registros, { agora, naoEnviar: new Set(naoEnviar.map((n) => n.chave)), ultimoEnvioPorChave: ultimoEnvioPorChave(envios) });
+  const crm = lerCrm ? await lerCrm().catch(() => null) : null;
+  return historicoSumindo(contatos, config, registros, { agora, naoEnviar: new Set(naoEnviar.map((n) => n.chave)), ultimoEnvioPorChave: ultimoEnvioPorChave(envios) }, crm);
 }
 
 /** Roda o aviso do dia: no máximo UM por dia (fuso de Fortaleza) e só se houver conversa a ler. Devolve o texto avisado (ou null). */
@@ -53,14 +68,14 @@ export async function verificarHistorico(agora: Date = new Date(), d: Dependenci
   const db = await d.abrir();
   try {
     if ((await lerAvisoHistorico(db)) === hoje) return null;
-    const aviso = await calcularHistoricoSumindo(db, agora);
+    const aviso = await calcularHistoricoSumindo(db, agora, d.lerCrm);
     const texto = textoDoAviso(aviso);
     if (texto == null) return null;
     try {
       await d.notificar(texto);
     } catch {
       // Sem como notificar (bloqueado no sistema, por exemplo): o selo do ícone avisa.
-      await d.selo(String(Math.min(aviso.total, 99))).catch(() => undefined);
+      await d.selo(String(Math.min(aviso.total + (aviso.negociacoes?.total ?? 0), 99))).catch(() => undefined);
     }
     await salvarAvisoHistorico(db, hoje);
     return texto;

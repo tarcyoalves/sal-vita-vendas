@@ -4,12 +4,14 @@
 import { contarAbas, filtroDaConfig, todasAsAbas, usaListaPropria } from './crm-abas';
 import { acharNoIndice, criarIndice } from './crm-contatos';
 import type { Conversa, DadosCrm } from './crm-tipos';
+import type { ContatoVarrido } from './contatos';
 import { montarListaPropria } from './lista-propria';
+import { fundirContato, saiuDoWhatsapp, temMemoriaDeConversa } from './memoria-contato';
 
 export type SituacaoPasso = boolean | 'aviso';
 
 export interface PassoAutoteste {
-  /** 1 a 8, como no texto do botão. */
+  /** 1 a 9, como no texto do botão. */
   id: number;
   titulo: string;
   ok: SituacaoPasso;
@@ -26,6 +28,7 @@ export const TITULOS_AUTOTESTE: Record<number, string> = {
   6: 'Lista própria de cada aba: contador x itens',
   7: 'CRM: login, etiquetas, carteira e backup',
   8: 'Selos sobre a prévia (10 linhas visíveis)',
+  9: 'Memória de contato (quem já teve conversa não se perde)',
 };
 
 export const passo = (id: number, ok: SituacaoPasso, motivo: string): PassoAutoteste => ({ id, titulo: TITULOS_AUTOTESTE[id] ?? `Passo ${id}`, ok, motivo });
@@ -111,4 +114,27 @@ export function relatorioAnonimo(passos: readonly PassoAutoteste[], nomes: reado
   const falhas = passos.filter((p) => p.ok === false).length;
   linhas.push(falhas === 0 ? 'Resultado: nada falhou.' : `Resultado: ${falhas} passo(s) falharam.`);
   return linhas.join('\n');
+}
+
+/**
+ * Passo 9 (0.7.82), local: a memória de contato funciona? Faz um ensaio com contatos de mentira (nada é gravado): quem já teve conversa e volta só em
+ * "Contatos" NÃO perde a data nem vira "sem conversa", ganha a marca "saiu do WhatsApp Web", e a marca cai quando a conversa volta. Depois confere os
+ * contatos guardados de verdade (só leitura): nenhum pode estar marcado como "saiu" sem ter data.
+ */
+export function conferirMemoria(guardados: ReadonlyArray<ContatoVarrido>): PassoAutoteste {
+  const base: ContatoVarrido = { chave: 'teste memoria', nome: 'Teste Memoria', rotuloData: '10/10/2026', ultimaConversa: '2026-10-10', revisarData: null, soNumero: false, pareceGrupo: false, temConversa: true, ultimaDeMim: true, duplicado: false, varridoEm: '2026-10-11T12:00:00.000Z' };
+  const soContatos: ContatoVarrido = { ...base, rotuloData: null, ultimaConversa: null, temConversa: false, ultimaDeMim: undefined, varridoEm: '2026-12-01T12:00:00.000Z' };
+  const falhas: string[] = [];
+  const depois = fundirContato(base, soContatos, { marcarSaida: true });
+  if (!depois.temConversa || depois.ultimaConversa !== '2026-10-10') falhas.push('quem já teve conversa foi rebaixado ao voltar só em Contatos');
+  if (depois.ultimaDeMim !== true) falhas.push('perdeu "quem falou por último"');
+  if (!saiuDoWhatsapp(depois)) falhas.push('não marcou "saiu do WhatsApp Web"');
+  const voltou = fundirContato(depois, { ...base, ultimaConversa: '2026-12-05', varridoEm: '2026-12-06T12:00:00.000Z' });
+  if (voltou.ultimaConversa !== '2026-12-05' || saiuDoWhatsapp(voltou) || voltou.primeiraConversa !== '2026-10-10') falhas.push('a conversa voltou e a marca ou as datas não ficaram certas');
+  const semData = guardados.filter((c) => saiuDoWhatsapp(c) && !temMemoriaDeConversa(c)).length;
+  if (semData > 0) falhas.push(`${semData} contato(s) guardado(s) marcado(s) como "saiu" sem data`);
+  const comMemoria = guardados.filter((c) => temMemoriaDeConversa(c) && !c.pareceGrupo && !c.soNumero).length;
+  const saiu = guardados.filter((c) => saiuDoWhatsapp(c)).length;
+  const resumo = `${guardados.length} contato(s) guardado(s), ${comMemoria} com conversa e data, ${saiu} que saíram do WhatsApp Web`;
+  return passo(9, falhas.length === 0, falhas.length === 0 ? `ensaio com contatos de mentira OK; ${resumo}` : `${falhas.join('; ')}; ${resumo}`);
 }

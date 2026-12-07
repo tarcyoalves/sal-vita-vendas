@@ -4,13 +4,14 @@
 import { useMemo, useState } from 'react';
 import { sugerirAlvos, type PassoAutoteste } from '../shared/autoteste';
 import { gerarRetratoParaSuporte, rodarAutoteste } from './autoteste-motor';
+import type { Banco } from '../shared/banco';
 import type { CrmPainel } from './crm';
 import { pedir } from './whatsapp';
 import { versaoInstalada } from './versao-instalada';
 
 const ROTULO = { true: 'OK', aviso: 'ATENÇÃO', false: 'FALHOU' } as const;
 
-export function Verificacao({ crm }: { crm: CrmPainel }) {
+export function Verificacao({ crm, db }: { crm: CrmPainel; db?: Banco }) {
   const { sugeridos, todos } = useMemo(() => (crm.dados ? sugerirAlvos(crm.dados) : { sugeridos: [], todos: [] }), [crm.dados]);
   const [marcados, setMarcados] = useState<string[] | null>(null);
   const escolhidos = marcados ?? sugeridos.map((s) => s.nome);
@@ -32,7 +33,7 @@ export function Verificacao({ crm }: { crm: CrmPainel }) {
     setCopiado(false);
     try {
       const alvos = todos.filter((t) => escolhidos.includes(t.nome)).slice(0, 3);
-      const r = await rodarAutoteste({ pedir, repo: crm.repo, dados: crm.dados, agora: new Date(), versao: versaoInstalada() }, alvos);
+      const r = await rodarAutoteste({ pedir, repo: crm.repo, dados: crm.dados, agora: new Date(), versao: versaoInstalada(), ...(db ? { db } : {}) }, alvos);
       setPassos(r.passos);
       setRelatorio(r.relatorio);
     } finally {

@@ -18,6 +18,9 @@ export function usarRepositorio(r: RepositorioContatos | null): void {
 }
 const dados = (): RepositorioContatos => (repo ??= repositorioPadrao());
 
+/** O repositório do service worker (o mesmo dos lembretes), para os outros avisos lerem o CRM local sem falar com o chrome.storage. */
+export const repositorioDoServiceWorker = (): RepositorioContatos => dados();
+
 async function lerLembretes(): Promise<Lembrete[]> {
   return dados().listarLembretes();
 }

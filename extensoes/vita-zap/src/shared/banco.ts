@@ -12,6 +12,8 @@ import type { Campanha } from './campanha';
 import { bloqueioVigente, ehDefinitivo } from './bloqueio';
 import { normalizarConversasMinhas, type ConversaMinha } from './conversa-minha';
 import type { ContatoVarrido } from './contatos';
+import { normalizarEstadoRetornos, type EstadoRetornos } from './retorno-sugerido';
+import { diasDesdeUltima, estimarLimiteHistorico, fundirContato, marcarAusentes, temMemoriaDeConversa } from './memoria-contato';
 import { VERSAO_BACKUP, type Backup, type BackupArquivo, type Envio, type NaoEnviar } from './exportar';
 import { normalizarEstadoFunil, paraBackup, type EstadoFunilSync } from './funil-remoto';
 import { backupDaCarteira, type BackupCarteira } from './carteira-remoto';
@@ -30,7 +32,7 @@ interface EsquemaVitaZap extends DBSchema {
   config: { key: string; value: { id: 'politica'; valor: ConfigPolitica } };
   /** Follow-up (v0.7.54): um registro por contato/campanha de origem (`${campanhaId}:${chave}`). */
   followups: { key: string; value: Followup };
-  followupConfig: { key: string; value: { id: 'followup'; valor: ConfigFollowup } | { id: 'reativacao'; valor: ConfigReativacao } | { id: 'pedidos'; valor: EstadoPedidos } | { id: 'historico'; valor: { avisadoEm: string } } | { id: 'equipe'; valor: EstadoEquipe } | { id: 'aprovacaoPlacar'; valor: MarcoOrientacoes } | { id: 'conversasMinhas'; valor: ConversaMinha[] } | { id: 'backupAuto'; valor: EstadoBackupAuto } | { id: 'backupCrm'; valor: EstadoBackupCrm } | { id: 'funil'; valor: EstadoFunilSync } | { id: 'sugestoes'; valor: ConfigSugestoes } | { id: 'triagem'; valor: EstadoTriagem } };
+  followupConfig: { key: string; value: { id: 'followup'; valor: ConfigFollowup } | { id: 'reativacao'; valor: ConfigReativacao } | { id: 'pedidos'; valor: EstadoPedidos } | { id: 'historico'; valor: { avisadoEm: string } } | { id: 'equipe'; valor: EstadoEquipe } | { id: 'aprovacaoPlacar'; valor: MarcoOrientacoes } | { id: 'conversasMinhas'; valor: ConversaMinha[] } | { id: 'backupAuto'; valor: EstadoBackupAuto } | { id: 'backupCrm'; valor: EstadoBackupCrm } | { id: 'funil'; valor: EstadoFunilSync } | { id: 'sugestoes'; valor: ConfigSugestoes } | { id: 'triagem'; valor: EstadoTriagem } | { id: 'retornos'; valor: EstadoRetornos } };
   /** Reativação por inatividade (v0.7.56): um registro por contato (chave = nome normalizado). */
   reativacoes: { key: string; value: Reativacao };
   /** Modo Observação (v0.7.59): o que a IA faria + o julgamento do dono. Loja nova, aditiva. */
@@ -97,18 +99,55 @@ export function abrirBanco(nome: string = NOME_BANCO): Promise<Banco> {
 
 // ── Contatos ─────────────────────────────────────────────────────────────────
 
-/** Grava (ou atualiza) os contatos da varredura. */
-export async function salvarContatos(db: Banco, contatos: ContatoVarrido[]): Promise<void> {
+export interface OpcoesSalvarContatos {
+  /**
+   * A varredura leu a lista INTEIRA (sem termo de busca) até o fim: quem já teve conversa e não apareceu saiu do WhatsApp Web e ganha a marca
+   * `saiuDoWhatsappEm`. Com termo de busca ou varredura parada no meio, a ausência não prova nada: nada é marcado por ausência.
+   */
+  listaCompleta?: boolean;
+  agora?: Date;
+}
+
+/**
+ * Grava os contatos da varredura FUNDINDO com o que já estava guardado (0.7.82): quem já teve conversa com data nunca volta a "sem conversa, sem data"
+ * só porque a varredura o viu apenas em "Contatos" (ver memoria-contato.ts). Tudo numa transação só.
+ */
+export async function salvarContatos(db: Banco, contatos: ContatoVarrido[], opcoes: OpcoesSalvarContatos = {}): Promise<void> {
+  const agora = opcoes.agora ?? new Date();
   const tx = db.transaction('contatos', 'readwrite');
-  await Promise.all([...contatos.map((c) => tx.store.put(c)), tx.done]);
+  const existentes = await tx.store.getAll();
+  const porChave = new Map(existentes.map((c) => [c.chave, c] as const));
+  const limite = estimarLimiteHistorico(existentes, agora).dias;
+  const gravar: ContatoVarrido[] = [];
+  for (const novo of contatos) {
+    const antigo = porChave.get(novo.chave);
+    // Só em "Contatos" numa busca com termo: marca "saiu" se a data guardada já passou do limite do histórico (a busca corta as conversas recentes).
+    const marcarSaida = opcoes.listaCompleta === true || (antigo != null && temMemoriaDeConversa(antigo) && (diasDesdeUltima(antigo, agora) ?? 0) > limite);
+    gravar.push(fundirContato(antigo, novo, { marcarSaida }));
+  }
+  if (opcoes.listaCompleta === true && contatos.length > 0) {
+    const varridoEm = contatos.reduce((m, c) => (c.varridoEm > m ? c.varridoEm : m), '') || agora.toISOString();
+    const vistos = new Set(contatos.map((c) => c.chave));
+    gravar.push(...marcarAusentes(existentes, vistos, varridoEm));
+  }
+  await Promise.all([...gravar.map((c) => tx.store.put(c)), tx.done]);
 }
 
 export function listarContatos(db: Banco): Promise<ContatoVarrido[]> {
   return db.getAll('contatos');
 }
 
-export function limparContatos(db: Banco): Promise<void> {
-  return db.clear('contatos');
+/**
+ * "Limpar lista" da aba Varredura. Por padrão PRESERVA a memória: quem já teve conversa com data fica (é o histórico que o WhatsApp Web já não mostra) e
+ * só o resto (contatos da agenda, grupos, só número, sem data) sai. `tudo: true` apaga também a memória (só com confirmação explícita na tela).
+ * Devolve quantos registros foram apagados e quantos ficaram.
+ */
+export async function limparContatos(db: Banco, opcoes: { tudo?: boolean } = {}): Promise<{ apagados: number; mantidos: number }> {
+  const tx = db.transaction('contatos', 'readwrite');
+  const todos = await tx.store.getAll();
+  const apagar = opcoes.tudo === true ? todos : todos.filter((c) => !(temMemoriaDeConversa(c) && !c.pareceGrupo && !c.soNumero));
+  await Promise.all([...apagar.map((c) => tx.store.delete(c.chave)), tx.done]);
+  return { apagados: apagar.length, mantidos: todos.length - apagar.length };
 }
 
 // ── Campanhas ────────────────────────────────────────────────────────────────
@@ -535,7 +574,12 @@ export async function importarTudo(db: Banco, b: Backup, modo: 'mesclar' | 'subs
   const jaContato = idsDe(contatos, (c) => c.chave);
   for (const c of b.contatos) {
     const e = jaContato.get(c.chave);
-    if (substituir || !e || c.varridoEm > e.varridoEm) ops.push(tx.objectStore('contatos').put(c));
+    // 0.7.82: ao MESCLAR o registro mais novo vence, mas a memória (datas, marca "saiu do WhatsApp Web") dos dois é fundida; nunca se perde data de conversa.
+    if (substituir || !e) ops.push(tx.objectStore('contatos').put(c));
+    else {
+      const [velho, novo] = c.varridoEm > e.varridoEm ? [e, c] : [c, e];
+      ops.push(tx.objectStore('contatos').put(fundirContato(velho, novo, { marcarSaida: false })));
+    }
   }
   gravar('campanhas', b.campanhas, campanhas, (c) => c.id);
   gravar('envios', b.envios, envios, (e) => e.id);
@@ -599,6 +643,22 @@ export async function salvarEstadoTriagem(db: Banco, estado: EstadoTriagem): Pro
   const valor = normalizarEstadoTriagem(estado);
   await db.put('followupConfig', { id: 'triagem', valor });
   return valor;
+}
+
+// ── Lembretes sugeridos pelo texto (0.7.82). Fica em followupConfig, id 'retornos': sem versão nova do banco. Dado derivado: não vai no backup. ──
+
+export async function lerEstadoRetornos(db: Banco): Promise<EstadoRetornos> {
+  const r = await db.get('followupConfig', 'retornos');
+  return normalizarEstadoRetornos(r?.id === 'retornos' ? r.valor : undefined);
+}
+
+/** Lê, muda e grava numa transação só (duas leituras de conversa seguidas não se atropelam). */
+export async function mudarEstadoRetornos(db: Banco, fn: (e: EstadoRetornos) => EstadoRetornos): Promise<EstadoRetornos> {
+  const tx = db.transaction('followupConfig', 'readwrite');
+  const r = await tx.store.get('retornos');
+  const novo = normalizarEstadoRetornos(fn(normalizarEstadoRetornos(r?.id === 'retornos' ? r.valor : undefined)));
+  await Promise.all([tx.store.put({ id: 'retornos', valor: novo }), tx.done]);
+  return novo;
 }
 
 // ── Equipe: estado da sincronização (v0.7.60) ────────────────────────────────

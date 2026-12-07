@@ -138,6 +138,9 @@ const contatoSchema = z.object({
   possivelGrupo: z.boolean().optional(),
   duplicado: z.boolean(),
   varridoEm: iso,
+  // 0.7.82: memória do contato (opcionais: backup antigo continua valendo). Sem eles o zod os descartaria e a restauração apagaria a memória.
+  primeiraConversa: z.string().optional(),
+  saiuDoWhatsappEm: z.string().optional(),
 });
 
 const filtrosSchema = z.object({
@@ -165,6 +168,8 @@ const filtrosSchema = z.object({
   campanhaAnterior: z.object({ campanhaId: z.string().min(1), resultado: z.enum(['nao-respondeu', 'respondeu', 'recebeu']) }).optional(),
   diasSemConversaDe: z.number().optional(),
   diasSemConversaAte: z.number().optional(),
+  // 0.7.82: quem saiu do WhatsApp Web (opcional: backup antigo continua valendo).
+  saiuDoWhatsapp: z.enum(['so', 'esconder']).optional(),
 });
 
 const itemSchema = z.object({

@@ -32,6 +32,8 @@ export interface EstadoExtras {
   campanhaResultado: ResultadoCampanha;
   diasDe: string;
   diasAte: string;
+  /** 0.7.82: '' = todos (padrão); 'so' = só quem saiu do WhatsApp Web; 'esconder' = tira quem saiu. */
+  saiu: '' | 'so' | 'esconder';
 }
 
 export const ESTADO_EXTRAS_VAZIO: EstadoExtras = {
@@ -46,6 +48,7 @@ export const ESTADO_EXTRAS_VAZIO: EstadoExtras = {
   campanhaResultado: 'nao-respondeu',
   diasDe: '',
   diasAte: '',
+  saiu: '',
 };
 
 const inteiro = (t: string): number | undefined => {
@@ -67,6 +70,7 @@ export function paraFiltrosExtras(e: EstadoExtras, opcoes: { comLogin: boolean; 
   const ate = inteiro(e.diasAte);
   if (de != null) r.diasSemConversaDe = de;
   if (ate != null) r.diasSemConversaAte = ate;
+  if (e.saiu !== '') r.saiuDoWhatsapp = e.saiu;
   return r;
 }
 
@@ -85,6 +89,7 @@ export function estadoDeExtras(bruto: unknown): EstadoExtras {
     campanhaResultado: x.campanhaAnterior?.resultado ?? 'nao-respondeu',
     diasDe: x.diasSemConversaDe != null ? String(x.diasSemConversaDe) : '',
     diasAte: x.diasSemConversaAte != null ? String(x.diasSemConversaAte) : '',
+    saiu: x.saiuDoWhatsapp ?? '',
   };
 }
 
@@ -307,6 +312,21 @@ export function MaisFiltros({ valor, aoMudar, comLogin, compras, aoConsultarComp
         </div>
         <p className="ajuda" style={{ margin: '4px 0 0' }}>
           &quot;Não respondeu&quot; só vale quando a extensão observou: ela olhou a conversa e não viu resposta. Isso não garante que o cliente não respondeu por outro meio. Quem recebeu mas ainda não foi observado vai para &quot;revisar&quot;.
+        </p>
+      </fieldset>
+
+      <fieldset data-filtro-saiu style={{ border: '1px solid var(--borda)', borderRadius: 6, margin: '0 0 8px', padding: '6px 10px' }}>
+        <legend style={{ fontSize: 12.5, fontWeight: 600, padding: '0 4px' }}>Conversa que saiu do WhatsApp Web</legend>
+        <label style={{ display: 'block', fontSize: 12.5 }}>
+          Quem entra
+          <select aria-label="Conversa que saiu do WhatsApp Web" value={valor.saiu} onChange={(e) => set({ saiu: e.target.value as EstadoExtras['saiu'] })}>
+            <option value="">Todos (os que saíram também entram)</option>
+            <option value="so">Só quem teve conversa e ela saiu do WhatsApp Web</option>
+            <option value="esconder">Esconder quem saiu do WhatsApp Web</option>
+          </select>
+        </label>
+        <p className="ajuda" style={{ margin: '4px 0 0' }}>
+          Quem saiu conta como contato com conversa, na data do último contato guardada. Só entra na campanha se o telefone estiver guardado (sem ele não dá para abrir a conversa certa com segurança). Combine com &quot;Tempo sem conversa&quot; abaixo, por exemplo entre 45 e 90 dias.
         </p>
       </fieldset>
 

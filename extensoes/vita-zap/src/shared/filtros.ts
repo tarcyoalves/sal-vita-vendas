@@ -11,6 +11,7 @@ import { bloqueioVigente, motivoDoBloqueio } from './bloqueio';
 import type { NaoEnviar } from './exportar';
 import { conferenciaNegativaVale, PARTE_MOTIVO_ENTROU, PREFIXO_MOTIVO_CONFERIDO, type ConversaMinha } from './conversa-minha';
 import { diferencaDias, formatarDataBr, hojeNoFuso, type DataIso } from './datas';
+import { MOTIVO_SAIU_SEM_TELEFONE, saiuDoWhatsapp } from './memoria-contato';
 import { nomeTemTermo, normalizarTexto, palavrasDoNome } from './nomes';
 import { dddDoTelefone, lerRegiao, regiaoVazia } from './regiao';
 import { avaliarExtras, avaliarTagsExtras, type FiltrosExtras, type GrupoFiltravel, type MapaCompras } from './filtros-avancados';
@@ -326,6 +327,9 @@ function avaliarSemFiltroDeMensagemMinha(c: ContatoVarrido, filtros: Filtros, ct
   const motivoNome = motivoDeNomeReprovado(c, filtros);
   if (motivoNome) return { situacao: 'excluido', motivo: motivoNome };
   const inteira = filtros.palavraInteira === true;
+  // 0.7.82: conversa que saiu do WhatsApp Web conta como contato com conversa (na data guardada), mas só vira destinatário se a extensão sabe o telefone:
+  // sem ele a execução não tem como abrir a conversa certa com segurança.
+  if (saiuDoWhatsapp(c) && !ctx.telefonePorChave?.get(c.chave)) return { situacao: 'excluido', motivo: MOTIVO_SAIU_SEM_TELEFONE };
 
   const regiao = avaliarRegiao(c, nome, filtros, ctx);
   if (regiao.situacao === 'excluido') return { situacao: 'excluido', motivo: regiao.motivo };

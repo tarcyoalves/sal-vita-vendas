@@ -51,6 +51,16 @@ export interface ContatoVarrido {
   /** Mais de um chat com o mesmo nome. */
   duplicado: boolean;
   varridoEm: string; // ISO data-hora
+  /**
+   * 0.7.82, memória do contato: a PRIMEIRA data de conversa já vista (nunca avança). Ausente em registro anterior à 0.7.82 ou sem data lida.
+   * `ultimaConversa` nunca recua nem volta a null depois de ter sido lida (ver memoria-contato.ts).
+   */
+  primeiraConversa?: DataIso;
+  /**
+   * 0.7.82: ISO da varredura em que se percebeu que a conversa SAIU do WhatsApp Web (o contato só aparece em "Contatos", ou sumiu da lista completa).
+   * Ausente = a conversa está visível (ou nunca se soube). Sai sozinho quando a conversa volta a aparecer com data.
+   */
+  saiuDoWhatsappEm?: string;
 }
 
 /**

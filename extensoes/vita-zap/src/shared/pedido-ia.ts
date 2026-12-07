@@ -12,6 +12,7 @@ import type { ContatoVarrido } from './contatos';
 import { diferencaDias, somarDias, type DataIso } from './datas';
 import type { MensagemLida } from './mensagens';
 import { nomeTemTermo, normalizarTexto } from './nomes';
+import { naoDaParaLer } from './memoria-contato';
 
 export const PERIODO_MIN = 1;
 export const PERIODO_MAX = 60;
@@ -147,6 +148,7 @@ export function candidatosDoPedido(contatos: ReadonlyArray<ContatoVarrido>, plan
     else if (c.soNumero) fora('só número (não salvo na agenda)');
     else if (c.pareceGrupo || c.possivelGrupo) fora('grupo ou possível grupo');
     else if (!c.temConversa) fora('sem conversa (só agenda)');
+    else if (naoDaParaLer(c)) fora('a conversa saiu do WhatsApp Web (não dá para ler agora)');
     else if (c.duplicado) fora('mais de uma conversa com este nome');
     else if (c.ultimaConversa == null) fora('data da última conversa incerta (varra de novo)');
     else if (diferencaDias(c.ultimaConversa, desde) < 0 || diferencaDias(c.ultimaConversa, ctx.hoje) > 0) fora(`última conversa fora dos últimos ${plano.periodoDias} dias`);
