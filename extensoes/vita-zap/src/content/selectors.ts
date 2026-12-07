@@ -60,7 +60,17 @@ export const SELETORES = {
   painelConversa: ['#main'],
 
   /** Nome no cabeçalho da conversa aberta. */
-  tituloCabecalho: ['#main header span[dir="auto"][title]', '#main header span[dir="auto"]'],
+  tituloCabecalho: [
+    '#main header span[data-testid="conversation-info-header-chat-title"]',
+    '#main header span[dir="auto"][title]',
+    '#main header span[dir="auto"]',
+  ],
+
+  /**
+   * Botão que abre "Dados do contato" (WhatsApp de 12/2026): um <button> transparente POR CIMA do nome e da foto. Clicar no nome não abre nada,
+   * porque o clique de verdade cai nesse botão (retrato real do dono, 07/12/2026).
+   */
+  botaoDadosContato: ['#main header [data-testid="conversation-info-header-button"]'],
 
   /** Caixa de digitação da conversa aberta (rodapé). */
   caixaMensagem: [

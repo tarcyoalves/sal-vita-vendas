@@ -93,7 +93,8 @@ export async function lerDadosDoContato(): Promise<LeituraDados> {
     return { telefone: jaAberto, motivo: 'ok' };
   }
 
-  const titulo = encontrar(document, 'tituloCabecalho');
+  // O WhatsApp de 12/2026 põe um botão transparente por cima do nome: só ele abre os Dados. Sem esse botão, o nome (versões antigas).
+  const titulo = encontrar(document, 'botaoDadosContato') ?? encontrar(document, 'tituloCabecalho');
   if (!titulo) return falha('sem-conversa');
   ignorarCliquesForaPor(TEMPOS_DADOS.abrir + TEMPOS_DADOS.ler + 2000); // o clique sintético não pode fechar o popover aberto
   abrirPainelDadosDoContato(titulo);
