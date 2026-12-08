@@ -2,6 +2,8 @@
 // Backup/migração: exportarTudo / importarTudo (JSON).
 
 import { sanearDados } from './crm-store';
+import { normalizarEstadoAtividade } from './atividade';
+import { normalizarEstadoTransporte } from './transporte-base';
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { acharEnvioDaResposta, comResposta, idsParaPodarEnvios, type EnvioDoTexto } from './resultado-texto';
 import { type AcaoIa, type Julgamento, type MarcoOrientacoes, idsAcoesParaPodar, idsParaPodar } from './automaticos';
@@ -486,11 +488,29 @@ async function lerAnotacoesCrmParaBackup(): Promise<Record<string, unknown> | nu
   }
 }
 
+/** 0.7.86: contadores de atividade e base de transportadoras e motoristas (chrome.storage). Sem chrome.storage (testes) ou com erro, o backup sai sem eles. */
+async function lerExtrasZapParaBackup(): Promise<{ atividade?: Record<string, unknown>; transporte?: Record<string, unknown> }> {
+  try {
+    const g = (globalThis as { chrome?: { storage?: { local?: { get: (k: string[]) => Promise<Record<string, unknown>> } } } }).chrome;
+    if (!g?.storage?.local) return {};
+    const bruto = await g.storage.local.get(['vz.atividade', 'vz.transporte']);
+    const a = normalizarEstadoAtividade(bruto['vz.atividade']);
+    const t = normalizarEstadoTransporte(bruto['vz.transporte']);
+    return {
+      ...(Object.keys(a.dias).length > 0 ? { atividade: { ...a, confirmado: null, tentouEm: null } } : {}),
+      ...(Object.keys(t.itens).length + t.excluidos.length > 0 || t.palavras ? { transporte: { ...t, fotos: {}, tentouEm: null } } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
 export async function exportarTudo(db: Banco, agora: Date = new Date(), versaoExtensao = ''): Promise<BackupArquivo> {
   // Lista branca: só estas lojas/ids saem. Nunca o estado da sincronização com a equipe, o aviso do histórico nem nada do chrome.storage (token do CRM fica de fora).
   const r = await db.get('config', 'politica');
   const anotacoes = await lerAnotacoesCrmParaBackup();
   const carteira = await lerCarteiraParaBackup();
+  const extrasZap = await lerExtrasZapParaBackup();
   return {
     formato: 'vita-zap-backup',
     versao: VERSAO_BACKUP,
@@ -516,6 +536,7 @@ export async function exportarTudo(db: Banco, agora: Date = new Date(), versaoEx
       sugestoes: await lerEspelhoSugestoes(db),
       triagem: paraBackupTriagem(await lerEstadoTriagem(db), agora.getTime()),
       ...(anotacoes ? { anotacoesCrm: anotacoes } : {}),
+      ...extrasZap,
     },
   };
 }

@@ -42,6 +42,9 @@ import { garantirEtiquetaDoCrm, sincronizarCatalogo, type TagDoCrm } from './eti
 import { CHAVES_CRM, PREFIXO_CHAVES_CRM } from './crm-remoto';
 import { entrarNaFilaDeRemocao, type RemocaoPendente } from './remocao-carteira';
 import { criarProxyLeads } from './crm-transporte';
+import { mesclarAtividade, normalizarEstadoAtividade } from './atividade';
+import { mesclarTransporte, normalizarEstadoTransporte } from './transporte-base';
+import { CHAVE_ATIVIDADE, CHAVE_TRANSPORTE, lerAtividade, lerTransporte, registrarAtividade } from './zap-extras';
 import type { ArmazemChaves, LeadsCRM } from './leads';
 import { criarRepositorioCRM, type RepositorioComCrm } from './repositorio-crm';
 import type { DestinoVinculo, EventoRepositorio, ItemVisto, ModoImportacao, RepositorioContatos, ResultadoImportar } from './repositorio';
@@ -130,6 +133,21 @@ export class RepositorioLocal implements RepositorioContatos, ArmazemChaves {
     await chrome.storage.local.set({ [chave]: valor });
   }
 
+  /**
+   * Lê, muda e grava UMA chave pela mesma fila das mutações (várias leituras da atividade e da base de transportadoras no mesmo contexto não se atropelam).
+   * Só grava se o valor mudou.
+   */
+  atualizarChave<T>(chave: string, fn: (atual: T | undefined) => T): Promise<T> {
+    const tarefa = this.fila.then(async () => {
+      const atual = (await chrome.storage.local.get(chave))[chave] as T | undefined;
+      const novo = fn(atual);
+      if (JSON.stringify(novo) !== JSON.stringify(atual)) await chrome.storage.local.set({ [chave]: novo });
+      return novo;
+    });
+    this.fila = tarefa.catch(() => undefined);
+    return tarefa;
+  }
+
   async limparChaves(prefixo: string, manter: readonly string[]): Promise<void> {
     const todas = Object.keys(await chrome.storage.local.get(null));
     const apagar = todas.filter((k) => k.startsWith(prefixo) && !manter.includes(k));
@@ -216,8 +234,15 @@ export class RepositorioLocal implements RepositorioContatos, ArmazemChaves {
 
   // ── Fase, etiquetas ────────────────────────────────────────────────────────
 
-  definirFase(ref: RefContato, fase: Fase | null): Promise<void> {
-    return this.mutar((d) => opDefinirFase(garantirContato(d, ref, this.relogio()), fase, this.relogio()));
+  async definirFase(ref: RefContato, fase: Fase | null): Promise<void> {
+    let mudou = false;
+    await this.mutar((d) => {
+      const c = garantirContato(d, ref, this.relogio());
+      mudou = fase != null && c.fase !== fase;
+      opDefinirFase(c, fase, this.relogio());
+    });
+    // 0.7.86: mover o contato para uma fase é uma das ações que o dono vê na atividade do atendente (tirar da fase ou reverter uma recusa do CRM não conta).
+    if (mudou) await registrarAtividade(this, { tipo: 'fase' }, new Date(this.relogio()));
   }
 
   restaurarFase(ref: RefContato, antes: EstadoFase): Promise<void> {
@@ -340,7 +365,14 @@ export class RepositorioLocal implements RepositorioContatos, ArmazemChaves {
 
   // ── Lembretes ──────────────────────────────────────────────────────────────
 
-  criarLembrete(entrada: { ref: RefContato; venceEm: number | null; rascunho?: string }, agora: Date): Promise<ResultadoLembrete> {
+  async criarLembrete(entrada: { ref: RefContato; venceEm: number | null; rascunho?: string }, agora: Date): Promise<ResultadoLembrete> {
+    const r = await this.criarLembreteLocal(entrada, agora);
+    // 0.7.86: lembrete criado = um agendamento a mais na atividade do atendente.
+    if (r.ok) await registrarAtividade(this, { tipo: 'agendamento' }, agora);
+    return r;
+  }
+
+  private criarLembreteLocal(entrada: { ref: RefContato; venceEm: number | null; rascunho?: string }, agora: Date): Promise<ResultadoLembrete> {
     return this.mutar((d) => {
       // Valida antes de criar o contato: lembrete recusado não deixa contato à toa.
       const teste = opCriarLembrete({ contatoId: 'x', nome: entrada.ref.nome, venceEm: entrada.venceEm }, agora, 'x');
@@ -406,7 +438,7 @@ export class RepositorioLocal implements RepositorioContatos, ArmazemChaves {
   // ── Backup ─────────────────────────────────────────────────────────────────
 
   async exportarJson(): Promise<string> {
-    return exportarJson(await this.ler(COLECOES_DE_ANOTACAO), new Date(this.relogio()));
+    return exportarJson(await this.ler(COLECOES_DE_ANOTACAO), new Date(this.relogio()), { atividade: await lerAtividade(this), transporte: await lerTransporte(this) });
   }
 
   async importar(texto: string, modo: ModoImportacao): Promise<ResultadoImportar> {
@@ -419,6 +451,15 @@ export class RepositorioLocal implements RepositorioContatos, ArmazemChaves {
       d.lembretes = novo.lembretes;
       d.respostas = novo.respostas;
     });
+    // 0.7.86: base de transportadoras e contadores de atividade que vieram no arquivo (exportação antiga: nada muda).
+    if (r.extras?.transporte) {
+      const vindo = r.extras.transporte;
+      await this.atualizarChave(CHAVE_TRANSPORTE, (b) => mesclarTransporte(normalizarEstadoTransporte(b), vindo, modo));
+    }
+    if (r.extras?.atividade) {
+      const vindo = r.extras.atividade;
+      await this.atualizarChave(CHAVE_ATIVIDADE, (b) => mesclarAtividade(normalizarEstadoAtividade(b), vindo, modo));
+    }
     return { ok: true, resumo: r.resumo };
   }
 

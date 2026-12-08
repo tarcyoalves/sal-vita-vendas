@@ -19,6 +19,9 @@ import type { Atendente, EventoHistorico, ItemParaSalvar, ListaRemota, Resultado
 import type { PedidoTransferencia, ResultadoFunil } from './servico-funil';
 import type { EtiquetaCriada, PedidoListar } from './servico-carteira';
 import type { ItemCarteira, PaginaListada, ResultadoItemCarteira } from './carteira-remoto';
+import type { DiaNoFio } from './atividade';
+import type { PaginaTransporte, PedidoListarTransporte } from './servico-transporte';
+import type { ItemTransporteNoFio } from './transporte-base';
 import type { ResponsavelFunil } from './crm-tipos';
 import type { ResultadoEstadoSugestao, ResultadoSugestao } from './servico-sugestao-resposta';
 import type { PedidoTriagemIa, ResultadoSituacaoLembretes, ResultadoTriagemIa } from './servico-triagem';
@@ -191,6 +194,18 @@ export interface LeadsCRM {
   /** 0.7.83: tira UM contato da Carteira (o registro antigo de uma fusão). `removido: false` = já não estava. Só o responsável ou staff; senão `tipo: 'proibido'`. */
   carteiraRemover(ref: { telefone?: string; nomeHash: string }, motivo: string): Promise<ResultadoFunil<{ removido: boolean }>>;
 
+  // Atividade do atendente e base de transportadoras e motoristas (v0.7.86, zapAtividade.* e zapTransporte.*): cada método é UMA chamada ao CRM, só nos gatilhos que já
+  // existiam ou por clique. Nada aqui envia mensagem de WhatsApp.
+  /** O router existe neste CRM? Só lê o que está guardado (sem chamada): true = já funcionou; false = não tem (24 h); null = ainda não se sabe. */
+  atividadeDisponivel(): Promise<boolean | null>;
+  /** Totais por dia (até 31 dias; a extensão manda os últimos 7). */
+  atividadeRegistrar(dias: DiaNoFio[], versaoExtensao: string, motivo: string): Promise<ResultadoFunil<{ gravados: number }>>;
+  transporteDisponivel(): Promise<boolean | null>;
+  /** UM lote (até 200) de transportadores e motoristas. */
+  transporteSincronizar(itens: ItemTransporteNoFio[], motivo: string): Promise<ResultadoFunil<{ criados: number; atualizados: number }>>;
+  /** UMA página da base da empresa. Só por clique. */
+  transporteListar(p: PedidoListarTransporte, motivo: string): Promise<ResultadoFunil<{ pagina: PaginaTransporte }>>;
+
   // "Pedir à IA" e orientações do dono (v0.7.57). Nada aqui envia mensagem de WhatsApp.
   /** Passo 1: o pedido em português vira um plano (zapIa.interpretarPedido). Não lê conversa nenhuma. */
   interpretarPedido(texto: string): Promise<ResultadoIa<PedidoInterpretado>>;
@@ -232,6 +247,7 @@ export const METODOS_LEADS = [
   'funilListar', 'funilSalvar', 'funilTransferir', 'funilAtendentes', 'funilHistorico',
   'carteiraDisponivel', 'carteiraCriarEtiqueta', 'carteiraSincronizar', 'carteiraListar', 'carteiraRemover', 'leadsPorTelefone',
   'backupCrmEnviarParte', 'backupCrmListar', 'backupCrmBaixarParte',
+  'atividadeDisponivel', 'atividadeRegistrar', 'transporteDisponivel', 'transporteSincronizar', 'transporteListar',
 ] as const satisfies ReadonlyArray<keyof LeadsCRM>;
 
 export function ehLeadsCRM(r: unknown): r is LeadsCRM {

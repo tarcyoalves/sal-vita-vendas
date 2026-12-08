@@ -1,3 +1,4 @@
+import { enviarExtras, repoDosExtras, versaoDaExtensao } from '../shared/zap-extras';
 import { gravarPausaVarredura } from './crm';
 import { useEffect, useState } from 'react';
 import { limparContatos, salvarContatos, type Banco } from '../shared/banco';
@@ -79,6 +80,11 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
       const listaInteira = termo.trim() === '' && varreduraCompleta(r.avisos ?? []);
       await salvarContatos(db, contatos, { listaCompleta: listaInteira, agora });
       if (crm) await levarDatasDeQuemSaiuParaOCrm(db, crm);
+      // 0.7.86: os nomes da varredura (inclui a seção "Contatos" da busca) passam pela regra de transportadoras e motoristas; o que mudou sobe ao CRM junto.
+      if (crm) {
+        const extras = repoDosExtras(crm.repo);
+        if (extras) void enviarExtras({ repo: extras, versao: versaoDaExtensao(), fontes: contatos.filter((c) => !c.pareceGrupo && !c.soNumero).map((c) => ({ nome: c.nome })) }, 'fim da varredura').catch(() => undefined);
+      }
       setAvisos([...(v.avisos ?? []), ...(r.avisos ?? [])]);
       await aoMudar();
       varreduraCompleta0 = varreduraCompleta(r.avisos ?? []);

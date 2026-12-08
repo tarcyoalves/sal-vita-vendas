@@ -4,15 +4,19 @@
 // todas as travas, envio manual ou automático, histórico e relatório) é a própria Prévia. Nada aqui envia mensagem.
 
 import { agruparPorAba, grupoDaEtiqueta } from '../shared/grupos-etiqueta';
-import { useMemo, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { contatosDaCampanhaPorEtiqueta, descreverModoEtiqueta, MODO_ETIQUETA_VAZIO, type ModoEtiqueta } from '../shared/campanha-etiqueta';
 import { origemDaEtiqueta, ROTULO_ORIGEM } from '../shared/carteira-remoto';
 import type { ModoTags } from '../shared/filtros-avancados';
 import { Previa } from './Previa';
 
-type PropsPrevia = ComponentProps<typeof Previa>;
+type PropsPrevia = ComponentProps<typeof Previa> & {
+  /** 0.7.86: a aba Transportes pede uma campanha para a lista filtrada (o `nonce` muda a cada pedido). */
+  listaExterna?: { nonce: number; modo: ModoEtiqueta } | null;
+};
 
-export function PreviaComCampanhaPorEtiqueta(props: PropsPrevia) {
+export function PreviaComCampanhaPorEtiqueta(todas: PropsPrevia) {
+  const { listaExterna, ...props } = todas;
   const { crm, dados } = props;
   const [escolhendo, setEscolhendo] = useState(false);
   const [modo, setModo] = useState<ModoEtiqueta | null>(null);
@@ -20,6 +24,13 @@ export function PreviaComCampanhaPorEtiqueta(props: PropsPrevia) {
   const [modoTags, setModoTags] = useState<ModoTags>('qualquer');
   const [naoTem, setNaoTem] = useState<string[]>([]);
   const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (listaExterna) {
+      setModo(listaExterna.modo);
+      setEscolhendo(false);
+    }
+  }, [listaExterna]);
 
   const etiquetas = crm?.dados?.etiquetas ?? [];
   const personalizados = crm?.dados?.config.gruposEtiqueta ?? [];
@@ -50,7 +61,7 @@ export function PreviaComCampanhaPorEtiqueta(props: PropsPrevia) {
     setErro(null);
   }
 
-  const chave = modo ? JSON.stringify([modo.etiquetas, modo.modo, modo.naoTem]) : 'normal';
+  const chave = modo ? JSON.stringify([modo.etiquetas, modo.modo, modo.naoTem, modo.listaNomes ?? null]) : 'normal';
 
   return (
     <>
@@ -59,7 +70,7 @@ export function PreviaComCampanhaPorEtiqueta(props: PropsPrevia) {
           <>
             <h3>Campanha por etiqueta</h3>
             <p data-testid="campanha-etiqueta-banner">
-              <strong>{descreverModoEtiqueta(modo)}</strong>. A lista tem todos os contatos que você anotou com essas etiquetas, mesmo os que a varredura nunca viu. Nome, região, data e "só conversa minha" não valem nesta campanha; as travas de proteção valem.
+              <strong>{descreverModoEtiqueta(modo)}</strong>. {modo.listaNomes ? `A lista vem da aba Transportes (${modo.listaNomes.length} ${modo.listaNomes.length === 1 ? 'contato' : 'contatos'}). ` : 'A lista tem todos os contatos que você anotou com essas etiquetas, mesmo os que a varredura nunca viu. '}Nome, região, data e "só conversa minha" não valem nesta campanha; as travas de proteção valem e o envio continua sendo feito por você, um a um.
             </p>
             <div className="botoes">
               <button type="button" onClick={() => { setEscolhendo(true); }} data-testid="campanha-etiqueta-mudar">Mudar etiquetas</button>

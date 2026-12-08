@@ -46,6 +46,11 @@ import * as agendamentos from './servico-agendamentos';
 import * as equipe from './servico-equipe';
 import * as funil from './servico-funil';
 import * as carteira from './servico-carteira';
+import * as atividade from './servico-atividade';
+import * as transporte from './servico-transporte';
+import type { DiaNoFio } from './atividade';
+import type { ItemTransporteNoFio } from './transporte-base';
+import { REVALIDAR_TRANSPORTE_INDISPONIVEL_MS } from './transporte-base';
 import type { ItemCarteira, PaginaListada, ResultadoItemCarteira } from './carteira-remoto';
 import { REVALIDAR_INDISPONIVEL_MS } from './carteira-remoto';
 import * as sugestaoIa from './servico-sugestao-resposta';
@@ -1079,6 +1084,42 @@ export class ServicoCrm implements LeadsCRM {
     if (r.ok) await this.marcarCarteira(true);
     else if (r.tipo === 'nao-encontrado' && /Carteira do Vita Zap/.test(r.motivo ?? '')) await this.marcarCarteira(false);
     return r;
+  }
+
+  // ── Atividade do atendente e base de transportadoras (zapAtividade.* / zapTransporte.*, v0.7.86): uma chamada por gatilho que já existia ──────────────
+
+  private async disponivelEm(chave: string): Promise<boolean | null> {
+    const g = await this.ler<{ disponivel: boolean; em: number } | null>(chave, null);
+    if (!g) return null;
+    if (g.disponivel) return true;
+    return this.relogio() - g.em < REVALIDAR_TRANSPORTE_INDISPONIVEL_MS ? false : null;
+  }
+
+  /** Marca "tem"/"não tem" o router, conforme o resultado de uma chamada (só "não tem" quando o servidor diz que a procedure não existe). */
+  private async anotarRouter<T extends { ok: boolean; motivo?: string; tipo?: string }>(chave: string, motivoSem: string, r: T): Promise<T> {
+    if (r.ok) await this.gravarSeDiferente(chave, { disponivel: true, em: 0 });
+    else if (r.tipo === 'nao-encontrado' && r.motivo === motivoSem) await this.gravarSeDiferente(chave, { disponivel: false, em: this.relogio() });
+    return r;
+  }
+
+  atividadeDisponivel(): Promise<boolean | null> {
+    return this.disponivelEm(CHAVES_CRM.atividadeDisp);
+  }
+
+  atividadeRegistrar(dias: DiaNoFio[], versaoExtensao: string, motivo: string): Promise<funil.ResultadoFunil<{ gravados: number }>> {
+    return this.exclusivo(`atividade: enviar os totais dos últimos dias (${motivo})`, async () => this.anotarRouter(CHAVES_CRM.atividadeDisp, atividade.MOTIVO_SEM_ATIVIDADE, await atividade.registrar(this.apoioFunil(), dias, versaoExtensao)));
+  }
+
+  transporteDisponivel(): Promise<boolean | null> {
+    return this.disponivelEm(CHAVES_CRM.transporteDisp);
+  }
+
+  transporteSincronizar(itens: ItemTransporteNoFio[], motivo: string): Promise<funil.ResultadoFunil<{ criados: number; atualizados: number }>> {
+    return this.exclusivo(`transporte: enviar transportadoras e motoristas (${motivo})`, async () => this.anotarRouter(CHAVES_CRM.transporteDisp, transporte.MOTIVO_SEM_TRANSPORTE, await transporte.sincronizar(this.apoioFunil(), itens)));
+  }
+
+  transporteListar(p: transporte.PedidoListarTransporte, motivo: string): Promise<funil.ResultadoFunil<{ pagina: transporte.PaginaTransporte }>> {
+    return this.exclusivo(`transporte: ler a base da empresa (${motivo})`, async () => this.anotarRouter(CHAVES_CRM.transporteDisp, transporte.MOTIVO_SEM_TRANSPORTE, await transporte.listar(this.apoioFunil(), p)));
   }
 
   carteiraCriarEtiqueta(p: { nome: string; cor?: string }): Promise<funil.ResultadoFunil<{ etiqueta: carteira.EtiquetaCriada }>> {

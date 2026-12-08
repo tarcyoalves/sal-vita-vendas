@@ -11,6 +11,9 @@ import type { CrmPainel } from './crm';
 import { NaFase } from './NaFase';
 import { SumiuDoWhatsapp } from './SumiuDoWhatsapp';
 import { Triagem } from './Triagem';
+import { linhaDeHoje } from '../shared/atividade';
+import { hojeNoFuso } from '../shared/datas';
+import { lerAtividade } from '../shared/zap-extras';
 import { aoMudarSaude, falhaAtualDaIa } from './saude-painel';
 import { contatadoPelaEquipe, indisponibilidadeDaEquipe } from './sincronia-equipe';
 
@@ -67,15 +70,18 @@ export function Hoje({ db, ativa, logadoNoCrm, ir, crm, verFase, abrirFunil }: P
   const [resumo, setResumo] = useState<ResumoHoje | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const versaoEquipe = useVersaoEquipe();
+  // 0.7.86: a linha que o dono vê no painel dele (transparência com o atendente). Só leitura local.
+  const [linhaAtividade, setLinhaAtividade] = useState<string | null>(null);
 
   const recarregar = useCallback(async () => {
     try {
       setResumo(await montar(db, new Date(), logadoNoCrm));
+      if (crm) setLinhaAtividade(linhaDeHoje(await lerAtividade(crm.repo), hojeNoFuso(new Date())));
       setErro(null);
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e));
     }
-  }, [db, logadoNoCrm]);
+  }, [db, logadoNoCrm, crm]);
 
   useEffect(() => {
     void recarregar();
@@ -94,6 +100,11 @@ export function Hoje({ db, ativa, logadoNoCrm, ir, crm, verFase, abrirFunil }: P
 
   return (
     <section aria-label="Hoje">
+      {linhaAtividade && (
+        <p className="ajuda" data-atividade-hoje title="O dono vê estes números no painel do CRM. Contam as mensagens que você mandou em conversas individuais, os lembretes que agendou, os leads que criou e as fases que mudou.">
+          {linhaAtividade}
+        </p>
+      )}
       {resumo.alertas.length > 0 && (
         <div className="cartao hoje-alertas" aria-label="Avisos">
           <h3>Atenção ({resumo.alertas.length})</h3>

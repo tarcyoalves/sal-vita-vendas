@@ -1,3 +1,5 @@
+import { PalavrasTransporte } from './PalavrasTransporte';
+import { restaurarExtrasDoBackup } from '../shared/zap-extras';
 import { useEffect, useRef, useState } from 'react';
 import { exportarTudo, importarTudo, lerConfig, lerEstadoBackupAuto, lerEstadoBackupCrm, listarNaoEnviarTodos, salvarConfig, salvarEstadoBackupAuto, salvarNaoEnviar, type Banco } from '../shared/banco';
 import { avaliarBackup, ESTADO_BACKUP_PADRAO, MSG_BACKUP_VAZIO, type EstadoBackupAuto, type FrequenciaArquivo } from '../shared/backup-automatico';
@@ -263,6 +265,7 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
   async function aplicarBackup(b: Backup, modo: 'mesclar' | 'substituir') {
     await importarTudo(db, b, modo);
     await restaurarSugestoes(db, crm.repo, b.sugestoes, modo);
+    await restaurarExtrasDoBackup(crm.repo, b, modo).catch(() => undefined);
     await crm.recarregar();
     setCfg(await lerConfig(db));
     await aoMudar();
@@ -390,6 +393,7 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
       <CrmBackup crm={crm} />
       <Sugestoes db={db} crm={crm} />
       <SugestaoRespostaIa db={db} crm={crm} />
+      <PalavrasTransporte crm={crm} />
 
       <div className="cartao">
         <h3>Política</h3>

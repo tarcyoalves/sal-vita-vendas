@@ -20,6 +20,10 @@ export interface ModoEtiqueta {
   modo: ModoTags;
   /** Nomes das etiquetas que o contato NÃO pode ter (opcional). */
   naoTem: string[];
+  /** 0.7.86: campanha para uma LISTA de nomes (a aba Transportes) em vez de etiquetas. Quando existe, as etiquetas não filtram nada. */
+  listaNomes?: string[];
+  /** Título da lista (ex.: "Motoristas · NE"), para o banner e o nome da campanha. */
+  rotuloLista?: string;
 }
 
 export const MODO_ETIQUETA_VAZIO: ModoEtiqueta = { etiquetas: [], nomes: [], modo: 'qualquer', naoTem: [] };
@@ -41,7 +45,7 @@ export function filtrosDaCampanhaPorEtiqueta(base: Filtros, m: ModoEtiqueta): Fi
     aguardandoResposta: undefined,
     diasSemConversaDe: undefined,
     diasSemConversaAte: undefined,
-    tags: [...m.nomes],
+    tags: m.listaNomes ? [] : [...m.nomes],
     tagsModo: m.modo,
     tagsExcluir: m.naoTem.length > 0 ? [...m.naoTem] : undefined,
   };
@@ -52,6 +56,7 @@ export function filtrosDaCampanhaPorEtiqueta(base: Filtros, m: ModoEtiqueta): Fi
  * prévia mostrar o motivo de ficar fora). Se a varredura já viu o contato, vale o registro varrido (grupo, data, "possível grupo"); senão nasce do contato anotado.
  */
 export function contatosDaCampanhaPorEtiqueta(crm: Pick<DadosCrm, 'contatos' | 'etiquetas'>, varridos: ReadonlyArray<ContatoVarrido>, m: ModoEtiqueta, agora: Date): ContatoVarrido[] {
+  if (m.listaNomes) return contatosDaLista(crm, varridos, m.listaNomes, agora);
   const escolhidas = new Set(m.etiquetas);
   const doCrm = Object.values(crm.contatos).filter((c) => c.etiquetas.some((id) => escolhidas.has(id)));
   const varridoDoContato = new Map<string, ContatoVarrido>();
@@ -83,15 +88,49 @@ export function contatosDaCampanhaPorEtiqueta(crm: Pick<DadosCrm, 'contatos' | '
   return saida.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
+/** 0.7.86: os contatos de uma lista de nomes (um por nome, sem repetir): vale o registro varrido; senão nasce do contato anotado (ou só do nome). */
+function contatosDaLista(crm: Pick<DadosCrm, 'contatos' | 'etiquetas'>, varridos: ReadonlyArray<ContatoVarrido>, nomes: readonly string[], agora: Date): ContatoVarrido[] {
+  const porChave = new Map(varridos.map((v) => [v.chave, v] as const));
+  const usados = new Set<string>();
+  const saida: ContatoVarrido[] = [];
+  for (const nome of nomes) {
+    const chave = chaveContato(nome);
+    if (chave === '' || usados.has(chave)) continue;
+    usados.add(chave);
+    const v = porChave.get(chave) ?? varridos.find((x) => chaveContato(x.nome) === chave);
+    if (v) {
+      saida.push(v);
+      continue;
+    }
+    const c = acharContato(crm as DadosCrm, { nome });
+    saida.push({
+      chave,
+      nome,
+      rotuloData: null,
+      ultimaConversa: c?.ultimoContatoEm != null ? hojeNoFuso(new Date(c.ultimoContatoEm)) : null,
+      revisarData: null,
+      soNumero: pareceSoNumero(nome),
+      pareceGrupo: false,
+      temConversa: true,
+      ultimaDeMim: null,
+      duplicado: false,
+      varridoEm: new Date(c?.atualizadoEm || agora.getTime()).toISOString(),
+    });
+  }
+  return saida.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
 /** Nome sugerido da campanha: "Etiqueta Quente 03/12". */
-export function nomeDaCampanhaPorEtiqueta(m: Pick<ModoEtiqueta, 'nomes' | 'modo'>, agora: Date): string {
+export function nomeDaCampanhaPorEtiqueta(m: Pick<ModoEtiqueta, 'nomes' | 'modo'> & Partial<Pick<ModoEtiqueta, 'rotuloLista'>>, agora: Date): string {
   const dia = agora.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Fortaleza' });
+  if (m.rotuloLista) return `${m.rotuloLista} ${dia}`.slice(0, 80);
   const nomes = m.nomes.slice(0, 3).join(m.modo === 'todas' ? ' + ' : ' ou ');
   return `Etiqueta ${nomes}${m.nomes.length > 3 ? ' e outras' : ''} ${dia}`.slice(0, 80);
 }
 
 /** Frase para o banner: "Campanha por etiqueta: Quente ou Cliente Ativo (quem tem uma delas)". */
 export function descreverModoEtiqueta(m: ModoEtiqueta): string {
+  if (m.rotuloLista) return m.rotuloLista;
   const lista = m.nomes.join(m.modo === 'todas' ? ' e ' : ' ou ');
   const regra = m.nomes.length <= 1 ? '' : m.modo === 'todas' ? ' (só quem tem todas)' : ' (quem tem pelo menos uma)';
   const fora = m.naoTem.length > 0 ? `; sem ${m.naoTem.join(' nem ')}` : '';

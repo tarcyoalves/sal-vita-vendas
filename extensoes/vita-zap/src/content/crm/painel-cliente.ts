@@ -18,6 +18,7 @@ import { ehGestorCrm, subirPendentes, historicoDoContato, listarAtendentes, repo
 import type { Estado } from './estado';
 import { abrirPopover, mostrarAviso } from './popover';
 import { h, icone } from './ui';
+import { secaoTransporte } from './painel-transporte';
 
 export interface ContextoCliente {
   estado: Estado;
@@ -702,6 +703,8 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
     badgeResp.textContent = resp ?? '';
   };
 
+  // 0.7.86: transportadora/motorista (só a base local; nenhuma etiqueta é criada).
+  const transporte = secaoTransporte({ repo: ctx.estado.repo, ...(contato()?.telefone ?? ref.telefone ? { telefone: (contato()?.telefone ?? ref.telefone)! } : {}) }, ref, () => pop.reposicionar());
   const secRepetido = h('div', { 'data-aviso-repetido': '' });
   // 0.7.83: "mesma pessoa, nome mudou": avisa (nunca junta sozinho) e deixa o usuário decidir.
   const renderRepetido = async (): Promise<void> => {
@@ -754,6 +757,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
     secNotas,
     h('h5', {}, 'Telefone'),
     secTelefone,
+    transporte.el,
   );
   renderBadge();
   renderDispensa();
@@ -764,6 +768,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
   renderEtiquetas();
   renderNotas();
   renderTelefone();
+  void transporte.render();
   void renderRepetido().then(() => pop.reposicionar());
   pop.reposicionar();
   void prepararEtiquetasDoCrm();

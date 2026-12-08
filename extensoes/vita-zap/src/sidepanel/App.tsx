@@ -1,7 +1,9 @@
+import { restaurarExtrasDoBackup } from '../shared/zap-extras';
 import { aplicarFusoesPendentes } from '../shared/fusao-banco';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { abrirBanco, aoMarcarNaoEnviar, exportarTudo, importarTudo, listarCampanhas, listarContatos, listarEnvios, listarNaoEnviar, type Banco } from '../shared/banco';
 import type { Campanha } from '../shared/campanha';
+import type { ModoEtiqueta } from '../shared/campanha-etiqueta';
 import type { ContatoVarrido } from '../shared/contatos';
 import type { Envio, NaoEnviar } from '../shared/exportar';
 import type { Fase } from '../shared/crm-tipos';
@@ -33,6 +35,7 @@ import { Execucao } from './Execucao';
 import { Followup } from './Followup';
 import { Funil } from './Funil';
 import { Hoje } from './Hoje';
+import { Transportes } from './Transportes';
 import { Lembretes } from './Lembretes';
 import { PedirIa } from './PedirIa';
 import { PreviaComCampanhaPorEtiqueta } from './CampanhaPorEtiqueta';
@@ -68,6 +71,11 @@ export function App() {
   const pedidoAtendido = useRef(0);
   const [dados, setDados] = useState<DadosLocais>({ contatos: [], campanhas: [], envios: [], naoEnviar: [] });
   const [campanhaAtiva, setCampanhaAtiva] = useState<string | null>(null);
+  // 0.7.86: a aba Transportes pede uma campanha para a lista filtrada; a Prévia a recebe uma vez.
+  const [listaExterna, setListaExterna] = useState<{ nonce: number; modo: ModoEtiqueta } | null>(null);
+  useEffect(() => {
+    if (aba !== 'previa') setListaExterna(null);
+  }, [aba]);
   const [conta, setConta] = useState<EstadoConta | null>(null);
   // 0.7.69: cartão "Parece que este Vita Zap está vazio" (só depois da primeira leitura do banco, para não piscar).
   const [carregouDados, setCarregouDados] = useState(false);
@@ -182,6 +190,7 @@ export function App() {
           aplicar: async (b, modo) => {
             await importarTudo(db, b, modo);
             await restaurarSugestoes(db, crm.repo, b.sugestoes, modo);
+            await restaurarExtrasDoBackup(crm.repo, b, modo).catch(() => undefined);
             await crm.recarregar();
             await recarregar();
           },
@@ -304,11 +313,13 @@ export function App() {
         </div>
         {aba === 'lembretes' && <Lembretes crm={crm} />}
         {aba === 'acompanhar' && <Acompanhar crm={crm} acompanhando={acompanhando} />}
+        {aba === 'transportes' && <Transportes crm={crm} aoCampanha={(modo) => { setListaExterna({ nonce: Date.now(), modo }); setAba('previa'); }} />}
         {aba === 'clientes' && <Clientes crm={crm} faseInicial={faseClientes} />}
         {aba === 'funil' && <Funil crm={crm} db={db} etapaInicial={etapaFunil} />}
         {aba === 'varredura' && <Varredura db={db} dados={dados} aoMudar={recarregar} aoContinuar={() => setAba('previa')} crm={crm} irParaHoje={() => setAba('hoje')} />}
         {aba === 'previa' && (
           <PreviaComCampanhaPorEtiqueta
+            listaExterna={listaExterna}
             db={db}
             dados={dados}
             crm={crm}

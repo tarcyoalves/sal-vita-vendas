@@ -71,6 +71,9 @@ export const CHAVES_CRM = {
   funilAtendentes: 'vz.crm.funilAtendentes',
   /** A Carteira do Vita Zap existe neste CRM? { disponivel, em }. `false` vale 24 h (depois tenta de novo); `true` vale até falhar. */
   carteira: 'vz.crm.carteira',
+  /** 0.7.86: o CRM tem `zapAtividade` / `zapTransporte`? { disponivel, em }. `false` vale 24 h; `true` vale até falhar. */
+  atividadeDisp: 'vz.crm.atividadeDisp',
+  transporteDisp: 'vz.crm.transporteDisp',
   /** Carteira: estado da sincronização neste computador (ver carteira-sync.ts). */
   carteiraEstado: 'vz.crm.carteiraEstado',
   /** 0.7.83: registros antigos de contatos juntados que ainda faltam sair da Carteira do CRM (fila pequena: { telefone?, nomeHash, em }[]). */

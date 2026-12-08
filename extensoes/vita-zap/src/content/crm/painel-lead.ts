@@ -18,6 +18,8 @@ export interface ContextoLead {
   recarregar: () => void;
   /** Lê o telefone no painel "Dados do contato" (abre, lê e fecha o painel). Só leitura de dados. */
   lerTelefoneDosDados?: () => Promise<string | null>;
+  /** 0.7.86: conta na atividade do dia (agendamento = lembrete do lead reagendado; lead = lead criado). */
+  atividade?: (tipo: 'agendamento' | 'lead') => void;
 }
 
 const SEM_RESPOSTA = 'A extensão não respondeu. Recarregue a extensão e a aba do WhatsApp.';
@@ -134,7 +136,10 @@ export function abrirReagendar(ancora: HTMLElement, ctx: ContextoLead, ref: RefC
     msg.textContent = '';
     void protegido(() => ctx.leads.reagendar(ref, quando), msg).then((r) => {
       salvar.disabled = false;
-      if (resultado(r, msg, ctx, 'Lembrete reagendado no CRM.')) fecharPopover();
+      if (resultado(r, msg, ctx, 'Lembrete reagendado no CRM.')) {
+        ctx.atividade?.('agendamento');
+        fecharPopover();
+      }
       else pop.reposicionar();
     });
   });
@@ -395,6 +400,7 @@ export function abrirCriarLead(ancora: HTMLElement, ctx: ContextoLead, ref: RefC
     void protegido(() => ctx.leads.criarLead(ref, nome.value, tel.value), msg).then((r) => {
       criar.disabled = false;
       aposLead(r, msg, ctx, 'Lead criado no CRM, com lembrete para amanhã às 9h.');
+      if (r?.ok) ctx.atividade?.('lead');
       pop.reposicionar();
     });
   });

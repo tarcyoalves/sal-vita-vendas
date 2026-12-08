@@ -31,6 +31,7 @@ import { repoDoFunil, subirPendentes } from './funil-sync';
 import type { SituacaoCarteiraAntiga } from './duplicados';
 import type { ArmazemChaves, LeadsCRM } from './leads';
 import { normalizarFilaDeRemocao, type RemocaoPendente } from './remocao-carteira';
+import { enviarExtras, repoDosExtras, versaoDaExtensao } from './zap-extras';
 import type { RepositorioContatos } from './repositorio';
 
 export type RepoCarteira = RepositorioContatos & ArmazemChaves & Pick<LeadsCRM, 'conta' | 'carteiraDisponivel' | 'carteiraSincronizar' | 'carteiraListar' | 'catalogoTags'> & Partial<Pick<LeadsCRM, 'carteiraRemover'>>;
@@ -163,8 +164,12 @@ async function prepararConta(d: DepsCarteira): Promise<{ ok: true; usuarioId: nu
  * confirmada do contato; o que recusa guarda o motivo e não se insiste. Antes sobe a fase pelo funil (mesma porta). Sem login ou com o CRM fora do ar:
  * nada se perde (a pendência é a diferença contra a foto).
  */
-export function enviarCarteira(d: DepsCarteira, motivo: string): Promise<ResultadoEnvioCarteira> {
-  return emSerie(() => enviarAgora(d, motivo));
+export async function enviarCarteira(d: DepsCarteira, motivo: string): Promise<ResultadoEnvioCarteira> {
+  const r = await emSerie(() => enviarAgora(d, motivo));
+  // 0.7.86: na mesma ida ao CRM (nenhum gatilho novo) sobem a atividade do atendente e as transportadoras e motoristas que mudaram. Falha aqui nunca afeta a Carteira.
+  const extras = repoDosExtras(d.repo);
+  if (extras) await enviarExtras({ repo: extras, agora: d.agora, versao: versaoDaExtensao() }, motivo).catch(() => undefined);
+  return r;
 }
 
 async function enviarAgora(d: DepsCarteira, motivo: string): Promise<ResultadoEnvioCarteira> {

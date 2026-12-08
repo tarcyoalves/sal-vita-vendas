@@ -4,6 +4,8 @@
 import { acharNoIndice, criarIndice, juntarContatos } from './crm-contatos';
 import { CONFIG_PADRAO, sanearDados } from './crm-store';
 import { sanearGrupos } from './grupos-etiqueta';
+import { normalizarEstadoAtividade, type EstadoAtividade } from './atividade';
+import { normalizarEstadoTransporte, type EstadoTransporte } from './transporte-base';
 import type { Contato, DadosCrm } from './crm-tipos';
 
 export const VERSAO_EXPORTACAO = 1;
@@ -13,7 +15,7 @@ function obj(v: unknown): Record<string, unknown> | null {
 }
 
 /** Exporta o que o usuário criou (conversas lidas da lista são derivadas e ficam de fora). */
-export function exportarJson(dados: DadosCrm, agora: Date = new Date()): string {
+export function exportarJson(dados: DadosCrm, agora: Date = new Date(), extras: { atividade?: EstadoAtividade; transporte?: EstadoTransporte } = {}): string {
   return JSON.stringify(
     {
       app: 'vita-zap-crm',
@@ -25,6 +27,9 @@ export function exportarJson(dados: DadosCrm, agora: Date = new Date()): string 
       respostas: dados.respostas,
       // 0.7.83: abas de etiquetas personalizadas (a aba de cada etiqueta vai dentro da própria etiqueta, em `grupo`).
       gruposEtiqueta: dados.config.gruposEtiqueta ?? [],
+      // 0.7.86: base de transportadoras e motoristas (com a lista de palavras e as exclusões) e os contadores de atividade do atendente. Arquivo antigo não tem.
+      ...(extras.transporte && Object.keys(extras.transporte.itens).length + extras.transporte.excluidos.length > 0 || extras.transporte?.palavras ? { transporte: extras.transporte } : {}),
+      ...(extras.atividade && Object.keys(extras.atividade.dias).length > 0 ? { atividade: extras.atividade } : {}),
     },
     null,
     2,
@@ -38,7 +43,12 @@ export interface ResumoImportacao {
   respostas: number;
 }
 
-export type ResultadoImportacao = { ok: true; dados: Partial<DadosCrm>; resumo: ResumoImportacao } | { ok: false; erro: string };
+export interface ExtrasImportados {
+  atividade?: EstadoAtividade;
+  transporte?: EstadoTransporte;
+}
+
+export type ResultadoImportacao = { ok: true; dados: Partial<DadosCrm>; resumo: ResumoImportacao; extras?: ExtrasImportados } | { ok: false; erro: string };
 
 export function lerImportacao(texto: string): ResultadoImportacao {
   let bruto: unknown;
@@ -53,9 +63,15 @@ export function lerImportacao(texto: string): ResultadoImportacao {
   const dados = sanearDados({ contatos: o.contatos ?? {}, etiquetas: o.etiquetas ?? [], lembretes: o.lembretes ?? [], respostas: o.respostas ?? [] });
   // 0.7.83: exportação antiga não tem as abas: tudo segue valendo (cada etiqueta é classificada ao ler).
   if (Array.isArray(o.gruposEtiqueta)) dados.config = { ...CONFIG_PADRAO, gruposEtiqueta: sanearGrupos(o.gruposEtiqueta) };
+  // 0.7.86: exportação antiga não traz a base de transportadoras nem a atividade: nada muda. Arquivo estranho vira vazio (nunca recusa o arquivo todo).
+  const extras: ExtrasImportados = {
+    ...(obj(o.transporte) ? { transporte: normalizarEstadoTransporte(o.transporte) } : {}),
+    ...(obj(o.atividade) ? { atividade: normalizarEstadoAtividade(o.atividade) } : {}),
+  };
   return {
     ok: true,
     dados,
+    ...(extras.transporte || extras.atividade ? { extras } : {}),
     resumo: {
       contatos: Object.keys(dados.contatos ?? {}).length,
       etiquetas: dados.etiquetas?.length ?? 0,

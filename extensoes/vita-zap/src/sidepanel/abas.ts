@@ -7,6 +7,7 @@ export const ABAS: Array<{ id: Aba; rotulo: string }> = [
   { id: 'lembretes', rotulo: 'Lembretes' },
   { id: 'acompanhar', rotulo: 'Acompanhar' },
   { id: 'clientes', rotulo: 'Clientes' },
+  { id: 'transportes', rotulo: 'Transportes' },
   { id: 'hoje', rotulo: 'Hoje' },
   { id: 'funil', rotulo: 'Funil' },
   { id: 'varredura', rotulo: '1. Varredura' },
@@ -21,7 +22,7 @@ export const ABAS: Array<{ id: Aba; rotulo: string }> = [
 
 /** Linha 1: o CRM. Linhas 2 e 3: Hoje, Funil e campanhas; follow-up e IA (5 + 5 abas, no máximo 5 por linha para o texto caber inteiro). */
 export const LINHAS_DE_ABAS: ReadonlyArray<{ classe: string; ids: readonly Aba[] }> = [
-  { classe: 'abas-linha abas-linha-crm', ids: ['lembretes', 'acompanhar', 'clientes'] },
+  { classe: 'abas-linha abas-linha-crm', ids: ['lembretes', 'acompanhar', 'clientes', 'transportes'] },
   { classe: 'abas-linha abas-linha-campanha', ids: ['hoje', 'funil', 'varredura', 'previa', 'execucao'] },
   { classe: 'abas-linha abas-linha-campanha', ids: ['followup', 'reativacao', 'automaticos', 'pedir', 'dados'] },
 ];

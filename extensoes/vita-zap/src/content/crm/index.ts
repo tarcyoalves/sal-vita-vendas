@@ -51,6 +51,10 @@ import { rolarELer } from './rolagem';
 import { avisarUmaVez } from './ui';
 import { TEXTO_MOTIVO_LEITURA } from '../../shared/telefone-auto';
 import { BloqueioTelaCrm } from './bloqueio-tela';
+import { ObservadorDeSaidas } from './atividade-conversa';
+import { adotarUsuarioDaAtividade, registrarAtividade, type ArmazemSerial } from '../../shared/zap-extras';
+import { hashDoNome } from '../../shared/equipe';
+import { origemDaEtiqueta } from '../../shared/carteira-remoto';
 
 export interface OpcoesCrm {
   agora?: () => Date;
@@ -122,6 +126,10 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
   // Lead do CRM Lembretes (só existe com login; sem login a faixa não aparece e tudo segue local).
   const leads: LeadsCRM | null = ehLeadsCRM(repo) ? repo : null;
   const faixa = new FaixaLead();
+  // 0.7.86: atividade do atendente (contadores do dia, só locais; o envio ao CRM acontece nos gatilhos que já existiam). Só leitura da tela.
+  const armazem = repo as unknown as ArmazemSerial;
+  const podeContar = typeof armazem.lerChave === 'function' && typeof armazem.gravarChave === 'function';
+  const observadorSaidas = new ObservadorDeSaidas();
   let lendoTelefone = false;
   // 0.7.80: telefone descoberto sozinho (data-id das mensagens; senão "Dados do contato", no máximo 1 vez por contato a cada 7 dias, só com a conversa parada).
   const telefoneAuto = new TelefoneAutomatico({ estado, agora: () => Date.now(), lerDados: lerDadosDoContato, aoMudar: () => ciclo() });
@@ -228,6 +236,9 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
     const ctxLead: ContextoLead = {
       leads,
       agora: agoraFn,
+      atividade: (tipo) => {
+        if (podeContar) void registrarAtividade(armazem, { tipo });
+      },
       lerTelefoneDosDados: lerTelefoneDosDadosDoContato,
       aplicar: (lead, pendente) => {
         const atual = leadCache.estado?.tipo === 'lead' ? leadCache.estado.pendentes : 0;
@@ -294,6 +305,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
     const ref = refDaConversaAberta();
     const header = encontrar(document, 'cabecalhoConversa');
     if (!header || !ref) {
+      observadorSaidas.esquecer();
       cabecalho.remover();
       atualizarFaixa(null, null, agora);
       sugestoes.remover();
@@ -307,6 +319,13 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
     sugestoes.atualizar(ehContatoCliente(ref.nome) ? (faixaNaTela ? faixa.h.host : header) : null, ref);
     sugestaoIa.atualizar(ehContatoCliente(ref.nome) ? (sugestoes.host ?? (faixaNaTela ? faixa.h.host : header)) : null, ref);
     const contato = acharNoIndice(indice, ref);
+    if (podeContar) {
+      const novas = observadorSaidas.observar(hashDoNome(ref.nome), ref.nome, Date.now());
+      if (novas > 0) {
+        const cliente = ehContatoCliente(ref.nome) || !!contato?.fase || leadCache.estado?.tipo === 'lead' || !!contato?.etiquetas.some((id) => estado.dados.etiquetas.some((e) => e.id === id && origemDaEtiqueta(e) === 'cliente'));
+        void registrarAtividade(armazem, { tipo: 'mensagem', chave: hashDoNome(ref.nome), cliente, fonte: 'conversa', quantidade: novas, em: Date.now() });
+      }
+    }
     // Qual conversa está aberta (para fechar o painel ao trocar de conversa): a chave da lista, que
     // não muda quando o contato passa a existir (ao salvar a primeira nota, por exemplo).
     const identidade = chaveDaConversa(ref.nome);
@@ -374,6 +393,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
       (c) => {
         const logado = !!c.usuario;
         contaTopo = logado ? { tipo: 'logado', nome: c.usuario!.name, email: c.usuario!.email, iniciais: iniciaisDe(c.usuario!.name, c.usuario!.email) } : { tipo: 'sem-login' };
+        if (c.usuario && podeContar) void adotarUsuarioDaAtividade(armazem, c.usuario.id);
         if (c.usuario) lerAcompanhando('cache');
         else {
           acomp = null;

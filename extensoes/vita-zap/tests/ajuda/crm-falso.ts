@@ -5,6 +5,7 @@
 import superjson from 'superjson';
 import { executarTrpc, type Transporte } from '../../src/shared/crm-rede';
 import type { ArmazemChaves } from '../../src/shared/leads';
+import { criarExtrasFalso, tratarAtividade, tratarTransporte, type ExtrasFalso } from './atividade-transporte-falsa';
 import { criarCarteiraFalsa, tratarCarteira, type CarteiraFalsa } from './carteira-falsa';
 import { criarFunilFalso, tratarFunil, type FunilFalso } from './funil-falso';
 import { criarServidorBackup, tratarBackup, type ServidorBackupFalso } from './servidor-backup-falso';
@@ -97,6 +98,8 @@ export interface CrmFalso {
   funil: FunilFalso;
   /** Carteira do Vita Zap (zapCarteira.*, 0.7.80): sobre as mesmas linhas do funil. `semProcedure` = servidor anterior à Carteira. */
   carteira: CarteiraFalsa;
+  /** 0.7.86: atividade do atendente e base de transportadoras (zapAtividade.*, zapTransporte.*). `semProcedure` = servidor anterior. */
+  extras: ExtrasFalso;
   /** Backup da extensão no CRM (zapBackup.*, 0.7.77): espelho em memória do servidor. */
   backup: ServidorBackupFalso;
   /** Papel do usuário logado (padrão 'user'; 'admin' ou 'manager' = gestor). */
@@ -140,6 +143,7 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
     marcarOptOutsChamadas: 0,
     funil: criarFunilFalso(),
     carteira: criarCarteiraFalsa(),
+    extras: criarExtrasFalso(),
     backup: criarServidorBackup(),
     papel: 'user',
     fetch: undefined as unknown as typeof fetch,
@@ -306,6 +310,14 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
     }
     if (caminho.startsWith('zapBackup.') && !crm.backup.ausente) {
       const r = tratarBackup(crm.backup, caminho, dados, { id: 7, papel: crm.papel }, new Date(agora()));
+      return r.ok ? ok(r.dados) : erroTrpc(r.status, r.code, r.message);
+    }
+    if (caminho.startsWith('zapAtividade.') && !crm.extras.atividade.semProcedure && crm.extras.atividade.ativo) {
+      const r = tratarAtividade(crm.extras, caminho, dados, { id: 7, papel: crm.papel }, new Date(agora()));
+      return r.ok ? ok(r.dados) : erroTrpc(r.status, r.code, r.message);
+    }
+    if (caminho.startsWith('zapTransporte.') && !crm.extras.transporte.semProcedure && crm.extras.transporte.ativo) {
+      const r = tratarTransporte(crm.extras, caminho, dados, { id: 7, papel: crm.papel });
       return r.ok ? ok(r.dados) : erroTrpc(r.status, r.code, r.message);
     }
     if (caminho.startsWith('zapCarteira.') && !crm.carteira.semProcedure) {

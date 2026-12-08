@@ -21,6 +21,8 @@ import {
   type ResultadoSincronia,
 } from './sincronia-equipe';
 import { telefoneConhecidoDe } from './trava';
+import { hashDoNome } from '../shared/equipe';
+import { registrarAtividade } from '../shared/zap-extras';
 
 export interface EquipeDoPainel {
   /** Para o Executor: conferida antes de abrir cada contato (opt-out e contato recente de qualquer atendente). */
@@ -45,7 +47,11 @@ export function useEquipe(db: Banco | null, crm: CrmPainel | undefined): EquipeD
     const d: DependenciasEquipe = { db, repo, telefoneDe: telefoneConhecidoDe(db, () => dados.current), agora: () => new Date() };
     return {
       executor: (item, _campanha, limiteDias) => conferirEquipeAntesDeEnviar(d, item, limiteDias),
-      aoEnviar: (item, campanha, enviadoEm) => aoEnviar(d, item, campanha, enviadoEm),
+      aoEnviar: async (item, campanha, enviadoEm) => {
+        // 0.7.86: o envio da campanha conta na atividade do atendente (sem duplicar a mensagem que a conversa aberta também viu).
+        await registrarAtividade(repo, { tipo: 'mensagem', chave: hashDoNome(item.nome), cliente: false, fonte: 'campanha', em: Date.parse(enviadoEm) || Date.now() });
+        return aoEnviar(d, item, campanha, enviadoEm);
+      },
       preparar: (contatos, opcoes) => preparar(d, contatos, opcoes),
       sincronizar: (opcoes) => (opcoes?.soOptOuts ? sincronizarOptOuts(d, opcoes) : sincronizarTudo(d, opcoes)),
       desmarcar: (chave) => desmarcarNaEquipe(d, chave),

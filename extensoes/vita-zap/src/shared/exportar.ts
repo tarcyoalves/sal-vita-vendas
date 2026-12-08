@@ -71,6 +71,10 @@ export interface ExtrasBackup {
   sugestoes?: ConfigSugestoes;
   /** 0.7.75: data da última consulta da Triagem ao CRM e resultados da IA (7 dias). Ausente em backup antigo (a importação não toca nesse dado). */
   triagem?: BackupTriagem;
+  /** 0.7.86: contadores diários de atividade do atendente (31 dias). Ausente em backup antigo (a importação não toca nesse dado). */
+  atividade?: Record<string, unknown>;
+  /** 0.7.86: base de transportadoras e motoristas, lista de palavras e exclusões. Ausente em backup antigo (a importação não toca nesse dado). */
+  transporte?: Record<string, unknown>;
 }
 
 /** O backup já lido, em forma plana (vale para o formato 1 e para o 2). É o que a importação consome. */
@@ -117,6 +121,9 @@ export interface BackupArquivo {
     triagem?: BackupTriagem | null;
     /** 0.7.79: anotações do CRM da extensão (contatos, etiquetas, lembretes, respostas). Só para recuperação; a restauração comum não as toca. */
     anotacoesCrm?: Record<string, unknown>;
+    /** 0.7.86: ver ExtrasBackup.atividade e ExtrasBackup.transporte. */
+    atividade?: Record<string, unknown>;
+    transporte?: Record<string, unknown>;
   };
 }
 
@@ -314,6 +321,9 @@ const backupV2Schema = z.object({
     // 0.7.79: opcional (backup antigo continua valendo). As anotações do CRM da extensão (contatos com etiquetas e notas, catálogo de etiquetas, lembretes,
     // respostas rápidas): antes NÃO entravam no backup completo, só no arquivo "Exportar dados do CRM". Servem à recuperação de etiquetas.
     anotacoesCrm: objetoOuNulo.optional(),
+    // 0.7.86: opcionais (backup antigo continua valendo). O conteúdo é saneado ao restaurar (normalizarEstadoAtividade / normalizarEstadoTransporte).
+    atividade: objetoOuNulo.optional(),
+    transporte: objetoOuNulo.optional(),
   }),
 });
 
@@ -366,6 +376,8 @@ export function lerBackup(texto: string): ResultadoLerBackup {
         ...(l.sugestoes ? { sugestoes: normalizarConfigSugestoes(l.sugestoes) } : {}),
         ...(l.triagem ? { triagem: como<BackupTriagem>(l.triagem) } : {}),
         ...(l.anotacoesCrm ? { anotacoesCrm: l.anotacoesCrm } : {}),
+        ...(l.atividade ? { atividade: l.atividade } : {}),
+        ...(l.transporte ? { transporte: l.transporte } : {}),
       },
     };
   }

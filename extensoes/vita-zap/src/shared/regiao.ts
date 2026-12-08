@@ -85,3 +85,36 @@ export function dddDoTelefone(telefone: string | null | undefined): string | nul
   const m = /^55(\d{2})\d{8,9}$/.exec(telefone ?? '');
   return m && DDDS_BRASIL.has(m[1]) ? m[1] : null;
 }
+
+// ── Regiões do Brasil (0.7.86): N, NE, CO, SE, S, para filtrar a base de transportadoras e motoristas ─────────────────────────────
+
+export type SiglaRegiao = 'N' | 'NE' | 'CO' | 'SE' | 'S';
+
+/** Siglas do contrato com o CRM (zapTransporte). */
+export const REGIOES_UF: Readonly<Record<SiglaRegiao, readonly string[]>> = {
+  N: ['AC', 'AM', 'AP', 'PA', 'RO', 'RR', 'TO'],
+  NE: ['AL', 'BA', 'CE', 'MA', 'PB', 'PE', 'PI', 'RN', 'SE'],
+  CO: ['DF', 'GO', 'MS', 'MT'],
+  SE: ['ES', 'MG', 'RJ', 'SP'],
+  S: ['PR', 'RS', 'SC'],
+};
+
+export const ROTULO_REGIAO: Readonly<Record<SiglaRegiao, string>> = { N: 'Norte', NE: 'Nordeste', CO: 'Centro-Oeste', SE: 'Sudeste', S: 'Sul' };
+export const SIGLAS_REGIAO: readonly SiglaRegiao[] = ['N', 'NE', 'CO', 'SE', 'S'];
+
+export const ehSiglaRegiao = (s: unknown): s is SiglaRegiao => typeof s === 'string' && (SIGLAS_REGIAO as readonly string[]).includes(s);
+
+/** Região de uma UF ("SE" é Sergipe e também a sigla do Sudeste: aqui é sempre UF). */
+export function regiaoDaUf(uf: string | null | undefined): SiglaRegiao | null {
+  const u = (uf ?? '').trim().toUpperCase();
+  for (const r of SIGLAS_REGIAO) if (REGIOES_UF[r].includes(u)) return r;
+  return null;
+}
+
+/** UF do telefone pelo DDD (55 + DDD + número). Fora do formato: null. */
+export function ufDoTelefone(telefone: string | null | undefined): string | null {
+  const ddd = dddDoTelefone(telefone);
+  if (!ddd) return null;
+  for (const [uf, ddds] of Object.entries(DDDS_POR_UF)) if (ddds.includes(ddd)) return uf;
+  return null;
+}
