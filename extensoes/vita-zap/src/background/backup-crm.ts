@@ -32,7 +32,7 @@ export function ligarBackupCrm(l: Ligacoes): void {
   ligacoes = l;
   chrome.runtime.onMessage.addListener((msg: unknown, remetente, responder) => {
     if (remetente.id !== chrome.runtime.id || !ehPedidoBackupCrm(msg)) return false;
-    void rodarBackupCrm(msg.acao === 'fazer' ? 'manual' : 'recuperacao').then(
+    void rodarBackupCrm(msg.acao === 'fazer' ? 'manual' : msg.acao === 'extra' ? 'extra' : 'recuperacao').then(
       (resultado) => responder({ ok: true, resultado } satisfies RespostaBackupCrm),
       (e: unknown) => responder({ ok: false, erro: e instanceof Error ? e.message : String(e) } satisfies RespostaBackupCrm),
     );
@@ -104,4 +104,13 @@ export async function aoAlarmeBackupCrm(nome: string): Promise<boolean> {
 export async function iniciarBackupCrm(): Promise<void> {
   await garantirAlarmesBackupCrm();
   await rodarBackupCrm('recuperacao');
+}
+
+/**
+ * 0.7.87: a extensão acabou de ser ATUALIZADA (onInstalled, reason 'update'): faz um backup no CRM assim que houver login, para o dono não precisar
+ * clicar em "Fazer backup" antes de trocar a versão. Mesmo teto de envios por dia e mesma regra do hash (nada mudou: nada é enviado).
+ * Espera a conferência de abertura terminar (ela e esta usam o mesmo envio em andamento).
+ */
+export async function backupAposAtualizar(): Promise<ResultadoBackupCrm> {
+  return rodarBackupCrm('atualizacao');
 }

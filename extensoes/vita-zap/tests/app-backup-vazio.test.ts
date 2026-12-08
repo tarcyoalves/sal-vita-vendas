@@ -8,7 +8,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { abrirBanco, lerEstadoBackupAuto, salvarCampanha } from '../src/shared/banco';
+import { abrirBanco, lerEstadoBackupAuto, salvarCampanha, salvarEstadoBackupAuto } from '../src/shared/banco';
+import { ESTADO_BACKUP_PADRAO } from '../src/shared/backup-automatico';
 import type { Campanha } from '../src/shared/campanha';
 import { FILTROS_PADRAO } from '../src/shared/filtros';
 import { App } from '../src/sidepanel/App';
@@ -65,6 +66,15 @@ describe('App: extensão vazia e backup automático', () => {
     expect(el.textContent).not.toContain('Parece que este Vita Zap está vazio'); // já está na aba da restauração
   });
 
+  it('0.7.87: com a opção de arquivo no padrão (desligada), a abertura do painel NÃO grava arquivo nenhum no computador', async () => {
+    const db = await abrirBanco();
+    await salvarCampanha(db, campanha);
+    db.close();
+    await act(async () => raiz.render(createElement(App)));
+    await pausa(6500);
+    expect(baixar).not.toHaveBeenCalled();
+  }, 20_000);
+
   it('"Estou começando agora" dispensa o cartão', async () => {
     await act(async () => raiz.render(createElement(App)));
     await pausa(150);
@@ -75,6 +85,7 @@ describe('App: extensão vazia e backup automático', () => {
   it('com dados guardados: sem cartão, e o backup do dia sai sozinho na abertura do painel (uma vez)', async () => {
     const db = await abrirBanco();
     await salvarCampanha(db, campanha);
+    await salvarEstadoBackupAuto(db, { ...ESTADO_BACKUP_PADRAO, ligado: true, escolhido: true }); // 0.7.87: o arquivo nasce desligado; aqui a pessoa o ligou
     db.close();
     await act(async () => raiz.render(createElement(App)));
     await pausa(150);
@@ -89,6 +100,7 @@ describe('App: extensão vazia e backup automático', () => {
     baixar.mockRejectedValueOnce(new Error('sem permissão'));
     const db = await abrirBanco();
     await salvarCampanha(db, campanha);
+    await salvarEstadoBackupAuto(db, { ...ESTADO_BACKUP_PADRAO, ligado: true, escolhido: true });
     db.close();
     await act(async () => raiz.render(createElement(App)));
     await vi.waitFor(() => expect(baixar).toHaveBeenCalledTimes(1), { timeout: 9000, interval: 200 });

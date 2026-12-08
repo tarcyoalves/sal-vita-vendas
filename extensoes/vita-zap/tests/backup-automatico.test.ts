@@ -25,6 +25,9 @@ import { FILTROS_PADRAO } from '../src/shared/filtros';
 import { baixarArquivoJson } from '../src/sidepanel/downloads';
 import { depsDoBackup } from '../src/sidepanel/backup-automatico';
 
+/** Desde a 0.7.87 o backup em arquivo nasce desligado; estes testes exercitam o caso em que a pessoa o ligou de propósito. */
+const ESTADO_LIGADO = { ...ESTADO_BACKUP_PADRAO, ligado: true, escolhido: true };
+
 // 17/11/2026 10:00 em Fortaleza (terça-feira)
 const AGORA = new Date('2026-11-17T13:00:00.000Z');
 const maisHoras = (h: number) => new Date(AGORA.getTime() + h * 3_600_000);
@@ -55,7 +58,7 @@ async function bancoComDados(): Promise<Banco> {
 
 /** Dependências falsas com estado em memória e um "download" que só anota o que recebeu. */
 function falsas(inicial: Partial<EstadoBackupAuto> = {}, extra: Partial<DepsBackup> = {}, vazio = false) {
-  let estado: EstadoBackupAuto = { ...ESTADO_BACKUP_PADRAO, frequencia: 'diaria', ...inicial }; // estes testes são do modo diário; o semanal tem o seu bloco abaixo
+  let estado: EstadoBackupAuto = { ...ESTADO_LIGADO, frequencia: 'diaria', ...inicial }; // estes testes são do modo diário; o semanal tem o seu bloco abaixo
   const baixados: Array<{ nome: string; json: string }> = [];
   const deps: DepsBackup = {
     lerEstado: async () => estado,
@@ -84,31 +87,39 @@ describe('nome do arquivo: 7 arquivos que se revezam', () => {
 });
 
 describe('estado e avaliação (o texto da aba Dados)', () => {
-  it('estado saneado: ligado por padrão, lixo vira padrão', () => {
+  it('estado saneado: DESLIGADO por padrão (0.7.87), lixo vira padrão', () => {
     expect(normalizarEstadoBackupAuto(null)).toEqual(ESTADO_BACKUP_PADRAO);
     expect(normalizarEstadoBackupAuto({ ligado: false, ultimoEm: 5 as never })).toMatchObject({ ligado: false, ultimoEm: null });
-    expect(ESTADO_BACKUP_PADRAO.ligado).toBe(true);
+    expect(ESTADO_BACKUP_PADRAO.ligado).toBe(false);
+  });
+
+  it('0.7.87: estado gravado nas versões anteriores (ligado: true, sem a marca "escolhido") vale como desligado; quem escolheu ligar continua ligado', () => {
+    expect(normalizarEstadoBackupAuto({ ligado: true, frequencia: 'semanal', ultimoEm: AGORA.toISOString() } as never)).toMatchObject({ ligado: false, escolhido: false, ultimoEm: AGORA.toISOString() });
+    expect(normalizarEstadoBackupAuto({ ligado: true, escolhido: true } as never)).toMatchObject({ ligado: true, escolhido: true });
+    expect(normalizarEstadoBackupAuto({ ligado: false, escolhido: true } as never)).toMatchObject({ ligado: false, escolhido: true });
   });
 
   it('"Último backup automático: hoje às HH:MM (arquivo …)"', () => {
-    const e = { ...ESTADO_BACKUP_PADRAO, frequencia: 'diaria' as const, ultimoEm: new Date(AGORA.getTime() - 30 * 60_000).toISOString(), ultimoArquivo: nomeDoArquivoDeBackup(AGORA) };
+    const e = { ...ESTADO_LIGADO, frequencia: 'diaria' as const, ultimoEm: new Date(AGORA.getTime() - 30 * 60_000).toISOString(), ultimoArquivo: nomeDoArquivoDeBackup(AGORA) };
     expect(avaliarBackup(e, AGORA)).toEqual({ nivel: 'ok', texto: 'Último backup em arquivo: hoje às 09:30 (arquivo VitaZap-backups/vita-zap-backup-ter.json).', erro: null });
   });
 
   it('ontem e 2 dias atrás ainda são normais; mais de 2 dias vira aviso âmbar; nunca fez também', () => {
-    const em = (dias: number) => ({ ...ESTADO_BACKUP_PADRAO, frequencia: 'diaria' as const, ultimoEm: new Date(AGORA.getTime() - dias * 86_400_000).toISOString(), ultimoArquivo: 'VitaZap-backups/x.json' });
+    const em = (dias: number) => ({ ...ESTADO_LIGADO, frequencia: 'diaria' as const, ultimoEm: new Date(AGORA.getTime() - dias * 86_400_000).toISOString(), ultimoArquivo: 'VitaZap-backups/x.json' });
     expect(avaliarBackup(em(1), AGORA)).toMatchObject({ nivel: 'ok', texto: expect.stringContaining('ontem às 10:00') });
     expect(avaliarBackup(em(2), AGORA)).toMatchObject({ nivel: 'ok', texto: expect.stringContaining('em 15/11 às 10:00') });
     const velho = avaliarBackup(em(3), AGORA);
     expect(velho.nivel).toBe('aviso');
     expect(velho.texto).toContain('faz 3 dias sem backup em arquivo');
     expect(velho.texto).toContain('Baixar backup agora');
-    expect(avaliarBackup(ESTADO_BACKUP_PADRAO, AGORA)).toMatchObject({ nivel: 'aviso', texto: expect.stringContaining('Ainda não foi feito nenhum backup em arquivo') });
-    expect(avaliarBackup({ ...ESTADO_BACKUP_PADRAO, ligado: false }, AGORA).texto).toContain('está desligado');
+    expect(avaliarBackup(ESTADO_LIGADO, AGORA)).toMatchObject({ nivel: 'aviso', texto: expect.stringContaining('Ainda não foi feito nenhum backup em arquivo') });
+    // Desligado (padrão): nada de alarme, só o aviso de que o backup de verdade é o do CRM.
+    expect(avaliarBackup(ESTADO_BACKUP_PADRAO, AGORA)).toMatchObject({ nivel: 'ok', texto: expect.stringContaining('desligada. Não precisa: o backup é automático no CRM') });
+    expect(avaliarBackup({ ...em(30), ligado: false }, AGORA).nivel).toBe('ok'); // arquivo velho com a opção desligada não é motivo de aviso
   });
 
   it('o último erro aparece em separado, em português', () => {
-    const a = avaliarBackup({ ...ESTADO_BACKUP_PADRAO, ultimoErro: 'o Chrome interrompeu o download (FILE_ACCESS_DENIED)' }, AGORA);
+    const a = avaliarBackup({ ...ESTADO_LIGADO, ultimoErro: 'o Chrome interrompeu o download (FILE_ACCESS_DENIED)' }, AGORA);
     expect(a.erro).toBe('O último backup em arquivo falhou: o Chrome interrompeu o download (FILE_ACCESS_DENIED)');
   });
 
@@ -150,7 +161,7 @@ describe('fazerBackup (orquestrador)', () => {
     const t = falsas({ ligado: false });
     expect(await fazerBackup(t.deps, AGORA)).toEqual({ status: 'pulado', motivo: 'desligado' });
     expect(t.baixados).toHaveLength(0);
-    expect(devidoBackup({ ...ESTADO_BACKUP_PADRAO, ligado: false }, AGORA)).toBe(false);
+    expect(devidoBackup({ ...ESTADO_LIGADO, ligado: false }, AGORA)).toBe(false);
     expect((await fazerBackup(t.deps, AGORA, { forcar: true })).status).toBe('feito');
     expect((await fazerBackup(t.deps, AGORA, { forcar: true })).status).toBe('feito');
     expect(t.baixados).toHaveLength(2);
@@ -203,6 +214,7 @@ describe('fazerBackup (orquestrador)', () => {
     const db = await bancoComDados();
     const baixados: string[] = [];
     const deps = { ...depsDoBackup(db), baixar: async (_: string, json: string) => void baixados.push(json) };
+    await salvarEstadoBackupAuto(db, ESTADO_LIGADO); // 0.7.87: nasce desligado; aqui a pessoa ligou
     expect((await fazerBackup(deps, AGORA)).status).toBe('feito');
     expect(await lerEstadoBackupAuto(db)).toMatchObject({ ligado: true, ultimoEm: AGORA.toISOString() });
     await salvarEstadoBackupAuto(db, { ...(await lerEstadoBackupAuto(db)), ligado: false });

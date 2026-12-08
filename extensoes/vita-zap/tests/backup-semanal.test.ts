@@ -16,13 +16,16 @@ import {
 } from '../src/shared/backup-automatico';
 import type { BackupArquivo } from '../src/shared/exportar';
 
+/** Desde a 0.7.87 o backup em arquivo nasce desligado; estes testes exercitam o caso em que a pessoa o ligou de propósito. */
+const ESTADO_LIGADO = { ...ESTADO_BACKUP_PADRAO, ligado: true, escolhido: true };
+
 const fort = (iso: string): Date => new Date(`${iso}-03:00`);
 // 2026-12-04 é sexta-feira.
 const TER = fort('2026-12-01T10:00:00');
 const QUI = fort('2026-12-03T10:00:00');
 const SEX = fort('2026-12-04T10:00:00');
 const SAB = fort('2026-12-05T10:00:00');
-const estado = (p: Partial<EstadoBackupAuto> = {}): EstadoBackupAuto => ({ ...ESTADO_BACKUP_PADRAO, ...p });
+const estado = (p: Partial<EstadoBackupAuto> = {}): EstadoBackupAuto => ({ ...ESTADO_LIGADO, ...p });
 
 const completo = (): BackupArquivo => ({
   formato: 'vita-zap-backup', versao: 2, geradoEm: SEX.toISOString(), versaoExtensao: '0.7.77',

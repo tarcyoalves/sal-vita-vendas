@@ -16,7 +16,7 @@
 
 import type { ErroCrm } from './crm-rede';
 import { backupVazio } from './backup-automatico';
-import { MAX_COMPRIMIDO_BYTES, prepararBackup } from './backup-crm-binario';
+import { hashDoConteudo, MAX_COMPRIMIDO_BYTES, prepararBackup } from './backup-crm-binario';
 import { formatarDataBr, hojeNoFuso, partesNoFuso, somarDias, type DataIso } from './datas';
 import type { BackupArquivo } from './exportar';
 
@@ -42,6 +42,12 @@ export const ESPERA_RETRY_MIN = 10;
 const MINUTOS_PULAR_ALARME = 90;
 /** Depois de uma falha, a recuperação (abertura do painel) não insiste antes disto. */
 const ESPERA_RECUPERACAO_APOS_ERRO_MS = 30 * 60_000;
+/** 0.7.87: backup extra (depois de a Carteira subir): só se o último backup no CRM tem mais que isto. */
+export const HORAS_ENTRE_EXTRAS = 3;
+/** 0.7.87: teto local de envios por dia que contam as janelas e os extras (o servidor aceita 6: ficam 2 de folga). */
+export const TETO_ENVIOS_DIA = 4;
+/** Janela e recuperação ainda saem até aqui (sobra 1 para o botão manual sob o limite 6 do servidor). */
+export const TETO_ENVIOS_DIA_JANELA = 5;
 /** Mais que isto sem backup no CRM: aviso âmbar na aba Dados. */
 export const DIAS_SEM_BACKUP_CRM_AVISO = 2;
 
@@ -102,6 +108,11 @@ export interface EstadoBackupCrm {
   ultimoErroEm: string | null;
   /** Há uma nova tentativa agendada (ISO). */
   retryEm: string | null;
+  /** 0.7.87: hash do CONTEÚDO do último backup enviado (sem a data de geração): backup extra com o mesmo hash não é enviado. */
+  ultimoHash: string | null;
+  /** 0.7.87: quantos envios o CRM confirmou hoje (dia de Fortaleza). */
+  enviosDia: string | null;
+  enviosHoje: number;
 }
 
 export const ESTADO_BACKUP_CRM_PADRAO: EstadoBackupCrm = {
@@ -113,6 +124,9 @@ export const ESTADO_BACKUP_CRM_PADRAO: EstadoBackupCrm = {
   ultimoErro: null,
   ultimoErroEm: null,
   retryEm: null,
+  ultimoHash: null,
+  enviosDia: null,
+  enviosHoje: 0,
 };
 
 const texto = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
@@ -128,7 +142,30 @@ export function normalizarEstadoBackupCrm(v: Partial<EstadoBackupCrm> | null | u
     ultimoErro: texto(v?.ultimoErro),
     ultimoErroEm: texto(v?.ultimoErroEm),
     retryEm: texto(v?.retryEm),
+    ultimoHash: texto(v?.ultimoHash),
+    enviosDia: texto(v?.enviosDia),
+    enviosHoje: inteiro(v?.enviosHoje) ?? 0,
   };
+}
+
+/** Quantos envios o CRM confirmou hoje (Fortaleza). */
+export function enviosDeHoje(e: EstadoBackupCrm, agora: Date): number {
+  return e.enviosDia === hojeNoFuso(agora) ? e.enviosHoje : 0;
+}
+
+/**
+ * 0.7.87: backup extra, na mesma ida da Carteira ao CRM (nenhum timer novo). Só sai se o último backup tem mais de 3 h e o teto de 4 envios
+ * do dia ainda não foi atingido. "Os dados mudaram?" é decidido depois, pelo hash (precisa gerar o backup).
+ */
+export function devidoNoExtra(e: EstadoBackupCrm, agora: Date): 'ok' | 'recente' | 'teto' {
+  if (enviosDeHoje(e, agora) >= TETO_ENVIOS_DIA) return 'teto';
+  if (e.ultimoEm && agora.getTime() - new Date(e.ultimoEm).getTime() <= HORAS_ENTRE_EXTRAS * 3_600_000) return 'recente';
+  return 'ok';
+}
+
+/** 0.7.87: depois de atualizar a extensão: sem regra das 3 h (o dono quer a cópia antes de trocar de versão), mas com o mesmo teto e o hash. */
+export function devidoNaAtualizacao(e: EstadoBackupCrm, agora: Date): 'ok' | 'teto' {
+  return enviosDeHoje(e, agora) >= TETO_ENVIOS_DIA ? 'teto' : 'ok';
 }
 
 // ── Quando fazer ──────────────────────────────────────────────────────────────
@@ -218,11 +255,11 @@ export interface DepsBackupCrm {
   novoUploadId: () => string;
 }
 
-export type MotivoBackupCrm = 'janela' | 'recuperacao' | 'manual' | 'retry';
+export type MotivoBackupCrm = 'janela' | 'recuperacao' | 'manual' | 'retry' | 'extra' | 'atualizacao';
 
 export type ResultadoBackupCrm =
   | { status: 'feito'; id: number; tamanhoBytes: number; duplicado: boolean }
-  | { status: 'pulado'; motivo: 'recente' | 'em-dia' | 'vazio' | 'sem-login' | 'sem-retry' }
+  | { status: 'pulado'; motivo: 'recente' | 'em-dia' | 'vazio' | 'sem-login' | 'sem-retry' | 'sem-mudanca' | 'teto-dia' }
   | { status: 'erro'; erro: string; novaTentativaEm: string | null };
 
 export const MSG_BACKUP_CRM_VAZIO = 'Não há nada para guardar ainda (o Vita Zap está vazio), então nada foi enviado: a cópia que o CRM já tem continua como estava.';
@@ -246,7 +283,11 @@ let emAndamento: Promise<ResultadoBackupCrm> | null = null;
  * Dois pedidos ao mesmo tempo (alarme + painel) viram um só envio.
  */
 export function fazerBackupCrm(deps: DepsBackupCrm, agora: Date, motivo: MotivoBackupCrm): Promise<ResultadoBackupCrm> {
-  if (emAndamento) return emAndamento;
+  if (emAndamento) {
+    // Extra e depois-de-atualizar esperam o envio em curso e conferem as regras de novo (o hash impede o repetido); os demais viram um só envio.
+    if (motivo === 'extra' || motivo === 'atualizacao') return emAndamento.then(() => fazerBackupCrm(deps, agora, motivo));
+    return emAndamento;
+  }
   const p = executar(deps, agora, motivo).finally(() => {
     emAndamento = null;
   });
@@ -264,6 +305,13 @@ async function executar(deps: DepsBackupCrm, agora: Date, motivo: MotivoBackupCr
   if (motivo === 'janela' && !devidoNaJanela(estado, agora)) return { status: 'pulado', motivo: 'recente' };
   if (motivo === 'recuperacao' && !devidoNaRecuperacao(estado, agora)) return { status: 'pulado', motivo: 'em-dia' };
   if (motivo === 'retry' && !estado.retryEm) return { status: 'pulado', motivo: 'sem-retry' };
+  if (motivo === 'extra') {
+    const d = devidoNoExtra(estado, agora);
+    if (d === 'teto') return { status: 'pulado', motivo: 'teto-dia' };
+    if (d === 'recente') return { status: 'pulado', motivo: 'recente' };
+  }
+  if (motivo === 'atualizacao' && devidoNaAtualizacao(estado, agora) === 'teto') return { status: 'pulado', motivo: 'teto-dia' };
+  if ((motivo === 'janela' || motivo === 'recuperacao' || motivo === 'retry') && enviosDeHoje(estado, agora) >= TETO_ENVIOS_DIA_JANELA) return { status: 'pulado', motivo: 'teto-dia' };
 
   const guardar = async (novo: EstadoBackupCrm): Promise<void> => {
     try {
@@ -282,6 +330,8 @@ async function executar(deps: DepsBackupCrm, agora: Date, motivo: MotivoBackupCr
     }
     const backup = await deps.gerar(agora);
     if (backupVazio(backup)) return { status: 'pulado', motivo: 'vazio' };
+    const hash = await hashDoConteudo(backup);
+    if ((motivo === 'extra' || motivo === 'atualizacao') && estado.ultimoHash === hash) return { status: 'pulado', motivo: 'sem-mudanca' };
     const preparado = await prepararBackup(backup);
     if (preparado.tamanhoBytes > MAX_COMPRIMIDO_BYTES) {
       await guardar({ ...estado, ...semRetry, ultimoErro: MSG_BACKUP_CRM_GRANDE, ultimoErroEm: agora.toISOString() });
@@ -319,6 +369,9 @@ async function executar(deps: DepsBackupCrm, agora: Date, motivo: MotivoBackupCr
       ultimoErro: null,
       ultimoErroEm: null,
       retryEm: null,
+      ultimoHash: hash,
+      enviosDia: hojeNoFuso(agora),
+      enviosHoje: enviosDeHoje(estado, agora) + 1,
     });
     return { status: 'feito', id: final.id, tamanhoBytes: final.tamanhoBytes, duplicado: final.duplicado };
   } catch (e) {

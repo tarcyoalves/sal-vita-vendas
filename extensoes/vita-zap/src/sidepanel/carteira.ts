@@ -3,7 +3,7 @@
 
 import { useEffect } from 'react';
 import { CHAVES_CRM } from '../shared/crm-remoto';
-import { repoDaCarteira, sincronizarCarteira } from '../shared/carteira-sync';
+import { enviarCarteira, repoDaCarteira, sincronizarCarteira } from '../shared/carteira-sync';
 import type { ArmazemChaves } from '../shared/leads';
 import { assinarTrava, donoDaTrava } from './trava-whatsapp';
 
@@ -15,6 +15,12 @@ export function useCarteiraAoAbrir(repo: unknown, pronto: boolean): void {
     if (!r) return;
     void sincronizarCarteira({ repo: r, agora: () => Date.now() }, { motivo: 'painel' }).catch(() => undefined);
   }, [repo, pronto]);
+}
+
+/** 0.7.87: sobe à Carteira o que a busca de números do fim da varredura achou (o mesmo envio de pendentes de sempre). Sem Carteira ou sem login: nenhuma chamada. */
+export async function subirCarteiraDepoisDosNumeros(repo: unknown): Promise<void> {
+  const r = repoDaCarteira(repo);
+  if (r) await enviarCarteira({ repo: r, agora: () => Date.now() }, 'busca de números depois da varredura').catch(() => undefined);
 }
 
 /** Espelha a trava do WhatsApp (campanha, follow-up, conferência, triagem...) numa chave que o content script lê. */

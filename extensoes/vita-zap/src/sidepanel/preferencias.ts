@@ -71,3 +71,12 @@ export function lerConferirAutomaticamente(): boolean {
 export function salvarConferirAutomaticamente(ligado: boolean): void {
   salvarPreferencia('conferirAuto', ligado ? '1' : '0');
 }
+
+/** "Depois da varredura, buscar os números que faltam (clientes e transportes)" (0.7.87): ligado por padrão; só vira desligado se o usuário desmarcar. */
+export function lerBuscarNumerosDepois(): boolean {
+  return lerPreferencia('numerosDepois', '1') !== '0';
+}
+
+export function salvarBuscarNumerosDepois(ligado: boolean): void {
+  salvarPreferencia('numerosDepois', ligado ? '1' : '0');
+}

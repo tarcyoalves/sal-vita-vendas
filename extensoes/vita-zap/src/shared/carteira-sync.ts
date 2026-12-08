@@ -159,6 +159,17 @@ async function prepararConta(d: DepsCarteira): Promise<{ ok: true; usuarioId: nu
   return { ok: true, usuarioId: conta.usuario.id };
 }
 
+const ganchosPosEnvio = new Set<() => void>();
+
+/**
+ * 0.7.87: avisa quando a Carteira acabou de ser enviada com sucesso (o painel usa isto para pedir o backup extra ao service worker: nenhum timer novo).
+ * Devolve a função que desliga o aviso.
+ */
+export function aoCarteiraEnviada(fn: () => void): () => void {
+  ganchosPosEnvio.add(fn);
+  return () => void ganchosPosEnvio.delete(fn);
+}
+
 /**
  * Sobe ao CRM tudo o que está pendente na Carteira (etiquetas de cliente, notas, lead, telefone): lotes de 200. O que o CRM aceita vira a nova foto
  * confirmada do contato; o que recusa guarda o motivo e não se insiste. Antes sobe a fase pelo funil (mesma porta). Sem login ou com o CRM fora do ar:
@@ -166,6 +177,7 @@ async function prepararConta(d: DepsCarteira): Promise<{ ok: true; usuarioId: nu
  */
 export async function enviarCarteira(d: DepsCarteira, motivo: string): Promise<ResultadoEnvioCarteira> {
   const r = await emSerie(() => enviarAgora(d, motivo));
+  if (r.ok) for (const f of [...ganchosPosEnvio]) { try { f(); } catch { /* o gancho nunca afeta a Carteira */ } }
   // 0.7.86: na mesma ida ao CRM (nenhum gatilho novo) sobem a atividade do atendente e as transportadoras e motoristas que mudaram. Falha aqui nunca afeta a Carteira.
   const extras = repoDosExtras(d.repo);
   if (extras) await enviarExtras({ repo: extras, agora: d.agora, versao: versaoDaExtensao() }, motivo).catch(() => undefined);

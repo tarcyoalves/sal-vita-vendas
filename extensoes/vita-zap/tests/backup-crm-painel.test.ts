@@ -8,7 +8,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { abrirBanco, lerEstadoBackupAuto, listarCampanhas, listarContatos, salvarCampanha, salvarEstadoBackupCrm, type Banco } from '../src/shared/banco';
+import { abrirBanco, lerEstadoBackupAuto, listarCampanhas, listarContatos, salvarCampanha, salvarEstadoBackupCrm, salvarNaoEnviar, type Banco } from '../src/shared/banco';
 import { ESTADO_BACKUP_CRM_PADRAO, type EstadoBackupCrm } from '../src/shared/backup-crm';
 import { prepararBackup } from '../src/shared/backup-crm-binario';
 import type { Campanha } from '../src/shared/campanha';
@@ -142,8 +142,11 @@ describe('Dados: Backup no CRM', () => {
   it('explica o que acontece sozinho (11:45 e 17:45, mesmo com o painel fechado) e mostra "ainda não foi feito" com o próximo horário', async () => {
     await montarDados();
     expect(texto()).toContain('às 11:45 e às 17:45');
-    expect(texto()).toContain('mesmo com o painel fechado');
-    expect(texto()).toContain('Seus dados ficam só neste computador. Nunca clique em Remover a extensão: isso apaga tudo. Para atualizar, descompacte por cima e recarregue.');
+    expect(texto()).toContain('com o painel fechado');
+    expect(texto()).toContain('você não precisa salvar nada no computador');
+    expect(texto()).toContain('depois de sincronizar com o CRM');
+    expect(texto()).toContain('no máximo 4 por dia');
+    expect(texto()).toContain('Nunca clique em Remover a extensão');
     expect(porTeste('situacao-backup-crm')!.className).toBe('aviso');
     expect(porTeste('situacao-backup-crm')!.textContent).toBe('Backup no CRM: ainda não foi feito. Próximo: hoje às 17:45.');
   });
@@ -274,25 +277,30 @@ describe('Dados: lista e restauração', () => {
   });
 });
 
-describe('Dados: backup em arquivo no PC (semanal por padrão)', () => {
-  it('explica o semanal, mostra "Baixar backup agora" e a frequência escolhida', async () => {
+describe('Dados: cópia em arquivo no PC (opcional, desligada por padrão desde a 0.7.87)', () => {
+  it('explica que não é preciso, nasce desligada e mostra "Baixar backup agora"; a frequência só aparece com a opção ligada', async () => {
     await montarDados();
-    expect(porTeste('explica-arquivo-semanal')!.textContent).toContain('uma vez por semana, toda sexta-feira');
+    expect(porTeste('explica-arquivo-opcional')!.textContent).toContain('Não é preciso: o backup automático já fica no CRM');
     expect(botao('Baixar backup agora')).toBeTruthy();
+    const caixa = [...el.querySelectorAll('input[type="checkbox"]')].find((c) => c.parentElement?.textContent?.includes('Também guardar uma cópia em arquivo no computador')) as HTMLInputElement;
+    expect(caixa.checked).toBe(false);
+    expect(el.querySelector('select[aria-label="Frequência do backup em arquivo"]')).toBeNull();
+    await clicar(caixa);
     expect((el.querySelector('select[aria-label="Frequência do backup em arquivo"]') as HTMLSelectElement).value).toBe('semanal');
     expect(texto()).toContain('vita-zap-backup-semanal.json');
   });
 
-  it('trocar para "todo dia" é gravado, some a explicação do semanal e passa a falar dos 7 arquivos', async () => {
+  it('trocar para "todo dia" é gravado e passa a falar dos 7 arquivos', async () => {
     await montarDados();
+    const caixa = [...el.querySelectorAll('input[type="checkbox"]')].find((c) => c.parentElement?.textContent?.includes('Também guardar uma cópia em arquivo no computador')) as HTMLInputElement;
+    await clicar(caixa);
     escolher(el.querySelector('select[aria-label="Frequência do backup em arquivo"]') as HTMLSelectElement, 'diaria');
     await pausa();
     expect((await lerEstadoBackupAuto(db)).frequencia).toBe('diaria');
-    expect(porTeste('explica-arquivo-semanal')).toBeNull();
     expect(texto()).toContain('No modo "todo dia" são 7 arquivos');
   });
 
-  it('"Baixar backup agora" grava o arquivo semanal', async () => {
+  it('"Baixar backup agora" continua gravando o arquivo (semanal), mesmo com a opção desligada', async () => {
     await salvarCampanha(db, campanha('A'));
     await montarDados();
     await clicar(botao('Baixar backup agora'));
@@ -329,29 +337,43 @@ describe('App: extensão vazia', () => {
     await pausa(250);
   }
 
-  it('vazia + logado + backup no CRM: o cartão oferece o backup do CRM; 1 clique + confirmação restaura e o cartão some', async () => {
+  it('0.7.87: vazia + logado + backup no CRM: restaura SOZINHA o mais recente, sem confirmar nem gravar arquivo, e mostra o aviso com a data e a hora', async () => {
     await guardarNoCrm(backupDeTeste(30));
     await abrirApp();
-    expect(texto()).toContain('Parece que este Vita Zap está vazio');
-    const b = botao(/^Restaurar o backup do CRM de \d\d\/\d\d às \d\d:\d\d$/);
-    expect(b).toBeTruthy();
-    await clicar(b);
-    expect(confirmar).toHaveBeenCalledTimes(1);
-    expect(String(confirmar.mock.calls[0]![0])).toMatch(/Restaurar o backup do CRM de \d\d\/\d\d às \d\d:\d\d\?/);
-    await pausa(200);
+    await pausa(300);
     const banco = await abrirBanco();
     expect(await listarContatos(banco)).toHaveLength(30);
-    expect(texto()).not.toContain('Parece que este Vita Zap está vazio');
+    expect(confirmar).not.toHaveBeenCalled();
     expect(baixar).not.toHaveBeenCalled(); // estava vazia: nada a proteger
+    expect(texto()).not.toContain('Parece que este Vita Zap está vazio');
+    expect(porTeste('aviso-restauracao-automatica')!.textContent).toMatch(/^Restaurei seus dados do backup do CRM de \d\d\/\d\d às \d\d:\d\d\.$/);
+    expect(crmFalso.chamadas('zapBackup.baixar').length).toBeGreaterThan(0);
   });
 
-  it('cancelar a confirmação não restaura nada', async () => {
+  it('0.7.87: só tem "não enviar mais" guardado (a tela parece vazia, mas não está): NUNCA restaura sozinha; o botão de 1 clique continua com confirmação', async () => {
+    const d = await abrirBanco();
+    await salvarNaoEnviar(d, { chave: 'ana', nome: 'Ana', desde: '2026-12-01T10:00:00.000Z', motivo: 'pediu para parar' });
+    d.close();
     await guardarNoCrm(backupDeTeste(30));
     await abrirApp();
-    confirmar.mockReturnValueOnce(false);
-    await clicar(botao(/^Restaurar o backup do CRM/));
+    await pausa(300);
     expect(crmFalso.chamadas('zapBackup.baixar')).toHaveLength(0);
     expect(texto()).toContain('Parece que este Vita Zap está vazio');
+    const banco = await abrirBanco();
+    expect(await listarContatos(banco)).toHaveLength(0);
+    await clicar(botao(/^Restaurar o backup do CRM de \d\d\/\d\d às \d\d:\d\d$/));
+    expect(confirmar).toHaveBeenCalledTimes(1);
+  });
+
+  it('0.7.87: com dados guardados nunca restaura sozinha (nem consulta o backup)', async () => {
+    const d = await abrirBanco();
+    await salvarCampanha(d, campanha('A'));
+    d.close();
+    await guardarNoCrm(backupDeTeste(30));
+    await abrirApp();
+    await pausa(300);
+    expect(crmFalso.chamadas('zapBackup.baixar')).toHaveLength(0);
+    expect(porTeste('aviso-restauracao-automatica')).toBeNull();
   });
 
   it('vazia + logado + SEM backup no CRM: cartão de sempre', async () => {

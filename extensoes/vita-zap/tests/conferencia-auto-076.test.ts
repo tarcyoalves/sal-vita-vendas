@@ -342,7 +342,7 @@ describe('arquitetura: só leitura, sem timer novo, sem chamada ao CRM', () => {
       .sort();
     expect(usos).toEqual(['Previa.tsx', 'Varredura.tsx']);
     const v = ler('src/sidepanel/Varredura.tsx');
-    expect(v).toMatch(/if \(varreduraCompleta0\) void iniciarConferencia\('varredura'\)/);
+    expect(v).toMatch(/if \(varreduraCompleta0\) (void|await) iniciarConferencia\('varredura'\)/);
     expect(ler('src/sidepanel/Previa.tsx')).toMatch(/'proximos'/);
   });
 

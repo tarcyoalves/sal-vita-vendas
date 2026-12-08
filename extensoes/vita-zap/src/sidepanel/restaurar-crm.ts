@@ -20,7 +20,17 @@ export interface DepsRestauracao {
   agora?: () => Date;
 }
 
-export type ResultadoRestauracao = { ok: true; backup: Backup; copiaLocal: string | null } | { ok: false; erro: string };
+export type ResultadoRestauracao = { ok: true; backup: Backup; copiaLocal: string | null } | { ok: false; erro: string; naoVazio?: true };
+
+export interface OpcoesRestauracao {
+  /**
+   * 0.7.87 (restauração automática): só restaura se os dados de agora estão VAZIOS (nenhum contato, campanha, envio, "não enviar", follow-up ou reativação).
+   * Conferido antes de baixar qualquer coisa e de novo antes de aplicar. Não vazio: nada muda e o resultado traz `naoVazio`.
+   */
+  soSeVazio?: boolean;
+}
+
+export const MSG_RESTAURACAO_NAO_VAZIA = 'Os dados deste Vita Zap não estão vazios, então não restaurei nada sozinho.';
 
 /** `VitaZap-backups/antes-de-restaurar-AAAA-MM-DD-HHMM.json` (Fortaleza). */
 export function nomeDaCopiaDeProtecao(agora: Date): string {
@@ -28,8 +38,15 @@ export function nomeDaCopiaDeProtecao(agora: Date): string {
   return `VitaZap-backups/antes-de-restaurar-${hojeNoFuso(agora)}-${String(p.hora).padStart(2, '0')}${String(p.minuto).padStart(2, '0')}.json`;
 }
 
-export async function restaurarBackupDoCrm(deps: DepsRestauracao, id: number, modo: 'mesclar' | 'substituir'): Promise<ResultadoRestauracao> {
+export async function restaurarBackupDoCrm(deps: DepsRestauracao, id: number, modo: 'mesclar' | 'substituir', opcoes: OpcoesRestauracao = {}): Promise<ResultadoRestauracao> {
   const agora = (deps.agora ?? (() => new Date()))();
+  if (opcoes.soSeVazio) {
+    try {
+      if (!backupVazio(await deps.gerarCopiaLocal())) return { ok: false, erro: MSG_RESTAURACAO_NAO_VAZIA, naoVazio: true };
+    } catch (e) {
+      return { ok: false, erro: `Não consegui conferir se os dados estão vazios (${e instanceof Error ? e.message : String(e)}). Nada foi restaurado.` };
+    }
+  }
   let backup: Backup;
   try {
     const primeira = await deps.baixarParte({ id, parte: 1 });
@@ -50,6 +67,7 @@ export async function restaurarBackupDoCrm(deps: DepsRestauracao, id: number, mo
   let copiaLocal: string | null = null;
   try {
     const atual = await deps.gerarCopiaLocal();
+    if (opcoes.soSeVazio && !backupVazio(atual)) return { ok: false, erro: MSG_RESTAURACAO_NAO_VAZIA, naoVazio: true }; // algo foi gravado enquanto o backup baixava
     if (!backupVazio(atual)) {
       copiaLocal = nomeDaCopiaDeProtecao(agora);
       await deps.baixarArquivo(copiaLocal, JSON.stringify(atual, null, 2));

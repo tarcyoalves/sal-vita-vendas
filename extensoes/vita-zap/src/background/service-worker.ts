@@ -5,7 +5,7 @@
 // o que é o comportamento seguro.
 
 import { repoDaCarteira, sincronizarCarteira } from '../shared/carteira-sync';
-import { aoAlarmeBackupCrm, iniciarBackupCrm, ligarBackupCrm } from './backup-crm';
+import { aoAlarmeBackupCrm, backupAposAtualizar, iniciarBackupCrm, ligarBackupCrm } from './backup-crm';
 import { iniciarCrm, limparAlarmeSyncAntigo } from './crm-sync';
 import { criarAtendenteExterno } from './externo';
 import { aoAlarmeHistorico, aoClicarAvisoHistorico, garantirAlarmeHistorico, verificarHistorico } from './historico';
@@ -31,10 +31,12 @@ function abrirPainelAoClicarNoIcone(): void {
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined);
 }
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((detalhes) => {
   abrirPainelAoClicarNoIcone();
   void garantirAlarmeHistorico().catch(() => undefined);
-  void iniciarBackupCrm().catch(() => undefined);
+  void iniciarBackupCrm()
+    .then(() => (detalhes.reason === 'update' ? backupAposAtualizar() : undefined)) // 0.7.87: depois de atualizar a extensão, uma cópia no CRM (mesmo teto e regra do hash)
+    .catch(() => undefined);
   void limparAlarmeSyncAntigo().catch(() => undefined); // até a 0.5.0 havia um alarme de 5 min que mantinha o banco do CRM ligado
   void sincronizar().catch(() => undefined);
 });

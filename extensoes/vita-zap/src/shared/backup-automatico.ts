@@ -28,8 +28,10 @@ export const ARQUIVO_SEMANAL = `${PASTA_BACKUPS}/vita-zap-backup-semanal.json`;
 export type FrequenciaArquivo = 'semanal' | 'diaria';
 
 export interface EstadoBackupAuto {
-  /** Ligado por padrão. */
+  /** 0.7.87: DESLIGADO por padrão (o backup automático é no CRM). Só liga quem escolhe ("Também guardar uma cópia em arquivo no computador"). */
   ligado: boolean;
+  /** 0.7.87: o usuário mexeu na opção de propósito. Estado antigo (0.7.86 e antes) não tem a marca e vale como desligado: ninguém liga sem querer. */
+  escolhido: boolean;
   /** 0.7.77: semanal (padrão; backup antigo sem o campo vira semanal) ou diária. */
   frequencia: FrequenciaArquivo;
   /** Último backup que o navegador confirmou ter gravado (ISO). */
@@ -40,13 +42,14 @@ export interface EstadoBackupAuto {
   ultimoErroEm: string | null;
 }
 
-export const ESTADO_BACKUP_PADRAO: EstadoBackupAuto = { ligado: true, frequencia: 'semanal', ultimoEm: null, ultimoArquivo: null, ultimoErro: null, ultimoErroEm: null };
+export const ESTADO_BACKUP_PADRAO: EstadoBackupAuto = { ligado: false, escolhido: false, frequencia: 'semanal', ultimoEm: null, ultimoArquivo: null, ultimoErro: null, ultimoErroEm: null };
 
 const texto = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
 
 export function normalizarEstadoBackupAuto(v: Partial<EstadoBackupAuto> | null | undefined): EstadoBackupAuto {
   return {
-    ligado: v?.ligado !== false,
+    ligado: v?.escolhido === true && v.ligado === true,
+    escolhido: v?.escolhido === true,
     frequencia: v?.frequencia === 'diaria' ? 'diaria' : 'semanal',
     ultimoEm: texto(v?.ultimoEm),
     ultimoArquivo: texto(v?.ultimoArquivo),
@@ -104,8 +107,10 @@ export function avaliarBackup(e: EstadoBackupAuto, agora: Date): AvaliacaoBackup
   const erro = e.ultimoErro ? `O último backup em arquivo falhou: ${e.ultimoErro}` : null;
   if (!e.ultimoEm) {
     return {
-      nivel: 'aviso',
-      texto: e.ligado ? 'Ainda não foi feito nenhum backup em arquivo neste computador. Clique em "Baixar backup agora".' : 'Nenhum backup em arquivo foi feito neste computador e ele está desligado. Ligue-o ou clique em "Baixar backup agora".',
+      nivel: e.ligado ? 'aviso' : 'ok',
+      texto: e.ligado
+        ? 'Ainda não foi feito nenhum backup em arquivo neste computador. Clique em "Baixar backup agora".'
+        : 'Cópia em arquivo no computador: desligada. Não precisa: o backup é automático no CRM. Se quiser um arquivo agora, clique em "Baixar backup agora".',
       erro,
     };
   }
@@ -113,7 +118,8 @@ export function avaliarBackup(e: EstadoBackupAuto, agora: Date): AvaliacaoBackup
   const dias = diasDesde(e.ultimoEm, agora);
   const arquivo = e.ultimoArquivo ? ` (arquivo ${e.ultimoArquivo})` : '';
   const dataHora = dias === 0 ? `hoje às ${hora(quando)}` : dias === 1 ? `ontem às ${hora(quando)}` : `em ${formatarDataBr(hojeNoFuso(quando)).slice(0, 5)} às ${hora(quando)}`;
-  if (dias > (e.frequencia === 'diaria' ? DIAS_SEM_BACKUP_AVISO : DIAS_SEM_BACKUP_AVISO_SEMANAL)) {
+  // Desligado (padrão desde a 0.7.87): o arquivo antigo não é motivo de alarme, o backup de verdade é o do CRM.
+  if (e.ligado && dias > (e.frequencia === 'diaria' ? DIAS_SEM_BACKUP_AVISO : DIAS_SEM_BACKUP_AVISO_SEMANAL)) {
     return { nivel: 'aviso', texto: `Atenção: faz ${dias} dias sem backup em arquivo (o último foi ${dataHora}${arquivo}). Clique em "Baixar backup agora".`, erro };
   }
   return { nivel: 'ok', texto: `Último backup em arquivo: ${dataHora}${arquivo}.`, erro };

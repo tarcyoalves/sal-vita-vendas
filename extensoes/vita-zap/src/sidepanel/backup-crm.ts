@@ -3,6 +3,7 @@
 // repetido: nada de setInterval) e o aviso à aba Dados quando o estado muda.
 
 import { useEffect } from 'react';
+import { aoCarteiraEnviada } from '../shared/carteira-sync';
 import type { RespostaBackupCrm, PedidoBackupCrm } from '../shared/backup-crm-mensagens';
 
 const ATRASO_RECUPERACAO_MS = 8_000;
@@ -33,5 +34,16 @@ export function useRecuperarBackupCrm(ativo: boolean): void {
     if (!ativo) return;
     const t = setTimeout(() => void pedirBackupCrm('recuperar'), ATRASO_RECUPERACAO_MS);
     return () => clearTimeout(t);
+  }, [ativo]);
+}
+
+/**
+ * 0.7.87: quando a Carteira sobe ao CRM (abrir o painel, marcação, botão), pede ao service worker o backup EXTRA. Ele só envia se o último backup tem
+ * mais de 3 h, os dados mudaram desde então e o teto de 4 por dia não foi atingido. Sem timer: é uma carona na ida da Carteira.
+ */
+export function useBackupExtraAposCarteira(ativo: boolean): void {
+  useEffect(() => {
+    if (!ativo) return;
+    return aoCarteiraEnviada(() => void pedirBackupCrm('extra'));
   }, [ativo]);
 }

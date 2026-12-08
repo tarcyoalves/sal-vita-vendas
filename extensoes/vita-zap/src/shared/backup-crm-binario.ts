@@ -89,6 +89,13 @@ export async function prepararBackup(backup: BackupArquivo): Promise<BackupPrepa
   return { partes, sha256: await sha256Hex(gz), tamanhoBytes: gz.length, tamanhoOriginal: original.length };
 }
 
+/**
+ * 0.7.87: hash do CONTEÚDO do backup, sem a data de geração nem a versão da extensão (só mudam por si). Serve para não reenviar o que o CRM já tem.
+ */
+export async function hashDoConteudo(backup: BackupArquivo): Promise<string> {
+  return sha256Hex(new TextEncoder().encode(JSON.stringify({ ...backup, geradoEm: '', versaoExtensao: '' })));
+}
+
 /** Monta o texto do backup a partir das partes baixadas. Confere o SHA-256 antes de descomprimir: cópia corrompida nunca é restaurada. */
 export async function abrirBackup(partesBase64: string[], sha256Esperado: string): Promise<string> {
   const gz = juntar(partesBase64.map(deBase64));

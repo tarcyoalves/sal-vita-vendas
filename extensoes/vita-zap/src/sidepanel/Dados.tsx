@@ -91,7 +91,7 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
   }, [destacarRestauracao]);
 
   async function mudarBackupAuto(mudanca: { ligado?: boolean; frequencia?: FrequenciaArquivo }) {
-    const novo = { ...backupAuto, ...mudanca };
+    const novo = { ...backupAuto, ...mudanca, ...(mudanca.ligado !== undefined ? { escolhido: true } : {}) };
     setBackupAuto(novo);
     await salvarEstadoBackupAuto(db, novo);
   }
@@ -305,7 +305,7 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
       <div className="cartao" aria-label="Backup no CRM">
         <h3>Backup no CRM</h3>
         <p className="ajuda">
-          <b>Seus dados ficam só neste computador.</b> Nunca clique em <b>Remover a extensão</b>: isso apaga tudo. Para atualizar, descompacte por cima e recarregue. Para proteger os dados, o Vita Zap envia sozinho uma cópia compactada dos seus dados ao CRM <b>duas vezes por dia, às 11:45 e às 17:45</b> (horário de Fortaleza), mesmo com o painel fechado, desde que o Chrome esteja aberto e você esteja logado no CRM. Ficam guardadas as 4 últimas cópias. Se o computador estava desligado na hora, o envio sai quando o Chrome ou o painel abrir.
+          <b>O backup é automático e fica no CRM: você não precisa salvar nada no computador.</b> O Vita Zap envia sozinho uma cópia compactada dos seus dados ao CRM <b>às 11:45 e às 17:45</b> (horário de Fortaleza) e também <b>depois de sincronizar</b> com o CRM, quando os dados mudaram e já faz mais de 3 horas do último backup. São <b>no máximo 4 por dia</b>. Também sai uma cópia logo depois de atualizar a extensão. Funciona com o painel fechado, desde que o Chrome esteja aberto e você esteja logado no CRM. Ficam guardadas as 4 últimas cópias. Se a extensão abrir vazia e o CRM tiver um backup seu, ele é restaurado sozinho. Nunca clique em <b>Remover a extensão</b>: isso apaga os dados deste computador (o backup no CRM continua lá).
         </p>
         <p className={avaliacaoCrm.nivel === 'aviso' ? 'aviso' : 'info'} role="status" data-testid="situacao-backup-crm">
           {avaliacaoCrm.texto}
@@ -352,33 +352,33 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
             )}
           </>
         )}
-        <p className="ajuda">O backup leva campanhas, envios, contatos varridos, follow-up, reativação, funil, sugestões e "não enviar mais". Não leva os arquivos anexados nas campanhas (só o nome deles: anexe de novo depois de restaurar), senha, nem os contatos e notas do CRM (esses já estão no CRM). Restaurar sempre guarda antes uma cópia dos dados de agora em Downloads.</p>
+        <p className="ajuda">O backup leva campanhas, envios, contatos varridos, follow-up, reativação, funil, sugestões e "não enviar mais". Não leva os arquivos anexados nas campanhas (só o nome deles: anexe de novo depois de restaurar), senha, nem os contatos e notas do CRM (esses já estão no CRM). Ao restaurar a mão, uma cópia dos dados de agora é guardada antes em Downloads.</p>
       </div>
       <CarteiraCrm crm={crm} />
       <Verificacao crm={crm} db={db} />
       <RecuperarEtiquetas crm={crm} />
       <div className="cartao" aria-label="Backup em arquivo">
-        <h3>Backup em arquivo no PC</h3>
-        {backupAuto.frequencia !== 'diaria' && (
-          <p className="aviso" role="note" data-testid="explica-arquivo-semanal">
-            O backup em arquivo agora é feito <b>uma vez por semana, toda sexta-feira</b> (um único arquivo, que é substituído a cada semana). O backup principal passou a ser o do CRM, feito sozinho 2 vezes por dia.
-          </p>
-        )}
+        <h3>Cópia em arquivo no computador (opcional)</h3>
+        <p className="ajuda" role="note" data-testid="explica-arquivo-opcional">
+          Não é preciso: o backup automático já fica no CRM. Se quiser uma cópia a mais, ligue a opção abaixo. O botão <b>Baixar backup agora</b> continua aqui, para quando você quiser guardar um arquivo na hora.
+        </p>
         <p className={avaliacao.nivel === 'aviso' ? 'aviso' : 'info'} role="status" data-testid="situacao-backup">
           {avaliacao.texto}
         </p>
         {avaliacao.erro && <p className="aviso" role="alert">{avaliacao.erro}</p>}
         <label className="check">
           <input type="checkbox" checked={backupAuto.ligado} onChange={(e) => void mudarBackupAuto({ ligado: e.target.checked })} />
-          Fazer o backup em arquivo sozinho (recomendado)
+          Também guardar uma cópia em arquivo no computador
         </label>
-        <label>
-          Quando fazer
-          <select aria-label="Frequência do backup em arquivo" value={backupAuto.frequencia} onChange={(e) => void mudarBackupAuto({ frequencia: e.target.value === 'diaria' ? 'diaria' : 'semanal' })}>
-            <option value="semanal">toda sexta-feira (padrão)</option>
-            <option value="diaria">todo dia</option>
-          </select>
-        </label>
+        {backupAuto.ligado && (
+          <label>
+            Quando fazer
+            <select aria-label="Frequência do backup em arquivo" value={backupAuto.frequencia} onChange={(e) => void mudarBackupAuto({ frequencia: e.target.value === 'diaria' ? 'diaria' : 'semanal' })}>
+              <option value="semanal">toda sexta-feira (padrão)</option>
+              <option value="diaria">todo dia</option>
+            </select>
+          </label>
+        )}
         <div className="botoes">
           <button type="button" disabled={fazendoBackup} onClick={() => void fazerBackupAgora()}>
             {fazendoBackup ? 'Fazendo o backup…' : 'Baixar backup agora'}
@@ -386,7 +386,7 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
         </div>
         {msgBackup && <p className={msgBackup.tipo === 'aviso' ? 'aviso' : 'info'} role="status">{msgBackup.texto}</p>}
         <p className="ajuda">
-          O arquivo vai para a pasta <b>Downloads</b>, dentro de <b>VitaZap-backups</b>. {backupAuto.frequencia === 'diaria' ? 'No modo "todo dia" são 7 arquivos, com o dia da semana no nome: o de hoje substitui o de 7 dias atrás.' : 'No modo semanal é um arquivo só (vita-zap-backup-semanal.json): o de cada sexta-feira substitui o da anterior. Se o computador estava desligado na sexta, o arquivo sai na próxima abertura do painel.'} Ele leva o mesmo conteúdo do backup do CRM. Para restaurar, use "Importar backup" mais abaixo.
+          O arquivo vai para a pasta <b>Downloads</b>, dentro de <b>VitaZap-backups</b>. {backupAuto.frequencia === 'diaria' ? 'No modo "todo dia" são 7 arquivos, com o dia da semana no nome: o de hoje substitui o de 7 dias atrás.' : 'No modo semanal é um arquivo só (vita-zap-backup-semanal.json): o de cada sexta-feira substitui o da anterior.'} Ele leva o mesmo conteúdo do backup do CRM. Para restaurar, use "Importar backup" mais abaixo.
         </p>
       </div>
       <ContaCrm crm={crm} />

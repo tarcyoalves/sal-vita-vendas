@@ -23,6 +23,9 @@ import { Dados } from '../src/sidepanel/Dados';
 import { Followup as PainelFollowup } from '../src/sidepanel/Followup';
 import { instalarChromeFalso } from './ajuda/chrome-falso';
 
+/** Desde a 0.7.87 o backup em arquivo nasce desligado; estes testes exercitam o caso em que a pessoa o ligou de propósito. */
+const ESTADO_LIGADO = { ...ESTADO_BACKUP_PADRAO, ligado: true, escolhido: true };
+
 vi.mock('../src/sidepanel/ContaCrm', () => ({ ContaCrm: () => null }));
 vi.mock('../src/sidepanel/CrmBackup', () => ({ CrmBackup: () => null }));
 const baixar = vi.hoisted(() => vi.fn(async (_nome: string, _json: string): Promise<void> => undefined));
@@ -245,34 +248,45 @@ describe('Dados: backup automático', () => {
   }
   const situacao = () => el.querySelector('[data-testid="situacao-backup"]') as HTMLElement;
 
-  it('mensagem fixa sobre onde ficam os dados e aviso âmbar enquanto nunca houve backup', async () => {
+  it('0.7.87: o texto diz que o backup é automático no CRM e que não precisa salvar nada no computador; o arquivo nasce desligado, sem alarme', async () => {
     await montarDados();
-    expect(texto()).toContain('Seus dados ficam só neste computador. Nunca clique em Remover a extensão: isso apaga tudo. Para atualizar, descompacte por cima e recarregue.');
+    expect(texto()).toContain('O backup é automático e fica no CRM: você não precisa salvar nada no computador.');
+    expect(texto()).toContain('no máximo 4 por dia');
+    expect(texto()).toContain('Nunca clique em Remover a extensão');
+    expect(situacao().className).toBe('info');
+    expect(situacao().textContent).toContain('desligada. Não precisa: o backup é automático no CRM');
+  });
+
+  it('com a cópia em arquivo ligada de propósito e sem nenhum backup ainda: aviso âmbar', async () => {
+    await db.put('followupConfig', { id: 'backupAuto', valor: { ...ESTADO_LIGADO, frequencia: 'diaria' } });
+    await montarDados();
     expect(situacao().className).toBe('aviso');
     expect(situacao().textContent).toContain('Ainda não foi feito nenhum backup em arquivo');
   });
 
   it('último backup de hoje: texto com hora e arquivo, sem aviso', async () => {
     const quando = new Date(Date.now() - 60_000).toISOString();
-    await db.put('followupConfig', { id: 'backupAuto', valor: { ...ESTADO_BACKUP_PADRAO, frequencia: 'diaria', ultimoEm: quando, ultimoArquivo: 'VitaZap-backups/vita-zap-backup-ter.json' } });
+    await db.put('followupConfig', { id: 'backupAuto', valor: { ...ESTADO_LIGADO, frequencia: 'diaria', ultimoEm: quando, ultimoArquivo: 'VitaZap-backups/vita-zap-backup-ter.json' } });
     await montarDados();
     expect(situacao().className).toBe('info');
     expect(situacao().textContent).toMatch(/^Último backup em arquivo: hoje às \d\d:\d\d \(arquivo VitaZap-backups\/vita-zap-backup-ter\.json\)\.$/);
   });
 
   it('mais de 2 dias sem backup: aviso âmbar', async () => {
-    await db.put('followupConfig', { id: 'backupAuto', valor: { ...ESTADO_BACKUP_PADRAO, frequencia: 'diaria', ultimoEm: antes(5), ultimoArquivo: 'VitaZap-backups/x.json' } });
+    await db.put('followupConfig', { id: 'backupAuto', valor: { ...ESTADO_LIGADO, frequencia: 'diaria', ultimoEm: antes(5), ultimoArquivo: 'VitaZap-backups/x.json' } });
     await montarDados();
     expect(situacao().className).toBe('aviso');
     expect(situacao().textContent).toContain('faz 5 dias sem backup em arquivo');
   });
 
-  it('opção de desligar (ligada por padrão) é gravada', async () => {
+  it('0.7.87: a opção "Também guardar uma cópia em arquivo no computador" nasce desligada; ligar e desligar é gravado como escolha da pessoa', async () => {
     await montarDados();
-    const caixa = [...el.querySelectorAll('input[type="checkbox"]')].find((c) => c.parentElement?.textContent?.includes('Fazer o backup em arquivo sozinho')) as HTMLInputElement;
-    expect(caixa.checked).toBe(true);
-    await clicar(caixa);
-    expect((await lerEstadoBackupAuto(db)).ligado).toBe(false);
+    const achar = () => [...el.querySelectorAll('input[type="checkbox"]')].find((c) => c.parentElement?.textContent?.includes('Também guardar uma cópia em arquivo no computador')) as HTMLInputElement;
+    expect(achar().checked).toBe(false);
+    await clicar(achar());
+    expect(await lerEstadoBackupAuto(db)).toMatchObject({ ligado: true, escolhido: true });
+    await clicar(achar());
+    expect(await lerEstadoBackupAuto(db)).toMatchObject({ ligado: false, escolhido: true });
   });
 
   it('"Fazer backup agora" com dados: grava pelo adaptador e mostra o arquivo; sem dados: avisa e não grava nada', async () => {
