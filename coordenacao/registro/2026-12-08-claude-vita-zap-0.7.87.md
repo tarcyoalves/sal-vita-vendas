@@ -40,7 +40,7 @@ automática só se a extensão estiver vazia).
 ## Commits (só na branch, não estão em `main`)
 
 - `17bdc3eb` backup extra, restauração automática, números na varredura
-- (commit seguinte) filtros da Prévia, versão 0.7.87, README, e2e e fechamento da coordenação
+- `0ab47657` filtros da Prévia, versão 0.7.87, README, e2e e fechamento da coordenação
 
 ## Verificado
 
