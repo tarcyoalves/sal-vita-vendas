@@ -1254,3 +1254,19 @@ button.pequeno {
 .lista-simples li { padding: 3px 0; font-size: 13px; }
 .amostra-cor { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
 button.mini { padding: 1px 8px; font-size: 12px; }
+
+/* 0.7.87: filtros da Prévia em seções recolhíveis */
+.resumo-filtros { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; padding: 6px 10px; background: var(--azul-suave); border: 1px solid var(--azul-borda); border-radius: 6px; font-size: 12.5px; }
+.resumo-filtros span { min-width: 0; overflow-wrap: anywhere; }
+.resumo-filtros button { flex: none; }
+.secao-filtro { margin: 8px 0 0; border: 1px solid var(--borda); border-radius: 6px; }
+.secao-filtro > summary { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; font-weight: 600; font-size: 13px; }
+.secao-filtro-corpo { padding: 2px 10px 10px; }
+.selo-filtros { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--azul); color: #fff; font-size: 11px; font-weight: 700; }
+.dica-filtro { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+.dica-filtro > .ajuda { margin: 0; }
+.dica-mais > summary { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1px solid var(--borda); border-radius: 50%; font-size: 11px; font-weight: 700; color: var(--suave); cursor: pointer; list-style: none; }
+.dica-mais[open] { flex-basis: 100%; }
+.dica-mais .ajuda { margin: 4px 0 0; }
+.atalhos-dias { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; font-size: 12px; }
+.atalhos-dias button[aria-pressed='true'] { background: var(--azul); color: #fff; border-color: var(--azul); }

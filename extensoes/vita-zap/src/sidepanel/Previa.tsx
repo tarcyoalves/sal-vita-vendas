@@ -6,12 +6,12 @@ import { CampoAnexos, ListaAnexos } from './Anexos';
 import { type Campanha, criarItens, type ItemCampanha, novoId, textoDoItem, validarParaAprovar } from '../shared/campanha';
 import { DIAS_SEM_REPETIR, MARCADOR_PRIMEIRO_NOME, MAX_VARIACOES } from '../shared/constantes';
 import { formatarDataBr, lerDataIso, hojeNoFuso, somarDias, diferencaDias } from '../shared/datas';
-import { agruparForaPorOutraRegra, conferirContatos, exigeConfirmacao, formatarDataHoraBr, resumoDaVarredura, TEXTO_NENHUM_CONTATO_VARRIDO } from '../shared/conferir-contato';
+import { agruparForaPorOutraRegra, conferirContatos, exigeConfirmacao, resumoDaVarredura } from '../shared/conferir-contato';
 import { filtrosDaCampanhaPorEtiqueta, nomeDaCampanhaPorEtiqueta, type ModoEtiqueta } from '../shared/campanha-etiqueta';
 import { aplicarFiltros, type ContatoAvaliado, ehMotivoAConferir, ehMotivoSemMensagemMinha, type Filtros, MOTIVO_SEM_MENSAGEM_MINHA, MOTIVO_SINAL_DESCONHECIDO, temRegistroDoAtendente, ultimoEnvioPorChave } from '../shared/filtros';
 import { LIMITE_CONFERENCIA, mapaConversasMinhas, type ConversaMinha } from '../shared/conversa-minha';
 import { separarTermos } from '../shared/nomes';
-import { DDDS_POR_UF, ddsDaUf, incluirDddsDaUf, lerRegiao } from '../shared/regiao';
+import { lerRegiao } from '../shared/regiao';
 import { validarModelos } from '../shared/texto';
 import type { DadosLocais } from './App';
 import { carregarRotinasSalvas, lerPreferencia, lerSoComConversaMinha, salvarPreferencia, salvarRotinas, salvarSoComConversaMinha } from './preferencias';
@@ -22,17 +22,20 @@ import { chavesComLeadNoCrm, lerFontesDeLead, SEM_FONTES_DE_LEAD } from '../shar
 import { lerEstadoTriagem } from '../shared/banco';
 import { ConferenciaAuto } from './ConferenciaAuto';
 import { conferirAutomaticamente, useConferenciaAuto } from './conferencia-automatica';
-import { CORES_ETIQUETA, FASES, type Fase } from '../shared/crm-tipos';
+import type { Fase } from '../shared/crm-tipos';
 import { chaveDaConversa } from '../shared/crm-regras';
 import { novaRotina, type Rotina } from '../shared/rotinas';
 import { CAMPANHA_ULTIMA, temExtras, type FiltrosExtras, type GrupoFiltravel } from '../shared/filtros-avancados';
 import type { SituacaoRelatorio } from '../shared/relatorio-campanha';
-import { ContadorAoVivo, ESTADO_EXTRAS_VAZIO, estadoDeExtras, MaisFiltros, paraFiltrosExtras, TagsExtras, type EstadoExtras, type SituacaoDasCompras } from './FiltrosAvancados';
+import { ESTADO_EXTRAS_VAZIO, estadoDeExtras, paraFiltrosExtras, type EstadoExtras, type SituacaoDasCompras } from './FiltrosAvancados';
+import { ConferirUmContato } from './previa/ConferirUmContato';
+import { FiltrosPrevia } from './previa/FiltrosPrevia';
+import { filtrosLimpos, type EstadoFiltrosPrevia } from './previa/resumo-filtros';
 import { lerCacheCompras, obterCompras, type CacheCompras } from './compras-motor';
 import { gruposDaTriagem, resultadoDaCampanha, ultimaCampanhaComEnvios } from './previa-fontes';
 import { normalizarTexto } from '../shared/nomes';
 import { unirCatalogo } from '../shared/etiquetas-crm';
-import { agruparPorAba, grupoDaEtiqueta } from '../shared/grupos-etiqueta';
+import { grupoDaEtiqueta } from '../shared/grupos-etiqueta';
 import type { ResultadoTrava } from '../shared/trava-agendamento';
 import { useTrava } from './trava';
 import { useEquipe, useVersaoEquipe } from './equipe';
@@ -122,10 +125,6 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
   const [errosAprovacao, setErrosAprovacao] = useState<string[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [tagsSelecionadas, setTagsSelecionadas] = useState<string[]>([]);
-  const [criandoTag, setCriandoTag] = useState(false);
-  const [novaTagNome, setNovaTagNome] = useState('');
-  const [novaTagCor, setNovaTagCor] = useState<string>(CORES_ETIQUETA[0]);
-  const [erroTag, setErroTag] = useState<string | null>(null);
   const [fasesSelecionadas, setFasesSelecionadas] = useState<Fase[]>([]);
   const [aguardandoResposta, setAguardandoResposta] = useState(false);
   // Mesma preferência do painel Varredura (ligada por padrão): as duas telas têm de mostrar a mesma escolha.
@@ -389,6 +388,38 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
         : cacheCompras
           ? { tipo: 'consultadas', em: cacheCompras.em, total: cacheCompras.total, truncado: cacheCompras.truncado }
           : { tipo: 'nao-consultadas' };
+
+  // 0.7.87: os filtros viram um objeto só para a tela (resumo, selos e seções recolhíveis em previa/). Cada controle continua mexendo no MESMO estado de antes
+  // e guardando as mesmas preferências; nada da lógica de quem entra mudou.
+  const estadoFiltros: EstadoFiltrosPrevia = { contem, naoContem, palavraInteira, regiao, regiaoMostrarIncertos, antesDe, depoisDe, dias, incluirSemConversa, soMinha, aguardandoResposta, tagsSelecionadas, fasesSelecionadas, extras };
+  const mudarFiltros = (p: Partial<EstadoFiltrosPrevia>): void => {
+    if (p.contem !== undefined) setContem(p.contem);
+    if (p.naoContem !== undefined) setNaoContem(p.naoContem);
+    if (p.palavraInteira !== undefined) {
+      setPalavraInteira(p.palavraInteira);
+      salvarPreferencia('palavraInteira', p.palavraInteira ? '1' : '0');
+    }
+    if (p.regiao !== undefined) {
+      setRegiao(p.regiao);
+      salvarPreferencia('regiao', p.regiao);
+    }
+    if (p.regiaoMostrarIncertos !== undefined) {
+      setRegiaoMostrarIncertos(p.regiaoMostrarIncertos);
+      salvarPreferencia('regiaoMostrarIncertos', p.regiaoMostrarIncertos ? '1' : '0');
+    }
+    if (p.antesDe !== undefined) setAntesDe(p.antesDe);
+    if (p.depoisDe !== undefined) setDepoisDe(p.depoisDe);
+    if (p.dias !== undefined) setDias(p.dias);
+    if (p.incluirSemConversa !== undefined) setIncluirSemConversa(p.incluirSemConversa);
+    if (p.soMinha !== undefined) {
+      setSoMinha(p.soMinha);
+      salvarSoComConversaMinha(p.soMinha);
+    }
+    if (p.aguardandoResposta !== undefined) setAguardandoResposta(p.aguardandoResposta);
+    if (p.tagsSelecionadas !== undefined) setTagsSelecionadas(p.tagsSelecionadas);
+    if (p.fasesSelecionadas !== undefined) setFasesSelecionadas(p.fasesSelecionadas);
+    if (p.extras !== undefined) setExtras(p.extras);
+  };
 
   /** UMA consulta ao CRM (cache de 30 min). Só por clique (Consultar/Atualizar compras) ou ao gerar a prévia com o filtro ligado. */
   async function consultarCompras(forcar: boolean): Promise<CacheCompras | null> {
@@ -1167,318 +1198,39 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
           </div>
         </div>
       )}
-      <div className="cartao">
-        <h3>Filtros</h3>
-        <ContadorAoVivo
-          entram={incluidos.length}
-          revisar={revisar.length}
-          aviso={
+      <FiltrosPrevia
+        estado={estadoFiltros}
+        mudar={mudarFiltros}
+        aoLimpar={() => mudarFiltros(filtrosLimpos(estadoFiltros))}
+        contador={{
+          entram: incluidos.length,
+          revisar: revisar.length,
+          aviso:
             filtros.ultimaCompra && !cacheCompras
               ? typeof statusCompras === 'object'
                 ? 'Não consegui consultar as compras do CRM: quem depende delas fica em "para revisar" (veja o motivo em "Última compra").'
                 : 'As compras do CRM ainda não foram consultadas: quem depende delas aparece em "para revisar" até você consultar (botão em "Última compra").'
               : precisaGrupos && !grupoMapa
                 ? 'Calculando os grupos da Triagem...'
-                : null
-          }
-        />
-        <label>
-          Nome contém (separe por vírgula)
-          <input value={contem} onChange={(e) => setContem(e.target.value)} />
-        </label>
-        <label>
-          Nome NÃO contém
-          <input value={naoContem} onChange={(e) => setNaoContem(e.target.value)} placeholder="ex.: FORNECEDOR" />
-        </label>
-        <label className="check" style={{ margin: '4px 0', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 500 }}>
-          <input
-            type="checkbox"
-            aria-label="Palavra inteira"
-            checked={palavraInteira}
-            onChange={(e) => {
-              setPalavraInteira(e.target.checked);
-              salvarPreferencia('palavraInteira', e.target.checked ? '1' : '0');
-            }}
-          />
-          <span>Palavra inteira</span>
-        </label>
-        <p className="ajuda" style={{ margin: '0 0 6px' }}>
-          Ligado: &quot;PR&quot; só casa com a palavra PR (&quot;CLIENTE (PR)&quot;, &quot;X-PR&quot;), não com &quot;COMPRAS&quot;. Vários termos separados por vírgula precisam estar todos no nome; &quot;salto do lontra&quot; casa como sequência. Desligado: casa por pedaço do nome.
-        </p>
-        <label>
-          Região (UF ou DDD, separados por vírgula)
-          <input
-            aria-label="Região"
-            value={regiao}
-            onChange={(e) => {
-              setRegiao(e.target.value);
-              salvarPreferencia('regiao', e.target.value);
-            }}
-            placeholder="ex.: PR, 41, 45, 46"
-            aria-invalid={regiaoLida.erros.length > 0}
-          />
-        </label>
-        {regiaoLida.erros.length > 0 && (
-          <p className="aviso" role="alert" style={{ margin: '4px 0' }}>
-            Região inválida: {regiaoLida.erros.join('; ')}. Use a sigla do estado (PR) ou o DDD de 2 dígitos (45).
-          </p>
-        )}
-        {regiaoLida.ufs
-          .filter((uf) => ddsDaUf(uf).some((d) => !regiaoLida.ddds.includes(d)))
-          .map((uf) => (
-            <button
-              key={uf}
-              type="button"
-              className="pequeno"
-              style={{ fontSize: 11, padding: '2px 8px', margin: '2px 6px 2px 0' }}
-              onClick={() => {
-                const novo = incluirDddsDaUf(regiao, uf);
-                setRegiao(novo);
-                salvarPreferencia('regiao', novo);
-              }}
-            >
-              + incluir os DDDs de {uf} ({DDDS_POR_UF[uf].join(', ')})
-            </button>
-          ))}
-        <p className="ajuda" style={{ margin: '0 0 6px' }}>
-          Atende quem tem a UF como palavra no nome (&quot;... SALTO DO LONTRA PR&quot;) ou o DDD no telefone que a extensão já conhece. Sem a UF no nome e sem telefone conhecido, o contato fica FORA (o motivo aparece na lista). Vazio = sem filtro de região.
-        </p>
-        {regiaoItens.length > 0 && (
-          <label className="check" style={{ margin: '4px 0', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 500 }}>
-            <input
-              type="checkbox"
-              aria-label="Mostrar para revisar quem não dá para conferir a região"
-              checked={regiaoMostrarIncertos}
-              onChange={(e) => {
-                setRegiaoMostrarIncertos(e.target.checked);
-                salvarPreferencia('regiaoMostrarIncertos', e.target.checked ? '1' : '0');
-              }}
-            />
-            <span>Mostrar para revisar quem não dá para conferir a região</span>
-          </label>
-        )}
-        <label className="check" style={{ margin: '8px 0', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 500 }}>
-          <input
-            type="checkbox"
-            checked={incluirSemConversa}
-            onChange={(e) => setIncluirSemConversa(e.target.checked)}
-          />
-          <span>Incluir contatos salvos da agenda (mesmo se a busca do WhatsApp não exibir a data da conversa)</span>
-        </label>
-
-        <div className="linha2">
-          <label>
-            Última conversa até o dia (inclusive)
-            <input type="date" value={antesDe} onChange={(e) => setAntesDe(e.target.value)} />
-          </label>
-          <label>
-            Última conversa a partir de (inclusive)
-            <input type="date" value={depoisDe} onChange={(e) => setDepoisDe(e.target.value)} />
-          </label>
-        </div>
-        {antesDe && (
-          <p style={{ margin: '2px 0 8px 0', fontSize: 11, color: '#0369a1', background: '#f0f9ff', padding: '4px 8px', borderRadius: 4 }}>
-            ℹ️ Filtra contatos cuja última conversa ocorreu até {formatarDataBr(antesDe)} (mais de {diferencaDias(hojeNoFuso(new Date()), antesDe)} dias atrás). Conversas mais recentes ficam de fora.
-          </p>
-        )}
-        <label>
-          Excluir quem recebeu campanha há menos de (dias, mínimo {DIAS_SEM_REPETIR})
-          <input
-            type="number"
-            min={DIAS_SEM_REPETIR}
-            value={dias}
-            onChange={(e) => setDias(Math.max(DIAS_SEM_REPETIR, Number(e.target.value) || DIAS_SEM_REPETIR))}
-          />
-        </label>
-        <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--borda)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span style={{ fontWeight: 600, fontSize: 13 }}>Tags do CRM (opcional)</span>
-            <button
-              type="button"
-              className="pequeno"
-              onClick={() => setCriandoTag(!criandoTag)}
-              style={{ fontSize: 11, padding: '2px 8px' }}
-            >
-              {criandoTag ? 'Cancelar' : '+ Nova tag'}
-            </button>
-          </div>
-
-          {criandoTag && (
-            <div style={{ display: 'flex', gap: 6, marginBottom: 8, alignItems: 'center', flexWrap: 'wrap', padding: 8, background: '#f8fafc', borderRadius: 6, border: '1px solid var(--borda)' }}>
-              <input
-                type="text"
-                placeholder="Nome da tag (ex: Ativo, Cotação)..."
-                value={novaTagNome}
-                onChange={(e) => setNovaTagNome(e.target.value)}
-                style={{ flex: 1, minWidth: 140, padding: '3px 8px', fontSize: 12 }}
-              />
-              <select
-                aria-label="Cor da nova tag"
-                value={novaTagCor}
-                onChange={(e) => setNovaTagCor(e.target.value)}
-                style={{ padding: '3px', fontSize: 12 }}
-              >
-                {CORES_ETIQUETA.map((c) => (
-                  <option key={c} value={c} style={{ background: c, color: '#fff' }}>
-                    Cor
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="primario pequeno"
-                disabled={!novaTagNome.trim()}
-                onClick={async () => {
-                  if (!crm || !novaTagNome.trim()) return;
-                  setErroTag(null);
-                  const res = await crm.fazer((r) => r.criarEtiqueta(novaTagNome.trim(), novaTagCor));
-                  if ('erro' in res) {
-                    setErroTag(res.erro);
-                  } else {
-                    setNovaTagNome('');
-                    setCriandoTag(false);
-                    setTagsSelecionadas((atuais) => [...atuais, res.etiqueta.nome]);
-                  }
-                }}
-              >
-                Salvar tag
-              </button>
-              {erroTag && <p className="erro" style={{ width: '100%', margin: '4px 0 0 0', fontSize: 11 }}>{erroTag}</p>}
-            </div>
-          )}
-
-          {catalogoTags.length === 0 ? (
-            <p className="ajuda" style={{ fontSize: 12, margin: '4px 0' }}>
-              Nenhuma tag cadastrada ainda. Clique em <b>+ Nova tag</b> acima para criar.
-            </p>
-          ) : (
-            <div data-tags-por-aba>
-              {agruparPorAba(catalogoTags, (t) => t.aba, crm?.dados?.config.gruposEtiqueta ?? []).map((g) => (
-                <div key={g.aba.id} data-aba-tags={g.aba.id} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', margin: '4px 0' }}>
-                  <span className="ajuda" style={{ fontSize: 11, margin: 0, minWidth: 92 }}>{g.aba.nome}:</span>
-              {g.itens.map((t) => {
-                const ativa = tagsSelecionadas.includes(t.nome);
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      if (ativa) setTagsSelecionadas(tagsSelecionadas.filter((x) => x !== t.nome));
-                      else setTagsSelecionadas([...tagsSelecionadas, t.nome]);
-                    }}
-                    style={{
-                      background: ativa ? t.cor : '#f1f5f9',
-                      color: ativa ? '#fff' : '#334155',
-                      border: ativa ? `1px solid ${t.cor}` : '1px solid #cbd5e1',
-                      borderRadius: 14,
-                      padding: '2px 9px',
-                      fontSize: 11.5,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}
-                  >
-                    <span>{t.nome}</span>
-                    <span style={{ opacity: 0.8, fontSize: 10 }}>({t.contagem})</span>
-                    {ativa && <span>✓</span>}
-                  </button>
-                );
-              })}
-                </div>
-              ))}
-              {tagsSelecionadas.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setTagsSelecionadas([])}
-                  style={{ background: 'none', border: 'none', color: '#dc2626', fontSize: 11, cursor: 'pointer', textDecoration: 'underline' }}
-                >
-                  Limpar filtro de tags
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        <TagsExtras catalogo={catalogoTags} tagsSelecionadas={tagsSelecionadas} valor={extras} aoMudar={setExtras} />
-
-        <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--borda)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span style={{ fontWeight: 600, fontSize: 13 }}>Fase do Funil do CRM (opcional)</span>
-            {fasesSelecionadas.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setFasesSelecionadas([])}
-                style={{ background: 'none', border: 'none', color: '#dc2626', fontSize: 11, cursor: 'pointer', textDecoration: 'underline' }}
-              >
-                Limpar fases
-              </button>
-            )}
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {FASES.map((f) => {
-              const ativa = fasesSelecionadas.includes(f.id);
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => {
-                    setFasesSelecionadas((atuais) =>
-                      atuais.includes(f.id) ? atuais.filter((x) => x !== f.id) : [...atuais, f.id],
-                    );
-                  }}
-                  style={{
-                    fontSize: 11,
-                    padding: '2px 8px',
-                    borderRadius: 12,
-                    border: `1px solid ${f.cor}`,
-                    background: ativa ? f.cor : '#fff',
-                    color: ativa ? '#fff' : f.cor,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: ativa ? '#fff' : f.cor }} />
-                  <span>{f.rotulo}</span>
-                  {ativa && <span>✓</span>}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <label className="check" style={{ margin: '10px 0 0 0', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 12, fontWeight: 500 }}>
-          <input
-            type="checkbox"
-            checked={aguardandoResposta}
-            onChange={(e) => setAguardandoResposta(e.target.checked)}
-          />
-          <span>Apenas quem está aguardando resposta (você falou por último)</span>
-        </label>
-        <label className="check" style={{ margin: '8px 0 0 0', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 12, fontWeight: 500 }}>
-          <input
-            type="checkbox"
-            checked={soMinha}
-            onChange={(e) => {
-              setSoMinha(e.target.checked);
-              salvarSoComConversaMinha(e.target.checked);
-            }}
-          />
-          <span>Só contatos com conversa já feita por mim (atendente)</span>
-        </label>
-        <MaisFiltros
-          valor={extras}
-          aoMudar={setExtras}
-          comLogin={loginCrm}
-          compras={situacaoCompras}
-          aoConsultarCompras={() => void consultarCompras(true)}
-          campanhas={campanhasParaEscolher}
-          nomeDaUltima={ultimaCampanha?.nome ?? null}
-        />
+                : null,
+        }}
+        temRegiao={regiaoItens.length > 0}
+        catalogoTags={catalogoTags}
+        gruposEtiqueta={crm?.dados?.config.gruposEtiqueta ?? []}
+        {...(crm
+          ? {
+              criarEtiqueta: async (nomeTag: string, cor: string) => {
+                const res = await crm.fazer((r) => r.criarEtiqueta(nomeTag, cor));
+                return 'erro' in res ? { erro: res.erro } : { nome: res.etiqueta.nome };
+              },
+            }
+          : {})}
+        comLogin={loginCrm}
+        compras={situacaoCompras}
+        aoConsultarCompras={() => void consultarCompras(true)}
+        campanhas={campanhasParaEscolher}
+        nomeDaUltima={ultimaCampanha?.nome ?? null}
+      >
         {contatosLegados > 0 && (
           <p className="aviso" style={{ fontSize: 12, margin: '6px 0 0 0' }}>
             ⚠️ {contatosLegados} contato{contatosLegados > 1 ? 's foram varridos' : ' foi varrido'} antes da 0.7.21; varra de novo para o filtro 'conversa feita por mim' funcionar.
@@ -1603,37 +1355,8 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
             )}
           </div>
         )}
-        <div style={{ marginTop: 10, padding: '8px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 12 }}>
-          <label style={{ fontWeight: 600 }}>
-            Conferir um contato
-            <input aria-label="Conferir um contato" value={conferir} onChange={(e) => setConferir(e.target.value)} placeholder="digite parte do nome (mínimo 2 letras)" />
-          </label>
-          <p className="ajuda" style={{ margin: '4px 0' }}>
-            {resumoVarredura.total} contato{resumoVarredura.total === 1 ? ' varrido' : 's varridos'}
-            {resumoVarredura.ultimaVarreduraEm ? ` · última varredura em ${formatarDataHoraBr(resumoVarredura.ultimaVarreduraEm)}` : ''}
-          </p>
-          {resultadoConferir.valida && resultadoConferir.total === 0 && <p className="aviso" style={{ margin: '4px 0' }}>{TEXTO_NENHUM_CONTATO_VARRIDO}</p>}
-          {resultadoConferir.total > 0 && (
-            <>
-              <ul className="lista" aria-label="Resultado da conferência">
-                {resultadoConferir.itens.map((i) => (
-                  <li key={i.chave}>
-                    <b>{i.nome}</b> — <b>{i.rotulo}</b>
-                    <br />
-                    <small>
-                      {i.motivo}
-                      {i.ultimaConversa ? ` · última conversa ${formatarDataBr(i.ultimaConversa)}` : ' · última conversa sem data'}
-                    </small>
-                  </li>
-                ))}
-              </ul>
-              {resultadoConferir.total > resultadoConferir.itens.length && (
-                <p className="ajuda" style={{ margin: '4px 0' }}>Mostrando {resultadoConferir.itens.length} de {resultadoConferir.total}; digite mais letras para afinar.</p>
-              )}
-            </>
-          )}
-        </div>
-      </div>
+        <ConferirUmContato valor={conferir} aoMudar={setConferir} resumoVarredura={resumoVarredura} resultado={resultadoConferir} />
+      </FiltrosPrevia>
 
       <div className="cartao">
         <h3>Texto</h3>
