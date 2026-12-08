@@ -115,6 +115,8 @@ Mensagem curta, em português simples: o que mudou na tela; quantos testes passa
 
 ## 7. Regras que nunca se quebram
 
+- **Nunca retire nem esconda uma funcionalidade já aprovada pelo dono** (botão, filtro, opção, etapa) sem ele pedir. Ao acrescentar uma etapa automática a um fluxo, os controles que ele já usa (Pausar, Parar) continuam visíveis durante a etapa nova. Reorganizar tela é permitido; sumir com controle, não. Confira com teste de interface. (Erro real: a 0.7.87 escondeu "Pausar varredura" durante a busca de números; corrigido na 0.7.88.)
+
 1. **Nenhum envio automático em massa.** O envio automático é opcional, desligado por padrão, só em `envio-humano.ts`, com reconferência antes do clique. O padrão é colar o texto e o atendente apertar Enter.
 2. Sem API da Meta e sem conexão não oficial nova.
 3. **Nenhuma consulta periódica nova (polling) ao CRM.** Consulta só por ação do usuário e nas duas janelas do backup (`crm-consumo*`, `backup-crm-arquitetura`).
