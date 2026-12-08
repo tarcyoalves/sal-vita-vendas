@@ -17,6 +17,7 @@ import { pedir } from './whatsapp';
 import type { CrmPainel } from './crm';
 import { lerConfigTriagem, lerConferirAutomaticamente, salvarConferirAutomaticamente, lerBuscarNumerosDepois, salvarBuscarNumerosDepois } from './preferencias';
 import { ConferenciaAuto } from './ConferenciaAuto';
+import { pararConferenciaAuto, useConferenciaAuto } from './conferencia-automatica';
 import { conferirAutomaticamente, type DependenciasAuto } from './conferencia-automatica';
 import { donoDaTrava, assinarTrava, liberar, ROTULO_DONO, tentarTravar } from './trava-whatsapp';
 import { resumoDaTriagem, varreduraCompleta } from '../shared/triagem';
@@ -50,6 +51,11 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
   const [numerosResumo, setNumerosResumo] = useState<string | null>(null);
   const [numerosAviso, setNumerosAviso] = useState<string | null>(null);
   const pararNumeros = useRef(false);
+  /** Pausa pedida durante as etapas do fim da varredura (conferência automática e busca de números): nada mais começa sozinho. */
+  const pausaPos = useRef(false);
+  const conferencia = useConferenciaAuto();
+  /** 0.7.87: a varredura continua "em andamento" enquanto as etapas automáticas do fim rodam; o botão Pausar tem que continuar na tela. */
+  const etapasDoFim = conferencia.rodando || numeros != null;
   const [dono, setDono] = useState(donoDaTrava());
   useEffect(() => assinarTrava(() => setDono(donoDaTrava())), []);
 
@@ -107,9 +113,10 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
     }
     // 0.7.76: varredura COMPLETA + "Só conversa minha" + opção ligada: confere sozinha os contatos "a conferir" (só leitura).
     // 0.7.87: depois dela (uma coisa de cada vez no WhatsApp), busca os números que faltam de quem importa.
+    pausaPos.current = false;
     void (async () => {
-      if (varreduraCompleta0) await iniciarConferencia('varredura');
-      await buscarNumerosDepois();
+      if (varreduraCompleta0 && !pausaPos.current) await iniciarConferencia('varredura');
+      if (!pausaPos.current) await buscarNumerosDepois();
     })();
   }
 
@@ -315,15 +322,32 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
         </span>
       </label>
       <div style={{ display: 'flex', gap: 8, margin: '8px 0' }}>
-        <button type="button" className="primario" onClick={() => void varrer()} disabled={rodando}>
-          {rodando ? 'Varrendo…' : 'Varrer conversas'}
+        <button type="button" className="primario" onClick={() => void varrer()} disabled={rodando || etapasDoFim}>
+          {rodando || etapasDoFim ? 'Varrendo…' : 'Varrer conversas'}
         </button>
+        {!rodando && etapasDoFim && (
+          <button
+            type="button"
+            className="pequeno perigo"
+            style={{ padding: '6px 12px' }}
+            data-testid="pausar-etapas-do-fim"
+            onClick={() => {
+              // Para a conferência automática e a busca de números do fim da varredura (o que já foi lido fica guardado).
+              pausaPos.current = true;
+              pararNumeros.current = true;
+              pararConferenciaAuto();
+            }}
+          >
+            ⏸ Pausar varredura
+          </button>
+        )}
         {rodando && (
           <button
             type="button"
             className="pequeno perigo"
             style={{ padding: '6px 12px' }}
             onClick={async () => {
+              pausaPos.current = true;
               setPausando(true);
               // 1º pelo armazenamento (a varredura confere a cada passo, mesmo se a mensagem não chegar à aba);
               // 2º pela mensagem (para na hora). Se nada parar em 10 s, avisa em vez de ficar "Pausando…" para sempre.

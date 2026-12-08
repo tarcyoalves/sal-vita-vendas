@@ -293,6 +293,30 @@ describe('aba Varredura: busca de números depois da varredura', () => {
     expect(abertos.length).toBeLessThan(10);
   });
 
+  it('durante a busca de números o botão "Pausar varredura" CONTINUA na tela, para tudo, e não dá para começar outra varredura junto', async () => {
+    let viuPausar = false;
+    let varrerTravado = false;
+    await montar(clientes(10), {
+      respostaTelefone: async () => {
+        if (abertos.length === 2) {
+          await act(async () => new Promise<void>((ok) => setTimeout(ok, 30)));
+          const pausar = el.querySelector('[data-testid="pausar-etapas-do-fim"]') as HTMLButtonElement | null;
+          viuPausar = (pausar?.textContent ?? '').includes('Pausar varredura');
+          varrerTravado = [...el.querySelectorAll('button')].some((b) => (b.textContent ?? '').includes('Varrendo') && b.disabled);
+          pausar?.click();
+        }
+        return { ok: true, telefone: `5584999${String(abertos.length).padStart(6, '0')}` };
+      },
+    });
+    await varrer();
+    await esperarAte(() => texto().includes('Números:'));
+    expect(viuPausar).toBe(true);
+    expect(varrerTravado).toBe(true);
+    expect(abertos.length).toBeLessThan(10);
+    expect(el.querySelector('[data-testid="pausar-etapas-do-fim"]')).toBeNull();
+    expect(botao('Varrer conversas')?.disabled).toBe(false);
+  });
+
   it('ninguém precisa de número: diz isso em vez de abrir conversa', async () => {
     await montar([contato('Zé CLIENTE')]);
     await varrer();
