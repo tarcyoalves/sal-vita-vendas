@@ -387,6 +387,49 @@ async function ensureZapBackup() {
   await sql`CREATE UNIQUE INDEX IF NOT EXISTS zap_backup_limite_pk ON zap_backup_limite(user_id, dia)`;
 }
 
+/** Vita Zap, contrato 0786 (08/12/2026): atividade diária do atendente e base de transportadoras/motoristas. Só tabelas novas (aditivo). */
+async function ensureZapAtividadeTransporte() {
+  await sql`
+    CREATE TABLE IF NOT EXISTS zap_atividade_diaria (
+      id                 SERIAL PRIMARY KEY,
+      user_id            INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      data               DATE NOT NULL,
+      contatos_feitos    INTEGER NOT NULL DEFAULT 0,
+      contatos_clientes  INTEGER NOT NULL DEFAULT 0,
+      agendamentos       INTEGER NOT NULL DEFAULT 0,
+      leads_criados      INTEGER NOT NULL DEFAULT 0,
+      fases_movidas      INTEGER NOT NULL DEFAULT 0,
+      mensagens_enviadas INTEGER NOT NULL DEFAULT 0,
+      versao_extensao    VARCHAR(20),
+      atualizado_em      TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+  `;
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS zap_atividade_diaria_user_data_uq ON zap_atividade_diaria(user_id, data)`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS zap_transportadores (
+      id                SERIAL PRIMARY KEY,
+      nome_hash         VARCHAR(128) NOT NULL,
+      telefone          VARCHAR(15),
+      nome              VARCHAR(200) NOT NULL,
+      nome_limpo        VARCHAR(120),
+      tipo              VARCHAR(20) NOT NULL,
+      cidade            VARCHAR(80),
+      uf                CHAR(2),
+      regioes           TEXT[] NOT NULL DEFAULT '{}',
+      notas             TEXT,
+      origem            VARCHAR(10) NOT NULL,
+      criado_por        INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      criado_em         TIMESTAMPTZ NOT NULL DEFAULT now(),
+      atualizado_em     TIMESTAMPTZ NOT NULL DEFAULT now(),
+      editado_no_crm_em TIMESTAMPTZ
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS zap_transportadores_telefone_idx ON zap_transportadores(telefone)`;
+  await sql`CREATE INDEX IF NOT EXISTS zap_transportadores_nome_hash_idx ON zap_transportadores(nome_hash)`;
+  await sql`CREATE INDEX IF NOT EXISTS zap_transportadores_uf_idx ON zap_transportadores(uf)`;
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS zap_transportadores_telefone_uq ON zap_transportadores(telefone) WHERE telefone IS NOT NULL`;
+}
+
 /** Contador de tentativas de login compartilhado entre instâncias (23/11/2026, lote 2 de revisão). Só tabela nova (aditivo). */
 async function ensureAuthAttempts() {
   await sql`
@@ -432,7 +475,9 @@ async function ensureRecentSchema() {
                  AND column_name = 'origem') = 1 AS zap_funil_ok,
           to_regclass('public.zap_backups') IS NOT NULL
           AND to_regclass('public.zap_backup_partes') IS NOT NULL
-          AND to_regclass('public.zap_backup_limite') IS NOT NULL AS zap_backup_ok`,
+          AND to_regclass('public.zap_backup_limite') IS NOT NULL AS zap_backup_ok,
+          to_regclass('public.zap_atividade_diaria') IS NOT NULL
+          AND to_regclass('public.zap_transportadores') IS NOT NULL AS zap_atv_ok`,
     sql`SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'smbi_robot_state'`,
     sql`SELECT column_name FROM information_schema.columns
@@ -622,11 +667,15 @@ async function ensureRecentSchema() {
   // Backup da extensão Vita Zap no CRM (rede de segurança; a migração longa também o cria).
   const zapBackupOk = (reg as unknown as Array<{ zap_backup_ok: boolean }>)[0]?.zap_backup_ok === true;
   if (!zapBackupOk) await ensureZapBackup();
+
+  // Atividade diária do Vita Zap e base de transportadoras (rede de segurança; a migração longa também as cria).
+  const zapAtvOk = (reg as unknown as Array<{ zap_atv_ok: boolean }>)[0]?.zap_atv_ok === true;
+  if (!zapAtvOk) await ensureZapAtividadeTransporte();
 }
 
 // Bump this whenever the migrations below change to force exactly one re-run
 // across all serverless instances. Format: date + optional suffix.
-const SCHEMA_VERSION = '2026-12-03b';
+const SCHEMA_VERSION = '2026-12-08a';
 
 export async function ensureTablesExist() {
   // Antes de tudo (e antes do caminho rápido): garante o que foi criado por último.
@@ -1530,6 +1579,7 @@ export async function ensureTablesExist() {
   await ensureAuthAttempts();
   await ensureZapFunil();
   await ensureZapBackup();
+  await ensureZapAtividadeTransporte();
 
   // Depois do DDL: em banco novo a tabela `users` só existe a partir daqui, e
   // o fast path acima nunca roda na primeira inicialização. Se o bootstrap

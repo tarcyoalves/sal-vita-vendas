@@ -924,22 +924,22 @@ var require_content_type = __commonJS({
       if (typeof header !== "string") {
         throw new TypeError("argument string is required to be a string");
       }
-      var index2 = header.indexOf(";");
-      var type = index2 !== -1 ? header.slice(0, index2).trim() : header.trim();
+      var index3 = header.indexOf(";");
+      var type = index3 !== -1 ? header.slice(0, index3).trim() : header.trim();
       if (!TYPE_REGEXP.test(type)) {
         throw new TypeError("invalid media type");
       }
       var obj2 = new ContentType(type.toLowerCase());
-      if (index2 !== -1) {
+      if (index3 !== -1) {
         var key;
         var match;
         var value2;
-        PARAM_REGEXP.lastIndex = index2;
+        PARAM_REGEXP.lastIndex = index3;
         while (match = PARAM_REGEXP.exec(header)) {
-          if (match.index !== index2) {
+          if (match.index !== index3) {
             throw new TypeError("invalid parameter format");
           }
-          index2 += match[0].length;
+          index3 += match[0].length;
           key = match[1].toLowerCase();
           value2 = match[2];
           if (value2.charCodeAt(0) === 34) {
@@ -950,7 +950,7 @@ var require_content_type = __commonJS({
           }
           obj2.parameters[key] = value2;
         }
-        if (index2 !== header.length) {
+        if (index3 !== header.length) {
           throw new TypeError("invalid parameter format");
         }
       }
@@ -1511,16 +1511,16 @@ var require_debug = __commonJS({
         if ("string" !== typeof args[0]) {
           args.unshift("%O");
         }
-        var index2 = 0;
+        var index3 = 0;
         args[0] = args[0].replace(/%([a-zA-Z%])/g, function(match, format) {
           if (match === "%%") return match;
-          index2++;
+          index3++;
           var formatter = exports2.formatters[format];
           if ("function" === typeof formatter) {
-            var val = args[index2];
+            var val = args[index3];
             match = formatter.call(self2, val);
-            args.splice(index2, 1);
-            index2--;
+            args.splice(index3, 1);
+            index3--;
           }
           return match;
         });
@@ -1618,13 +1618,13 @@ var require_browser = __commonJS({
       if (!useColors2) return;
       var c4 = "color: " + this.color;
       args.splice(1, 0, c4, "color: inherit");
-      var index2 = 0;
+      var index3 = 0;
       var lastC = 0;
       args[0].replace(/%[a-zA-Z%]/g, function(match) {
         if ("%%" === match) return;
-        index2++;
+        index3++;
         if ("%c" === match) {
-          lastC = index2;
+          lastC = index3;
         }
       });
       args.splice(lastC, 0, c4);
@@ -5891,19 +5891,19 @@ var require_media_typer = __commonJS({
       if (typeof string !== "string") {
         throw new TypeError("argument string is required to be a string");
       }
-      var index2 = string.indexOf(";");
-      var type = index2 !== -1 ? string.substr(0, index2) : string;
+      var index3 = string.indexOf(";");
+      var type = index3 !== -1 ? string.substr(0, index3) : string;
       var key;
       var match;
       var obj2 = splitType(type);
       var params = {};
       var value2;
-      paramRegExp.lastIndex = index2;
+      paramRegExp.lastIndex = index3;
       while (match = paramRegExp.exec(string)) {
-        if (match.index !== index2) {
+        if (match.index !== index3) {
           throw new TypeError("invalid parameter format");
         }
-        index2 += match[0].length;
+        index3 += match[0].length;
         key = match[1].toLowerCase();
         value2 = match[2];
         if (value2[0] === '"') {
@@ -5911,7 +5911,7 @@ var require_media_typer = __commonJS({
         }
         params[key] = value2;
       }
-      if (index2 !== -1 && index2 !== string.length) {
+      if (index3 !== -1 && index3 !== string.length) {
         throw new TypeError("invalid parameter format");
       }
       obj2.parameters = params;
@@ -5943,10 +5943,10 @@ var require_media_typer = __commonJS({
       var type = match[1];
       var subtype = match[2];
       var suffix;
-      var index2 = subtype.lastIndexOf("+");
-      if (index2 !== -1) {
-        suffix = subtype.substr(index2 + 1);
-        subtype = subtype.substr(0, index2);
+      var index3 = subtype.lastIndexOf("+");
+      if (index3 !== -1) {
+        suffix = subtype.substr(index3 + 1);
+        subtype = subtype.substr(0, index3);
       }
       var obj2 = {
         type,
@@ -14771,10 +14771,10 @@ var require_json = __commonJS({
       };
     }
     function createStrictSyntaxError(str, char2) {
-      var index2 = str.indexOf(char2);
+      var index3 = str.indexOf(char2);
       var partial = "";
-      if (index2 !== -1) {
-        partial = str.substring(0, index2) + new Array(str.length - index2 + 1).join(JSON_SYNTAX_CHAR);
+      if (index3 !== -1) {
+        partial = str.substring(0, index3) + new Array(str.length - index3 + 1).join(JSON_SYNTAX_CHAR);
       }
       try {
         JSON.parse(partial);
@@ -14782,7 +14782,7 @@ var require_json = __commonJS({
       } catch (e4) {
         return normalizeJsonSyntaxError(e4, {
           message: e4.message.replace(JSON_SYNTAX_REGEXP, function(placeholder) {
-            return str.substring(index2, index2 + placeholder.length);
+            return str.substring(index3, index3 + placeholder.length);
           }),
           stack: e4.stack
         });
@@ -17511,18 +17511,18 @@ var require_parse = __commonJS({
           obj2 = options.plainObjects ? { __proto__: null } : {};
           var cleanRoot = root.charAt(0) === "[" && root.charAt(root.length - 1) === "]" ? root.slice(1, -1) : root;
           var decodedRoot = options.decodeDotInKeys ? cleanRoot.replace(/%2E/g, ".") : cleanRoot;
-          var index2 = parseInt(decodedRoot, 10);
-          var isValidArrayIndex = !isNaN(index2) && root !== decodedRoot && String(index2) === decodedRoot && index2 >= 0 && options.parseArrays;
+          var index3 = parseInt(decodedRoot, 10);
+          var isValidArrayIndex = !isNaN(index3) && root !== decodedRoot && String(index3) === decodedRoot && index3 >= 0 && options.parseArrays;
           if (!options.parseArrays && decodedRoot === "") {
             obj2 = { 0: leaf };
-          } else if (isValidArrayIndex && index2 < options.arrayLimit) {
+          } else if (isValidArrayIndex && index3 < options.arrayLimit) {
             obj2 = [];
-            obj2[index2] = leaf;
+            obj2[index3] = leaf;
           } else if (isValidArrayIndex && options.throwOnLimitExceeded) {
             throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
           } else if (isValidArrayIndex) {
-            obj2[index2] = leaf;
-            utils.markOverflow(obj2, index2);
+            obj2[index3] = leaf;
+            utils.markOverflow(obj2, index3);
           } else if (decodedRoot !== "__proto__") {
             obj2[decodedRoot] = leaf;
           }
@@ -17837,14 +17837,14 @@ var require_urlencoded = __commonJS({
     }
     function parameterCount(body, limit) {
       var count2 = 0;
-      var index2 = -1;
+      var index3 = -1;
       do {
         count2++;
         if (count2 > limit) {
           return void 0;
         }
-        index2 = body.indexOf("&", index2 + 1);
-      } while (index2 !== -1);
+        index3 = body.indexOf("&", index3 + 1);
+      } while (index3 !== -1);
       return count2;
     }
     function parser(name) {
@@ -18138,16 +18138,16 @@ var require_debug2 = __commonJS({
         if ("string" !== typeof args[0]) {
           args.unshift("%O");
         }
-        var index2 = 0;
+        var index3 = 0;
         args[0] = args[0].replace(/%([a-zA-Z%])/g, function(match, format) {
           if (match === "%%") return match;
-          index2++;
+          index3++;
           var formatter = exports2.formatters[format];
           if ("function" === typeof formatter) {
-            var val = args[index2];
+            var val = args[index3];
             match = formatter.call(self2, val);
-            args.splice(index2, 1);
-            index2--;
+            args.splice(index3, 1);
+            index3--;
           }
           return match;
         });
@@ -18245,13 +18245,13 @@ var require_browser2 = __commonJS({
       if (!useColors2) return;
       var c4 = "color: " + this.color;
       args.splice(1, 0, c4, "color: inherit");
-      var index2 = 0;
+      var index3 = 0;
       var lastC = 0;
       args[0].replace(/%[a-zA-Z%]/g, function(match) {
         if ("%%" === match) return;
-        index2++;
+        index3++;
         if ("%c" === match) {
-          lastC = index2;
+          lastC = index3;
         }
       });
       args.splice(lastC, 0, c4);
@@ -18449,10 +18449,10 @@ var require_escape_html = __commonJS({
       }
       var escape3;
       var html = "";
-      var index2 = 0;
+      var index3 = 0;
       var lastIndex = 0;
-      for (index2 = match.index; index2 < str.length; index2++) {
-        switch (str.charCodeAt(index2)) {
+      for (index3 = match.index; index3 < str.length; index3++) {
+        switch (str.charCodeAt(index3)) {
           case 34:
             escape3 = "&quot;";
             break;
@@ -18471,13 +18471,13 @@ var require_escape_html = __commonJS({
           default:
             continue;
         }
-        if (lastIndex !== index2) {
-          html += str.substring(lastIndex, index2);
+        if (lastIndex !== index3) {
+          html += str.substring(lastIndex, index3);
         }
-        lastIndex = index2 + 1;
+        lastIndex = index3 + 1;
         html += escape3;
       }
-      return lastIndex !== index2 ? html + str.substring(lastIndex, index2) : html;
+      return lastIndex !== index3 ? html + str.substring(lastIndex, index3) : html;
     }
   }
 });
@@ -18857,16 +18857,16 @@ var require_debug3 = __commonJS({
         if ("string" !== typeof args[0]) {
           args.unshift("%O");
         }
-        var index2 = 0;
+        var index3 = 0;
         args[0] = args[0].replace(/%([a-zA-Z%])/g, function(match, format) {
           if (match === "%%") return match;
-          index2++;
+          index3++;
           var formatter = exports2.formatters[format];
           if ("function" === typeof formatter) {
-            var val = args[index2];
+            var val = args[index3];
             match = formatter.call(self2, val);
-            args.splice(index2, 1);
-            index2--;
+            args.splice(index3, 1);
+            index3--;
           }
           return match;
         });
@@ -18964,13 +18964,13 @@ var require_browser3 = __commonJS({
       if (!useColors2) return;
       var c4 = "color: " + this.color;
       args.splice(1, 0, c4, "color: inherit");
-      var index2 = 0;
+      var index3 = 0;
       var lastC = 0;
       args[0].replace(/%[a-zA-Z%]/g, function(match) {
         if ("%%" === match) return;
-        index2++;
+        index3++;
         if ("%c" === match) {
-          lastC = index2;
+          lastC = index3;
         }
       });
       args.splice(lastC, 0, c4);
@@ -20223,18 +20223,18 @@ var require_content_disposition = __commonJS({
       if (!match) {
         throw new TypeError("invalid type format");
       }
-      var index2 = match[0].length;
+      var index3 = match[0].length;
       var type = match[1].toLowerCase();
       var key;
       var names = [];
       var params = {};
       var value2;
-      index2 = PARAM_REGEXP.lastIndex = match[0].substr(-1) === ";" ? index2 - 1 : index2;
+      index3 = PARAM_REGEXP.lastIndex = match[0].substr(-1) === ";" ? index3 - 1 : index3;
       while (match = PARAM_REGEXP.exec(string)) {
-        if (match.index !== index2) {
+        if (match.index !== index3) {
           throw new TypeError("invalid parameter format");
         }
-        index2 += match[0].length;
+        index3 += match[0].length;
         key = match[1].toLowerCase();
         value2 = match[2];
         if (names.indexOf(key) !== -1) {
@@ -20255,7 +20255,7 @@ var require_content_disposition = __commonJS({
         }
         params[key] = value2;
       }
-      if (index2 !== -1 && index2 !== string.length) {
+      if (index3 !== -1 && index3 !== string.length) {
         throw new TypeError("invalid parameter format");
       }
       return new ContentDisposition(type, params);
@@ -20423,16 +20423,16 @@ var require_debug4 = __commonJS({
         if ("string" !== typeof args[0]) {
           args.unshift("%O");
         }
-        var index2 = 0;
+        var index3 = 0;
         args[0] = args[0].replace(/%([a-zA-Z%])/g, function(match, format) {
           if (match === "%%") return match;
-          index2++;
+          index3++;
           var formatter = exports2.formatters[format];
           if ("function" === typeof formatter) {
-            var val = args[index2];
+            var val = args[index3];
             match = formatter.call(self2, val);
-            args.splice(index2, 1);
-            index2--;
+            args.splice(index3, 1);
+            index3--;
           }
           return match;
         });
@@ -20530,13 +20530,13 @@ var require_browser4 = __commonJS({
       if (!useColors2) return;
       var c4 = "color: " + this.color;
       args.splice(1, 0, c4, "color: inherit");
-      var index2 = 0;
+      var index3 = 0;
       var lastC = 0;
       args[0].replace(/%[a-zA-Z%]/g, function(match) {
         if ("%%" === match) return;
-        index2++;
+        index3++;
         if ("%c" === match) {
-          lastC = index2;
+          lastC = index3;
         }
       });
       args.splice(lastC, 0, c4);
@@ -21007,13 +21007,13 @@ var require_range_parser = __commonJS({
       if (typeof str !== "string") {
         throw new TypeError("argument str must be a string");
       }
-      var index2 = str.indexOf("=");
-      if (index2 === -1) {
+      var index3 = str.indexOf("=");
+      if (index3 === -1) {
         return -2;
       }
-      var arr = str.slice(index2 + 1).split(",");
+      var arr = str.slice(index3 + 1).split(",");
       var ranges = [];
-      ranges.type = str.slice(0, index2);
+      ranges.type = str.slice(0, index3);
       for (var i4 = 0; i4 < arr.length; i4++) {
         var range2 = arr[i4].split("-");
         var start2 = parseInt(range2[0], 10);
@@ -21057,11 +21057,11 @@ var require_range_parser = __commonJS({
       combined.type = ranges.type;
       return combined;
     }
-    function mapWithIndex(range2, index2) {
+    function mapWithIndex(range2, index3) {
       return {
         start: range2.start,
         end: range2.end,
-        index: index2
+        index: index3
       };
     }
     function mapWithoutIndex(range2) {
@@ -21157,10 +21157,10 @@ var require_send = __commonJS({
       debug("hidden %s", this._hidden);
       return this;
     }, "send.hidden: use dotfiles option");
-    SendStream.prototype.index = deprecate.function(function index2(paths) {
-      var index3 = !paths ? [] : normalizeList(paths, "paths argument");
+    SendStream.prototype.index = deprecate.function(function index3(paths) {
+      var index4 = !paths ? [] : normalizeList(paths, "paths argument");
       debug("index %o", paths);
-      this._index = index3;
+      this._index = index4;
       return this;
     }, "send.index: pass index as option");
     SendStream.prototype.root = function root(path3) {
@@ -22920,17 +22920,17 @@ var require_charset = __commonJS({
         i: i4
       };
     }
-    function getCharsetPriority(charset, accepted, index2) {
+    function getCharsetPriority(charset, accepted, index3) {
       var priority = { o: -1, q: 0, s: 0 };
       for (var i4 = 0; i4 < accepted.length; i4++) {
-        var spec2 = specify(charset, accepted[i4], index2);
+        var spec2 = specify(charset, accepted[i4], index3);
         if (spec2 && (priority.s - spec2.s || priority.q - spec2.q || priority.o - spec2.o) < 0) {
           priority = spec2;
         }
       }
       return priority;
     }
-    function specify(charset, spec2, index2) {
+    function specify(charset, spec2, index3) {
       var s4 = 0;
       if (spec2.charset.toLowerCase() === charset.toLowerCase()) {
         s4 |= 1;
@@ -22938,7 +22938,7 @@ var require_charset = __commonJS({
         return null;
       }
       return {
-        i: index2,
+        i: index3,
         o: spec2.i,
         q: spec2.q,
         s: s4
@@ -22949,8 +22949,8 @@ var require_charset = __commonJS({
       if (!provided) {
         return accepts.filter(isQuality).sort(compareSpecs).map(getFullCharset);
       }
-      var priorities = provided.map(function getPriority(type, index2) {
-        return getCharsetPriority(type, accepts, index2);
+      var priorities = provided.map(function getPriority(type, index3) {
+        return getCharsetPriority(type, accepts, index3);
       });
       return priorities.filter(isQuality).sort(compareSpecs).map(function getCharset(priority) {
         return provided[priorities.indexOf(priority)];
@@ -23018,17 +23018,17 @@ var require_encoding = __commonJS({
         i: i4
       };
     }
-    function getEncodingPriority(encoding, accepted, index2) {
+    function getEncodingPriority(encoding, accepted, index3) {
       var priority = { o: -1, q: 0, s: 0 };
       for (var i4 = 0; i4 < accepted.length; i4++) {
-        var spec2 = specify(encoding, accepted[i4], index2);
+        var spec2 = specify(encoding, accepted[i4], index3);
         if (spec2 && (priority.s - spec2.s || priority.q - spec2.q || priority.o - spec2.o) < 0) {
           priority = spec2;
         }
       }
       return priority;
     }
-    function specify(encoding, spec2, index2) {
+    function specify(encoding, spec2, index3) {
       var s4 = 0;
       if (spec2.encoding.toLowerCase() === encoding.toLowerCase()) {
         s4 |= 1;
@@ -23036,7 +23036,7 @@ var require_encoding = __commonJS({
         return null;
       }
       return {
-        i: index2,
+        i: index3,
         o: spec2.i,
         q: spec2.q,
         s: s4
@@ -23047,8 +23047,8 @@ var require_encoding = __commonJS({
       if (!provided) {
         return accepts.filter(isQuality).sort(compareSpecs).map(getFullEncoding);
       }
-      var priorities = provided.map(function getPriority(type, index2) {
-        return getEncodingPriority(type, accepts, index2);
+      var priorities = provided.map(function getPriority(type, index3) {
+        return getEncodingPriority(type, accepts, index3);
       });
       return priorities.filter(isQuality).sort(compareSpecs).map(function getEncoding(priority) {
         return provided[priorities.indexOf(priority)];
@@ -23107,17 +23107,17 @@ var require_language = __commonJS({
         full
       };
     }
-    function getLanguagePriority(language, accepted, index2) {
+    function getLanguagePriority(language, accepted, index3) {
       var priority = { o: -1, q: 0, s: 0 };
       for (var i4 = 0; i4 < accepted.length; i4++) {
-        var spec2 = specify(language, accepted[i4], index2);
+        var spec2 = specify(language, accepted[i4], index3);
         if (spec2 && (priority.s - spec2.s || priority.q - spec2.q || priority.o - spec2.o) < 0) {
           priority = spec2;
         }
       }
       return priority;
     }
-    function specify(language, spec2, index2) {
+    function specify(language, spec2, index3) {
       var p4 = parseLanguage(language);
       if (!p4) return null;
       var s4 = 0;
@@ -23131,7 +23131,7 @@ var require_language = __commonJS({
         return null;
       }
       return {
-        i: index2,
+        i: index3,
         o: spec2.i,
         q: spec2.q,
         s: s4
@@ -23142,8 +23142,8 @@ var require_language = __commonJS({
       if (!provided) {
         return accepts.filter(isQuality).sort(compareSpecs).map(getFullLanguage);
       }
-      var priorities = provided.map(function getPriority(type, index2) {
-        return getLanguagePriority(type, accepts, index2);
+      var priorities = provided.map(function getPriority(type, index3) {
+        return getLanguagePriority(type, accepts, index3);
       });
       return priorities.filter(isQuality).sort(compareSpecs).map(function getLanguage(priority) {
         return provided[priorities.indexOf(priority)];
@@ -23208,17 +23208,17 @@ var require_mediaType = __commonJS({
         i: i4
       };
     }
-    function getMediaTypePriority(type, accepted, index2) {
+    function getMediaTypePriority(type, accepted, index3) {
       var priority = { o: -1, q: 0, s: 0 };
       for (var i4 = 0; i4 < accepted.length; i4++) {
-        var spec2 = specify(type, accepted[i4], index2);
+        var spec2 = specify(type, accepted[i4], index3);
         if (spec2 && (priority.s - spec2.s || priority.q - spec2.q || priority.o - spec2.o) < 0) {
           priority = spec2;
         }
       }
       return priority;
     }
-    function specify(type, spec2, index2) {
+    function specify(type, spec2, index3) {
       var p4 = parseMediaType(type);
       var s4 = 0;
       if (!p4) {
@@ -23245,7 +23245,7 @@ var require_mediaType = __commonJS({
         }
       }
       return {
-        i: index2,
+        i: index3,
         o: spec2.i,
         q: spec2.q,
         s: s4
@@ -23256,8 +23256,8 @@ var require_mediaType = __commonJS({
       if (!provided) {
         return accepts.filter(isQuality).sort(compareSpecs).map(getFullType);
       }
-      var priorities = provided.map(function getPriority(type, index2) {
-        return getMediaTypePriority(type, accepts, index2);
+      var priorities = provided.map(function getPriority(type, index3) {
+        return getMediaTypePriority(type, accepts, index3);
       });
       return priorities.filter(isQuality).sort(compareSpecs).map(function getType3(priority) {
         return provided[priorities.indexOf(priority)];
@@ -23274,22 +23274,22 @@ var require_mediaType = __commonJS({
     }
     function quoteCount(string) {
       var count2 = 0;
-      var index2 = 0;
-      while ((index2 = string.indexOf('"', index2)) !== -1) {
+      var index3 = 0;
+      while ((index3 = string.indexOf('"', index3)) !== -1) {
         count2++;
-        index2++;
+        index3++;
       }
       return count2;
     }
     function splitKeyValuePair(str) {
-      var index2 = str.indexOf("=");
+      var index3 = str.indexOf("=");
       var key;
       var val;
-      if (index2 === -1) {
+      if (index3 === -1) {
         key = str;
       } else {
-        key = str.substr(0, index2);
-        val = str.substr(index2 + 1);
+        key = str.substr(0, index3);
+        val = str.substr(index3 + 1);
       }
       return [key, val];
     }
@@ -23551,8 +23551,8 @@ var require_request = __commonJS({
         return proto;
       }
       var header = this.get("X-Forwarded-Proto") || proto;
-      var index2 = header.indexOf(",");
-      return index2 !== -1 ? header.substring(0, index2).trim() : header.trim();
+      var index3 = header.indexOf(",");
+      return index3 !== -1 ? header.substring(0, index3).trim() : header.trim();
     });
     defineGetter(req, "secure", function secure() {
       return this.protocol === "https";
@@ -23587,8 +23587,8 @@ var require_request = __commonJS({
       }
       if (!host) return;
       var offset2 = host[0] === "[" ? host.indexOf("]") + 1 : 0;
-      var index2 = host.indexOf(":", offset2);
-      return index2 !== -1 ? host.substring(0, index2) : host;
+      var index3 = host.indexOf(":", offset2);
+      return index3 !== -1 ? host.substring(0, index3) : host;
     });
     defineGetter(req, "host", deprecate.function(function host() {
       return this.hostname;
@@ -23664,20 +23664,20 @@ var require_cookie = __commonJS({
       var len = str.length;
       if (len < 2) return obj2;
       var dec = opt && opt.decode || decode2;
-      var index2 = 0;
+      var index3 = 0;
       var eqIdx = 0;
       var endIdx = 0;
       do {
-        eqIdx = str.indexOf("=", index2);
+        eqIdx = str.indexOf("=", index3);
         if (eqIdx === -1) break;
-        endIdx = str.indexOf(";", index2);
+        endIdx = str.indexOf(";", index3);
         if (endIdx === -1) {
           endIdx = len;
         } else if (eqIdx > endIdx) {
-          index2 = str.lastIndexOf(";", eqIdx - 1) + 1;
+          index3 = str.lastIndexOf(";", eqIdx - 1) + 1;
           continue;
         }
-        var keyStartIdx = startIndex(str, index2, eqIdx);
+        var keyStartIdx = startIndex(str, index3, eqIdx);
         var keyEndIdx = endIndex(str, eqIdx, keyStartIdx);
         var key = str.slice(keyStartIdx, keyEndIdx);
         if (!__hasOwnProperty.call(obj2, key)) {
@@ -23690,21 +23690,21 @@ var require_cookie = __commonJS({
           var val = str.slice(valStartIdx, valEndIdx);
           obj2[key] = tryDecode(val, dec);
         }
-        index2 = endIdx + 1;
-      } while (index2 < len);
+        index3 = endIdx + 1;
+      } while (index3 < len);
       return obj2;
     }
-    function startIndex(str, index2, max2) {
+    function startIndex(str, index3, max2) {
       do {
-        var code = str.charCodeAt(index2);
-        if (code !== 32 && code !== 9) return index2;
-      } while (++index2 < max2);
+        var code = str.charCodeAt(index3);
+        if (code !== 32 && code !== 9) return index3;
+      } while (++index3 < max2);
       return max2;
     }
-    function endIndex(str, index2, min2) {
-      while (index2 > min2) {
-        var code = str.charCodeAt(--index2);
-        if (code !== 32 && code !== 9) return index2 + 1;
+    function endIndex(str, index3, min2) {
+      while (index3 > min2) {
+        var code = str.charCodeAt(--index3);
+        if (code !== 32 && code !== 9) return index3 + 1;
       }
       return min2;
     }
@@ -26416,8 +26416,8 @@ var require_ipv6 = __commonJS({
         }
         const zeroLengths = zeroes.map((n5) => n5[1] - n5[0] + 1);
         if (zeroes.length > 0) {
-          const index2 = zeroLengths.indexOf(Math.max(...zeroLengths));
-          groups = compact2(this.parsedAddress, zeroes[index2]);
+          const index3 = zeroLengths.indexOf(Math.max(...zeroLengths));
+          groups = compact2(this.parsedAddress, zeroes[index3]);
         } else {
           groups = this.parsedAddress;
         }
@@ -27266,18 +27266,18 @@ var require_common2 = __commonJS({
           if (typeof args[0] !== "string") {
             args.unshift("%O");
           }
-          let index2 = 0;
+          let index3 = 0;
           args[0] = args[0].replace(/%([a-zA-Z%])/g, (match, format) => {
             if (match === "%%") {
               return "%";
             }
-            index2++;
+            index3++;
             const formatter = createDebug.formatters[format];
             if (typeof formatter === "function") {
-              const val = args[index2];
+              const val = args[index3];
               match = formatter.call(self2, val);
-              args.splice(index2, 1);
-              index2--;
+              args.splice(index3, 1);
+              index3--;
             }
             return match;
           });
@@ -27512,15 +27512,15 @@ var require_browser5 = __commonJS({
       }
       const c4 = "color: " + this.color;
       args.splice(1, 0, c4, "color: inherit");
-      let index2 = 0;
+      let index3 = 0;
       let lastC = 0;
       args[0].replace(/%[a-zA-Z%]/g, (match) => {
         if (match === "%%") {
           return;
         }
-        index2++;
+        index3++;
         if (match === "%c") {
-          lastC = index2;
+          lastC = index3;
         }
       });
       args.splice(lastC, 0, c4);
@@ -28540,9 +28540,9 @@ function mergeValues(a5, b3) {
       return { valid: false };
     }
     const newArray = [];
-    for (let index2 = 0; index2 < a5.length; index2++) {
-      const itemA = a5[index2];
-      const itemB = b3[index2];
+    for (let index3 = 0; index3 < a5.length; index3++) {
+      const itemA = a5[index3];
+      const itemB = b3[index3];
       const sharedValue = mergeValues(itemA, itemB);
       if (!sharedValue.valid) {
         return { valid: false };
@@ -30489,10 +30489,10 @@ var init_types = __esm({
       //   }) as any;
       //   return merged;
       // }
-      catchall(index2) {
+      catchall(index3) {
         return new _ZodObject({
           ...this._def,
-          catchall: index2
+          catchall: index3
         });
       }
       pick(mask) {
@@ -30980,10 +30980,10 @@ var init_types = __esm({
         }
         const keyType = this._def.keyType;
         const valueType = this._def.valueType;
-        const pairs2 = [...ctx.data.entries()].map(([key, value2], index2) => {
+        const pairs2 = [...ctx.data.entries()].map(([key, value2], index3) => {
           return {
-            key: keyType._parse(new ParseInputLazyPath(ctx, key, ctx.path, [index2, "key"])),
-            value: valueType._parse(new ParseInputLazyPath(ctx, value2, ctx.path, [index2, "value"]))
+            key: keyType._parse(new ParseInputLazyPath(ctx, key, ctx.path, [index3, "key"])),
+            value: valueType._parse(new ParseInputLazyPath(ctx, value2, ctx.path, [index3, "value"]))
           };
         });
         if (ctx.common.async) {
@@ -32706,16 +32706,16 @@ function createResolver(_defIn, resolver) {
   callerWrapper._def = _def;
   return callerWrapper;
 }
-async function callRecursive(index2, _def, opts2) {
+async function callRecursive(index3, _def, opts2) {
   try {
-    const middleware = _def.middlewares[index2];
+    const middleware = _def.middlewares[index3];
     const result = await middleware((0, import_objectSpread2$13.default)((0, import_objectSpread2$13.default)({}, opts2), {}, {
       meta: _def.meta,
       input: opts2.input,
       next(_nextOpts) {
         var _nextOpts$getRawInput;
         const nextOpts = _nextOpts;
-        return callRecursive(index2 + 1, _def, (0, import_objectSpread2$13.default)((0, import_objectSpread2$13.default)({}, opts2), {}, {
+        return callRecursive(index3 + 1, _def, (0, import_objectSpread2$13.default)((0, import_objectSpread2$13.default)({}, opts2), {}, {
           ctx: (nextOpts === null || nextOpts === void 0 ? void 0 : nextOpts.ctx) ? (0, import_objectSpread2$13.default)((0, import_objectSpread2$13.default)({}, opts2.ctx), nextOpts.ctx) : opts2.ctx,
           input: nextOpts && "input" in nextOpts ? nextOpts.input : opts2.input,
           getRawInput: (_nextOpts$getRawInput = nextOpts === null || nextOpts === void 0 ? void 0 : nextOpts.getRawInput) !== null && _nextOpts$getRawInput !== void 0 ? _nextOpts$getRawInput : opts2.getRawInput
@@ -33387,8 +33387,8 @@ var init_accessDeep = __esm({
       for (let i4 = 0; i4 < path2.length - 1; i4++) {
         const key = path2[i4];
         if (isArray(parent)) {
-          const index2 = +key;
-          parent = parent[index2];
+          const index3 = +key;
+          parent = parent[index3];
         } else if (isPlainObject2(parent)) {
           parent = parent[key];
         } else if (isSet(parent)) {
@@ -33580,17 +33580,17 @@ var init_plainer = __esm({
       const transformed = transformationResult?.value ?? object;
       const transformedValue = isArray(transformed) ? [] : {};
       const innerAnnotations = {};
-      forEach(transformed, (value2, index2) => {
-        if (index2 === "__proto__" || index2 === "constructor" || index2 === "prototype") {
-          throw new Error(`Detected property ${index2}. This is a prototype pollution risk, please remove it from your object.`);
+      forEach(transformed, (value2, index3) => {
+        if (index3 === "__proto__" || index3 === "constructor" || index3 === "prototype") {
+          throw new Error(`Detected property ${index3}. This is a prototype pollution risk, please remove it from your object.`);
         }
-        const recursiveResult = walker(value2, identities, superJson, dedupe, [...path2, index2], [...objectsInThisPath, object], seenObjects);
-        transformedValue[index2] = recursiveResult.transformedValue;
+        const recursiveResult = walker(value2, identities, superJson, dedupe, [...path2, index3], [...objectsInThisPath, object], seenObjects);
+        transformedValue[index3] = recursiveResult.transformedValue;
         if (isArray(recursiveResult.annotations)) {
-          innerAnnotations[escapeKey(index2)] = recursiveResult.annotations;
+          innerAnnotations[escapeKey(index3)] = recursiveResult.annotations;
         } else if (isPlainObject2(recursiveResult.annotations)) {
           forEach(recursiveResult.annotations, (tree, key) => {
-            innerAnnotations[escapeKey(index2) + "." + key] = tree;
+            innerAnnotations[escapeKey(index3) + "." + key] = tree;
           });
         }
       });
@@ -34668,13 +34668,13 @@ var require_re = __commonJS({
     };
     var createToken = (name, value2, isGlobal) => {
       const safe = makeSafeRegex(value2);
-      const index2 = R++;
-      debug(name, index2, value2);
-      t5[name] = index2;
-      src[index2] = value2;
-      safeSrc[index2] = safe;
-      re[index2] = new RegExp(value2, isGlobal ? "g" : void 0);
-      safeRe[index2] = new RegExp(safe, isGlobal ? "g" : void 0);
+      const index3 = R++;
+      debug(name, index3, value2);
+      t5[name] = index3;
+      src[index3] = value2;
+      safeSrc[index3] = safe;
+      re[index3] = new RegExp(value2, isGlobal ? "g" : void 0);
+      safeRe[index3] = new RegExp(safe, isGlobal ? "g" : void 0);
     };
     createToken("NUMERICIDENTIFIER", "0|[1-9]\\d*");
     createToken("NUMERICIDENTIFIERLOOSE", "\\d+");
@@ -36836,17 +36836,17 @@ var require_lodash = __commonJS({
     var reIsUint = /^(?:0|[1-9]\d*)$/;
     var freeParseInt = parseInt;
     function arrayMap(array, iteratee) {
-      var index2 = -1, length2 = array ? array.length : 0, result = Array(length2);
-      while (++index2 < length2) {
-        result[index2] = iteratee(array[index2], index2, array);
+      var index3 = -1, length2 = array ? array.length : 0, result = Array(length2);
+      while (++index3 < length2) {
+        result[index3] = iteratee(array[index3], index3, array);
       }
       return result;
     }
     function baseFindIndex(array, predicate, fromIndex, fromRight) {
-      var length2 = array.length, index2 = fromIndex + (fromRight ? 1 : -1);
-      while (fromRight ? index2-- : ++index2 < length2) {
-        if (predicate(array[index2], index2, array)) {
-          return index2;
+      var length2 = array.length, index3 = fromIndex + (fromRight ? 1 : -1);
+      while (fromRight ? index3-- : ++index3 < length2) {
+        if (predicate(array[index3], index3, array)) {
+          return index3;
         }
       }
       return -1;
@@ -36855,10 +36855,10 @@ var require_lodash = __commonJS({
       if (value2 !== value2) {
         return baseFindIndex(array, baseIsNaN, fromIndex);
       }
-      var index2 = fromIndex - 1, length2 = array.length;
-      while (++index2 < length2) {
-        if (array[index2] === value2) {
-          return index2;
+      var index3 = fromIndex - 1, length2 = array.length;
+      while (++index3 < length2) {
+        if (array[index3] === value2) {
+          return index3;
         }
       }
       return -1;
@@ -36867,9 +36867,9 @@ var require_lodash = __commonJS({
       return value2 !== value2;
     }
     function baseTimes(n5, iteratee) {
-      var index2 = -1, result = Array(n5);
-      while (++index2 < n5) {
-        result[index2] = iteratee(index2);
+      var index3 = -1, result = Array(n5);
+      while (++index3 < n5) {
+        result[index3] = iteratee(index3);
       }
       return result;
     }
@@ -41327,19 +41327,19 @@ var init_serverless = __esm({
       }), _(v, "opts", {});
       _e = v;
     });
-    Xr = I((T) => {
+    Xr = I((T2) => {
       "use strict";
       p();
-      Object.defineProperty(T, "__esModule", { value: true });
-      T.NoticeMessage = T.DataRowMessage = T.CommandCompleteMessage = T.ReadyForQueryMessage = T.NotificationResponseMessage = T.BackendKeyDataMessage = T.AuthenticationMD5Password = T.ParameterStatusMessage = T.ParameterDescriptionMessage = T.RowDescriptionMessage = T.Field = T.CopyResponse = T.CopyDataMessage = T.DatabaseError = T.copyDone = T.emptyQuery = T.replicationStart = T.portalSuspended = T.noData = T.closeComplete = T.bindComplete = T.parseComplete = void 0;
-      T.parseComplete = { name: "parseComplete", length: 5 };
-      T.bindComplete = { name: "bindComplete", length: 5 };
-      T.closeComplete = { name: "closeComplete", length: 5 };
-      T.noData = { name: "noData", length: 5 };
-      T.portalSuspended = { name: "portalSuspended", length: 5 };
-      T.replicationStart = { name: "replicationStart", length: 4 };
-      T.emptyQuery = { name: "emptyQuery", length: 4 };
-      T.copyDone = { name: "copyDone", length: 4 };
+      Object.defineProperty(T2, "__esModule", { value: true });
+      T2.NoticeMessage = T2.DataRowMessage = T2.CommandCompleteMessage = T2.ReadyForQueryMessage = T2.NotificationResponseMessage = T2.BackendKeyDataMessage = T2.AuthenticationMD5Password = T2.ParameterStatusMessage = T2.ParameterDescriptionMessage = T2.RowDescriptionMessage = T2.Field = T2.CopyResponse = T2.CopyDataMessage = T2.DatabaseError = T2.copyDone = T2.emptyQuery = T2.replicationStart = T2.portalSuspended = T2.noData = T2.closeComplete = T2.bindComplete = T2.parseComplete = void 0;
+      T2.parseComplete = { name: "parseComplete", length: 5 };
+      T2.bindComplete = { name: "bindComplete", length: 5 };
+      T2.closeComplete = { name: "closeComplete", length: 5 };
+      T2.noData = { name: "noData", length: 5 };
+      T2.portalSuspended = { name: "portalSuspended", length: 5 };
+      T2.replicationStart = { name: "replicationStart", length: 4 };
+      T2.emptyQuery = { name: "emptyQuery", length: 4 };
+      T2.copyDone = { name: "copyDone", length: 4 };
       var Nr = class Nr extends Error {
         constructor(e4, t5, n5) {
           super(
@@ -41349,7 +41349,7 @@ var init_serverless = __esm({
       };
       a(Nr, "DatabaseError");
       var Ar = Nr;
-      T.DatabaseError = Ar;
+      T2.DatabaseError = Ar;
       var qr = class qr {
         constructor(e4, t5) {
           this.length = e4, this.chunk = t5, this.name = "copyData";
@@ -41357,7 +41357,7 @@ var init_serverless = __esm({
       };
       a(qr, "CopyDataMessage");
       var Cr = qr;
-      T.CopyDataMessage = Cr;
+      T2.CopyDataMessage = Cr;
       var Qr = class Qr {
         constructor(e4, t5, n5, i4) {
           this.length = e4, this.name = t5, this.binary = n5, this.columnTypes = new Array(i4);
@@ -41365,7 +41365,7 @@ var init_serverless = __esm({
       };
       a(Qr, "CopyResponse");
       var Tr = Qr;
-      T.CopyResponse = Tr;
+      T2.CopyResponse = Tr;
       var jr = class jr {
         constructor(e4, t5, n5, i4, s4, o4, u4) {
           this.name = e4, this.tableID = t5, this.columnID = n5, this.dataTypeID = i4, this.dataTypeSize = s4, this.dataTypeModifier = o4, this.format = u4;
@@ -41373,7 +41373,7 @@ var init_serverless = __esm({
       };
       a(jr, "Field");
       var Ir = jr;
-      T.Field = Ir;
+      T2.Field = Ir;
       var Wr = class Wr {
         constructor(e4, t5) {
           this.length = e4, this.fieldCount = t5, this.name = "rowDescription", this.fields = new Array(
@@ -41383,7 +41383,7 @@ var init_serverless = __esm({
       };
       a(Wr, "RowDescriptionMessage");
       var Pr = Wr;
-      T.RowDescriptionMessage = Pr;
+      T2.RowDescriptionMessage = Pr;
       var Hr = class Hr {
         constructor(e4, t5) {
           this.length = e4, this.parameterCount = t5, this.name = "parameterDescription", this.dataTypeIDs = new Array(this.parameterCount);
@@ -41391,7 +41391,7 @@ var init_serverless = __esm({
       };
       a(Hr, "ParameterDescriptionMessage");
       var Br = Hr;
-      T.ParameterDescriptionMessage = Br;
+      T2.ParameterDescriptionMessage = Br;
       var Gr = class Gr {
         constructor(e4, t5, n5) {
           this.length = e4, this.parameterName = t5, this.parameterValue = n5, this.name = "parameterStatus";
@@ -41399,7 +41399,7 @@ var init_serverless = __esm({
       };
       a(Gr, "ParameterStatusMessage");
       var Lr = Gr;
-      T.ParameterStatusMessage = Lr;
+      T2.ParameterStatusMessage = Lr;
       var $r = class $r {
         constructor(e4, t5) {
           this.length = e4, this.salt = t5, this.name = "authenticationMD5Password";
@@ -41407,7 +41407,7 @@ var init_serverless = __esm({
       };
       a($r, "AuthenticationMD5Password");
       var Rr = $r;
-      T.AuthenticationMD5Password = Rr;
+      T2.AuthenticationMD5Password = Rr;
       var Vr = class Vr {
         constructor(e4, t5, n5) {
           this.length = e4, this.processID = t5, this.secretKey = n5, this.name = "backendKeyData";
@@ -41418,7 +41418,7 @@ var init_serverless = __esm({
         "BackendKeyDataMessage"
       );
       var Fr = Vr;
-      T.BackendKeyDataMessage = Fr;
+      T2.BackendKeyDataMessage = Fr;
       var Kr = class Kr {
         constructor(e4, t5, n5, i4) {
           this.length = e4, this.processId = t5, this.channel = n5, this.payload = i4, this.name = "notification";
@@ -41426,7 +41426,7 @@ var init_serverless = __esm({
       };
       a(Kr, "NotificationResponseMessage");
       var Mr = Kr;
-      T.NotificationResponseMessage = Mr;
+      T2.NotificationResponseMessage = Mr;
       var zr = class zr {
         constructor(e4, t5) {
           this.length = e4, this.status = t5, this.name = "readyForQuery";
@@ -41434,7 +41434,7 @@ var init_serverless = __esm({
       };
       a(zr, "ReadyForQueryMessage");
       var Dr = zr;
-      T.ReadyForQueryMessage = Dr;
+      T2.ReadyForQueryMessage = Dr;
       var Yr = class Yr {
         constructor(e4, t5) {
           this.length = e4, this.text = t5, this.name = "commandComplete";
@@ -41442,7 +41442,7 @@ var init_serverless = __esm({
       };
       a(Yr, "CommandCompleteMessage");
       var kr = Yr;
-      T.CommandCompleteMessage = kr;
+      T2.CommandCompleteMessage = kr;
       var Zr = class Zr {
         constructor(e4, t5) {
           this.length = e4, this.fields = t5, this.name = "dataRow", this.fieldCount = t5.length;
@@ -41450,7 +41450,7 @@ var init_serverless = __esm({
       };
       a(Zr, "DataRowMessage");
       var Ur = Zr;
-      T.DataRowMessage = Ur;
+      T2.DataRowMessage = Ur;
       var Jr = class Jr {
         constructor(e4, t5) {
           this.length = e4, this.message = t5, this.name = "notice";
@@ -41458,7 +41458,7 @@ var init_serverless = __esm({
       };
       a(Jr, "NoticeMessage");
       var Or = Jr;
-      T.NoticeMessage = Or;
+      T2.NoticeMessage = Or;
     });
     bs = I((xt) => {
       "use strict";
@@ -44674,8 +44674,8 @@ function haveSameKeys(left, right) {
   if (leftKeys.length !== rightKeys.length) {
     return false;
   }
-  for (const [index2, key] of leftKeys.entries()) {
-    if (key !== rightKeys[index2]) {
+  for (const [index3, key] of leftKeys.entries()) {
+    if (key !== rightKeys[index3]) {
       return false;
     }
   }
@@ -46563,6 +46563,9 @@ var init_columns = __esm({
 });
 
 // node_modules/drizzle-orm/pg-core/indexes.js
+function index(name) {
+  return new IndexBuilderOn(false, name);
+}
 function uniqueIndex(name) {
   return new IndexBuilderOn(true, name);
 }
@@ -47488,8 +47491,8 @@ var init_dialect = __esm({
           return void 0;
         }
         const joinsArray = [];
-        for (const [index2, joinMeta] of joins.entries()) {
-          if (index2 === 0) {
+        for (const [index3, joinMeta] of joins.entries()) {
+          if (index3 === 0) {
             joinsArray.push(sql` `);
           }
           const table = joinMeta.table;
@@ -47516,7 +47519,7 @@ var init_dialect = __esm({
               sql`${sql.raw(joinMeta.joinType)} join${lateralSql} ${table}${onSql}`
             );
           }
-          if (index2 < joins.length - 1) {
+          if (index3 < joins.length - 1) {
             joinsArray.push(sql` `);
           }
         }
@@ -51520,6 +51523,7 @@ __export(schema_exports, {
   tasks: () => tasks,
   users: () => users,
   workSessions: () => workSessions,
+  zapAtividadeDiaria: () => zapAtividadeDiaria,
   zapBackupLimite: () => zapBackupLimite,
   zapBackupPartes: () => zapBackupPartes,
   zapBackups: () => zapBackups,
@@ -51527,9 +51531,10 @@ __export(schema_exports, {
   zapFunil: () => zapFunil,
   zapFunilHistorico: () => zapFunilHistorico,
   zapOptOutRemocoes: () => zapOptOutRemocoes,
-  zapOptOuts: () => zapOptOuts
+  zapOptOuts: () => zapOptOuts,
+  zapTransportadores: () => zapTransportadores
 });
-var appSettings, tags, users, sellers, clients, tasks, reminders, chatMessages, knowledgeDocuments, workSessions, siteOrders, abandonedCarts, automationRuns, coupons, msgTemplates, emailTemplateCategories, emailTemplates, emailCampaigns, emailCampaignRecipients, emailSuppressions, blockedContacts, emailSendCounters, taskDeletionLogs, passwordResetTokens, emailSequences, emailSequenceSteps, emailSequenceEnrollments, emailSequenceSends, emailEvents, automationRules, marketingLists, marketingContacts, companies, contacts, publicSources, consentRecords, suppressionList, auditLogs, fatProducts, fatOrders, smbiOrderEvents, smbiRobotState, smbiClientRegistrations, fatCommissions, fatOrderDeletionLogs, catalogDocuments, catalogImages, catalogSpecs, radarEstablishments, radarEnrichment, radarLeadActions, radarLeadEvents, creditReports, creditQueries, creditSettings, creditReportLinks, adminOrderActions, zapOptOuts, authAttempts, zapOptOutRemocoes, zapContatosEnviados, zapFunil, zapFunilHistorico, zapBackups, zapBackupPartes, zapBackupLimite, salesSettings, salesJourneys, salesBatches, salesMessages, salesMessageAttempts, salesEvents, salesExceptions, salesSyncOps, salesOptIns, salesAgentKb, salesAgentConversations, salesAgentMessages, salesHeartbeats, salesCrmEspelho, salesRadarEmailReceita;
+var appSettings, tags, users, sellers, clients, tasks, reminders, chatMessages, knowledgeDocuments, workSessions, siteOrders, abandonedCarts, automationRuns, coupons, msgTemplates, emailTemplateCategories, emailTemplates, emailCampaigns, emailCampaignRecipients, emailSuppressions, blockedContacts, emailSendCounters, taskDeletionLogs, passwordResetTokens, emailSequences, emailSequenceSteps, emailSequenceEnrollments, emailSequenceSends, emailEvents, automationRules, marketingLists, marketingContacts, companies, contacts, publicSources, consentRecords, suppressionList, auditLogs, fatProducts, fatOrders, smbiOrderEvents, smbiRobotState, smbiClientRegistrations, fatCommissions, fatOrderDeletionLogs, catalogDocuments, catalogImages, catalogSpecs, radarEstablishments, radarEnrichment, radarLeadActions, radarLeadEvents, creditReports, creditQueries, creditSettings, creditReportLinks, adminOrderActions, zapOptOuts, authAttempts, zapOptOutRemocoes, zapContatosEnviados, zapFunil, zapFunilHistorico, zapBackups, zapBackupPartes, zapBackupLimite, salesSettings, salesJourneys, salesBatches, salesMessages, salesMessageAttempts, salesEvents, salesExceptions, salesSyncOps, salesOptIns, salesAgentKb, salesAgentConversations, salesAgentMessages, salesHeartbeats, salesCrmEspelho, salesRadarEmailReceita, zapAtividadeDiaria, zapTransportadores;
 var init_schema2 = __esm({
   "server/db/schema.ts"() {
     "use strict";
@@ -52810,6 +52815,42 @@ var init_schema2 = __esm({
       sourceRelease: text("source_release").notNull(),
       verificadoEm: timestamp("verificado_em").defaultNow().notNull()
     });
+    zapAtividadeDiaria = pgTable("zap_atividade_diaria", {
+      id: serial("id").primaryKey(),
+      userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+      data: date("data", { mode: "string" }).notNull(),
+      contatosFeitos: integer("contatos_feitos").notNull().default(0),
+      contatosClientes: integer("contatos_clientes").notNull().default(0),
+      agendamentos: integer("agendamentos").notNull().default(0),
+      leadsCriados: integer("leads_criados").notNull().default(0),
+      fasesMovidas: integer("fases_movidas").notNull().default(0),
+      mensagensEnviadas: integer("mensagens_enviadas").notNull().default(0),
+      versaoExtensao: varchar("versao_extensao", { length: 20 }),
+      atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).defaultNow().notNull()
+    }, (t5) => ({ userDataUq: uniqueIndex("zap_atividade_diaria_user_data_uq").on(t5.userId, t5.data) }));
+    zapTransportadores = pgTable("zap_transportadores", {
+      id: serial("id").primaryKey(),
+      nomeHash: varchar("nome_hash", { length: 128 }).notNull(),
+      telefone: varchar("telefone", { length: 15 }),
+      nome: varchar("nome", { length: 200 }).notNull(),
+      nomeLimpo: varchar("nome_limpo", { length: 120 }),
+      tipo: varchar("tipo", { length: 20 }).notNull(),
+      // motorista | transportadora
+      cidade: varchar("cidade", { length: 80 }),
+      uf: char("uf", { length: 2 }),
+      regioes: text("regioes").array().notNull().default([]),
+      notas: text("notas"),
+      origem: varchar("origem", { length: 10 }).notNull(),
+      // nome | manual
+      criadoPor: integer("criado_por").references(() => users.id, { onDelete: "set null" }),
+      criadoEm: timestamp("criado_em", { withTimezone: true }).defaultNow().notNull(),
+      atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).defaultNow().notNull(),
+      editadoNoCrmEm: timestamp("editado_no_crm_em", { withTimezone: true })
+    }, (t5) => ({
+      telefoneIdx: index("zap_transportadores_telefone_idx").on(t5.telefone),
+      nomeHashIdx: index("zap_transportadores_nome_hash_idx").on(t5.nomeHash),
+      ufIdx: index("zap_transportadores_uf_idx").on(t5.uf)
+    }));
   }
 });
 
@@ -52990,9 +53031,9 @@ function base32Decodificar(texto3) {
 function gerarSegredoTotp() {
   return base32Codificar((0, import_node_crypto2.randomBytes)(20));
 }
-function hotp(segredo, contador2, digitos2 = 6, algoritmo = "sha1") {
+function hotp(segredo, contador3, digitos2 = 6, algoritmo = "sha1") {
   const msg = Buffer.alloc(8);
-  msg.writeBigUInt64BE(BigInt(contador2));
+  msg.writeBigUInt64BE(BigInt(contador3));
   const h3 = (0, import_node_crypto2.createHmac)(algoritmo, segredo).update(msg).digest();
   const off = h3[h3.length - 1] & 15;
   const bin = (h3[off] & 127) << 24 | h3[off + 1] << 16 | h3[off + 2] << 8 | h3[off + 3];
@@ -53078,10 +53119,10 @@ var init_totp = __esm({
 
 // server/lib/totpFluxo.ts
 async function validarSegundoFator(args) {
-  const { usuario, codigo, armazenamento, contador: contador2 } = args;
-  if (await contador2.bloqueado()) return { ok: false, motivo: "bloqueado" };
+  const { usuario, codigo, armazenamento, contador: contador3 } = args;
+  if (await contador3.bloqueado()) return { ok: false, motivo: "bloqueado" };
   const recusar = async () => {
-    await contador2.falhar();
+    await contador3.falhar();
     return { ok: false, motivo: "invalido" };
   };
   const tipo = tipoDoCodigo(codigo);
@@ -53096,12 +53137,12 @@ async function validarSegundoFator(args) {
     const r5 = verificarTotp(segredo, codigo, { agora: args.agora, ultimoPasso: usuario.totpLastStep });
     if (!r5.ok) return recusar();
     if (!await armazenamento.consumirPasso(usuario.id, r5.passo)) return recusar();
-    await contador2.limpar();
+    await contador3.limpar();
     return { ok: true, via: "totp" };
   }
   if (tipo === "recuperacao") {
     if (!await armazenamento.consumirRecuperacao(usuario.id, hashCodigoRecuperacao(codigo))) return recusar();
-    await contador2.limpar();
+    await contador3.limpar();
     return { ok: true, via: "recuperacao" };
   }
   return recusar();
@@ -54046,8 +54087,8 @@ function decodeTrieDict(input, resultLength, atomCount, dict1AtomCount, ngramCou
   let poolSize = 0;
   let ngramIndex = 0;
   function readNgramReferences(count2, startSlot) {
-    for (let index2 = 0; index2 < count2; index2++) {
-      const slot = startSlot + index2;
+    for (let index3 = 0; index3 < count2; index3++) {
+      const slot = startSlot + index3;
       const a5 = readSlotCode();
       const b3 = readSlotCode();
       references[ngramIndex * 2] = a5;
@@ -54063,9 +54104,9 @@ function decodeTrieDict(input, resultLength, atomCount, dict1AtomCount, ngramCou
   readNgramReferences(dictSize - dict1AtomCount, dict1AtomCount);
   const pool = new Uint16Array(poolSize);
   let write = 0;
-  for (let index2 = 0; index2 < ngramIndex; index2++) {
+  for (let index3 = 0; index3 < ngramIndex; index3++) {
     for (let half = 0; half < 2; half++) {
-      const source = references[index2 * 2 + half];
+      const source = references[index3 * 2 + half];
       const value2 = single[source];
       if (value2 < 0) {
         let read = start2[source];
@@ -54198,11 +54239,11 @@ function determineBranch(decodeTree, current, nodeIndex, char2) {
     return -1;
   const packedKeySlots = branchCount + 1 >> 1;
   const branchEnd = nodeIndex + packedKeySlots + branchCount;
-  for (let index2 = 0; index2 < branchCount; index2++) {
-    const packed = decodeTree[nodeIndex + (index2 >> 1)];
-    const key = packed >> ((index2 & 1) << 3) & 255;
+  for (let index3 = 0; index3 < branchCount; index3++) {
+    const packed = decodeTree[nodeIndex + (index3 >> 1)];
+    const key = packed >> ((index3 & 1) << 3) & 255;
     if (key === char2) {
-      const pointerIndex = nodeIndex + packedKeySlots + index2;
+      const pointerIndex = nodeIndex + packedKeySlots + index3;
       return branchEnd + decodeTree[pointerIndex] & 65535;
     }
     if (key > char2)
@@ -55904,7 +55945,7 @@ var init_Parser = __esm({
         if (!this.isVoidElement(name)) {
           const pos = this.stack.indexOf(name);
           if (pos !== -1) {
-            for (let index2 = 0; index2 < pos; index2++) {
+            for (let index3 = 0; index3 < pos; index3++) {
               this.popElement(true);
             }
             this.popElement(false);
@@ -55990,8 +56031,8 @@ var init_Parser = __esm({
         this.attribvalue = "";
       }
       getInstructionName(value2) {
-        const index2 = value2.search(reNameEnd);
-        let name = index2 < 0 ? value2 : value2.substr(0, index2);
+        const index3 = value2.search(reNameEnd);
+        let name = index3 < 0 ? value2 : value2.substr(0, index3);
         if (this.lowerCaseTagNames) {
           name = name.toLowerCase();
         }
@@ -56062,8 +56103,8 @@ var init_Parser = __esm({
       onend() {
         if (this.cbs.onclosetag) {
           this.endIndex = this.startIndex;
-          for (let index2 = 0; index2 < this.stack.length; index2++) {
-            this.cbs.onclosetag(this.stack[index2], true);
+          for (let index3 = 0; index3 < this.stack.length; index3++) {
+            this.cbs.onclosetag(this.stack[index3], true);
           }
         }
         this.cbs.onend?.();
@@ -56292,9 +56333,9 @@ function cloneNode(node, recursive = false) {
 }
 function cloneChildren(childs) {
   const children = childs.map((child) => cloneNode(child, true));
-  for (let index2 = 1; index2 < children.length; index2++) {
-    children[index2].prev = children[index2 - 1];
-    children[index2 - 1].next = children[index2];
+  for (let index3 = 1; index3 < children.length; index3++) {
+    children[index3].prev = children[index3 - 1];
+    children[index3 - 1].next = children[index3];
   }
   return children;
 }
@@ -56800,17 +56841,17 @@ function encodeXML(input) {
   const { length: length2 } = input;
   let out;
   let last3 = 0;
-  let index2 = 0;
-  while (index2 < length2) {
-    const char2 = input.charCodeAt(index2);
+  let index3 = 0;
+  while (index3 < length2) {
+    const char2 = input.charCodeAt(index3);
     if (!isXmlEscapable(char2)) {
-      const bound = Math.min(index2 + 32, length2);
-      let next = index2 + 1;
+      const bound = Math.min(index3 + 32, length2);
+      let next = index3 + 1;
       while (next < bound && !isXmlEscapable(input.charCodeAt(next))) {
         next++;
       }
       if (next < bound) {
-        index2 = next;
+        index3 = next;
         continue;
       }
       if (next >= length2)
@@ -56818,23 +56859,23 @@ function encodeXML(input) {
       xmlEncodeRegex.lastIndex = next;
       if (!xmlEncodeRegex.test(input))
         break;
-      index2 = xmlEncodeRegex.lastIndex - 1;
+      index3 = xmlEncodeRegex.lastIndex - 1;
       continue;
     }
     if (out === void 0)
-      out = input.substring(0, index2);
-    else if (last3 !== index2)
-      out += input.substring(last3, index2);
+      out = input.substring(0, index3);
+    else if (last3 !== index3)
+      out += input.substring(last3, index3);
     if (char2 < 64) {
       out += getEscape(char2);
-      last3 = index2 += 1;
+      last3 = index3 += 1;
       continue;
     }
-    const cp = input.codePointAt(index2);
+    const cp = input.codePointAt(index3);
     out += `&#x${cp.toString(16)};`;
     if (cp !== char2)
-      index2++;
-    last3 = index2 += 1;
+      index3++;
+    last3 = index3 += 1;
   }
   if (out === void 0)
     return input;
@@ -56849,12 +56890,12 @@ function escapeWithRegex(re, data2) {
   let out = "";
   let last3 = 0;
   do {
-    const index2 = re.lastIndex - 1;
-    if (last3 !== index2)
-      out += data2.substring(last3, index2);
-    const char2 = data2.charCodeAt(index2);
+    const index3 = re.lastIndex - 1;
+    if (last3 !== index3)
+      out += data2.substring(last3, index3);
+    const char2 = data2.charCodeAt(index3);
     out += getEscape(char2);
-    last3 = index2 + 1;
+    last3 = index3 + 1;
   } while (re.test(data2));
   return out + data2.substring(last3);
 }
@@ -56907,15 +56948,15 @@ function render(node, options = {}) {
   const nodes = "length" in node ? node : [node];
   const xmlMode = options.xmlMode ?? false;
   let output = "";
-  for (let index2 = 0; index2 < nodes.length; index2++) {
-    output += renderNode(nodes[index2], options, xmlMode);
+  for (let index3 = 0; index3 < nodes.length; index3++) {
+    output += renderNode(nodes[index3], options, xmlMode);
   }
   return output;
 }
 function renderChildren(children, options, xmlMode) {
   let output = "";
-  for (let index2 = 0; index2 < children.length; index2++) {
-    output += renderNode(children[index2], options, xmlMode);
+  for (let index3 = 0; index3 < children.length; index3++) {
+    output += renderNode(children[index3], options, xmlMode);
   }
   return output;
 }
@@ -57182,16 +57223,16 @@ var init_feeds = __esm({
 
 // node_modules/sanitize-html/node_modules/domutils/dist/helpers.js
 function removeSubsets(nodes) {
-  let index2 = nodes.length;
-  while (--index2 >= 0) {
-    const node = nodes[index2];
-    if (index2 > 0 && nodes.lastIndexOf(node, index2 - 1) >= 0) {
-      nodes.splice(index2, 1);
+  let index3 = nodes.length;
+  while (--index3 >= 0) {
+    const node = nodes[index3];
+    if (index3 > 0 && nodes.lastIndexOf(node, index3 - 1) >= 0) {
+      nodes.splice(index3, 1);
       continue;
     }
     for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
       if (nodes.includes(ancestor)) {
-        nodes.splice(index2, 1);
+        nodes.splice(index3, 1);
         break;
       }
     }
@@ -57215,17 +57256,17 @@ function compareDocumentPosition(nodeA, nodeB) {
     current = current.parent;
   }
   const maxIndex = Math.min(aParents.length, bParents.length);
-  let index2 = 0;
-  while (index2 < maxIndex && aParents[index2] === bParents[index2]) {
-    index2++;
+  let index3 = 0;
+  while (index3 < maxIndex && aParents[index3] === bParents[index3]) {
+    index3++;
   }
-  if (index2 === 0) {
+  if (index3 === 0) {
     return DocumentPosition.DISCONNECTED;
   }
-  const sharedParent = aParents[index2 - 1];
+  const sharedParent = aParents[index3 - 1];
   const siblings = sharedParent.children;
-  const aSibling = aParents[index2];
-  const bSibling = bParents[index2];
+  const aSibling = aParents[index3];
+  const bSibling = bParents[index3];
   if (siblings.indexOf(aSibling) > siblings.indexOf(bSibling)) {
     if (sharedParent === nodeB) {
       return DocumentPosition.FOLLOWING | DocumentPosition.CONTAINED_BY;
@@ -57238,7 +57279,7 @@ function compareDocumentPosition(nodeA, nodeB) {
   return DocumentPosition.PRECEDING;
 }
 function uniqueSort(nodes) {
-  nodes = nodes.filter((node, index2, array) => !array.includes(node, index2 + 1));
+  nodes = nodes.filter((node, index3, array) => !array.includes(node, index3 + 1));
   nodes.sort((a5, b3) => {
     const relative = compareDocumentPosition(a5, b3);
     if (relative & DocumentPosition.PRECEDING) {
@@ -57713,16 +57754,16 @@ var require_picocolors = __commonJS({
     var env = p4.env || {};
     var isColorSupported = !(!!env.NO_COLOR || argv.includes("--no-color")) && (!!env.FORCE_COLOR || argv.includes("--color") || p4.platform === "win32" || (p4.stdout || {}).isTTY && env.TERM !== "dumb" || !!env.CI);
     var formatter = (open, close, replace = open) => (input) => {
-      let string = "" + input, index2 = string.indexOf(close, open.length);
-      return ~index2 ? open + replaceClose(string, close, replace, index2) + close : open + string + close;
+      let string = "" + input, index3 = string.indexOf(close, open.length);
+      return ~index3 ? open + replaceClose(string, close, replace, index3) + close : open + string + close;
     };
-    var replaceClose = (string, close, replace, index2) => {
+    var replaceClose = (string, close, replace, index3) => {
       let result = "", cursor = 0;
       do {
-        result += string.substring(cursor, index2) + replace;
-        cursor = index2 + close.length;
-        index2 = string.indexOf(close, cursor);
-      } while (~index2);
+        result += string.substring(cursor, index3) + replace;
+        cursor = index3 + close.length;
+        index3 = string.indexOf(close, cursor);
+      } while (~index3);
       return result + string.substring(cursor);
     };
     var createColors = (enabled = isColorSupported) => {
@@ -58121,8 +58162,8 @@ var require_css_syntax_error = __commonJS({
         let start2 = Math.max(this.line - 3, 0);
         let end2 = Math.min(this.line + 2, lines.length);
         let maxWidth = String(end2).length;
-        return lines.slice(start2, end2).map((line3, index2) => {
-          let number3 = start2 + 1 + index2;
+        return lines.slice(start2, end2).map((line3, index3) => {
+          let number3 = start2 + 1 + index3;
           let gutter = " " + (" " + number3).slice(-maxWidth) + " | ";
           if (number3 === this.line) {
             if (line3.length > 160) {
@@ -58785,8 +58826,8 @@ var require_node6 = __commonJS({
       }
       next() {
         if (!this.parent) return void 0;
-        let index2 = this.parent.index(this);
-        return this.parent.nodes[index2 + 1];
+        let index3 = this.parent.index(this);
+        return this.parent.nodes[index3 + 1];
       }
       positionBy(opts2 = {}) {
         let inputString = "document" in this.source.input ? this.source.input.document : this.source.input.css;
@@ -58802,17 +58843,17 @@ var require_node6 = __commonJS({
             sourceOffset(inputString, this.source.start),
             sourceOffset(inputString, this.source.end)
           );
-          let index2 = stringRepresentation.indexOf(opts2.word);
-          if (index2 !== -1) pos = this.positionInside(index2);
+          let index3 = stringRepresentation.indexOf(opts2.word);
+          if (index3 !== -1) pos = this.positionInside(index3);
         }
         return pos;
       }
-      positionInside(index2) {
+      positionInside(index3) {
         let column = this.source.start.column;
         let line3 = this.source.start.line;
         let inputString = "document" in this.source.input ? this.source.input.document : this.source.input.css;
         let offset2 = sourceOffset(inputString, this.source.start);
-        let end2 = offset2 + index2;
+        let end2 = offset2 + index3;
         for (let i4 = offset2; i4 < end2; i4++) {
           if (inputString[i4] === "\n") {
             column = 1;
@@ -58825,8 +58866,8 @@ var require_node6 = __commonJS({
       }
       prev() {
         if (!this.parent) return void 0;
-        let index2 = this.parent.index(this);
-        return this.parent.nodes[index2 - 1];
+        let index3 = this.parent.index(this);
+        return this.parent.nodes[index3 - 1];
       }
       rangeBy(opts2 = {}) {
         let inputString = "document" in this.source.input ? this.source.input.document : this.source.input.css;
@@ -58857,10 +58898,10 @@ var require_node6 = __commonJS({
             sourceOffset(inputString, this.source.start),
             sourceOffset(inputString, this.source.end)
           );
-          let index2 = stringRepresentation.indexOf(opts2.word);
-          if (index2 !== -1) {
-            start2 = this.positionInside(index2);
-            end2 = this.positionInside(index2 + opts2.word.length);
+          let index3 = stringRepresentation.indexOf(opts2.word);
+          if (index3 !== -1) {
+            start2 = this.positionInside(index3);
+            end2 = this.positionInside(index3 + opts2.word.length);
           }
         } else {
           if (opts2.start) {
@@ -59121,10 +59162,10 @@ var require_container = __commonJS({
       each(callback) {
         if (!this.proxyOf.nodes) return void 0;
         let iterator = this.getIterator();
-        let index2, result;
+        let index3, result;
         while (this.indexes[iterator] < this.proxyOf.nodes.length) {
-          index2 = this.indexes[iterator];
-          result = callback(this.proxyOf.nodes[index2], index2);
+          index3 = this.indexes[iterator];
+          result = callback(this.proxyOf.nodes[index3], index3);
           if (result === false) break;
           this.indexes[iterator] += 1;
         }
@@ -59154,7 +59195,7 @@ var require_container = __commonJS({
                 return node[prop](
                   ...args.map((i4) => {
                     if (typeof i4 === "function") {
-                      return (child, index2) => i4(child.toProxy(), index2);
+                      return (child, index3) => i4(child.toProxy(), index3);
                     } else {
                       return i4;
                     }
@@ -59197,11 +59238,11 @@ var require_container = __commonJS({
         let nodes = this.normalize(add2, this.proxyOf.nodes[existIndex]).reverse();
         existIndex = this.index(exist);
         for (let node of nodes) this.proxyOf.nodes.splice(existIndex + 1, 0, node);
-        let index2;
+        let index3;
         for (let id2 in this.indexes) {
-          index2 = this.indexes[id2];
-          if (existIndex < index2) {
-            this.indexes[id2] = index2 + nodes.length;
+          index3 = this.indexes[id2];
+          if (existIndex < index3) {
+            this.indexes[id2] = index3 + nodes.length;
           }
         }
         this.markDirty();
@@ -59217,11 +59258,11 @@ var require_container = __commonJS({
         ).reverse();
         existIndex = this.index(exist);
         for (let node of nodes) this.proxyOf.nodes.splice(existIndex, 0, node);
-        let index2;
+        let index3;
         for (let id2 in this.indexes) {
-          index2 = this.indexes[id2];
-          if (existIndex <= index2) {
-            this.indexes[id2] = index2 + nodes.length;
+          index3 = this.indexes[id2];
+          if (existIndex <= index3) {
+            this.indexes[id2] = index3 + nodes.length;
           }
         }
         this.markDirty();
@@ -59303,11 +59344,11 @@ var require_container = __commonJS({
         child = this.index(child);
         this.proxyOf.nodes[child].parent = void 0;
         this.proxyOf.nodes.splice(child, 1);
-        let index2;
+        let index3;
         for (let id2 in this.indexes) {
-          index2 = this.indexes[id2];
-          if (index2 >= child) {
-            this.indexes[id2] = index2 - 1;
+          index3 = this.indexes[id2];
+          if (index3 >= child) {
+            this.indexes[id2] = index3 - 1;
           }
         }
         this.markDirty();
@@ -59334,18 +59375,18 @@ var require_container = __commonJS({
         let stack = [{ iterator: this.getIterator(), node: this.proxyOf }];
         while (stack.length > 0) {
           let { iterator, node } = stack[stack.length - 1];
-          let index2 = node.indexes[iterator];
-          if (index2 >= node.proxyOf.nodes.length) {
+          let index3 = node.indexes[iterator];
+          if (index3 >= node.proxyOf.nodes.length) {
             delete node.indexes[iterator];
             stack.pop();
             let parent = stack[stack.length - 1];
             if (parent) parent.node.indexes[parent.iterator] += 1;
             continue;
           }
-          let child = node.proxyOf.nodes[index2];
+          let child = node.proxyOf.nodes[index3];
           let result;
           try {
-            result = callback(child, index2);
+            result = callback(child, index3);
           } catch (e4) {
             throw child.addToError(e4);
           }
@@ -59820,11 +59861,11 @@ var require_util = __commonJS({
       aRoot = aRoot.replace(/\/$/, "");
       var level = 0;
       while (aPath.indexOf(aRoot + "/") !== 0) {
-        var index2 = aRoot.lastIndexOf("/");
-        if (index2 < 0) {
+        var index3 = aRoot.lastIndexOf("/");
+        if (index3 < 0) {
           return aPath;
         }
-        aRoot = aRoot.slice(0, index2);
+        aRoot = aRoot.slice(0, index3);
         if (aRoot.match(/^([^\/]+:\/)?\/*$/)) {
           return aPath;
         }
@@ -60018,9 +60059,9 @@ var require_util = __commonJS({
           throw new Error("sourceMapURL could not be parsed");
         }
         if (parsed.path) {
-          var index2 = parsed.path.lastIndexOf("/");
-          if (index2 >= 0) {
-            parsed.path = parsed.path.substring(0, index2 + 1);
+          var index3 = parsed.path.lastIndexOf("/");
+          if (index3 >= 0) {
+            parsed.path = parsed.path.substring(0, index3 + 1);
           }
         }
         sourceURL = join(urlGenerate(parsed), sourceURL);
@@ -60466,7 +60507,7 @@ var require_binary_search = __commonJS({
       if (aHaystack.length === 0) {
         return -1;
       }
-      var index2 = recursiveSearch(
+      var index3 = recursiveSearch(
         -1,
         aHaystack.length,
         aNeedle,
@@ -60474,16 +60515,16 @@ var require_binary_search = __commonJS({
         aCompare,
         aBias || exports2.GREATEST_LOWER_BOUND
       );
-      if (index2 < 0) {
+      if (index3 < 0) {
         return -1;
       }
-      while (index2 - 1 >= 0) {
-        if (aCompare(aHaystack[index2], aHaystack[index2 - 1], true) !== 0) {
+      while (index3 - 1 >= 0) {
+        if (aCompare(aHaystack[index3], aHaystack[index3 - 1], true) !== 0) {
           break;
         }
-        --index2;
+        --index3;
       }
-      return index2;
+      return index3;
     };
   }
 });
@@ -60587,8 +60628,8 @@ var require_source_map_consumer = __commonJS({
         return this.__originalMappings;
       }
     });
-    SourceMapConsumer.prototype._charIsMappingSeparator = function SourceMapConsumer_charIsMappingSeparator(aStr, index2) {
-      var c4 = aStr.charAt(index2);
+    SourceMapConsumer.prototype._charIsMappingSeparator = function SourceMapConsumer_charIsMappingSeparator(aStr, index3) {
+      var c4 = aStr.charAt(index3);
       return c4 === ";" || c4 === ",";
     };
     SourceMapConsumer.prototype._parseMappings = function SourceMapConsumer_parseMappings(aStr, aSourceRoot) {
@@ -60645,7 +60686,7 @@ var require_source_map_consumer = __commonJS({
         return [];
       }
       var mappings = [];
-      var index2 = this._findMapping(
+      var index3 = this._findMapping(
         needle,
         this._originalMappings,
         "originalLine",
@@ -60653,8 +60694,8 @@ var require_source_map_consumer = __commonJS({
         util2.compareByOriginalPositions,
         binarySearch.LEAST_UPPER_BOUND
       );
-      if (index2 >= 0) {
-        var mapping = this._originalMappings[index2];
+      if (index3 >= 0) {
+        var mapping = this._originalMappings[index3];
         if (aArgs.column === void 0) {
           var originalLine = mapping.originalLine;
           while (mapping && mapping.originalLine === originalLine) {
@@ -60663,7 +60704,7 @@ var require_source_map_consumer = __commonJS({
               column: util2.getArg(mapping, "generatedColumn", null),
               lastColumn: util2.getArg(mapping, "lastGeneratedColumn", null)
             });
-            mapping = this._originalMappings[++index2];
+            mapping = this._originalMappings[++index3];
           }
         } else {
           var originalColumn = mapping.originalColumn;
@@ -60673,7 +60714,7 @@ var require_source_map_consumer = __commonJS({
               column: util2.getArg(mapping, "generatedColumn", null),
               lastColumn: util2.getArg(mapping, "lastGeneratedColumn", null)
             });
-            mapping = this._originalMappings[++index2];
+            mapping = this._originalMappings[++index3];
           }
         }
       }
@@ -60817,36 +60858,36 @@ var require_source_map_consumer = __commonJS({
       var previousSource = 0;
       var previousName = 0;
       var length2 = aStr.length;
-      var index2 = 0;
+      var index3 = 0;
       var cachedSegments = {};
       var temp = {};
       var originalMappings = [];
       var generatedMappings = [];
       var mapping, str, segment, end2, value2;
       let subarrayStart = 0;
-      while (index2 < length2) {
-        if (aStr.charAt(index2) === ";") {
+      while (index3 < length2) {
+        if (aStr.charAt(index3) === ";") {
           generatedLine++;
-          index2++;
+          index3++;
           previousGeneratedColumn = 0;
           sortGenerated(generatedMappings, subarrayStart);
           subarrayStart = generatedMappings.length;
-        } else if (aStr.charAt(index2) === ",") {
-          index2++;
+        } else if (aStr.charAt(index3) === ",") {
+          index3++;
         } else {
           mapping = new Mapping();
           mapping.generatedLine = generatedLine;
-          for (end2 = index2; end2 < length2; end2++) {
+          for (end2 = index3; end2 < length2; end2++) {
             if (this._charIsMappingSeparator(aStr, end2)) {
               break;
             }
           }
-          str = aStr.slice(index2, end2);
+          str = aStr.slice(index3, end2);
           segment = [];
-          while (index2 < end2) {
-            base64VLQ.decode(aStr, index2, temp);
+          while (index3 < end2) {
+            base64VLQ.decode(aStr, index3, temp);
             value2 = temp.value;
-            index2 = temp.rest;
+            index3 = temp.rest;
             segment.push(value2);
           }
           if (segment.length === 2) {
@@ -60902,10 +60943,10 @@ var require_source_map_consumer = __commonJS({
       return binarySearch.search(aNeedle, aMappings, aComparator, aBias);
     };
     BasicSourceMapConsumer.prototype.computeColumnSpans = function SourceMapConsumer_computeColumnSpans() {
-      for (var index2 = 0; index2 < this._generatedMappings.length; ++index2) {
-        var mapping = this._generatedMappings[index2];
-        if (index2 + 1 < this._generatedMappings.length) {
-          var nextMapping = this._generatedMappings[index2 + 1];
+      for (var index3 = 0; index3 < this._generatedMappings.length; ++index3) {
+        var mapping = this._generatedMappings[index3];
+        if (index3 + 1 < this._generatedMappings.length) {
+          var nextMapping = this._generatedMappings[index3 + 1];
           if (mapping.generatedLine === nextMapping.generatedLine) {
             mapping.lastGeneratedColumn = nextMapping.generatedColumn - 1;
             continue;
@@ -60919,7 +60960,7 @@ var require_source_map_consumer = __commonJS({
         generatedLine: util2.getArg(aArgs, "line"),
         generatedColumn: util2.getArg(aArgs, "column")
       };
-      var index2 = this._findMapping(
+      var index3 = this._findMapping(
         needle,
         this._generatedMappings,
         "generatedLine",
@@ -60927,8 +60968,8 @@ var require_source_map_consumer = __commonJS({
         util2.compareByGeneratedPositionsDeflated,
         util2.getArg(aArgs, "bias", SourceMapConsumer.GREATEST_LOWER_BOUND)
       );
-      if (index2 >= 0) {
-        var mapping = this._generatedMappings[index2];
+      if (index3 >= 0) {
+        var mapping = this._generatedMappings[index3];
         if (mapping.generatedLine === needle.generatedLine) {
           var source = util2.getArg(mapping, "source", null);
           if (source !== null) {
@@ -60966,9 +61007,9 @@ var require_source_map_consumer = __commonJS({
       if (!this.sourcesContent) {
         return null;
       }
-      var index2 = this._findSourceIndex(aSource);
-      if (index2 >= 0) {
-        return this.sourcesContent[index2];
+      var index3 = this._findSourceIndex(aSource);
+      if (index3 >= 0) {
+        return this.sourcesContent[index3];
       }
       var relativeSource = aSource;
       if (this.sourceRoot != null) {
@@ -61005,7 +61046,7 @@ var require_source_map_consumer = __commonJS({
         originalLine: util2.getArg(aArgs, "line"),
         originalColumn: util2.getArg(aArgs, "column")
       };
-      var index2 = this._findMapping(
+      var index3 = this._findMapping(
         needle,
         this._originalMappings,
         "originalLine",
@@ -61013,8 +61054,8 @@ var require_source_map_consumer = __commonJS({
         util2.compareByOriginalPositions,
         util2.getArg(aArgs, "bias", SourceMapConsumer.GREATEST_LOWER_BOUND)
       );
-      if (index2 >= 0) {
-        var mapping = this._originalMappings[index2];
+      if (index3 >= 0) {
+        var mapping = this._originalMappings[index3];
         if (mapping.source === needle.source) {
           return {
             line: util2.getArg(mapping, "generatedLine", null),
@@ -61772,8 +61813,8 @@ var require_input = __commonJS({
       }
       fromLineAndColumn(line3, column) {
         let lineToIndex = getLineToIndex(this);
-        let index2 = lineToIndex[line3 - 1];
-        return index2 + column - 1;
+        let index3 = lineToIndex[line3 - 1];
+        return index3 + column - 1;
       }
       fromOffset(offset2) {
         let lineToIndex = getLineToIndex(this);
@@ -61910,9 +61951,9 @@ var require_root = __commonJS({
         return nodes;
       }
       removeChild(child, ignore) {
-        let index2 = this.index(child);
-        if (!ignore && index2 === 0 && this.nodes.length > 1) {
-          this.nodes[1].raws.before = this.nodes[index2].raws.before;
+        let index3 = this.index(child);
+        if (!ignore && index3 === 0 && this.nodes.length > 1) {
+          this.nodes[1].raws.before = this.nodes[index3].raws.before;
         }
         return super.removeChild(child);
       }
@@ -66100,8 +66141,8 @@ function buildCapiPurchasePayload(order, eventTimeMs = Date.now()) {
     user_data.fn = [sha(parts[0])];
     if (parts.length > 1) user_data.ln = [sha(parts[parts.length - 1])];
   }
-  const uf = (order.state ?? "").trim().toLowerCase();
-  if (/^[a-z]{2}$/.test(uf)) user_data.st = [sha(uf)];
+  const uf2 = (order.state ?? "").trim().toLowerCase();
+  if (/^[a-z]{2}$/.test(uf2)) user_data.st = [sha(uf2)];
   const ct = semAcento(order.city ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
   if (ct) user_data.ct = [sha(ct)];
   const cep = (order.postalCode ?? "").replace(/\D/g, "");
@@ -66909,8 +66950,8 @@ async function autoLabelReport() {
     return { generated: [], waiting: [] };
   }
 }
-function staticCalc(uf, qty) {
-  const r5 = STATIC_REGIONS[uf] ?? { pac: [28, "10\u201315"], sedex: [52, "4\u20137"] };
+function staticCalc(uf2, qty) {
+  const r5 = STATIC_REGIONS[uf2] ?? { pac: [28, "10\u201315"], sedex: [52, "4\u20137"] };
   const f4 = qty >= 10 ? 2.2 : qty >= 5 ? 1.4 : qty >= 3 ? 1.25 : 1;
   return [
     { serviceId: "1", name: "PAC", company: "Correios", price: +(r5.pac[0] * f4).toFixed(2), days: `${r5.pac[1]} dias \xFAteis` },
@@ -66995,16 +67036,16 @@ function clientSignals(headers, fbp, fbc) {
 async function quoteShipping(cep, qty, productId, ufHint) {
   const apiResult = await meCalculate(cep, qty, productId);
   if (apiResult && apiResult.length > 0) return { source: "api", options: apiResult };
-  let uf = ufHint?.toUpperCase() || "";
-  if (!uf) {
+  let uf2 = ufHint?.toUpperCase() || "";
+  if (!uf2) {
     try {
       const r5 = await fetch(`https://viacep.com.br/ws/${cep.replace(/\D/g, "")}/json/`, { signal: AbortSignal.timeout(8e3) });
       const d3 = await r5.json();
-      if (d3.uf) uf = d3.uf;
+      if (d3.uf) uf2 = d3.uf;
     } catch {
     }
   }
-  return { source: "static", options: staticCalc(uf || "RN", qty) };
+  return { source: "static", options: staticCalc(uf2 || "RN", qty) };
 }
 async function reserveLabel(orderId) {
   const rows = await ordersDb.update(siteOrders).set({ meOrderId: "pending", updatedAt: /* @__PURE__ */ new Date() }).where(and(
@@ -68112,9 +68153,9 @@ var require_bit_buffer = __commonJS({
       this.length = 0;
     }
     BitBuffer.prototype = {
-      get: function(index2) {
-        const bufIndex = Math.floor(index2 / 8);
-        return (this.buffer[bufIndex] >>> 7 - index2 % 8 & 1) === 1;
+      get: function(index3) {
+        const bufIndex = Math.floor(index3 / 8);
+        return (this.buffer[bufIndex] >>> 7 - index3 % 8 & 1) === 1;
       },
       put: function(num, length2) {
         for (let i4 = 0; i4 < length2; i4++) {
@@ -68151,9 +68192,9 @@ var require_bit_matrix = __commonJS({
       this.reservedBit = new Uint8Array(size * size);
     }
     BitMatrix.prototype.set = function(row, col, value2, reserved) {
-      const index2 = row * this.size + col;
-      this.data[index2] = value2;
-      if (reserved) this.reservedBit[index2] = true;
+      const index3 = row * this.size + col;
+      this.data[index3] = value2;
+      if (reserved) this.reservedBit[index3] = true;
     };
     BitMatrix.prototype.get = function(row, col) {
       return this.data[row * this.size + col];
@@ -69301,15 +69342,15 @@ var require_dijkstra = __commonJS({
        */
       PriorityQueue: {
         make: function(opts2) {
-          var T = dijkstra.PriorityQueue, t5 = {}, key;
+          var T2 = dijkstra.PriorityQueue, t5 = {}, key;
           opts2 = opts2 || {};
-          for (key in T) {
-            if (T.hasOwnProperty(key)) {
-              t5[key] = T[key];
+          for (key in T2) {
+            if (T2.hasOwnProperty(key)) {
+              t5[key] = T2[key];
             }
           }
           t5.queue = [];
-          t5.sorter = opts2.sorter || T.default_sorter;
+          t5.sorter = opts2.sorter || T2.default_sorter;
           return t5;
         },
         default_sorter: function(a5, b3) {
@@ -69700,18 +69741,18 @@ var require_qrcode = __commonJS({
         maxDataSize = Math.max(maxDataSize, dataSize);
       }
       const data2 = new Uint8Array(totalCodewords);
-      let index2 = 0;
+      let index3 = 0;
       let i4, r5;
       for (i4 = 0; i4 < maxDataSize; i4++) {
         for (r5 = 0; r5 < ecTotalBlocks; r5++) {
           if (i4 < dcData[r5].length) {
-            data2[index2++] = dcData[r5][i4];
+            data2[index3++] = dcData[r5][i4];
           }
         }
       }
       for (i4 = 0; i4 < ecCount; i4++) {
         for (r5 = 0; r5 < ecTotalBlocks; r5++) {
-          data2[index2++] = ecData[r5][i4];
+          data2[index3++] = ecData[r5][i4];
         }
       }
       return data2;
@@ -73509,23 +73550,23 @@ var require_unicode_trie = __commonJS({
         }
       }
       get(codePoint) {
-        let index2;
+        let index3;
         if (codePoint < 0 || codePoint > 1114111) {
           return this.errorValue;
         }
         if (codePoint < 55296 || codePoint > 56319 && codePoint <= 65535) {
-          index2 = (this.data[codePoint >> SHIFT_2] << INDEX_SHIFT) + (codePoint & DATA_MASK);
-          return this.data[index2];
+          index3 = (this.data[codePoint >> SHIFT_2] << INDEX_SHIFT) + (codePoint & DATA_MASK);
+          return this.data[index3];
         }
         if (codePoint <= 65535) {
-          index2 = (this.data[LSCP_INDEX_2_OFFSET + (codePoint - 55296 >> SHIFT_2)] << INDEX_SHIFT) + (codePoint & DATA_MASK);
-          return this.data[index2];
+          index3 = (this.data[LSCP_INDEX_2_OFFSET + (codePoint - 55296 >> SHIFT_2)] << INDEX_SHIFT) + (codePoint & DATA_MASK);
+          return this.data[index3];
         }
         if (codePoint < this.highStart) {
-          index2 = this.data[INDEX_1_OFFSET - OMITTED_BMP_INDEX_1_LENGTH + (codePoint >> SHIFT_1)];
-          index2 = this.data[index2 + (codePoint >> SHIFT_2 & INDEX_2_MASK)];
-          index2 = (index2 << INDEX_SHIFT) + (codePoint & DATA_MASK);
-          return this.data[index2];
+          index3 = this.data[INDEX_1_OFFSET - OMITTED_BMP_INDEX_1_LENGTH + (codePoint >> SHIFT_1)];
+          index3 = this.data[index3 + (codePoint >> SHIFT_2 & INDEX_2_MASK)];
+          index3 = (index3 << INDEX_SHIFT) + (codePoint & DATA_MASK);
+          return this.data[index3];
         }
         return this.data[this.data.length - DATA_GRANULARITY];
       }
@@ -73696,9 +73737,9 @@ var require_clone = __commonJS({
             }
           }
           if (circular) {
-            var index2 = allParents.indexOf(parent2);
-            if (index2 != -1) {
-              return allChildren[index2];
+            var index3 = allParents.indexOf(parent2);
+            if (index3 != -1) {
+              return allChildren[index3];
             }
             allParents.push(parent2);
             allChildren.push(child);
@@ -199222,19 +199263,19 @@ var require_decode2 = __commonJS({
       }
       return out;
     }
-    function ReadSymbol(table, index2, br) {
-      var start_index = index2;
+    function ReadSymbol(table, index3, br) {
+      var start_index = index3;
       var nbits;
       br.fillBitWindow();
-      index2 += br.val_ >>> br.bit_pos_ & HUFFMAN_TABLE_MASK;
-      nbits = table[index2].bits - HUFFMAN_TABLE_BITS;
+      index3 += br.val_ >>> br.bit_pos_ & HUFFMAN_TABLE_MASK;
+      nbits = table[index3].bits - HUFFMAN_TABLE_BITS;
       if (nbits > 0) {
         br.bit_pos_ += HUFFMAN_TABLE_BITS;
-        index2 += table[index2].value;
-        index2 += br.val_ >>> br.bit_pos_ & (1 << nbits) - 1;
+        index3 += table[index3].value;
+        index3 += br.val_ >>> br.bit_pos_ & (1 << nbits) - 1;
       }
-      br.bit_pos_ += table[index2].bits;
-      return table[index2].value;
+      br.bit_pos_ += table[index3].bits;
+      return table[index3].value;
     }
     function ReadHuffmanCodeLengths(code_length_code_lengths, num_symbols, code_lengths, br) {
       var symbol = 0;
@@ -199391,27 +199432,27 @@ var require_decode2 = __commonJS({
       }
       return table_size;
     }
-    function ReadBlockLength(table, index2, br) {
+    function ReadBlockLength(table, index3, br) {
       var code;
       var nbits;
-      code = ReadSymbol(table, index2, br);
+      code = ReadSymbol(table, index3, br);
       nbits = Prefix.kBlockLengthPrefixCode[code].nbits;
       return Prefix.kBlockLengthPrefixCode[code].offset + br.readBits(nbits);
     }
-    function TranslateShortCodes(code, ringbuffer, index2) {
+    function TranslateShortCodes(code, ringbuffer, index3) {
       var val;
       if (code < NUM_DISTANCE_SHORT_CODES) {
-        index2 += kDistanceShortCodeIndexOffset[code];
-        index2 &= 3;
-        val = ringbuffer[index2] + kDistanceShortCodeValueOffset[code];
+        index3 += kDistanceShortCodeIndexOffset[code];
+        index3 &= 3;
+        val = ringbuffer[index3] + kDistanceShortCodeValueOffset[code];
       } else {
         val = code - NUM_DISTANCE_SHORT_CODES + 1;
       }
       return val;
     }
-    function MoveToFront(v4, index2) {
-      var value2 = v4[index2];
-      var i4 = index2;
+    function MoveToFront(v4, index3) {
+      var value2 = v4[index3];
+      var i4 = index3;
       for (; i4; --i4) v4[i4] = v4[i4 - 1];
       v4[0] = value2;
     }
@@ -199422,9 +199463,9 @@ var require_decode2 = __commonJS({
         mtf[i4] = i4;
       }
       for (i4 = 0; i4 < v_len; ++i4) {
-        var index2 = v4[i4];
-        v4[i4] = mtf[index2];
-        if (index2) MoveToFront(mtf, index2);
+        var index3 = v4[i4];
+        v4[i4] = mtf[index3];
+        if (index3) MoveToFront(mtf, index3);
       }
     }
     function HuffmanTreeGroup(alphabet_size, num_htrees) {
@@ -199492,13 +199533,13 @@ var require_decode2 = __commonJS({
     }
     function DecodeBlockType(max_block_type, trees, tree_type, block_types, ringbuffers, indexes, br) {
       var ringbuffer = tree_type * 2;
-      var index2 = tree_type;
+      var index3 = tree_type;
       var type_code = ReadSymbol(trees, tree_type * HUFFMAN_MAX_TABLE_SIZE, br);
       var block_type;
       if (type_code === 0) {
-        block_type = ringbuffers[ringbuffer + (indexes[index2] & 1)];
+        block_type = ringbuffers[ringbuffer + (indexes[index3] & 1)];
       } else if (type_code === 1) {
-        block_type = ringbuffers[ringbuffer + (indexes[index2] - 1 & 1)] + 1;
+        block_type = ringbuffers[ringbuffer + (indexes[index3] - 1 & 1)] + 1;
       } else {
         block_type = type_code - 2;
       }
@@ -199506,8 +199547,8 @@ var require_decode2 = __commonJS({
         block_type -= max_block_type;
       }
       block_types[tree_type] = block_type;
-      ringbuffers[ringbuffer + (indexes[index2] & 1)] = block_type;
-      ++indexes[index2];
+      ringbuffers[ringbuffer + (indexes[index3] & 1)] = block_type;
+      ++indexes[index3];
     }
     function CopyUncompressedBlockToOutput(output, len, pos, ringbuffer, ringbuffer_mask, br) {
       var rb_size = ringbuffer_mask + 1;
@@ -200063,9 +200104,9 @@ var require_md5 = __commonJS({
         var result = formatMessage(message);
         message = result[0];
         var isString4 = result[1];
-        var code, index2 = 0, i4, length2 = message.length, blocks2 = this.blocks;
+        var code, index3 = 0, i4, length2 = message.length, blocks2 = this.blocks;
         var buffer82 = this.buffer8;
-        while (index2 < length2) {
+        while (index3 < length2) {
           if (this.hashed) {
             this.hashed = false;
             blocks2[0] = blocks2[16];
@@ -200073,8 +200114,8 @@ var require_md5 = __commonJS({
           }
           if (isString4) {
             if (ARRAY_BUFFER) {
-              for (i4 = this.start; index2 < length2 && i4 < 64; ++index2) {
-                code = message.charCodeAt(index2);
+              for (i4 = this.start; index3 < length2 && i4 < 64; ++index3) {
+                code = message.charCodeAt(index3);
                 if (code < 128) {
                   buffer82[i4++] = code;
                 } else if (code < 2048) {
@@ -200085,7 +200126,7 @@ var require_md5 = __commonJS({
                   buffer82[i4++] = 128 | code >>> 6 & 63;
                   buffer82[i4++] = 128 | code & 63;
                 } else {
-                  code = 65536 + ((code & 1023) << 10 | message.charCodeAt(++index2) & 1023);
+                  code = 65536 + ((code & 1023) << 10 | message.charCodeAt(++index3) & 1023);
                   buffer82[i4++] = 240 | code >>> 18;
                   buffer82[i4++] = 128 | code >>> 12 & 63;
                   buffer82[i4++] = 128 | code >>> 6 & 63;
@@ -200093,8 +200134,8 @@ var require_md5 = __commonJS({
                 }
               }
             } else {
-              for (i4 = this.start; index2 < length2 && i4 < 64; ++index2) {
-                code = message.charCodeAt(index2);
+              for (i4 = this.start; index3 < length2 && i4 < 64; ++index3) {
+                code = message.charCodeAt(index3);
                 if (code < 128) {
                   blocks2[i4 >>> 2] |= code << SHIFT[i4++ & 3];
                 } else if (code < 2048) {
@@ -200105,7 +200146,7 @@ var require_md5 = __commonJS({
                   blocks2[i4 >>> 2] |= (128 | code >>> 6 & 63) << SHIFT[i4++ & 3];
                   blocks2[i4 >>> 2] |= (128 | code & 63) << SHIFT[i4++ & 3];
                 } else {
-                  code = 65536 + ((code & 1023) << 10 | message.charCodeAt(++index2) & 1023);
+                  code = 65536 + ((code & 1023) << 10 | message.charCodeAt(++index3) & 1023);
                   blocks2[i4 >>> 2] |= (240 | code >>> 18) << SHIFT[i4++ & 3];
                   blocks2[i4 >>> 2] |= (128 | code >>> 12 & 63) << SHIFT[i4++ & 3];
                   blocks2[i4 >>> 2] |= (128 | code >>> 6 & 63) << SHIFT[i4++ & 3];
@@ -200115,12 +200156,12 @@ var require_md5 = __commonJS({
             }
           } else {
             if (ARRAY_BUFFER) {
-              for (i4 = this.start; index2 < length2 && i4 < 64; ++index2) {
-                buffer82[i4++] = message[index2];
+              for (i4 = this.start; index3 < length2 && i4 < 64; ++index3) {
+                buffer82[i4++] = message[index3];
               }
             } else {
-              for (i4 = this.start; index2 < length2 && i4 < 64; ++index2) {
-                blocks2[i4 >>> 2] |= message[index2] << SHIFT[i4++ & 3];
+              for (i4 = this.start; index3 < length2 && i4 < 64; ++index3) {
+                blocks2[i4 >>> 2] |= message[index3] << SHIFT[i4++ & 3];
               }
             }
           }
@@ -200380,24 +200421,24 @@ var require_md5 = __commonJS({
         var i4, result = formatMessage(key);
         key = result[0];
         if (result[1]) {
-          var bytes = [], length2 = key.length, index2 = 0, code;
+          var bytes = [], length2 = key.length, index3 = 0, code;
           for (i4 = 0; i4 < length2; ++i4) {
             code = key.charCodeAt(i4);
             if (code < 128) {
-              bytes[index2++] = code;
+              bytes[index3++] = code;
             } else if (code < 2048) {
-              bytes[index2++] = 192 | code >>> 6;
-              bytes[index2++] = 128 | code & 63;
+              bytes[index3++] = 192 | code >>> 6;
+              bytes[index3++] = 128 | code & 63;
             } else if (code < 55296 || code >= 57344) {
-              bytes[index2++] = 224 | code >>> 12;
-              bytes[index2++] = 128 | code >>> 6 & 63;
-              bytes[index2++] = 128 | code & 63;
+              bytes[index3++] = 224 | code >>> 12;
+              bytes[index3++] = 128 | code >>> 6 & 63;
+              bytes[index3++] = 128 | code & 63;
             } else {
               code = 65536 + ((code & 1023) << 10 | key.charCodeAt(++i4) & 1023);
-              bytes[index2++] = 240 | code >>> 18;
-              bytes[index2++] = 128 | code >>> 12 & 63;
-              bytes[index2++] = 128 | code >>> 6 & 63;
-              bytes[index2++] = 128 | code & 63;
+              bytes[index3++] = 240 | code >>> 18;
+              bytes[index3++] = 128 | code >>> 12 & 63;
+              bytes[index3++] = 128 | code >>> 6 & 63;
+              bytes[index3++] = 128 | code & 63;
             }
           }
           key = bytes;
@@ -206771,8 +206812,8 @@ var require_react_production = __commonJS({
       });
     }
     var userProvidedKeyEscapeRegex = /\/+/g;
-    function getElementKey(element, index2) {
-      return "object" === typeof element && null !== element && null != element.key ? escape3("" + element.key) : index2.toString(36);
+    function getElementKey(element, index3) {
+      return "object" === typeof element && null !== element && null != element.key ? escape3("" + element.key) : index3.toString(36);
     }
     function resolveThenable(thenable) {
       switch (thenable.status) {
@@ -207345,8 +207386,8 @@ var require_react_development = __commonJS({
           return escaperLookup[match];
         });
       }
-      function getElementKey(element, index2) {
-        return "object" === typeof element && null !== element && null != element.key ? (checkKeyStringCoercion(element.key), escape3("" + element.key)) : index2.toString(36);
+      function getElementKey(element, index3) {
+        return "object" === typeof element && null !== element && null != element.key ? (checkKeyStringCoercion(element.key), escape3("" + element.key)) : index3.toString(36);
       }
       function resolveThenable(thenable) {
         switch (thenable.status) {
@@ -208108,12 +208149,12 @@ var require_scheduler_production = __commonJS({
   "node_modules/@react-pdf/reconciler/node_modules/scheduler/cjs/scheduler.production.js"(exports2) {
     "use strict";
     function push(heap, node) {
-      var index2 = heap.length;
+      var index3 = heap.length;
       heap.push(node);
-      a: for (; 0 < index2; ) {
-        var parentIndex = index2 - 1 >>> 1, parent = heap[parentIndex];
+      a: for (; 0 < index3; ) {
+        var parentIndex = index3 - 1 >>> 1, parent = heap[parentIndex];
         if (0 < compare(parent, node))
-          heap[parentIndex] = node, heap[index2] = parent, index2 = parentIndex;
+          heap[parentIndex] = node, heap[index3] = parent, index3 = parentIndex;
         else break a;
       }
     }
@@ -208125,12 +208166,12 @@ var require_scheduler_production = __commonJS({
       var first3 = heap[0], last3 = heap.pop();
       if (last3 !== first3) {
         heap[0] = last3;
-        a: for (var index2 = 0, length2 = heap.length, halfLength = length2 >>> 1; index2 < halfLength; ) {
-          var leftIndex = 2 * (index2 + 1) - 1, left = heap[leftIndex], rightIndex = leftIndex + 1, right = heap[rightIndex];
+        a: for (var index3 = 0, length2 = heap.length, halfLength = length2 >>> 1; index3 < halfLength; ) {
+          var leftIndex = 2 * (index3 + 1) - 1, left = heap[leftIndex], rightIndex = leftIndex + 1, right = heap[rightIndex];
           if (0 > compare(left, last3))
-            rightIndex < length2 && 0 > compare(right, left) ? (heap[index2] = right, heap[rightIndex] = last3, index2 = rightIndex) : (heap[index2] = left, heap[leftIndex] = last3, index2 = leftIndex);
+            rightIndex < length2 && 0 > compare(right, left) ? (heap[index3] = right, heap[rightIndex] = last3, index3 = rightIndex) : (heap[index3] = left, heap[leftIndex] = last3, index3 = leftIndex);
           else if (rightIndex < length2 && 0 > compare(right, last3))
-            heap[index2] = right, heap[rightIndex] = last3, index2 = rightIndex;
+            heap[index3] = right, heap[rightIndex] = last3, index3 = rightIndex;
           else break a;
         }
       }
@@ -208445,12 +208486,12 @@ var require_scheduler_development = __commonJS({
         }
       }
       function push(heap, node) {
-        var index2 = heap.length;
+        var index3 = heap.length;
         heap.push(node);
-        a: for (; 0 < index2; ) {
-          var parentIndex = index2 - 1 >>> 1, parent = heap[parentIndex];
+        a: for (; 0 < index3; ) {
+          var parentIndex = index3 - 1 >>> 1, parent = heap[parentIndex];
           if (0 < compare(parent, node))
-            heap[parentIndex] = node, heap[index2] = parent, index2 = parentIndex;
+            heap[parentIndex] = node, heap[index3] = parent, index3 = parentIndex;
           else break a;
         }
       }
@@ -208462,12 +208503,12 @@ var require_scheduler_development = __commonJS({
         var first3 = heap[0], last3 = heap.pop();
         if (last3 !== first3) {
           heap[0] = last3;
-          a: for (var index2 = 0, length2 = heap.length, halfLength = length2 >>> 1; index2 < halfLength; ) {
-            var leftIndex = 2 * (index2 + 1) - 1, left = heap[leftIndex], rightIndex = leftIndex + 1, right = heap[rightIndex];
+          a: for (var index3 = 0, length2 = heap.length, halfLength = length2 >>> 1; index3 < halfLength; ) {
+            var leftIndex = 2 * (index3 + 1) - 1, left = heap[leftIndex], rightIndex = leftIndex + 1, right = heap[rightIndex];
             if (0 > compare(left, last3))
-              rightIndex < length2 && 0 > compare(right, left) ? (heap[index2] = right, heap[rightIndex] = last3, index2 = rightIndex) : (heap[index2] = left, heap[leftIndex] = last3, index2 = leftIndex);
+              rightIndex < length2 && 0 > compare(right, left) ? (heap[index3] = right, heap[rightIndex] = last3, index3 = rightIndex) : (heap[index3] = left, heap[leftIndex] = last3, index3 = leftIndex);
             else if (rightIndex < length2 && 0 > compare(right, last3))
-              heap[index2] = right, heap[rightIndex] = last3, index2 = rightIndex;
+              heap[index3] = right, heap[rightIndex] = last3, index3 = rightIndex;
             else break a;
           }
         }
@@ -213241,15 +213282,15 @@ var require_main2 = __commonJS({
         this.base = this.stream.pos;
         this.items = [];
       }
-      get(index2) {
-        if (index2 < 0 || index2 >= this.length) return void 0;
-        if (this.items[index2] == null) {
+      get(index3) {
+        if (index3 < 0 || index3 >= this.length) return void 0;
+        if (this.items[index3] == null) {
           const { pos } = this.stream;
-          this.stream.pos = this.base + this.type.size(null, this.ctx) * index2;
-          this.items[index2] = this.type.decode(this.stream, this.ctx);
+          this.stream.pos = this.base + this.type.size(null, this.ctx) * index3;
+          this.items[index3] = this.type.decode(this.stream, this.ctx);
           this.stream.pos = pos;
         }
-        return this.items[index2];
+        return this.items[index3];
       }
       toArray() {
         const result = [];
@@ -213328,16 +213369,16 @@ var require_main2 = __commonJS({
         this.options = options;
       }
       decode(stream2) {
-        const index2 = this.type.decode(stream2);
-        return this.options[index2] || index2;
+        const index3 = this.type.decode(stream2);
+        return this.options[index3] || index3;
       }
       size() {
         return this.type.size();
       }
       encode(stream2, val) {
-        const index2 = this.options.indexOf(val);
-        if (index2 === -1) throw new Error(`Unknown option in enum: ${val}`);
-        return this.type.encode(stream2, index2);
+        const index3 = this.options.indexOf(val);
+        if (index3 === -1) throw new Error(`Unknown option in enum: ${val}`);
+        return this.type.encode(stream2, index3);
       }
     };
     var $80703542fcfb6ff0$export$7acb7b24c478f9c6 = class extends (0, $8d21f7fa58802901$export$ef88aa0d34c34520) {
@@ -217070,8 +217111,8 @@ var require_main4 = __commonJS({
         return this.type.size(value2, ctx);
       }
       encode(stream2, value2, ctx) {
-        let index2 = this.predefinedOps.indexOf(value2);
-        if (index2 !== -1) return index2;
+        let index3 = this.predefinedOps.indexOf(value2);
+        if (index3 !== -1) return index3;
         return this.type.encode(stream2, value2, ctx);
       }
       constructor(predefinedOps, type) {
@@ -218574,14 +218615,14 @@ var require_main4 = __commonJS({
       segment: new $elh9A$restructure.Array($35aa0c87d9c3d3a0$var$Segment, "axisCount")
     });
     var $22801616bd931ca3$var$UnboundedArrayAccessor = class {
-      getItem(index2) {
-        if (this._items[index2] == null) {
+      getItem(index3) {
+        if (this._items[index3] == null) {
           let pos = this.stream.pos;
-          this.stream.pos = this.base + this.type.size(null, this.parent) * index2;
-          this._items[index2] = this.type.decode(this.stream, this.parent);
+          this.stream.pos = this.base + this.type.size(null, this.parent) * index3;
+          this._items[index3] = this.type.decode(this.stream, this.parent);
           this.stream.pos = pos;
         }
-        return this._items[index2];
+        return this._items[index3];
       }
       inspect() {
         return `[UnboundedArray ${this.type.constructor.name}]`;
@@ -219061,9 +219102,9 @@ var require_main4 = __commonJS({
       }
       return -1;
     }
-    function $66a5b9fb5318558a$export$d02631cccf789723(index2, end2) {
+    function $66a5b9fb5318558a$export$d02631cccf789723(index3, end2) {
       let range2 = [];
-      while (index2 < end2) range2.push(index2++);
+      while (index3 < end2) range2.push(index3++);
       return range2;
     }
     var $66a5b9fb5318558a$export$3d28c1996ced1f14 = new TextDecoder("ascii");
@@ -219118,8 +219159,8 @@ var require_main4 = __commonJS({
                 let gid;
                 if (rangeOffset === 0) gid = codepoint + cmap.idDelta.get(mid);
                 else {
-                  let index2 = rangeOffset / 2 + (codepoint - cmap.startCode.get(mid)) - (cmap.segCount - mid);
-                  gid = cmap.glyphIndexArray.get(index2) || 0;
+                  let index3 = rangeOffset / 2 + (codepoint - cmap.startCode.get(mid)) - (cmap.segCount - mid);
+                  gid = cmap.glyphIndexArray.get(index3) || 0;
                   if (gid !== 0) gid += cmap.idDelta.get(mid);
                 }
                 return gid & 65535;
@@ -219217,8 +219258,8 @@ var require_main4 = __commonJS({
                 let g3 = 0;
                 if (rangeOffset === 0) g3 = c4 + delta;
                 else {
-                  let index2 = rangeOffset / 2 + (c4 - start2) - (cmap.segCount - i4);
-                  g3 = cmap.glyphIndexArray.get(index2) || 0;
+                  let index3 = rangeOffset / 2 + (c4 - start2) - (cmap.segCount - i4);
+                  g3 = cmap.glyphIndexArray.get(index3) || 0;
                   if (g3 !== 0) g3 += delta;
                 }
                 if (g3 === gid) res.push(c4);
@@ -219338,8 +219379,8 @@ var require_main4 = __commonJS({
               if (left >= s4.leftTable.firstGlyph && left < s4.leftTable.firstGlyph + s4.leftTable.nGlyphs) leftOffset = s4.leftTable.offsets[left - s4.leftTable.firstGlyph];
               else leftOffset = s4.array.off;
               if (right >= s4.rightTable.firstGlyph && right < s4.rightTable.firstGlyph + s4.rightTable.nGlyphs) rightOffset = s4.rightTable.offsets[right - s4.rightTable.firstGlyph];
-              let index2 = (leftOffset + rightOffset - s4.array.off) / 2;
-              val = s4.array.values.get(index2);
+              let index3 = (leftOffset + rightOffset - s4.array.off) / 2;
+              val = s4.array.values.get(index3);
               break;
             case 3:
               if (left >= s4.glyphCount || right >= s4.glyphCount) return 0;
@@ -219361,12 +219402,12 @@ var require_main4 = __commonJS({
       positionGlyphs(glyphs, positions) {
         let clusterStart = 0;
         let clusterEnd = 0;
-        for (let index2 = 0; index2 < glyphs.length; index2++) {
-          let glyph = glyphs[index2];
-          if (glyph.isMark) clusterEnd = index2;
+        for (let index3 = 0; index3 < glyphs.length; index3++) {
+          let glyph = glyphs[index3];
+          if (glyph.isMark) clusterEnd = index3;
           else {
             if (clusterStart !== clusterEnd) this.positionCluster(glyphs, positions, clusterStart, clusterEnd);
-            clusterStart = clusterEnd = index2;
+            clusterStart = clusterEnd = index3;
           }
         }
         if (clusterStart !== clusterEnd) this.positionCluster(glyphs, positions, clusterStart, clusterEnd);
@@ -219380,10 +219421,10 @@ var require_main4 = __commonJS({
         let xOffset = -positions[clusterStart].xAdvance;
         let yOffset = 0;
         let yGap = this.font.unitsPerEm / 16;
-        for (let index2 = clusterStart + 1; index2 <= clusterEnd; index2++) {
-          let mark = glyphs[index2];
+        for (let index3 = clusterStart + 1; index3 <= clusterEnd; index3++) {
+          let mark = glyphs[index3];
           let markBox = mark.cbox;
-          let position = positions[index2];
+          let position = positions[index3];
           let combiningClass = this.getCombiningClass(mark.codePoints[0]);
           if (combiningClass !== "Not_Reordered") {
             position.xOffset = position.yOffset = 0;
@@ -219814,9 +219855,9 @@ var require_main4 = __commonJS({
         let bbox = new (0, $0e2da1c4ce69e8ad$export$2e2bcd8739ae039)();
         let x2 = 0;
         let y4 = 0;
-        for (let index2 = 0; index2 < this.glyphs.length; index2++) {
-          let glyph = this.glyphs[index2];
-          let p4 = this.positions[index2];
+        for (let index3 = 0; index3 < this.glyphs.length; index3++) {
+          let glyph = this.glyphs[index3];
+          let p4 = this.positions[index3];
           let b3 = glyph.bbox;
           bbox.addPoint(b3.minX + x2 + p4.xOffset, b3.minY + y4 + p4.yOffset);
           bbox.addPoint(b3.maxX + x2 + p4.xOffset, b3.maxY + y4 + p4.yOffset);
@@ -220390,7 +220431,7 @@ var require_main4 = __commonJS({
           case 4:
             for (let segment of this.table.segments) if (this.table.version === 2 && segment.value === classValue) res.push(...(0, $66a5b9fb5318558a$export$d02631cccf789723)(segment.firstGlyph, segment.lastGlyph + 1));
             else {
-              for (let index2 = 0; index2 < segment.values.length; index2++) if (segment.values[index2] === classValue) res.push(segment.firstGlyph + index2);
+              for (let index3 = 0; index3 < segment.values.length; index3++) if (segment.values[index3] === classValue) res.push(segment.firstGlyph + index3);
             }
             break;
           case 6:
@@ -220419,15 +220460,15 @@ var require_main4 = __commonJS({
     var $860c6347bb941b91$export$2e2bcd8739ae039 = class {
       process(glyphs, reverse2, processEntry) {
         let currentState = $860c6347bb941b91$var$START_OF_TEXT_STATE;
-        let index2 = reverse2 ? glyphs.length - 1 : 0;
+        let index3 = reverse2 ? glyphs.length - 1 : 0;
         let dir = reverse2 ? -1 : 1;
-        while (dir === 1 && index2 <= glyphs.length || dir === -1 && index2 >= -1) {
+        while (dir === 1 && index3 <= glyphs.length || dir === -1 && index3 >= -1) {
           let glyph = null;
           let classCode = $860c6347bb941b91$var$OUT_OF_BOUNDS_CLASS;
           let shouldAdvance = true;
-          if (index2 === glyphs.length || index2 === -1) classCode = $860c6347bb941b91$var$END_OF_TEXT_CLASS;
+          if (index3 === glyphs.length || index3 === -1) classCode = $860c6347bb941b91$var$END_OF_TEXT_CLASS;
           else {
-            glyph = glyphs[index2];
+            glyph = glyphs[index3];
             if (glyph.id === 65535) classCode = $860c6347bb941b91$var$DELETED_GLYPH_CLASS;
             else {
               classCode = this.lookupTable.lookup(glyph.id);
@@ -220438,11 +220479,11 @@ var require_main4 = __commonJS({
           let entryIndex = row[classCode];
           let entry = this.stateTable.entryTable.getItem(entryIndex);
           if (classCode !== $860c6347bb941b91$var$END_OF_TEXT_CLASS && classCode !== $860c6347bb941b91$var$DELETED_GLYPH_CLASS) {
-            processEntry(glyph, entry, index2);
+            processEntry(glyph, entry, index3);
             shouldAdvance = !(entry.flags & $860c6347bb941b91$var$DONT_ADVANCE);
           }
           currentState = entry.newState;
-          if (shouldAdvance) index2 += dir;
+          if (shouldAdvance) index3 += dir;
         }
         return glyphs;
       }
@@ -220504,10 +220545,10 @@ var require_main4 = __commonJS({
           }
           for (let subtable of chain.subtables) if (subtable.subFeatureFlags & flags) this.processSubtable(subtable, glyphs);
         }
-        let index2 = glyphs.length - 1;
-        while (index2 >= 0) {
-          if (glyphs[index2].id === 65535) glyphs.splice(index2, 1);
-          index2--;
+        let index3 = glyphs.length - 1;
+        while (index3 >= 0) {
+          if (glyphs[index3].id === 65535) glyphs.splice(index3, 1);
+          index3--;
         }
         return glyphs;
       }
@@ -220547,12 +220588,12 @@ var require_main4 = __commonJS({
             throw new Error(`Invalid morx subtable type: ${this.subtable.type}`);
         }
       }
-      processIndicRearragement(glyph, entry, index2) {
-        if (entry.flags & $99be642f82069918$var$MARK_FIRST) this.firstGlyph = index2;
-        if (entry.flags & $99be642f82069918$var$MARK_LAST) this.lastGlyph = index2;
+      processIndicRearragement(glyph, entry, index3) {
+        if (entry.flags & $99be642f82069918$var$MARK_FIRST) this.firstGlyph = index3;
+        if (entry.flags & $99be642f82069918$var$MARK_LAST) this.lastGlyph = index3;
         $99be642f82069918$var$reorderGlyphs(this.glyphs, entry.flags & $99be642f82069918$var$VERB, this.firstGlyph, this.lastGlyph);
       }
-      processContextualSubstitution(glyph, entry, index2) {
+      processContextualSubstitution(glyph, entry, index3) {
         let subsitutions = this.subtable.table.substitutionTable.items;
         if (entry.markIndex !== 65535) {
           let lookup = subsitutions.getItem(entry.markIndex);
@@ -220564,14 +220605,14 @@ var require_main4 = __commonJS({
         if (entry.currentIndex !== 65535) {
           let lookup = subsitutions.getItem(entry.currentIndex);
           let lookupTable = new (0, $f3d63ae925545400$export$2e2bcd8739ae039)(lookup);
-          glyph = this.glyphs[index2];
+          glyph = this.glyphs[index3];
           var gid = lookupTable.lookup(glyph.id);
-          if (gid) this.glyphs[index2] = this.font.getGlyph(gid, glyph.codePoints);
+          if (gid) this.glyphs[index3] = this.font.getGlyph(gid, glyph.codePoints);
         }
-        if (entry.flags & $99be642f82069918$var$SET_MARK) this.markedGlyph = index2;
+        if (entry.flags & $99be642f82069918$var$SET_MARK) this.markedGlyph = index3;
       }
-      processLigature(glyph, entry, index2) {
-        if (entry.flags & $99be642f82069918$var$SET_COMPONENT) this.ligatureStack.push(index2);
+      processLigature(glyph, entry, index3) {
+        if (entry.flags & $99be642f82069918$var$SET_COMPONENT) this.ligatureStack.push(index3);
         if (entry.flags & $99be642f82069918$var$PERFORM_ACTION) {
           let actions = this.subtable.table.ligatureActions;
           let components = this.subtable.table.components;
@@ -220602,13 +220643,13 @@ var require_main4 = __commonJS({
           this.ligatureStack.push(...ligatureGlyphs);
         }
       }
-      processNoncontextualSubstitutions(subtable, glyphs, index2) {
+      processNoncontextualSubstitutions(subtable, glyphs, index3) {
         let lookupTable = new (0, $f3d63ae925545400$export$2e2bcd8739ae039)(subtable.table.lookupTable);
-        for (index2 = 0; index2 < glyphs.length; index2++) {
-          let glyph = glyphs[index2];
+        for (index3 = 0; index3 < glyphs.length; index3++) {
+          let glyph = glyphs[index3];
           if (glyph.id !== 65535) {
             let gid = lookupTable.lookup(glyph.id);
-            if (gid) glyphs[index2] = this.font.getGlyph(gid, glyph.codePoints);
+            if (gid) glyphs[index3] = this.font.getGlyph(gid, glyph.codePoints);
           }
         }
       }
@@ -220621,8 +220662,8 @@ var require_main4 = __commonJS({
         if (!isBefore) glyphIndex++;
         this.glyphs.splice(glyphIndex, 0, ...insertions);
       }
-      processGlyphInsertion(glyph, entry, index2) {
-        if (entry.flags & $99be642f82069918$var$SET_MARK) this.markedIndex = index2;
+      processGlyphInsertion(glyph, entry, index3) {
+        if (entry.flags & $99be642f82069918$var$SET_MARK) this.markedIndex = index3;
         if (entry.markedInsertIndex !== 65535) {
           let count2 = (entry.flags & $99be642f82069918$var$MARKED_INSERT_COUNT) >>> 5;
           let isBefore = !!(entry.flags & $99be642f82069918$var$MARKED_INSERT_BEFORE);
@@ -220631,7 +220672,7 @@ var require_main4 = __commonJS({
         if (entry.currentInsertIndex !== 65535) {
           let count2 = (entry.flags & $99be642f82069918$var$CURRENT_INSERT_COUNT) >>> 5;
           let isBefore = !!(entry.flags & $99be642f82069918$var$CURRENT_INSERT_BEFORE);
-          this._insertGlyphs(index2, entry.currentInsertIndex, count2, isBefore);
+          this._insertGlyphs(index3, entry.currentInsertIndex, count2, isBefore);
         }
       }
       getSupportedFeatures() {
@@ -220861,11 +220902,11 @@ var require_main4 = __commonJS({
         for (let glyphs of glyphStrings) this._addStrings(glyphs, 0, result, "");
         return result;
       }
-      _addStrings(glyphs, index2, strings, string) {
-        let codePoints = this.font._cmapProcessor.codePointsForGlyph(glyphs[index2]);
+      _addStrings(glyphs, index3, strings, string) {
+        let codePoints = this.font._cmapProcessor.codePointsForGlyph(glyphs[index3]);
         for (let codePoint of codePoints) {
           let s4 = string + String.fromCodePoint(codePoint);
-          if (index2 < glyphs.length - 1) this._addStrings(glyphs, index2 + 1, strings, s4);
+          if (index3 < glyphs.length - 1) this._addStrings(glyphs, index3 + 1, strings, s4);
           else strings.add(s4);
         }
       }
@@ -221324,10 +221365,10 @@ var require_main4 = __commonJS({
           actions[i4] = curAction;
           prev = i4;
         }
-        for (let index2 = 0; index2 < glyphs.length; index2++) {
+        for (let index3 = 0; index3 < glyphs.length; index3++) {
           let feature;
-          var glyph = glyphs[index2];
-          if (feature = actions[index2]) glyph.features[feature] = true;
+          var glyph = glyphs[index3];
+          if (feature = actions[index3]) glyph.features[feature] = true;
         }
       }
     };
@@ -221339,11 +221380,11 @@ var require_main4 = __commonJS({
       return $17ba6019f27bfcf9$var$ShapingClasses.Non_Joining;
     }
     var $d6368085223f631e$export$2e2bcd8739ae039 = class {
-      reset(options = {}, index2 = 0) {
+      reset(options = {}, index3 = 0) {
         this.options = options;
         this.flags = options.flags || {};
         this.markAttachmentType = options.markAttachmentType || 0;
-        this.index = index2;
+        this.index = index3;
       }
       get cur() {
         return this.glyphs[this.index] || null;
@@ -221581,21 +221622,21 @@ var require_main4 = __commonJS({
         return this.match(sequenceIndex, sequence, (classID, glyph) => classID === this.getClassID(glyph.id, classDef));
       }
       applyContext(table) {
-        let index2, set;
+        let index3, set;
         switch (table.version) {
           case 1:
-            index2 = this.coverageIndex(table.coverage);
-            if (index2 === -1) return false;
-            set = table.ruleSets[index2];
+            index3 = this.coverageIndex(table.coverage);
+            if (index3 === -1) return false;
+            set = table.ruleSets[index3];
             for (let rule of set) {
               if (this.sequenceMatches(1, rule.input)) return this.applyLookupList(rule.lookupRecords);
             }
             break;
           case 2:
             if (this.coverageIndex(table.coverage) === -1) return false;
-            index2 = this.getClassID(this.glyphIterator.cur.id, table.classDef);
-            if (index2 === -1) return false;
-            set = table.classSet[index2];
+            index3 = this.getClassID(this.glyphIterator.cur.id, table.classDef);
+            if (index3 === -1) return false;
+            set = table.classSet[index3];
             for (let rule of set) {
               if (this.classSequenceMatches(1, rule.classes, table.classDef)) return this.applyLookupList(rule.lookupRecords);
             }
@@ -221607,20 +221648,20 @@ var require_main4 = __commonJS({
         return false;
       }
       applyChainingContext(table) {
-        let index2;
+        let index3;
         switch (table.version) {
           case 1:
-            index2 = this.coverageIndex(table.coverage);
-            if (index2 === -1) return false;
-            let set = table.chainRuleSets[index2];
+            index3 = this.coverageIndex(table.coverage);
+            if (index3 === -1) return false;
+            let set = table.chainRuleSets[index3];
             for (let rule of set) {
               if (this.sequenceMatches(-rule.backtrack.length, rule.backtrack) && this.sequenceMatches(1, rule.input) && this.sequenceMatches(1 + rule.input.length, rule.lookahead)) return this.applyLookupList(rule.lookupRecords);
             }
             break;
           case 2:
             if (this.coverageIndex(table.coverage) === -1) return false;
-            index2 = this.getClassID(this.glyphIterator.cur.id, table.inputClassDef);
-            let rules = table.chainClassSet[index2];
+            index3 = this.getClassID(this.glyphIterator.cur.id, table.inputClassDef);
+            let rules = table.chainClassSet[index3];
             if (!rules) return false;
             for (let rule of rules) {
               if (this.classSequenceMatches(-rule.backtrack.length, rule.backtrack, table.backtrackClassDef) && this.classSequenceMatches(1, rule.input, table.inputClassDef) && this.classSequenceMatches(1 + rule.input.length, rule.lookahead, table.lookaheadClassDef)) return this.applyLookupList(rule.lookupRecords);
@@ -222808,23 +222849,23 @@ var require_main4 = __commonJS({
       applyLookup(lookupType, table) {
         switch (lookupType) {
           case 1: {
-            let index2 = this.coverageIndex(table.coverage);
-            if (index2 === -1) return false;
+            let index3 = this.coverageIndex(table.coverage);
+            if (index3 === -1) return false;
             let glyph = this.glyphIterator.cur;
             switch (table.version) {
               case 1:
                 glyph.id = glyph.id + table.deltaGlyphID & 65535;
                 break;
               case 2:
-                glyph.id = table.substitute.get(index2);
+                glyph.id = table.substitute.get(index3);
                 break;
             }
             return true;
           }
           case 2: {
-            let index2 = this.coverageIndex(table.coverage);
-            if (index2 !== -1) {
-              let sequence = table.sequences.get(index2);
+            let index3 = this.coverageIndex(table.coverage);
+            if (index3 !== -1) {
+              let sequence = table.sequences.get(index3);
               if (sequence.length === 0) {
                 this.glyphs.splice(this.glyphIterator.index, 1);
                 return true;
@@ -222848,23 +222889,23 @@ var require_main4 = __commonJS({
             return false;
           }
           case 3: {
-            let index2 = this.coverageIndex(table.coverage);
-            if (index2 !== -1) {
+            let index3 = this.coverageIndex(table.coverage);
+            if (index3 !== -1) {
               let USER_INDEX = 0;
-              this.glyphIterator.cur.id = table.alternateSet.get(index2)[USER_INDEX];
+              this.glyphIterator.cur.id = table.alternateSet.get(index3)[USER_INDEX];
               return true;
             }
             return false;
           }
           case 4: {
-            let index2 = this.coverageIndex(table.coverage);
-            if (index2 === -1) return false;
-            for (let ligature of table.ligatureSets.get(index2)) {
+            let index3 = this.coverageIndex(table.coverage);
+            if (index3 === -1) return false;
+            for (let ligature of table.ligatureSets.get(index3)) {
               let matched = this.sequenceMatchIndices(1, ligature.components);
               if (!matched) continue;
               let curGlyph = this.glyphIterator.cur;
               let characters2 = curGlyph.codePoints.slice();
-              for (let index3 of matched) characters2.push(...this.glyphs[index3].codePoints);
+              for (let index4 of matched) characters2.push(...this.glyphs[index4].codePoints);
               let ligatureGlyph = new (0, $f22bb23c9fd478d8$export$2e2bcd8739ae039)(this.font, ligature.glyph, characters2, curGlyph.features);
               ligatureGlyph.shaperInfo = curGlyph.shaperInfo;
               ligatureGlyph.isLigated = true;
@@ -222931,14 +222972,14 @@ var require_main4 = __commonJS({
       applyLookup(lookupType, table) {
         switch (lookupType) {
           case 1: {
-            let index2 = this.coverageIndex(table.coverage);
-            if (index2 === -1) return false;
+            let index3 = this.coverageIndex(table.coverage);
+            if (index3 === -1) return false;
             switch (table.version) {
               case 1:
                 this.applyPositionValue(0, table.value);
                 break;
               case 2:
-                this.applyPositionValue(0, table.values.get(index2));
+                this.applyPositionValue(0, table.values.get(index3));
                 break;
             }
             return true;
@@ -222946,11 +222987,11 @@ var require_main4 = __commonJS({
           case 2: {
             let nextGlyph = this.glyphIterator.peek();
             if (!nextGlyph) return false;
-            let index2 = this.coverageIndex(table.coverage);
-            if (index2 === -1) return false;
+            let index3 = this.coverageIndex(table.coverage);
+            if (index3 === -1) return false;
             switch (table.version) {
               case 1:
-                let set = table.pairSets.get(index2);
+                let set = table.pairSets.get(index3);
                 for (let pair2 of set) if (pair2.secondGlyph === nextGlyph.id) {
                   this.applyPositionValue(0, pair2.value1);
                   this.applyPositionValue(1, pair2.value2);
@@ -224216,7 +224257,7 @@ var require_main4 = __commonJS({
           while (stream2.pos < end2) {
             let op = stream2.readUInt8();
             if (op < 32) {
-              let index2, subr, phase;
+              let index3, subr, phase;
               let c1x, c1y, c2x, c2y, c3x, c3y;
               let c4x, c4y, c5x, c5y, c6x, c6y;
               let pts;
@@ -224261,10 +224302,10 @@ var require_main4 = __commonJS({
                   }
                   break;
                 case 10:
-                  index2 = stack.pop() + subrsBias;
-                  subr = subrs[index2];
+                  index3 = stack.pop() + subrsBias;
+                  subr = subrs[index3];
                   if (subr) {
-                    usedSubrs[index2] = true;
+                    usedSubrs[index3] = true;
                     let p4 = stream2.pos;
                     let e4 = end2;
                     stream2.pos = subr.offset;
@@ -224377,10 +224418,10 @@ var require_main4 = __commonJS({
                   stack.push(stream2.readInt16BE());
                   break;
                 case 29:
-                  index2 = stack.pop() + gsubrsBias;
-                  subr = gsubrs[index2];
+                  index3 = stack.pop() + gsubrsBias;
+                  subr = gsubrs[index3];
                   if (subr) {
-                    usedGsubrs[index2] = true;
+                    usedGsubrs[index3] = true;
                     let p4 = stream2.pos;
                     let e4 = end2;
                     stream2.pos = subr.offset;
@@ -226013,7 +226054,7 @@ var require_main4 = __commonJS({
         this.stream.pos = this.directory.tables.glyf.offset;
         let table = $333fb94547d9fb5c$var$GlyfTable.decode(this.stream);
         let glyphs = [];
-        for (let index2 = 0; index2 < table.numGlyphs; index2++) {
+        for (let index3 = 0; index3 < table.numGlyphs; index3++) {
           let glyph = {};
           let nContours = table.nContours.readInt16BE();
           glyph.numberOfContours = nContours;
@@ -227665,11 +227706,11 @@ var require_png_js = __commonJS({
               break;
             case "tEXt":
               var text2 = this.read(chunkSize);
-              var index2 = text2.indexOf(0);
-              var key = String.fromCharCode.apply(String, text2.slice(0, index2));
+              var index3 = text2.indexOf(0);
+              var key = String.fromCharCode.apply(String, text2.slice(0, index3));
               this.text[key] = String.fromCharCode.apply(
                 String,
-                text2.slice(index2 + 1)
+                text2.slice(index3 + 1)
               );
               break;
             case "IEND":
@@ -227922,8 +227963,8 @@ var require_pdfkit_browser = __commonJS({
       off(event, listener) {
         const listeners = this._listeners[event];
         if (listeners) {
-          const index2 = listeners.indexOf(listener);
-          if (index2 !== -1) listeners.splice(index2, 1);
+          const index3 = listeners.indexOf(listener);
+          if (index3 !== -1) listeners.splice(index3, 1);
         }
         return this;
       }
@@ -228744,12 +228785,12 @@ var require_pdfkit_browser = __commonJS({
             F = B ^ C ^ D;
             K2 = 3395469782;
           }
-          const T = rotl(A, 5) + F + E2 + K2 + SHA1_W[i4] | 0;
+          const T2 = rotl(A, 5) + F + E2 + K2 + SHA1_W[i4] | 0;
           E2 = D;
           D = C;
           C = rotl(B, 30);
           B = A;
-          A = T;
+          A = T2;
         }
         A = A + this.A | 0;
         B = B + this.B | 0;
@@ -229752,18 +229793,18 @@ var require_pdfkit_browser = __commonJS({
     function processPasswordR2R3R42(password = "") {
       const out = new Uint8Array(32);
       const length2 = password.length;
-      let index2 = 0;
-      while (index2 < length2 && index2 < 32) {
-        const code = password.charCodeAt(index2);
+      let index3 = 0;
+      while (index3 < length2 && index3 < 32) {
+        const code = password.charCodeAt(index3);
         if (code > 255) {
           throw new Error("Password contains one or more invalid characters.");
         }
-        out[index2] = code;
-        index2++;
+        out[index3] = code;
+        index3++;
       }
-      while (index2 < 32) {
-        out[index2] = PASSWORD_PADDING2[index2 - length2];
-        index2++;
+      while (index3 < 32) {
+        out[index3] = PASSWORD_PADDING2[index3 - length2];
+        index3++;
       }
       return out;
     }
@@ -231228,12 +231269,12 @@ udieresis     yacute         thorn          ydieresis`.split(/\s+/);
         this.capHeight = data2.capHeight;
         this.lineGap = this.bbox[3] - this.bbox[1] - (this.ascender - this.descender);
         const glyphNames2 = data2.glyphNames.split(" ");
-        this.glyphWidths = Object.fromEntries(glyphNames2.map((name, index2) => [name, data2.glyphWidths[index2]]));
+        this.glyphWidths = Object.fromEntries(glyphNames2.map((name, index3) => [name, data2.glyphWidths[index3]]));
         this.kernPairs = {};
-        for (let index2 = 0; index2 < data2.kernPairs.length; index2 += 2) {
-          const amount = data2.kernPairs[index2];
+        for (let index3 = 0; index3 < data2.kernPairs.length; index3 += 2) {
+          const amount = data2.kernPairs[index3];
           let pairId = 0;
-          for (const delta of data2.kernPairs[index2 + 1]) {
+          for (const delta of data2.kernPairs[index3 + 1]) {
             pairId += delta;
             const left = Math.floor(pairId / glyphNames2.length);
             const right = pairId % glyphNames2.length;
@@ -231269,9 +231310,9 @@ udieresis     yacute         thorn          ydieresis`.split(/\s+/);
       }
       advancesForGlyphs(glyphs) {
         const advances = [];
-        for (let index2 = 0; index2 < glyphs.length; index2++) {
-          const left = glyphs[index2];
-          const right = glyphs[index2 + 1];
+        for (let index3 = 0; index3 < glyphs.length; index3++) {
+          const left = glyphs[index3];
+          const right = glyphs[index3 + 1];
           advances.push(this.widthOfGlyph(left) + this.getKernPair(left, right));
         }
         return advances;
@@ -231412,19 +231453,19 @@ udieresis     yacute         thorn          ydieresis`.split(/\s+/);
         let positions = onlyWidth ? null : [];
         let advanceWidth2 = 0;
         let last4 = 0;
-        let index2 = 0;
-        while (index2 <= text2.length) {
+        let index3 = 0;
+        while (index3 <= text2.length) {
           var needle;
-          if (index2 === text2.length && last4 < index2 || (needle = text2.charAt(index2), [" ", "	"].includes(needle))) {
-            const run2 = this.layoutCached(text2.slice(last4, ++index2));
+          if (index3 === text2.length && last4 < index3 || (needle = text2.charAt(index3), [" ", "	"].includes(needle))) {
+            const run2 = this.layoutCached(text2.slice(last4, ++index3));
             if (!onlyWidth) {
               glyphs = glyphs.concat(run2.glyphs);
               positions = positions.concat(run2.positions);
             }
             advanceWidth2 += run2.advanceWidth;
-            last4 = index2;
+            last4 = index3;
           } else {
-            index2++;
+            index3++;
           }
         }
         return {
@@ -233410,12 +233451,12 @@ end`);
         if (this._attached) {
           return;
         }
-        this._children.forEach((child, index2) => {
+        this._children.forEach((child, index3) => {
           if (child instanceof _PDFStructureElement) {
             child.setAttached();
           }
           if (typeof child === "function") {
-            this._children[index2] = this._contentForClosure(child);
+            this._children[index3] = this._contentForClosure(child);
           }
         });
         this._attached = true;
@@ -234256,8 +234297,8 @@ end`);
     function normalizeTable2() {
       const doc = this.document;
       const opts2 = this.opts;
-      let index2 = doc._tableIndex++;
-      this._id = new String(opts2.id ?? `table-${index2}`);
+      let index3 = doc._tableIndex++;
+      this._id = new String(opts2.id ?? `table-${index3}`);
       this._position = {
         x: doc.sizeToPoint(opts2.position?.x, doc.x),
         y: doc.sizeToPoint(opts2.position?.y, doc.y)
@@ -237077,21 +237118,21 @@ var jsonContentTypeHandler = {
         message: '"input" needs to be an object when doing a batch call'
       });
       const acc = emptyObject();
-      for (const index2 of paths.keys()) {
-        const input = inputs[index2];
-        if (input !== void 0) acc[index2] = opts2.router._def._config.transformer.input.deserialize(input);
+      for (const index3 of paths.keys()) {
+        const input = inputs[index3];
+        if (input !== void 0) acc[index3] = opts2.router._def._config.transformer.input.deserialize(input);
       }
       return acc;
     });
-    const calls = await Promise.all(paths.map(async (path2, index2) => {
+    const calls = await Promise.all(paths.map(async (path2, index3) => {
       const procedure = await getProcedureAtPath(opts2.router, path2);
       return {
-        batchIndex: index2,
+        batchIndex: index3,
         path: path2,
         procedure,
         getRawInput: async () => {
           const inputs = await getInputs.read();
-          let input = inputs[index2];
+          let input = inputs[index3];
           if ((procedure === null || procedure === void 0 ? void 0 : procedure._def.type) === "subscription") {
             var _ref2, _opts$headers$get;
             const lastEventId = (_ref2 = (_opts$headers$get = opts2.headers.get("last-event-id")) !== null && _opts$headers$get !== void 0 ? _opts$headers$get : opts2.searchParams.get("lastEventId")) !== null && _ref2 !== void 0 ? _ref2 : opts2.searchParams.get("Last-Event-Id");
@@ -237105,7 +237146,7 @@ var jsonContentTypeHandler = {
         },
         result: () => {
           var _getInputs$result;
-          return (_getInputs$result = getInputs.result()) === null || _getInputs$result === void 0 ? void 0 : _getInputs$result[index2];
+          return (_getInputs$result = getInputs.result()) === null || _getInputs$result === void 0 ? void 0 : _getInputs$result[index3];
         }
       };
     }));
@@ -237410,12 +237451,12 @@ function withResolvers() {
 function listWithMember(arr, member) {
   return [...arr, member];
 }
-function listWithoutIndex(arr, index2) {
-  return [...arr.slice(0, index2), ...arr.slice(index2 + 1)];
+function listWithoutIndex(arr, index3) {
+  return [...arr.slice(0, index3), ...arr.slice(index3 + 1)];
 }
 function listWithoutMember(arr, member) {
-  const index2 = arr.indexOf(member);
-  if (index2 !== -1) return listWithoutIndex(arr, index2);
+  const index3 = arr.indexOf(member);
+  if (index3 !== -1) return listWithoutIndex(arr, index3);
   return arr;
 }
 var _Symbol;
@@ -238543,9 +238584,9 @@ async function resolveResponse(opts2) {
       });
       const stream2 = jsonlStreamProducer((0, import_objectSpread23.default)((0, import_objectSpread23.default)({}, config2.jsonl), {}, {
         maxDepth: Infinity,
-        data: rpcCalls.map(async (res, index2) => {
+        data: rpcCalls.map(async (res, index3) => {
           const [error, result] = await res;
-          const call = info.calls[index2];
+          const call = info.calls[index3];
           if (error) {
             var _procedure$_def$type, _procedure;
             return { error: getErrorShape({
@@ -238605,8 +238646,8 @@ async function resolveResponse(opts2) {
       }), void 0];
       return res;
     });
-    const resultAsRPCResponse = results.map(([error, result], index2) => {
-      const call = info.calls[index2];
+    const resultAsRPCResponse = results.map(([error, result], index3) => {
+      const call = info.calls[index3];
       if (error) {
         var _call$procedure$_def$4, _call$procedure5;
         return { error: getErrorShape({
@@ -239177,10 +239218,10 @@ var authRouter = router({
     const [user] = await db.select().from(users).where(eq(users.id, ctx.user.id));
     if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "Usu\xE1rio n\xE3o encontrado" });
     if (user.totpEnabledAt) throw new TRPCError({ code: "BAD_REQUEST", message: "A dupla verifica\xE7\xE3o j\xE1 est\xE1 ativa." });
-    const contador2 = contadorTotp(user.id);
-    if (await contador2.bloqueado()) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: MSG_CODIGO_BLOQUEADO });
+    const contador3 = contadorTotp(user.id);
+    if (await contador3.bloqueado()) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: MSG_CODIGO_BLOQUEADO });
     if (!verifyPassword(input.password, user.passwordHash)) {
-      await contador2.falhar();
+      await contador3.falhar();
       throw new TRPCError({ code: "UNAUTHORIZED", message: "Senha incorreta" });
     }
     const secret2 = gerarSegredoTotp();
@@ -239193,8 +239234,8 @@ var authRouter = router({
     if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "Usu\xE1rio n\xE3o encontrado" });
     if (user.totpEnabledAt) throw new TRPCError({ code: "BAD_REQUEST", message: "A dupla verifica\xE7\xE3o j\xE1 est\xE1 ativa." });
     if (!user.totpSecretEnc) throw new TRPCError({ code: "BAD_REQUEST", message: "Comece a ativa\xE7\xE3o de novo (passo 1)." });
-    const contador2 = contadorTotp(user.id);
-    if (await contador2.bloqueado()) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: MSG_CODIGO_BLOQUEADO });
+    const contador3 = contadorTotp(user.id);
+    if (await contador3.bloqueado()) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: MSG_CODIGO_BLOQUEADO });
     let segredo;
     try {
       segredo = decifrarSegredo(user.totpSecretEnc, user.id);
@@ -239203,13 +239244,13 @@ var authRouter = router({
     }
     const r5 = verificarTotp(segredo, input.code);
     if (!r5.ok) {
-      await contador2.falhar();
+      await contador3.falhar();
       throw new TRPCError({ code: "BAD_REQUEST", message: MSG_CODIGO_INVALIDO });
     }
     const codes = gerarCodigosRecuperacao();
     const [ativado] = await db.update(users).set({ totpEnabledAt: /* @__PURE__ */ new Date(), totpRecoveryHashes: codes.map(hashCodigoRecuperacao), totpLastStep: r5.passo }).where(and(eq(users.id, user.id), isNull2(users.totpEnabledAt))).returning({ id: users.id });
     if (!ativado) throw new TRPCError({ code: "BAD_REQUEST", message: "A dupla verifica\xE7\xE3o j\xE1 est\xE1 ativa." });
-    await contador2.limpar();
+    await contador3.limpar();
     invalidarCacheUsuario(user.id);
     console.info(`[auth] dupla verifica\xE7\xE3o ativada (usu\xE1rio ${user.id})`);
     return { recoveryCodes: codes };
@@ -239219,10 +239260,10 @@ var authRouter = router({
     const [user] = await db.select().from(users).where(eq(users.id, ctx.user.id));
     if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "Usu\xE1rio n\xE3o encontrado" });
     if (!user.totpEnabledAt) throw new TRPCError({ code: "BAD_REQUEST", message: "A dupla verifica\xE7\xE3o n\xE3o est\xE1 ativa." });
-    const contador2 = contadorTotp(user.id);
-    if (await contador2.bloqueado()) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: MSG_CODIGO_BLOQUEADO });
+    const contador3 = contadorTotp(user.id);
+    if (await contador3.bloqueado()) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: MSG_CODIGO_BLOQUEADO });
     if (!verifyPassword(input.password, user.passwordHash)) {
-      await contador2.falhar();
+      await contador3.falhar();
       throw new TRPCError({ code: "UNAUTHORIZED", message: "Senha incorreta" });
     }
     await exigirSegundoFator(user, input.code);
@@ -250036,17 +250077,17 @@ var LazyArrayValue = class {
     this.base = this.stream.pos;
     this.items = [];
   }
-  get(index2) {
-    if (index2 < 0 || index2 >= this.length) {
+  get(index3) {
+    if (index3 < 0 || index3 >= this.length) {
       return void 0;
     }
-    if (this.items[index2] == null) {
+    if (this.items[index3] == null) {
       const { pos } = this.stream;
-      this.stream.pos = this.base + this.type.size(null, this.ctx) * index2;
-      this.items[index2] = this.type.decode(this.stream, this.ctx);
+      this.stream.pos = this.base + this.type.size(null, this.ctx) * index3;
+      this.items[index3] = this.type.decode(this.stream, this.ctx);
       this.stream.pos = pos;
     }
-    return this.items[index2];
+    return this.items[index3];
   }
   toArray() {
     const result = [];
@@ -253927,8 +253968,8 @@ var $b84fd3dd9d8eddb2$var$PredefinedOp = class {
     return this.type.size(value2, ctx);
   }
   encode(stream2, value2, ctx) {
-    let index2 = this.predefinedOps.indexOf(value2);
-    if (index2 !== -1) return index2;
+    let index3 = this.predefinedOps.indexOf(value2);
+    if (index3 !== -1) return index3;
     return this.type.encode(stream2, value2, ctx);
   }
   constructor(predefinedOps, type) {
@@ -255431,14 +255472,14 @@ var $3793b781918cfced$export$2e2bcd8739ae039 = new Struct({
   segment: new ArrayT($3793b781918cfced$var$Segment, "axisCount")
 });
 var $6cb7dd5f47d82580$var$UnboundedArrayAccessor = class {
-  getItem(index2) {
-    if (this._items[index2] == null) {
+  getItem(index3) {
+    if (this._items[index3] == null) {
       let pos = this.stream.pos;
-      this.stream.pos = this.base + this.type.size(null, this.parent) * index2;
-      this._items[index2] = this.type.decode(this.stream, this.parent);
+      this.stream.pos = this.base + this.type.size(null, this.parent) * index3;
+      this._items[index3] = this.type.decode(this.stream, this.parent);
       this.stream.pos = pos;
     }
-    return this._items[index2];
+    return this._items[index3];
   }
   inspect() {
     return `[UnboundedArray ${this.type.constructor.name}]`;
@@ -255918,9 +255959,9 @@ function $12727730ddfc8bfe$export$2e0ae67339d5f1ac(arr, cmp) {
   }
   return -1;
 }
-function $12727730ddfc8bfe$export$d02631cccf789723(index2, end2) {
+function $12727730ddfc8bfe$export$d02631cccf789723(index3, end2) {
   let range2 = [];
-  while (index2 < end2) range2.push(index2++);
+  while (index3 < end2) range2.push(index3++);
   return range2;
 }
 var $12727730ddfc8bfe$export$3d28c1996ced1f14 = new TextDecoder("ascii");
@@ -255975,8 +256016,8 @@ var $f08dd41ef10b694c$export$2e2bcd8739ae039 = class {
             let gid;
             if (rangeOffset === 0) gid = codepoint + cmap.idDelta.get(mid);
             else {
-              let index2 = rangeOffset / 2 + (codepoint - cmap.startCode.get(mid)) - (cmap.segCount - mid);
-              gid = cmap.glyphIndexArray.get(index2) || 0;
+              let index3 = rangeOffset / 2 + (codepoint - cmap.startCode.get(mid)) - (cmap.segCount - mid);
+              gid = cmap.glyphIndexArray.get(index3) || 0;
               if (gid !== 0) gid += cmap.idDelta.get(mid);
             }
             return gid & 65535;
@@ -256074,8 +256115,8 @@ var $f08dd41ef10b694c$export$2e2bcd8739ae039 = class {
             let g3 = 0;
             if (rangeOffset === 0) g3 = c4 + delta;
             else {
-              let index2 = rangeOffset / 2 + (c4 - start2) - (cmap.segCount - i4);
-              g3 = cmap.glyphIndexArray.get(index2) || 0;
+              let index3 = rangeOffset / 2 + (c4 - start2) - (cmap.segCount - i4);
+              g3 = cmap.glyphIndexArray.get(index3) || 0;
               if (g3 !== 0) g3 += delta;
             }
             if (g3 === gid) res.push(c4);
@@ -256195,8 +256236,8 @@ var $0bba3a9db57637f3$export$2e2bcd8739ae039 = class {
           if (left >= s4.leftTable.firstGlyph && left < s4.leftTable.firstGlyph + s4.leftTable.nGlyphs) leftOffset = s4.leftTable.offsets[left - s4.leftTable.firstGlyph];
           else leftOffset = s4.array.off;
           if (right >= s4.rightTable.firstGlyph && right < s4.rightTable.firstGlyph + s4.rightTable.nGlyphs) rightOffset = s4.rightTable.offsets[right - s4.rightTable.firstGlyph];
-          let index2 = (leftOffset + rightOffset - s4.array.off) / 2;
-          val = s4.array.values.get(index2);
+          let index3 = (leftOffset + rightOffset - s4.array.off) / 2;
+          val = s4.array.values.get(index3);
           break;
         case 3:
           if (left >= s4.glyphCount || right >= s4.glyphCount) return 0;
@@ -256218,12 +256259,12 @@ var $0a4bdfeb6dfd6f5e$export$2e2bcd8739ae039 = class {
   positionGlyphs(glyphs, positions) {
     let clusterStart = 0;
     let clusterEnd = 0;
-    for (let index2 = 0; index2 < glyphs.length; index2++) {
-      let glyph = glyphs[index2];
-      if (glyph.isMark) clusterEnd = index2;
+    for (let index3 = 0; index3 < glyphs.length; index3++) {
+      let glyph = glyphs[index3];
+      if (glyph.isMark) clusterEnd = index3;
       else {
         if (clusterStart !== clusterEnd) this.positionCluster(glyphs, positions, clusterStart, clusterEnd);
-        clusterStart = clusterEnd = index2;
+        clusterStart = clusterEnd = index3;
       }
     }
     if (clusterStart !== clusterEnd) this.positionCluster(glyphs, positions, clusterStart, clusterEnd);
@@ -256237,10 +256278,10 @@ var $0a4bdfeb6dfd6f5e$export$2e2bcd8739ae039 = class {
     let xOffset = -positions[clusterStart].xAdvance;
     let yOffset = 0;
     let yGap = this.font.unitsPerEm / 16;
-    for (let index2 = clusterStart + 1; index2 <= clusterEnd; index2++) {
-      let mark = glyphs[index2];
+    for (let index3 = clusterStart + 1; index3 <= clusterEnd; index3++) {
+      let mark = glyphs[index3];
       let markBox = mark.cbox;
-      let position = positions[index2];
+      let position = positions[index3];
       let combiningClass = this.getCombiningClass(mark.codePoints[0]);
       if (combiningClass !== "Not_Reordered") {
         position.xOffset = position.yOffset = 0;
@@ -256671,9 +256712,9 @@ var $be07b3e97a42687a$export$2e2bcd8739ae039 = class {
     let bbox = new (0, $f34600ab9d7f70d8$export$2e2bcd8739ae039)();
     let x2 = 0;
     let y4 = 0;
-    for (let index2 = 0; index2 < this.glyphs.length; index2++) {
-      let glyph = this.glyphs[index2];
-      let p4 = this.positions[index2];
+    for (let index3 = 0; index3 < this.glyphs.length; index3++) {
+      let glyph = this.glyphs[index3];
+      let p4 = this.positions[index3];
       let b3 = glyph.bbox;
       bbox.addPoint(b3.minX + x2 + p4.xOffset, b3.minY + y4 + p4.yOffset);
       bbox.addPoint(b3.maxX + x2 + p4.xOffset, b3.maxY + y4 + p4.yOffset);
@@ -257247,7 +257288,7 @@ var $ff5ce077dae0f144$export$2e2bcd8739ae039 = class {
       case 4:
         for (let segment of this.table.segments) if (this.table.version === 2 && segment.value === classValue) res.push(...(0, $12727730ddfc8bfe$export$d02631cccf789723)(segment.firstGlyph, segment.lastGlyph + 1));
         else {
-          for (let index2 = 0; index2 < segment.values.length; index2++) if (segment.values[index2] === classValue) res.push(segment.firstGlyph + index2);
+          for (let index3 = 0; index3 < segment.values.length; index3++) if (segment.values[index3] === classValue) res.push(segment.firstGlyph + index3);
         }
         break;
       case 6:
@@ -257276,15 +257317,15 @@ var $50c7aac9316f2948$var$DONT_ADVANCE = 16384;
 var $50c7aac9316f2948$export$2e2bcd8739ae039 = class {
   process(glyphs, reverse2, processEntry) {
     let currentState = $50c7aac9316f2948$var$START_OF_TEXT_STATE;
-    let index2 = reverse2 ? glyphs.length - 1 : 0;
+    let index3 = reverse2 ? glyphs.length - 1 : 0;
     let dir = reverse2 ? -1 : 1;
-    while (dir === 1 && index2 <= glyphs.length || dir === -1 && index2 >= -1) {
+    while (dir === 1 && index3 <= glyphs.length || dir === -1 && index3 >= -1) {
       let glyph = null;
       let classCode = $50c7aac9316f2948$var$OUT_OF_BOUNDS_CLASS;
       let shouldAdvance = true;
-      if (index2 === glyphs.length || index2 === -1) classCode = $50c7aac9316f2948$var$END_OF_TEXT_CLASS;
+      if (index3 === glyphs.length || index3 === -1) classCode = $50c7aac9316f2948$var$END_OF_TEXT_CLASS;
       else {
-        glyph = glyphs[index2];
+        glyph = glyphs[index3];
         if (glyph.id === 65535) classCode = $50c7aac9316f2948$var$DELETED_GLYPH_CLASS;
         else {
           classCode = this.lookupTable.lookup(glyph.id);
@@ -257295,11 +257336,11 @@ var $50c7aac9316f2948$export$2e2bcd8739ae039 = class {
       let entryIndex = row[classCode];
       let entry = this.stateTable.entryTable.getItem(entryIndex);
       if (classCode !== $50c7aac9316f2948$var$END_OF_TEXT_CLASS && classCode !== $50c7aac9316f2948$var$DELETED_GLYPH_CLASS) {
-        processEntry(glyph, entry, index2);
+        processEntry(glyph, entry, index3);
         shouldAdvance = !(entry.flags & $50c7aac9316f2948$var$DONT_ADVANCE);
       }
       currentState = entry.newState;
-      if (shouldAdvance) index2 += dir;
+      if (shouldAdvance) index3 += dir;
     }
     return glyphs;
   }
@@ -257361,10 +257402,10 @@ var $55f71433a605c87d$export$2e2bcd8739ae039 = class {
       }
       for (let subtable of chain.subtables) if (subtable.subFeatureFlags & flags) this.processSubtable(subtable, glyphs);
     }
-    let index2 = glyphs.length - 1;
-    while (index2 >= 0) {
-      if (glyphs[index2].id === 65535) glyphs.splice(index2, 1);
-      index2--;
+    let index3 = glyphs.length - 1;
+    while (index3 >= 0) {
+      if (glyphs[index3].id === 65535) glyphs.splice(index3, 1);
+      index3--;
     }
     return glyphs;
   }
@@ -257404,12 +257445,12 @@ var $55f71433a605c87d$export$2e2bcd8739ae039 = class {
         throw new Error(`Invalid morx subtable type: ${this.subtable.type}`);
     }
   }
-  processIndicRearragement(glyph, entry, index2) {
-    if (entry.flags & $55f71433a605c87d$var$MARK_FIRST) this.firstGlyph = index2;
-    if (entry.flags & $55f71433a605c87d$var$MARK_LAST) this.lastGlyph = index2;
+  processIndicRearragement(glyph, entry, index3) {
+    if (entry.flags & $55f71433a605c87d$var$MARK_FIRST) this.firstGlyph = index3;
+    if (entry.flags & $55f71433a605c87d$var$MARK_LAST) this.lastGlyph = index3;
     $55f71433a605c87d$var$reorderGlyphs(this.glyphs, entry.flags & $55f71433a605c87d$var$VERB, this.firstGlyph, this.lastGlyph);
   }
-  processContextualSubstitution(glyph, entry, index2) {
+  processContextualSubstitution(glyph, entry, index3) {
     let subsitutions = this.subtable.table.substitutionTable.items;
     if (entry.markIndex !== 65535) {
       let lookup = subsitutions.getItem(entry.markIndex);
@@ -257421,14 +257462,14 @@ var $55f71433a605c87d$export$2e2bcd8739ae039 = class {
     if (entry.currentIndex !== 65535) {
       let lookup = subsitutions.getItem(entry.currentIndex);
       let lookupTable = new (0, $ff5ce077dae0f144$export$2e2bcd8739ae039)(lookup);
-      glyph = this.glyphs[index2];
+      glyph = this.glyphs[index3];
       var gid = lookupTable.lookup(glyph.id);
-      if (gid) this.glyphs[index2] = this.font.getGlyph(gid, glyph.codePoints);
+      if (gid) this.glyphs[index3] = this.font.getGlyph(gid, glyph.codePoints);
     }
-    if (entry.flags & $55f71433a605c87d$var$SET_MARK) this.markedGlyph = index2;
+    if (entry.flags & $55f71433a605c87d$var$SET_MARK) this.markedGlyph = index3;
   }
-  processLigature(glyph, entry, index2) {
-    if (entry.flags & $55f71433a605c87d$var$SET_COMPONENT) this.ligatureStack.push(index2);
+  processLigature(glyph, entry, index3) {
+    if (entry.flags & $55f71433a605c87d$var$SET_COMPONENT) this.ligatureStack.push(index3);
     if (entry.flags & $55f71433a605c87d$var$PERFORM_ACTION) {
       let actions = this.subtable.table.ligatureActions;
       let components = this.subtable.table.components;
@@ -257459,13 +257500,13 @@ var $55f71433a605c87d$export$2e2bcd8739ae039 = class {
       this.ligatureStack.push(...ligatureGlyphs);
     }
   }
-  processNoncontextualSubstitutions(subtable, glyphs, index2) {
+  processNoncontextualSubstitutions(subtable, glyphs, index3) {
     let lookupTable = new (0, $ff5ce077dae0f144$export$2e2bcd8739ae039)(subtable.table.lookupTable);
-    for (index2 = 0; index2 < glyphs.length; index2++) {
-      let glyph = glyphs[index2];
+    for (index3 = 0; index3 < glyphs.length; index3++) {
+      let glyph = glyphs[index3];
       if (glyph.id !== 65535) {
         let gid = lookupTable.lookup(glyph.id);
-        if (gid) glyphs[index2] = this.font.getGlyph(gid, glyph.codePoints);
+        if (gid) glyphs[index3] = this.font.getGlyph(gid, glyph.codePoints);
       }
     }
   }
@@ -257478,8 +257519,8 @@ var $55f71433a605c87d$export$2e2bcd8739ae039 = class {
     if (!isBefore) glyphIndex++;
     this.glyphs.splice(glyphIndex, 0, ...insertions);
   }
-  processGlyphInsertion(glyph, entry, index2) {
-    if (entry.flags & $55f71433a605c87d$var$SET_MARK) this.markedIndex = index2;
+  processGlyphInsertion(glyph, entry, index3) {
+    if (entry.flags & $55f71433a605c87d$var$SET_MARK) this.markedIndex = index3;
     if (entry.markedInsertIndex !== 65535) {
       let count2 = (entry.flags & $55f71433a605c87d$var$MARKED_INSERT_COUNT) >>> 5;
       let isBefore = !!(entry.flags & $55f71433a605c87d$var$MARKED_INSERT_BEFORE);
@@ -257488,7 +257529,7 @@ var $55f71433a605c87d$export$2e2bcd8739ae039 = class {
     if (entry.currentInsertIndex !== 65535) {
       let count2 = (entry.flags & $55f71433a605c87d$var$CURRENT_INSERT_COUNT) >>> 5;
       let isBefore = !!(entry.flags & $55f71433a605c87d$var$CURRENT_INSERT_BEFORE);
-      this._insertGlyphs(index2, entry.currentInsertIndex, count2, isBefore);
+      this._insertGlyphs(index3, entry.currentInsertIndex, count2, isBefore);
     }
   }
   getSupportedFeatures() {
@@ -257718,11 +257759,11 @@ var $ba6dd74203be8728$export$2e2bcd8739ae039 = class {
     for (let glyphs of glyphStrings) this._addStrings(glyphs, 0, result, "");
     return result;
   }
-  _addStrings(glyphs, index2, strings, string) {
-    let codePoints = this.font._cmapProcessor.codePointsForGlyph(glyphs[index2]);
+  _addStrings(glyphs, index3, strings, string) {
+    let codePoints = this.font._cmapProcessor.codePointsForGlyph(glyphs[index3]);
     for (let codePoint of codePoints) {
       let s4 = string + String.fromCodePoint(codePoint);
-      if (index2 < glyphs.length - 1) this._addStrings(glyphs, index2 + 1, strings, s4);
+      if (index3 < glyphs.length - 1) this._addStrings(glyphs, index3 + 1, strings, s4);
       else strings.add(s4);
     }
   }
@@ -258181,10 +258222,10 @@ var $764eb544bbe1ccf0$export$2e2bcd8739ae039 = class extends (0, $649970d87335b3
       actions[i4] = curAction;
       prev = i4;
     }
-    for (let index2 = 0; index2 < glyphs.length; index2++) {
+    for (let index3 = 0; index3 < glyphs.length; index3++) {
       let feature;
-      var glyph = glyphs[index2];
-      if (feature = actions[index2]) glyph.features[feature] = true;
+      var glyph = glyphs[index3];
+      if (feature = actions[index3]) glyph.features[feature] = true;
     }
   }
 };
@@ -258196,11 +258237,11 @@ function $764eb544bbe1ccf0$var$getShapingClass(codePoint) {
   return $764eb544bbe1ccf0$var$ShapingClasses.Non_Joining;
 }
 var $85d408632270248b$export$2e2bcd8739ae039 = class {
-  reset(options = {}, index2 = 0) {
+  reset(options = {}, index3 = 0) {
     this.options = options;
     this.flags = options.flags || {};
     this.markAttachmentType = options.markAttachmentType || 0;
-    this.index = index2;
+    this.index = index3;
   }
   get cur() {
     return this.glyphs[this.index] || null;
@@ -258438,21 +258479,21 @@ var $a83b9c36aaa94fd3$export$2e2bcd8739ae039 = class {
     return this.match(sequenceIndex, sequence, (classID, glyph) => classID === this.getClassID(glyph.id, classDef));
   }
   applyContext(table) {
-    let index2, set;
+    let index3, set;
     switch (table.version) {
       case 1:
-        index2 = this.coverageIndex(table.coverage);
-        if (index2 === -1) return false;
-        set = table.ruleSets[index2];
+        index3 = this.coverageIndex(table.coverage);
+        if (index3 === -1) return false;
+        set = table.ruleSets[index3];
         for (let rule of set) {
           if (this.sequenceMatches(1, rule.input)) return this.applyLookupList(rule.lookupRecords);
         }
         break;
       case 2:
         if (this.coverageIndex(table.coverage) === -1) return false;
-        index2 = this.getClassID(this.glyphIterator.cur.id, table.classDef);
-        if (index2 === -1) return false;
-        set = table.classSet[index2];
+        index3 = this.getClassID(this.glyphIterator.cur.id, table.classDef);
+        if (index3 === -1) return false;
+        set = table.classSet[index3];
         for (let rule of set) {
           if (this.classSequenceMatches(1, rule.classes, table.classDef)) return this.applyLookupList(rule.lookupRecords);
         }
@@ -258464,20 +258505,20 @@ var $a83b9c36aaa94fd3$export$2e2bcd8739ae039 = class {
     return false;
   }
   applyChainingContext(table) {
-    let index2;
+    let index3;
     switch (table.version) {
       case 1:
-        index2 = this.coverageIndex(table.coverage);
-        if (index2 === -1) return false;
-        let set = table.chainRuleSets[index2];
+        index3 = this.coverageIndex(table.coverage);
+        if (index3 === -1) return false;
+        let set = table.chainRuleSets[index3];
         for (let rule of set) {
           if (this.sequenceMatches(-rule.backtrack.length, rule.backtrack) && this.sequenceMatches(1, rule.input) && this.sequenceMatches(1 + rule.input.length, rule.lookahead)) return this.applyLookupList(rule.lookupRecords);
         }
         break;
       case 2:
         if (this.coverageIndex(table.coverage) === -1) return false;
-        index2 = this.getClassID(this.glyphIterator.cur.id, table.inputClassDef);
-        let rules = table.chainClassSet[index2];
+        index3 = this.getClassID(this.glyphIterator.cur.id, table.inputClassDef);
+        let rules = table.chainClassSet[index3];
         if (!rules) return false;
         for (let rule of rules) {
           if (this.classSequenceMatches(-rule.backtrack.length, rule.backtrack, table.backtrackClassDef) && this.classSequenceMatches(1, rule.input, table.inputClassDef) && this.classSequenceMatches(1 + rule.input.length, rule.lookahead, table.lookaheadClassDef)) return this.applyLookupList(rule.lookupRecords);
@@ -259665,23 +259706,23 @@ var $0a876c45f1f7c41c$export$2e2bcd8739ae039 = class extends (0, $a83b9c36aaa94f
   applyLookup(lookupType, table) {
     switch (lookupType) {
       case 1: {
-        let index2 = this.coverageIndex(table.coverage);
-        if (index2 === -1) return false;
+        let index3 = this.coverageIndex(table.coverage);
+        if (index3 === -1) return false;
         let glyph = this.glyphIterator.cur;
         switch (table.version) {
           case 1:
             glyph.id = glyph.id + table.deltaGlyphID & 65535;
             break;
           case 2:
-            glyph.id = table.substitute.get(index2);
+            glyph.id = table.substitute.get(index3);
             break;
         }
         return true;
       }
       case 2: {
-        let index2 = this.coverageIndex(table.coverage);
-        if (index2 !== -1) {
-          let sequence = table.sequences.get(index2);
+        let index3 = this.coverageIndex(table.coverage);
+        if (index3 !== -1) {
+          let sequence = table.sequences.get(index3);
           if (sequence.length === 0) {
             this.glyphs.splice(this.glyphIterator.index, 1);
             return true;
@@ -259705,23 +259746,23 @@ var $0a876c45f1f7c41c$export$2e2bcd8739ae039 = class extends (0, $a83b9c36aaa94f
         return false;
       }
       case 3: {
-        let index2 = this.coverageIndex(table.coverage);
-        if (index2 !== -1) {
+        let index3 = this.coverageIndex(table.coverage);
+        if (index3 !== -1) {
           let USER_INDEX = 0;
-          this.glyphIterator.cur.id = table.alternateSet.get(index2)[USER_INDEX];
+          this.glyphIterator.cur.id = table.alternateSet.get(index3)[USER_INDEX];
           return true;
         }
         return false;
       }
       case 4: {
-        let index2 = this.coverageIndex(table.coverage);
-        if (index2 === -1) return false;
-        for (let ligature of table.ligatureSets.get(index2)) {
+        let index3 = this.coverageIndex(table.coverage);
+        if (index3 === -1) return false;
+        for (let ligature of table.ligatureSets.get(index3)) {
           let matched = this.sequenceMatchIndices(1, ligature.components);
           if (!matched) continue;
           let curGlyph = this.glyphIterator.cur;
           let characters2 = curGlyph.codePoints.slice();
-          for (let index3 of matched) characters2.push(...this.glyphs[index3].codePoints);
+          for (let index4 of matched) characters2.push(...this.glyphs[index4].codePoints);
           let ligatureGlyph = new (0, $10e7b257e1a9a756$export$2e2bcd8739ae039)(this.font, ligature.glyph, characters2, curGlyph.features);
           ligatureGlyph.shaperInfo = curGlyph.shaperInfo;
           ligatureGlyph.isLigated = true;
@@ -259788,14 +259829,14 @@ var $c96c93587d49c14d$export$2e2bcd8739ae039 = class extends (0, $a83b9c36aaa94f
   applyLookup(lookupType, table) {
     switch (lookupType) {
       case 1: {
-        let index2 = this.coverageIndex(table.coverage);
-        if (index2 === -1) return false;
+        let index3 = this.coverageIndex(table.coverage);
+        if (index3 === -1) return false;
         switch (table.version) {
           case 1:
             this.applyPositionValue(0, table.value);
             break;
           case 2:
-            this.applyPositionValue(0, table.values.get(index2));
+            this.applyPositionValue(0, table.values.get(index3));
             break;
         }
         return true;
@@ -259803,11 +259844,11 @@ var $c96c93587d49c14d$export$2e2bcd8739ae039 = class extends (0, $a83b9c36aaa94f
       case 2: {
         let nextGlyph = this.glyphIterator.peek();
         if (!nextGlyph) return false;
-        let index2 = this.coverageIndex(table.coverage);
-        if (index2 === -1) return false;
+        let index3 = this.coverageIndex(table.coverage);
+        if (index3 === -1) return false;
         switch (table.version) {
           case 1:
-            let set = table.pairSets.get(index2);
+            let set = table.pairSets.get(index3);
             for (let pair2 of set) if (pair2.secondGlyph === nextGlyph.id) {
               this.applyPositionValue(0, pair2.value1);
               this.applyPositionValue(1, pair2.value2);
@@ -261073,7 +261114,7 @@ var $62cc5109c6101893$export$2e2bcd8739ae039 = class extends (0, $f92906be28e617
       while (stream2.pos < end2) {
         let op = stream2.readUInt8();
         if (op < 32) {
-          let index2, subr, phase;
+          let index3, subr, phase;
           let c1x, c1y, c2x, c2y, c3x, c3y;
           let c4x, c4y, c5x, c5y, c6x, c6y;
           let pts;
@@ -261118,10 +261159,10 @@ var $62cc5109c6101893$export$2e2bcd8739ae039 = class extends (0, $f92906be28e617
               }
               break;
             case 10:
-              index2 = stack.pop() + subrsBias;
-              subr = subrs[index2];
+              index3 = stack.pop() + subrsBias;
+              subr = subrs[index3];
               if (subr) {
-                usedSubrs[index2] = true;
+                usedSubrs[index3] = true;
                 let p4 = stream2.pos;
                 let e4 = end2;
                 stream2.pos = subr.offset;
@@ -261234,10 +261275,10 @@ var $62cc5109c6101893$export$2e2bcd8739ae039 = class extends (0, $f92906be28e617
               stack.push(stream2.readInt16BE());
               break;
             case 29:
-              index2 = stack.pop() + gsubrsBias;
-              subr = gsubrs[index2];
+              index3 = stack.pop() + gsubrsBias;
+              subr = gsubrs[index3];
               if (subr) {
-                usedGsubrs[index2] = true;
+                usedGsubrs[index3] = true;
                 let p4 = stream2.pos;
                 let e4 = end2;
                 stream2.pos = subr.offset;
@@ -262870,7 +262911,7 @@ var $21ee218f84ac7f32$export$2e2bcd8739ae039 = class extends (0, $4c1709dee528ea
     this.stream.pos = this.directory.tables.glyf.offset;
     let table = $21ee218f84ac7f32$var$GlyfTable.decode(this.stream);
     let glyphs = [];
-    for (let index2 = 0; index2 < table.numGlyphs; index2++) {
+    for (let index3 = 0; index3 < table.numGlyphs; index3++) {
       let glyph = {};
       let nContours = table.nContours.readInt16BE();
       glyph.numberOfContours = nContours;
@@ -265386,11 +265427,11 @@ var PNG = class _PNG {
           break;
         case "tEXt":
           var text2 = this.read(chunkSize);
-          var index2 = text2.indexOf(0);
-          var key = String.fromCharCode.apply(String, text2.slice(0, index2));
+          var index3 = text2.indexOf(0);
+          var key = String.fromCharCode.apply(String, text2.slice(0, index3));
           this.text[key] = String.fromCharCode.apply(
             String,
-            text2.slice(index2 + 1)
+            text2.slice(index3 + 1)
           );
           break;
         case "IEND":
@@ -266937,18 +266978,18 @@ function processPasswordR2R3R4(password) {
   }
   const out = new Uint8Array(32);
   const length2 = password.length;
-  let index2 = 0;
-  while (index2 < length2 && index2 < 32) {
-    const code = password.charCodeAt(index2);
+  let index3 = 0;
+  while (index3 < length2 && index3 < 32) {
+    const code = password.charCodeAt(index3);
     if (code > 255) {
       throw new Error("Password contains one or more invalid characters.");
     }
-    out[index2] = code;
-    index2++;
+    out[index3] = code;
+    index3++;
   }
-  while (index2 < 32) {
-    out[index2] = PASSWORD_PADDING[index2 - length2];
-    index2++;
+  while (index3 < 32) {
+    out[index3] = PASSWORD_PADDING[index3 - length2];
+    index3++;
   }
   return out;
 }
@@ -268486,9 +268527,9 @@ var AFMFont = class _AFMFont {
   }
   advancesForGlyphs(glyphs) {
     const advances = [];
-    for (let index2 = 0; index2 < glyphs.length; index2++) {
-      const left = glyphs[index2];
-      const right = glyphs[index2 + 1];
+    for (let index3 = 0; index3 < glyphs.length; index3++) {
+      const left = glyphs[index3];
+      const right = glyphs[index3 + 1];
       advances.push(this.widthOfGlyph(left) + this.getKernPair(left, right));
     }
     return advances;
@@ -302672,13 +302713,13 @@ var expandData = (data2) => {
   } = data2;
   const fonts = attributes2.map(initFont);
   Object.keys(glyphWidths2).forEach((key) => {
-    glyphWidths2[key].forEach((value2, index2) => {
-      if (value2) fonts[index2][1].glyphWidths[key] = value2;
+    glyphWidths2[key].forEach((value2, index3) => {
+      if (value2) fonts[index3][1].glyphWidths[key] = value2;
     });
   });
   Object.keys(kernPairs2).forEach((key) => {
-    kernPairs2[key].forEach((value2, index2) => {
-      if (value2) fonts[index2][1].kernPairs[key] = value2;
+    kernPairs2[key].forEach((value2, index3) => {
+      if (value2) fonts[index3][1].kernPairs[key] = value2;
     });
   });
   return Object.fromEntries(fonts);
@@ -302793,19 +302834,19 @@ var createEmbeddedFont = (PDFFont2) => class EmbeddedFont extends PDFFont2 {
     const positions = onlyWidth ? null : [];
     let advanceWidth2 = 0;
     let last3 = 0;
-    let index2 = 0;
-    while (index2 <= text2.length) {
+    let index3 = 0;
+    while (index3 <= text2.length) {
       let needle;
-      if (index2 === text2.length && last3 < index2 || (needle = text2.charAt(index2), [" ", "	"].includes(needle))) {
-        const run2 = this.layoutCached(text2.slice(last3, ++index2));
+      if (index3 === text2.length && last3 < index3 || (needle = text2.charAt(index3), [" ", "	"].includes(needle))) {
+        const run2 = this.layoutCached(text2.slice(last3, ++index3));
         if (!onlyWidth) {
           glyphs.push(...Array.from(run2.glyphs || []));
           positions.push(...Array.from(run2.positions || []));
         }
         advanceWidth2 += run2.advanceWidth;
-        last3 = index2;
+        last3 = index3;
       } else {
-        index2++;
+        index3++;
       }
     }
     return {
@@ -302918,7 +302959,7 @@ var createEmbeddedFont = (PDFFont2) => class EmbeddedFont extends PDFFont2 {
     const cmap = this.document.ref();
     let entries = [];
     let unicodeMap = "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo <<\n  /Registry (Adobe)\n  /Ordering (UCS)\n  /Supplement 0\n>> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000><ffff>\nendcodespacerange";
-    for (let [index2, codePoints] of this.unicode.entries()) {
+    for (let [index3, codePoints] of this.unicode.entries()) {
       const encoded = [];
       if (entries.length >= 100) {
         unicodeMap += "\n" + entries.length + " beginbfchar\n" + entries.join("\n") + "\nendbfchar";
@@ -302932,7 +302973,7 @@ var createEmbeddedFont = (PDFFont2) => class EmbeddedFont extends PDFFont2 {
         }
         encoded.push(toHex(value2));
       }
-      entries.push("<" + toHex(index2) + "><" + encoded.join(" ") + ">");
+      entries.push("<" + toHex(index3) + "><" + encoded.join(" ") + ">");
     }
     if (entries.length) {
       unicodeMap += "\n" + entries.length + " beginbfchar\n" + entries.join("\n") + "\nendbfchar\n";
@@ -304587,12 +304628,12 @@ var PDFStructureElement = class _PDFStructureElement {
     if (this._attached) {
       return;
     }
-    this._children.forEach((child, index2) => {
+    this._children.forEach((child, index3) => {
       if (child instanceof _PDFStructureElement) {
         child.setAttached();
       }
       if (typeof child === "function") {
-        this._children[index2] = this._contentForClosure(child);
+        this._children[index3] = this._contentForClosure(child);
       }
     });
     this._attached = true;
@@ -305551,8 +305592,8 @@ function normalizeTable() {
   var _opts$id, _opts$position, _opts$position2;
   const doc = this.document;
   const opts2 = this.opts;
-  let index2 = doc._tableIndex++;
-  this._id = new String((_opts$id = opts2.id) !== null && _opts$id !== void 0 ? _opts$id : `table-${index2}`);
+  let index3 = doc._tableIndex++;
+  this._id = new String((_opts$id = opts2.id) !== null && _opts$id !== void 0 ? _opts$id : `table-${index3}`);
   this._position = {
     x: doc.sizeToPoint((_opts$position = opts2.position) === null || _opts$position === void 0 ? void 0 : _opts$position.x, doc.x),
     y: doc.sizeToPoint((_opts$position2 = opts2.position) === null || _opts$position2 === void 0 ? void 0 : _opts$position2.y, doc.y)
@@ -306980,12 +307021,12 @@ var FontStore = class {
 };
 
 // node_modules/@react-pdf/fns/lib/index.js
-var adjust = (index2, fn, collection) => {
-  if (index2 >= collection.length)
+var adjust = (index3, fn, collection) => {
+  if (index3 >= collection.length)
     return collection;
-  if (index2 < 0 && Math.abs(index2) > collection.length)
+  if (index3 < 0 && Math.abs(index3) > collection.length)
     return collection;
-  const i4 = index2 < 0 ? collection.length + index2 : index2;
+  const i4 = index3 < 0 ? collection.length + index3 : index3;
   return Object.assign([], collection, { [i4]: fn(collection[i4]) });
 };
 var asyncCompose = (...fns) => async (value2, ...args) => {
@@ -310604,12 +310645,12 @@ var calculateScale = (run2) => {
 var scale = (run2) => {
   return run2.attributes?.scale || calculateScale(run2);
 };
-var offset = (index2, run2) => {
+var offset = (index3, run2) => {
   if (!run2)
     return 0;
   const stringIndices = run2.stringIndices || [];
-  const value2 = stringIndices[index2];
-  return stringIndices.slice(0, index2).filter((i4) => i4 === value2).length;
+  const value2 = stringIndices[index3];
+  return stringIndices.slice(0, index3).filter((i4) => i4 === value2).length;
 };
 var getFont = (run2) => {
   return run2.attributes?.font?.[0] || null;
@@ -310628,16 +310669,16 @@ var slice$2 = (start2, end2, font, glyph) => {
   const string = String.fromCodePoint(...slicedCodePoints);
   return font.layout(string, void 0, void 0, void 0, "ltr").glyphs;
 };
-var glyphIndexAt = (index2, run2) => {
+var glyphIndexAt = (index3, run2) => {
   const glyphIndices = run2?.glyphIndices;
   if (!glyphIndices)
-    return index2;
-  if (glyphIndices.length > 0 && index2 > glyphIndices[glyphIndices.length - 1]) {
+    return index3;
+  if (glyphIndices.length > 0 && index3 > glyphIndices[glyphIndices.length - 1]) {
     return glyphIndices.length;
   }
-  let result = index2;
+  let result = index3;
   for (let i4 = glyphIndices.length - 1; i4 >= 0; i4 -= 1) {
-    if (glyphIndices[i4] <= index2) {
+    if (glyphIndices[i4] <= index3) {
       result = i4;
       break;
     }
@@ -310692,19 +310733,19 @@ var slice$1 = (start2, end2, run2) => {
     positions: [startPositions, positions, endPositions].flat()
   });
 };
-var runIndexAt$1 = (index2, runs) => {
+var runIndexAt$1 = (index3, runs) => {
   if (!runs)
     return -1;
-  return runs.findIndex((run2) => run2.start <= index2 && index2 < run2.end);
+  return runs.findIndex((run2) => run2.start <= index3 && index3 < run2.end);
 };
 var filter2 = (start2, end2, runs) => {
   const startIndex = runIndexAt$1(start2, runs);
   const endIndex = Math.max(runIndexAt$1(end2 - 1, runs), startIndex);
   return runs.slice(startIndex, endIndex + 1);
 };
-var subtract = (index2, run2) => {
-  const start2 = run2.start - index2;
-  const end2 = run2.end - index2;
+var subtract = (index3, run2) => {
+  const start2 = run2.start - index3;
+  const end2 = run2.end - index3;
   return Object.assign({}, run2, { start: start2, end: end2 });
 };
 var sliceRuns = (start2, end2, runs) => {
@@ -310829,11 +310870,11 @@ var truncate = (paragraph) => {
   const runs = last2(paragraph)?.runs || [];
   const font = last2(runs)?.attributes?.font[0];
   if (font) {
-    const index2 = paragraph.length - 1;
+    const index3 = paragraph.length - 1;
     const codePoint = getEllipsisCodePoint(font);
     const glyph = font.glyphForCodePoint(codePoint);
-    const lastBlock = append2(glyph, trim(paragraph[index2]));
-    return Object.assign([], paragraph, { [index2]: lastBlock });
+    const lastBlock = append2(glyph, trim(paragraph[index3]));
+    return Object.assign([], paragraph, { [index3]: lastBlock });
   }
   return paragraph;
 };
@@ -311028,15 +311069,15 @@ var getReorderedIndices = (string, segments) => {
   });
   return indices;
 };
-var getItemAtIndex = (runs, objectName, index2) => {
+var getItemAtIndex = (runs, objectName, index3) => {
   for (let i4 = 0; i4 < runs.length; i4 += 1) {
     const run2 = runs[i4];
-    const updatedIndex = run2.stringIndices[index2 - run2.start];
-    if (index2 >= run2.start && index2 < run2.end) {
+    const updatedIndex = run2.stringIndices[index3 - run2.start];
+    if (index3 >= run2.start && index3 < run2.end) {
       return run2[objectName][updatedIndex];
     }
   }
-  throw new Error(`index ${index2} out of range`);
+  throw new Error(`index ${index3} out of range`);
 };
 var reorderLine = (line3) => {
   const levels = getBidiLevels$1(line3.runs);
@@ -311056,12 +311097,12 @@ var reorderLine = (line3) => {
     const updatedPositions = [];
     const addedGlyphs = /* @__PURE__ */ new Set();
     for (let i4 = 0; i4 < selectedIndices.length; i4 += 1) {
-      const index2 = selectedIndices[i4];
-      const glyph = getItemAtIndex(line3.runs, "glyphs", index2);
+      const index3 = selectedIndices[i4];
+      const glyph = getItemAtIndex(line3.runs, "glyphs", index3);
       if (addedGlyphs.has(glyph.id))
         continue;
       updatedGlyphs.push(glyph);
-      updatedPositions.push(getItemAtIndex(line3.runs, "positions", index2));
+      updatedPositions.push(getItemAtIndex(line3.runs, "positions", index3));
       if (glyph.isLigature) {
         addedGlyphs.add(glyph.id);
       }
@@ -311416,8 +311457,8 @@ var finalizeLine = (line3) => {
   });
 };
 var finalizeBlock = (engines2, options) => {
-  return (line3, index2, lines) => {
-    const isLastFragment = index2 === lines.length - 1;
+  return (line3, index3, lines) => {
+    const isLastFragment = index3 === lines.length - 1;
     const style = line3.runs?.[0]?.attributes || {};
     const align = isLastFragment ? style.alignLastLine : style.align;
     return compose(finalizeLine, engines2.textDecoration(), justifyLine$1(engines2, options, align), adjustOverflow, removeNewLine)(line3);
@@ -311531,9 +311572,9 @@ var mirrorString = () => {
   return (attributedString) => {
     const levels = getBidiLevels(attributedString.runs);
     let updatedString = "";
-    attributedString.string.split("").forEach((char2, index2) => {
-      const isRTL = levels[index2] % 2 === 1;
-      const mirroredChar = isRTL ? bidi$1.getMirroredCharacter(attributedString.string.charAt(index2)) : null;
+    attributedString.string.split("").forEach((char2, index3) => {
+      const isRTL = levels[index3] % 2 === 1;
+      const mirroredChar = isRTL ? bidi$1.getMirroredCharacter(attributedString.string.charAt(index3)) : null;
       updatedString += mirroredChar || char2;
     });
     const result = {
@@ -311558,7 +311599,7 @@ var bidiEngine = () => {
     const { levels } = bidi.getEmbeddingLevels(string, direction);
     let lastLevel = null;
     let lastIndex = 0;
-    let index2 = 0;
+    let index3 = 0;
     const runs = [];
     for (let i4 = 0; i4 < levels.length; i4 += 1) {
       const level = levels[i4];
@@ -311566,14 +311607,14 @@ var bidiEngine = () => {
         if (lastLevel !== null) {
           runs.push({
             start: lastIndex,
-            end: index2,
+            end: index3,
             attributes: { bidiLevel: lastLevel }
           });
         }
-        lastIndex = index2;
+        lastIndex = index3;
         lastLevel = level;
       }
-      index2 += 1;
+      index3 += 1;
     }
     if (lastIndex < string.length) {
       runs.push({
@@ -311716,16 +311757,16 @@ var LinkedList = class {
   }
   at(i4) {
     let node = this.head;
-    let index2 = 0;
+    let index3 = 0;
     if (i4 >= this.listLength || i4 < 0) {
       return null;
     }
     while (node !== null) {
-      if (i4 === index2) {
+      if (i4 === index3) {
         return node;
       }
       node = node.next;
-      index2 += 1;
+      index3 += 1;
     }
     return null;
   }
@@ -311875,7 +311916,7 @@ var linebreak = (nodes, availableWidths, tolerance) => {
   const sum = { width: 0, stretch: 0, shrink: 0 };
   const lineLengths = availableWidths;
   activeNodes.push(new LinkedList.Node(breakpoint(0, 0, 0, 0, void 0, null)));
-  function mainLoop(node, index2, nodes2) {
+  function mainLoop(node, index3, nodes2) {
     let active = activeNodes.first();
     while (active !== null) {
       let currentLine = 0;
@@ -311887,7 +311928,7 @@ var linebreak = (nodes, availableWidths, tolerance) => {
       ];
       while (active !== null) {
         currentLine = active.data.line + 1;
-        const ratio = computeCost(nodes2, lineLengths, sum, index2, active.data, currentLine);
+        const ratio = computeCost(nodes2, lineLengths, sum, index3, active.data, currentLine);
         if (ratio < -1 || node.type === "penalty" && node.penalty === -linebreak.infinity) {
           activeNodes.remove(active);
         }
@@ -311928,12 +311969,12 @@ var linebreak = (nodes, availableWidths, tolerance) => {
           break;
         }
       }
-      const tmpSum = computeSum(nodes2, sum, index2);
+      const tmpSum = computeSum(nodes2, sum, index3);
       for (let fitnessClass = 0; fitnessClass < candidates.length; fitnessClass += 1) {
         const candidate = candidates[fitnessClass];
         if (candidate.demerits === Infinity)
           continue;
-        const newNode = new LinkedList.Node(breakpoint(index2, candidate.demerits, candidate.active.data.line + 1, fitnessClass, tmpSum, candidate.active));
+        const newNode = new LinkedList.Node(breakpoint(index3, candidate.demerits, candidate.active.data.line + 1, fitnessClass, tmpSum, candidate.active));
         if (active !== null) {
           activeNodes.insertBefore(active, newNode);
         } else {
@@ -311942,22 +311983,22 @@ var linebreak = (nodes, availableWidths, tolerance) => {
       }
     }
   }
-  nodes.forEach((node, index2, nodes2) => {
+  nodes.forEach((node, index3, nodes2) => {
     if (node.type === "box") {
       sum.width += node.width;
       return;
     }
     if (node.type === "glue") {
-      const precedesBox = index2 > 0 && nodes2[index2 - 1].type === "box";
+      const precedesBox = index3 > 0 && nodes2[index3 - 1].type === "box";
       if (precedesBox)
-        mainLoop(node, index2, nodes2);
+        mainLoop(node, index3, nodes2);
       sum.width += node.width;
       sum.stretch += node.stretch;
       sum.shrink += node.shrink;
       return;
     }
     if (node.type === "penalty" && node.penalty !== linebreak.infinity) {
-      mainLoop(node, index2, nodes2);
+      mainLoop(node, index3, nodes2);
     }
   });
   return findBestBreakpoints(activeNodes);
@@ -311984,9 +312025,9 @@ linebreak.penalty = (width, penalty, flagged) => ({
   penalty,
   flagged
 });
-var add = (index2, run2) => {
-  const start2 = run2.start + index2;
-  const end2 = run2.end + index2;
+var add = (index3, run2) => {
+  const start2 = run2.start + index3;
+  const end2 = run2.end + index3;
   return Object.assign({}, run2, { start: start2, end: end2 });
 };
 var length = (run2) => {
@@ -312020,30 +312061,30 @@ var concat = (runA, runB) => {
     glyphIndices
   });
 };
-var insertGlyph$1 = (index2, glyph, run2) => {
+var insertGlyph$1 = (index3, glyph, run2) => {
   if (!glyph)
     return run2;
-  const leadingRun = slice$1(0, index2, run2);
-  const trailingRun = slice$1(index2, Infinity, run2);
+  const leadingRun = slice$1(0, index3, run2);
+  const trailingRun = slice$1(index3, Infinity, run2);
   return concat(append$1(glyph, leadingRun), trailingRun);
 };
-var insert = (index2, value2, run2) => {
+var insert = (index3, value2, run2) => {
   const font = getFont(run2);
   const glyph = isNumber3(value2) ? fromCodePoint2(value2, font) : value2;
-  return insertGlyph$1(index2, glyph, run2);
+  return insertGlyph$1(index3, glyph, run2);
 };
-var runIndexAt = (index2, attributedString) => {
-  return runIndexAt$1(index2, attributedString.runs);
+var runIndexAt = (index3, attributedString) => {
+  return runIndexAt$1(index3, attributedString.runs);
 };
-var insertGlyph = (index2, glyph, attributedString) => {
-  const runIndex = runIndexAt(index2, attributedString);
+var insertGlyph = (index3, glyph, attributedString) => {
+  const runIndex = runIndexAt(index3, attributedString);
   if (runIndex === -1)
     return append2(glyph, attributedString);
   const codePoints = [glyph];
-  const string = attributedString.string.slice(0, index2) + stringFromCodePoints(codePoints) + attributedString.string.slice(index2);
+  const string = attributedString.string.slice(0, index3) + stringFromCodePoints(codePoints) + attributedString.string.slice(index3);
   const runs = attributedString.runs.map((run2, i4) => {
     if (i4 === runIndex)
-      return insert(index2 - run2.start, glyph, run2);
+      return insert(index3 - run2.start, glyph, run2);
     if (i4 > runIndex)
       return add(codePoints.length, run2);
     return run2;
@@ -312097,7 +312138,7 @@ var getNodes = (attributedString, { align }, options) => {
   const hyphenWidth = 5;
   const { syllables } = attributedString;
   const hyphenPenalty = options.hyphenationPenalty || (align === "justify" ? 100 : 600);
-  const result = syllables.reduce((acc, s4, index2) => {
+  const result = syllables.reduce((acc, s4, index3) => {
     const width = advanceWidthBetween(start2, start2 + s4.length, attributedString);
     if (s4.trim() === "") {
       const stretch = width * opts.width / opts.stretch;
@@ -312105,10 +312146,10 @@ var getNodes = (attributedString, { align }, options) => {
       const end2 = start2 + s4.length;
       acc.push(linebreak.glue(width, start2, end2, stretch, shrink));
     } else {
-      const hyphenated = syllables[index2 + 1] !== " ";
+      const hyphenated = syllables[index3 + 1] !== " ";
       const end2 = start2 + s4.length;
       acc.push(linebreak.box(width, start2, end2, hyphenated));
-      if (syllables[index2 + 1] && hyphenated) {
+      if (syllables[index3 + 1] && hyphenated) {
         acc.push(linebreak.penalty(hyphenWidth, hyphenPenalty, 1));
       }
     }
@@ -312185,21 +312226,21 @@ var factor = (direction, options) => (glyphs) => {
   const charFactor = getCharFactor(direction, options);
   const whitespaceFactor = getWhitespaceFactor(direction, options);
   const factors = [];
-  for (let index2 = 0; index2 < glyphs.length; index2 += 1) {
+  for (let index3 = 0; index3 < glyphs.length; index3 += 1) {
     let f4;
-    const glyph = glyphs[index2];
+    const glyph = glyphs[index3];
     if (isWhiteSpace$1(glyph)) {
       f4 = Object.assign({}, whitespaceFactor);
-      if (index2 === glyphs.length - 1) {
+      if (index3 === glyphs.length - 1) {
         f4.before = 0;
-        if (index2 > 0) {
-          factors[index2 - 1].after = 0;
+        if (index3 > 0) {
+          factors[index3 - 1].after = 0;
         }
       }
-    } else if (glyph.isMark && index2 > 0) {
-      f4 = Object.assign({}, factors[index2 - 1]);
+    } else if (glyph.isMark && index3 > 0) {
+      f4 = Object.assign({}, factors[index3 - 1]);
       f4.before = 0;
-      factors[index2 - 1].after = 0;
+      factors[index3 - 1].after = 0;
     } else {
       f4 = Object.assign({}, charFactor);
     }
@@ -312269,9 +312310,9 @@ var getDistances = (gap, factors) => {
     priorities[highestPriority] = (highestPrioritySum + (gap - total)) / highestPrioritySum;
   }
   const distances = [];
-  for (let index2 = 0; index2 < factors.length; index2 += 1) {
-    const f4 = factors[index2];
-    const next = factors[index2 + 1];
+  for (let index3 = 0; index3 < factors.length; index3 += 1) {
+    const f4 = factors[index3];
+    const next = factors[index3 + 1];
     let dist = f4.after * priorities[f4.priority];
     if (next) {
       dist += next.before * priorities[next.priority];
@@ -312287,10 +312328,10 @@ var getDistances = (gap, factors) => {
   return distances;
 };
 var justifyLine = (distances, line3) => {
-  let index2 = 0;
+  let index3 = 0;
   for (const run2 of line3.runs) {
     for (const position of run2.positions) {
-      position.xAdvance += distances[index2++];
+      position.xAdvance += distances[index3++];
     }
   }
   return line3;
@@ -312355,7 +312396,7 @@ var scriptItemizer = () => {
     const { string } = attributedString;
     let lastScript = "Unknown";
     let lastIndex = 0;
-    let index2 = 0;
+    let index3 = 0;
     const runs = [];
     if (!string)
       return empty();
@@ -312367,14 +312408,14 @@ var scriptItemizer = () => {
         if (lastScript !== "Unknown") {
           runs.push({
             start: lastIndex,
-            end: index2,
+            end: index3,
             attributes: { script: lastScript }
           });
         }
-        lastIndex = index2;
+        lastIndex = index3;
         lastScript = script;
       }
-      index2 += char2.length;
+      index3 += char2.length;
     }
     if (lastIndex < string.length) {
       runs.push({
@@ -312426,7 +312467,7 @@ var fontSubstitution = () => ({ string, runs }) => {
   let lastFont = null;
   let lastFontSize = null;
   let lastIndex = 0;
-  let index2 = 0;
+  let index3 = 0;
   const res = [];
   for (let i4 = 0; i4 < runs.length; i4 += 1) {
     const run2 = runs[i4];
@@ -312448,7 +312489,7 @@ var fontSubstitution = () => ({ string, runs }) => {
         if (lastFont) {
           res.push({
             start: lastIndex,
-            end: index2,
+            end: index3,
             attributes: {
               font: [lastFont],
               scale: lastFontSize / lastFont.unitsPerEm
@@ -312457,9 +312498,9 @@ var fontSubstitution = () => ({ string, runs }) => {
         }
         lastFont = font;
         lastFontSize = fontSize;
-        lastIndex = index2;
+        lastIndex = index3;
       }
-      index2 += char2.length;
+      index3 += char2.length;
     }
   }
   if (lastIndex < string.length) {
@@ -312692,14 +312733,14 @@ var loadYoga = (() => {
       b3.P && b3.O || Ta("makeClassHandle requires ptr and ptrType");
       !!b3.U !== !!b3.T && Ta("Both smartPtrType and smartPtr must be specified");
       b3.count = { value: 1 };
-      return T(Object.create(a5, { M: { value: b3 } }));
+      return T2(Object.create(a5, { M: { value: b3 } }));
     }
-    function T(a5) {
-      if ("undefined" === typeof FinalizationRegistry) return T = (b3) => b3, a5;
+    function T2(a5) {
+      if ("undefined" === typeof FinalizationRegistry) return T2 = (b3) => b3, a5;
       Na = new FinalizationRegistry((b3) => {
         Oa(b3.M);
       });
-      T = (b3) => {
+      T2 = (b3) => {
         var c4 = b3.M;
         c4.T && Na.register(b3, { M: c4 }, b3);
         return b3;
@@ -312707,7 +312748,7 @@ var loadYoga = (() => {
       Ma = (b3) => {
         Na.unregister(b3);
       };
-      return T(a5);
+      return T2(a5);
     }
     var Va = {};
     function Wa(a5) {
@@ -313076,7 +313117,7 @@ var loadYoga = (() => {
     X.prototype.clone = function() {
       this.M.O || $a(this);
       if (this.M.aa) return this.M.count.value += 1, this;
-      var a5 = T, b3 = Object, c4 = b3.create, d3 = Object.getPrototypeOf(this), e4 = this.M;
+      var a5 = T2, b3 = Object, c4 = b3.create, d3 = Object.getPrototypeOf(this), e4 = this.M;
       a5 = a5(c4.call(b3, d3, { M: { value: { count: e4.count, $: e4.$, aa: e4.aa, O: e4.O, P: e4.P, T: e4.T, U: e4.U } } }));
       a5.M.count.value += 1;
       a5.M.$ = false;
@@ -313173,7 +313214,7 @@ var loadYoga = (() => {
           l4.notifyOnDestruction();
           n5.aa = true;
           Object.defineProperties(this, { M: { value: n5 } });
-          T(this);
+          T2(this);
           l4 = n5.O;
           l4 = Ia(e4, l4);
           Q.hasOwnProperty(l4) ? L("Tried to register registered instance: " + l4) : Q[l4] = this;
@@ -313994,7 +314035,7 @@ function wrapAssembly(lib) {
     lib.Node.destroy(this);
   });
   patch(lib.Node.prototype, "freeRecursive", function() {
-    for (let t5 = 0, T = this.getChildCount(); t5 < T; ++t5) {
+    for (let t5 = 0, T2 = this.getChildCount(); t5 < T2; ++t5) {
       this.getChild(0).freeRecursive();
     }
     this.free();
@@ -314585,11 +314626,11 @@ var layoutTspan = (fontStore2) => (node, xOffset) => {
   return Object.assign({}, node, { lines });
 };
 var joinTSpanLines = (node) => {
-  const children = node.children.map((child, index2) => {
+  const children = node.children.map((child, index3) => {
     if (!isTspan(child))
       return child;
     const textInstance = child.children[0];
-    if (child.props.x === void 0 && index2 < node.children.length - 1 && textInstance?.value) {
+    if (child.props.x === void 0 && index3 < node.children.length - 1 && textInstance?.value) {
       return Object.assign({}, child, {
         children: [{ ...textInstance, value: `${textInstance.value} ` }]
       });
@@ -315099,10 +315140,10 @@ var embedEmojis = (fragments) => {
     const fragment = fragments[i4];
     let lastIndex = 0;
     Array.from(fragment.string.matchAll(regex)).forEach((match) => {
-      const { index: index2 } = match;
+      const { index: index3 } = match;
       const emoji = match[0];
       const emojiSize = fragment.attributes.fontSize;
-      const chunk = fragment.string.slice(lastIndex, index2 + match[0].length);
+      const chunk = fragment.string.slice(lastIndex, index3 + match[0].length);
       if (emojis[emoji] && emojis[emoji].data) {
         result.push({
           string: chunk.replace(match[0], String.fromCharCode(65532)),
@@ -315122,7 +315163,7 @@ var embedEmojis = (fragments) => {
           attributes: fragment.attributes
         });
       }
-      lastIndex = index2 + emoji.length;
+      lastIndex = index3 + emoji.length;
     });
     if (lastIndex < fragment.string.length) {
       result.push({
@@ -315542,11 +315583,11 @@ var lineIndexAtHeight = (node, height2) => {
   }
   return node.lines.length;
 };
-var heightAtLineIndex = (node, index2) => {
+var heightAtLineIndex = (node, index3) => {
   let counter = 0;
   if (!node.lines)
     return counter;
-  for (let i4 = 0; i4 < index2; i4 += 1) {
+  for (let i4 = 0; i4 < index3; i4 += 1) {
     const line3 = node.lines[i4];
     if (!line3)
       break;
@@ -317064,7 +317105,7 @@ var c = { exports: {} };
     var n6 = lo.current, t6 = Ll(n6, e4.type);
     n6 !== t6 && (p4(ao2, e4), p4(lo, t6));
   }
-  function T(e4) {
+  function T2(e4) {
     ao2.current === e4 && (d3(lo), d3(ao2)), uo2.current === e4 && (d3(uo2), ra._currentValue2 = ta);
   }
   function N() {
@@ -318585,7 +318626,7 @@ var c = { exports: {} };
         var a6;
       case 27:
       case 5:
-        if (T(n6), t6 = n6.type, null !== e4 && null != n6.stateNode) !(function(e5, n7, t7, r6) {
+        if (T2(n6), t6 = n6.type, null !== e4 && null != n6.stateNode) !(function(e5, n7, t7, r6) {
           e5.memoizedProps !== r6 && zt(n7);
         })(e4, n6, 0, l5);
         else {
@@ -318685,7 +318726,7 @@ var c = { exports: {} };
       case 26:
       case 27:
       case 5:
-        return T(n6), null;
+        return T2(n6), null;
       case 13:
         if (ye(n6), null !== (e4 = n6.memoizedState) && null !== e4.dehydrated && null === n6.alternate) throw Error(r5(340));
         return 65536 & (e4 = n6.flags) ? (n6.flags = -65537 & e4 | 128, n6) : null;
@@ -318712,7 +318753,7 @@ var c = { exports: {} };
       case 26:
       case 27:
       case 5:
-        T(n6);
+        T2(n6);
         break;
       case 4:
         _2();
@@ -320601,7 +320642,7 @@ var c = { exports: {} };
         l5 & n7 | e4[r6] & n7 && (e4[r6] |= n7), t6 &= ~l5;
       }
     }
-    function T(e4, n7, t6) {
+    function T2(e4, n7, t6) {
       if (_u) for (e4 = e4.pendingUpdatersLaneMap; 0 < t6; ) {
         var r6 = 31 - cu2(t6), l5 = 1 << r6;
         e4[r6].add(n7), t6 &= ~l5;
@@ -323490,7 +323531,7 @@ var c = { exports: {} };
           case 1:
             od || (console.error("Cannot update during an existing state transition (such as within `render`). Render methods should be a pure function of props and state."), od = true);
         }
-      } else _u && T(e4, n7, t6), (function(e5) {
+      } else _u && T2(e4, n7, t6), (function(e5) {
         wl() && null === Ja.actQueue && y4(e5, (function() {
           console.error("An update to %s inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act", c4(e5));
         }));
@@ -323560,7 +323601,7 @@ var c = { exports: {} };
               wf = pf, xf = null, Bl(e5, n8, a7);
               break;
             case kf:
-              Nl(), Pf = uf;
+              Nl(), Pf = uf2;
               break e;
             default:
               throw Error("Unexpected SuspendedReason. This is a bug in React.");
@@ -323573,7 +323614,7 @@ var c = { exports: {} };
         return nr(), Ja.H = r7, Ja.A = l6, sf = t7, null !== ff ? nf : (cf = null, df = 0, O2(), Pf);
       })(e4, n7) : Wl(e4, n7);
       if (r6 !== nf) for (var l5 = t6; ; ) {
-        if (r6 === uf) Tl(e4, n7, 0);
+        if (r6 === uf2) Tl(e4, n7, 0);
         else {
           if (t6 = e4.current.alternate, l5 && !Rl(t6)) {
             r6 = Wl(e4, n7), l5 = false;
@@ -323736,7 +323777,7 @@ var c = { exports: {} };
           var o5 = xf;
           switch (wf) {
             case kf:
-              Nl(), Pf = uf;
+              Nl(), Pf = uf2;
               break e;
             case gf:
             case hf:
@@ -323844,7 +323885,7 @@ var c = { exports: {} };
         if (null !== (t6 = e4.return) && (t6.flags |= 32768, t6.subtreeFlags = 0, t6.deletions = null), !n7 && null !== (e4 = e4.sibling)) return void (ff = e4);
         ff = e4 = t6;
       } while (null !== e4);
-      Pf = uf, ff = null;
+      Pf = uf2, ff = null;
     }
     function ql(e4, n7, t6, r6, l5, a6, o5, u4, i5, s5) {
       var c5 = Ja.T, f5 = xo();
@@ -324047,7 +324088,7 @@ var c = { exports: {} };
     }
     function ia(e4, n7) {
       _u && e4.memoizedUpdaters.forEach((function(t6) {
-        T(e4, t6, n7);
+        T2(e4, t6, n7);
       }));
     }
     function sa(e4, n7, t6, r6) {
@@ -324798,7 +324839,7 @@ var c = { exports: {} };
       var Jc = Symbol.for;
       Jc("selector.component"), Jc("selector.has_pseudo_class"), Jc("selector.role"), Jc("selector.test_id"), Jc("selector.text");
     }
-    var Kc = "function" == typeof WeakMap ? WeakMap : Map, Xc = 0, Zc = 2, ef = 4, nf = 0, tf = 1, rf = 2, lf = 3, af = 4, of = 5, uf = 6, sf = Xc, cf = null, ff = null, df = 0, pf = 0, mf = 1, hf = 2, gf = 3, yf = 4, bf = 5, vf = 6, Sf = 7, kf = 8, wf = pf, xf = null, zf = false, Cf = false, Ef = 0, Pf = nf, _f = 0, Rf = 0, Tf = 0, Nf = 0, Lf = 0, Uf = null, Df = null, If = false, Ff = 0, Mf = 300, Wf = 1 / 0, Hf = 500, jf = null, Af = null, Qf = false, Of = null, Bf = 0, Vf = 0, $f = null, qf = 50, Yf = 0, Gf = null, Jf = false, Kf = false, Xf = 50, Zf = 0, ed = null, nd = false, td = 0, rd = 1, ld = 2, ad = null, od = false, ud = /* @__PURE__ */ new Set(), id2 = false;
+    var Kc = "function" == typeof WeakMap ? WeakMap : Map, Xc = 0, Zc = 2, ef = 4, nf = 0, tf = 1, rf = 2, lf = 3, af = 4, of = 5, uf2 = 6, sf = Xc, cf = null, ff = null, df = 0, pf = 0, mf = 1, hf = 2, gf = 3, yf = 4, bf = 5, vf = 6, Sf = 7, kf = 8, wf = pf, xf = null, zf = false, Cf = false, Ef = 0, Pf = nf, _f = 0, Rf = 0, Tf = 0, Nf = 0, Lf = 0, Uf = null, Df = null, If = false, Ff = 0, Mf = 300, Wf = 1 / 0, Hf = 500, jf = null, Af = null, Qf = false, Of = null, Bf = 0, Vf = 0, $f = null, qf = 50, Yf = 0, Gf = null, Jf = false, Kf = false, Xf = 50, Zf = 0, ed = null, nd = false, td = 0, rd = 1, ld = 2, ad = null, od = false, ud = /* @__PURE__ */ new Set(), id2 = false;
     try {
       var sd = Object.preventExtensions({});
       /* @__PURE__ */ new Map([[sd, null]]), /* @__PURE__ */ new Set([sd]);
@@ -325245,7 +325286,7 @@ var c2 = { exports: {} };
   function _2(e4, n6) {
     s4(wo, n6), s4(ko, e4), s4(So, null), e4 = Fl(n6), i4(So), s4(So, e4);
   }
-  function T() {
+  function T2() {
     i4(So), i4(ko), i4(wo);
   }
   function R(e4) {
@@ -326806,7 +326847,7 @@ var c2 = { exports: {} };
       case 1:
         return It2(n6), null;
       case 3:
-        return t6 = n6.stateNode, l5 = null, null !== e4 && (l5 = e4.memoizedState.cache), n6.memoizedState.cache !== l5 && (n6.flags |= 2048), D(Lo), T(), t6.pendingContext && (t6.context = t6.pendingContext, t6.pendingContext = null), null !== e4 && null !== e4.child || null === e4 || e4.memoizedState.isDehydrated && 0 == (256 & n6.flags) || (n6.flags |= 1024, L()), It2(n6), null;
+        return t6 = n6.stateNode, l5 = null, null !== e4 && (l5 = e4.memoizedState.cache), n6.memoizedState.cache !== l5 && (n6.flags |= 2048), D(Lo), T2(), t6.pendingContext && (t6.context = t6.pendingContext, t6.pendingContext = null), null !== e4 && null !== e4.child || null === e4 || e4.memoizedState.isDehydrated && 0 == (256 & n6.flags) || (n6.flags |= 1024, L()), It2(n6), null;
       case 26:
         var a6, o5;
       case 27:
@@ -326871,7 +326912,7 @@ var c2 = { exports: {} };
         }
         return Fe(n6), 0 != (128 & n6.flags) ? (n6.lanes = t6, n6) : (t6 = null !== l5, e4 = null !== e4 && null !== e4.memoizedState, t6 && (a6 = null, null !== (l5 = n6.child).alternate && null !== l5.alternate.memoizedState && null !== l5.alternate.memoizedState.cachePool && (a6 = l5.alternate.memoizedState.cachePool.pool), o5 = null, null !== l5.memoizedState && null !== l5.memoizedState.cachePool && (o5 = l5.memoizedState.cachePool.pool), o5 !== a6 && (l5.flags |= 2048)), t6 !== e4 && t6 && (n6.child.flags |= 8192), Ut(n6, n6.updateQueue), It2(n6), null);
       case 4:
-        return T(), null === e4 && Jl(n6.stateNode.containerInfo), It2(n6), null;
+        return T2(), null === e4 && Jl(n6.stateNode.containerInfo), It2(n6), null;
       case 10:
         return D(n6.type), It2(n6), null;
       case 19:
@@ -326910,7 +326951,7 @@ var c2 = { exports: {} };
       case 1:
         return 65536 & (e4 = n6.flags) ? (n6.flags = -65537 & e4 | 128, n6) : null;
       case 3:
-        return D(Lo), T(), 0 != (65536 & (e4 = n6.flags)) && 0 == (128 & e4) ? (n6.flags = -65537 & e4 | 128, n6) : null;
+        return D(Lo), T2(), 0 != (65536 & (e4 = n6.flags)) && 0 == (128 & e4) ? (n6.flags = -65537 & e4 | 128, n6) : null;
       case 26:
       case 27:
       case 5:
@@ -326924,7 +326965,7 @@ var c2 = { exports: {} };
       case 19:
         return i4(su), null;
       case 4:
-        return T(), null;
+        return T2(), null;
       case 10:
         return D(n6.type), null;
       case 22:
@@ -326939,7 +326980,7 @@ var c2 = { exports: {} };
   function At(e4, n6) {
     switch (P(n6), n6.tag) {
       case 3:
-        D(Lo), T();
+        D(Lo), T2();
         break;
       case 26:
       case 27:
@@ -326947,7 +326988,7 @@ var c2 = { exports: {} };
         N(n6);
         break;
       case 4:
-        T();
+        T2();
         break;
       case 31:
         null !== n6.memoizedState && Fe(n6);
@@ -328824,9 +328865,9 @@ var c2 = { exports: {} };
       "function" == typeof si2 && ci(e4);
     }
     function _2(e4, n7, t6, r6) {
-      for (var l5 in e4) Ei.call(e4, l5) && "_" !== l5[0] && T(l5, e4[l5], n7, t6, r6);
+      for (var l5 in e4) Ei.call(e4, l5) && "_" !== l5[0] && T2(l5, e4[l5], n7, t6, r6);
     }
-    function T(e4, n7, t6, r6, l5) {
+    function T2(e4, n7, t6, r6, l5) {
       switch (typeof n7) {
         case "object":
           if (null === n7) {
@@ -328845,7 +328886,7 @@ var c2 = { exports: {} };
               n7 = "<" + a6 + " \u2026 />";
               break;
             }
-            for (var c5 in t6.push([l5 + "\xA0\xA0".repeat(r6) + e4, "<" + a6]), null !== o5 && T("key", o5, t6, r6 + 1, l5), e4 = false, n7) "children" === c5 ? null != n7.children && (!Uo(n7.children) || 0 < n7.children.length) && (e4 = true) : Ei.call(n7, c5) && "_" !== c5[0] && T(c5, n7[c5], t6, r6 + 1, l5);
+            for (var c5 in t6.push([l5 + "\xA0\xA0".repeat(r6) + e4, "<" + a6]), null !== o5 && T2("key", o5, t6, r6 + 1, l5), e4 = false, n7) "children" === c5 ? null != n7.children && (!Uo(n7.children) || 0 < n7.children.length) && (e4 = true) : Ei.call(n7, c5) && "_" !== c5[0] && T2(c5, n7[c5], t6, r6 + 1, l5);
             return void t6.push(["", e4 ? ">\u2026</" + a6 + ">" : "/>"]);
           }
           if ("Array" === (a6 = (a6 = Object.prototype.toString.call(n7)).slice(8, a6.length - 1))) {
@@ -328867,14 +328908,14 @@ var c2 = { exports: {} };
               break;
             }
             if (3 === c5) {
-              for (t6.push([l5 + "\xA0\xA0".repeat(r6) + e4, ""]), e4 = 0; e4 < n7.length; e4++) T((a6 = n7[e4])[0], a6[1], t6, r6 + 1, l5);
+              for (t6.push([l5 + "\xA0\xA0".repeat(r6) + e4, ""]), e4 = 0; e4 < n7.length; e4++) T2((a6 = n7[e4])[0], a6[1], t6, r6 + 1, l5);
               return;
             }
           }
           if ("Promise" === a6) {
             if ("fulfilled" === n7.status) {
-              if (a6 = t6.length, T(e4, n7.value, t6, r6, l5), t6.length > a6) return void ((t6 = t6[a6])[1] = "Promise<" + (t6[1] || "Object") + ">");
-            } else if ("rejected" === n7.status && (a6 = t6.length, T(e4, n7.reason, t6, r6, l5), t6.length > a6)) return void ((t6 = t6[a6])[1] = "Rejected Promise<" + t6[1] + ">");
+              if (a6 = t6.length, T2(e4, n7.value, t6, r6, l5), t6.length > a6) return void ((t6 = t6[a6])[1] = "Promise<" + (t6[1] || "Object") + ">");
+            } else if ("rejected" === n7.status && (a6 = t6.length, T2(e4, n7.reason, t6, r6, l5), t6.length > a6)) return void ((t6 = t6[a6])[1] = "Rejected Promise<" + t6[1] + ">");
             return void t6.push(["\xA0\xA0".repeat(r6) + e4, "Promise"]);
           }
           return "Object" === a6 && (c5 = Object.getPrototypeOf(n7)) && "function" == typeof c5.constructor && (a6 = c5.constructor.name), t6.push([l5 + "\xA0\xA0".repeat(r6) + e4, "Object" === a6 ? 3 > r6 ? "" : "\u2026" : a6]), void (3 > r6 && _2(n7, t6, r6 + 1, l5));
@@ -328921,7 +328962,7 @@ var c2 = { exports: {} };
                 continue;
               }
             }
-            T(a6, o5, t6, r6, "\u2013\xA0"), T(a6, u4, t6, r6, "+\xA0");
+            T2(a6, o5, t6, r6, "\u2013\xA0"), T2(a6, u4, t6, r6, "+\xA0");
           }
           l5 = false;
         }
@@ -328955,7 +328996,7 @@ var c2 = { exports: {} };
             var i5 = r6[u4];
             null == a6 && null !== i5.source && (a6 = i5.source._debugTask), i5 = i5.value, o5.push(["Error", "object" == typeof i5 && null !== i5 && "string" == typeof i5.message ? String(i5.message) : String(i5)]);
           }
-          null !== e4.key && T("key", e4.key, o5, 0, ""), null !== e4.memoizedProps && _2(e4.memoizedProps, o5, 0, ""), null == a6 && (a6 = e4._debugTask), e4 = { start: n7, end: t6, detail: { devtools: { color: "error", track: "Components \u269B", tooltipText: 13 === e4.tag ? "Hydration failed" : "Error boundary caught an error", properties: o5 } } }, a6 ? a6.run(performance.measure.bind(performance, "\u200B" + l5, e4)) : performance.measure("\u200B" + l5, e4);
+          null !== e4.key && T2("key", e4.key, o5, 0, ""), null !== e4.memoizedProps && _2(e4.memoizedProps, o5, 0, ""), null == a6 && (a6 = e4._debugTask), e4 = { start: n7, end: t6, detail: { devtools: { color: "error", track: "Components \u269B", tooltipText: 13 === e4.tag ? "Hydration failed" : "Error boundary caught an error", properties: o5 } } }, a6 ? a6.run(performance.measure.bind(performance, "\u200B" + l5, e4)) : performance.measure("\u200B" + l5, e4);
         }
       }
     }
@@ -328969,7 +329010,7 @@ var c2 = { exports: {} };
               var u4 = l5[o5].value;
               r6.push(["Error", "object" == typeof u4 && null !== u4 && "string" == typeof u4.message ? String(u4.message) : String(u4)]);
             }
-            null !== e4.key && T("key", e4.key, r6, 0, ""), null !== e4.memoizedProps && _2(e4.memoizedProps, r6, 0, ""), n7 = { start: n7, end: t6, detail: { devtools: { color: "error", track: "Components \u269B", tooltipText: "A lifecycle or effect errored", properties: r6 } } }, (e4 = e4._debugTask) ? e4.run(performance.measure.bind(performance, "\u200B" + a6, n7)) : performance.measure("\u200B" + a6, n7);
+            null !== e4.key && T2("key", e4.key, r6, 0, ""), null !== e4.memoizedProps && _2(e4.memoizedProps, r6, 0, ""), n7 = { start: n7, end: t6, detail: { devtools: { color: "error", track: "Components \u269B", tooltipText: "A lifecycle or effect errored", properties: r6 } } }, (e4 = e4._debugTask) ? e4.run(performance.measure.bind(performance, "\u200B" + a6, n7)) : performance.measure("\u200B" + a6, n7);
           }
         }
       } else null !== (a6 = c4(e4)) && Ci && (l5 = 1 > r6 ? "secondary-light" : 100 > r6 ? "secondary" : 500 > r6 ? "secondary-dark" : "error", (e4 = e4._debugTask) ? e4.run(console.timeStamp.bind(console, a6, n7, t6, "Components \u269B", void 0, l5)) : console.timeStamp(a6, n7, t6, "Components \u269B", void 0, l5));
@@ -330893,7 +330934,7 @@ var c2 = { exports: {} };
             of.has(a6) || (of.add(a6), console.error("Unsafe legacy lifecycles will not be called for components using new component APIs.\n\n%s uses %s but also contains the following legacy lifecycles:%s%s%s\n\nThe above lifecycles should be removed. Learn more about this warning here:\nhttps://react.dev/link/unsafe-component-lifecycles", a6, d4, null !== o5 ? "\n  " + o5 : "", null !== u4 ? "\n  " + u4 : "", null !== i5 ? "\n  " + i5 : ""));
           }
         }
-        a6 = n7.stateNode, o5 = s4(t6) || "Component", a6.render || (t6.prototype && "function" == typeof t6.prototype.render ? console.error("No `render` method found on the %s instance: did you accidentally return an object from the constructor?", o5) : console.error("No `render` method found on the %s instance: you may have forgotten to define `render`.", o5)), !a6.getInitialState || a6.getInitialState.isReactClassApproved || a6.state || console.error("getInitialState was defined on %s, a plain JavaScript class. This is only supported for classes created using React.createClass. Did you mean to define a state property instead?", o5), a6.getDefaultProps && !a6.getDefaultProps.isReactClassApproved && console.error("getDefaultProps was defined on %s, a plain JavaScript class. This is only supported for classes created using React.createClass. Use a static property to define defaultProps instead.", o5), a6.contextType && console.error("contextType was defined as an instance property on %s. Use a static property to define contextType instead.", o5), t6.childContextTypes && !df.has(t6) && (df.add(t6), console.error("%s uses the legacy childContextTypes API which was removed in React 19. Use React.createContext() instead. (https://react.dev/link/legacy-context)", o5)), t6.contextTypes && !cf.has(t6) && (cf.add(t6), console.error("%s uses the legacy contextTypes API which was removed in React 19. Use React.createContext() with static contextType instead. (https://react.dev/link/legacy-context)", o5)), "function" == typeof a6.componentShouldUpdate && console.error("%s has a method called componentShouldUpdate(). Did you mean shouldComponentUpdate()? The name is phrased as a question because the function is expected to return a value.", o5), t6.prototype && t6.prototype.isPureReactComponent && void 0 !== a6.shouldComponentUpdate && console.error("%s has a method called shouldComponentUpdate(). shouldComponentUpdate should not be used when extending React.PureComponent. Please extend React.Component if shouldComponentUpdate is used.", s4(t6) || "A pure component"), "function" == typeof a6.componentDidUnmount && console.error("%s has a method called componentDidUnmount(). But there is no such lifecycle method. Did you mean componentWillUnmount()?", o5), "function" == typeof a6.componentDidReceiveProps && console.error("%s has a method called componentDidReceiveProps(). But there is no such lifecycle method. If you meant to update the state in response to changing props, use componentWillReceiveProps(). If you meant to fetch data or run side-effects or mutations after React has updated the UI, use componentDidUpdate().", o5), "function" == typeof a6.componentWillRecieveProps && console.error("%s has a method called componentWillRecieveProps(). Did you mean componentWillReceiveProps()?", o5), "function" == typeof a6.UNSAFE_componentWillRecieveProps && console.error("%s has a method called UNSAFE_componentWillRecieveProps(). Did you mean UNSAFE_componentWillReceiveProps()?", o5), u4 = a6.props !== r6, void 0 !== a6.props && u4 && console.error("When calling super() in `%s`, make sure to pass up the same props that your component's constructor was passed.", o5), a6.defaultProps && console.error("Setting defaultProps as an instance property on %s is not supported and will be ignored. Instead, define defaultProps as a static property on %s.", o5, o5), "function" != typeof a6.getSnapshotBeforeUpdate || "function" == typeof a6.componentDidUpdate || af.has(t6) || (af.add(t6), console.error("%s: getSnapshotBeforeUpdate() should be used with componentDidUpdate(). This component defines getSnapshotBeforeUpdate() only.", s4(t6))), "function" == typeof a6.getDerivedStateFromProps && console.error("%s: getDerivedStateFromProps() is defined as an instance method and will be ignored. Instead, declare it as a static method.", o5), "function" == typeof a6.getDerivedStateFromError && console.error("%s: getDerivedStateFromError() is defined as an instance method and will be ignored. Instead, declare it as a static method.", o5), "function" == typeof t6.getSnapshotBeforeUpdate && console.error("%s: getSnapshotBeforeUpdate() is defined as a static method and will be ignored. Instead, declare it as an instance method.", o5), (u4 = a6.state) && ("object" != typeof u4 || Uo(u4)) && console.error("%s.state: must be set to an object or null", o5), "function" == typeof a6.getChildContext && "object" != typeof t6.childContextTypes && console.error("%s.getChildContext(): childContextTypes must be defined in order to use getChildContext().", o5), (a6 = n7.stateNode).props = r6, a6.state = n7.memoizedState, a6.refs = {}, Cn3(n7), o5 = t6.contextType, a6.context = "object" == typeof o5 && null !== o5 ? he(o5) : qu, a6.state === r6 && (o5 = s4(t6) || "Component", uf.has(o5) || (uf.add(o5), console.error("%s: It is not recommended to assign props directly to state because updates to props won't be reflected in state. In most cases, it is better to use props directly.", o5))), 8 & n7.mode && fc.recordLegacyContextWarning(n7, a6), fc.recordUnsafeLifecycleWarnings(n7, a6), a6.state = n7.memoizedState, "function" == typeof (o5 = t6.getDerivedStateFromProps) && (zr(n7, t6, o5, r6), a6.state = n7.memoizedState), "function" == typeof t6.getDerivedStateFromProps || "function" == typeof a6.getSnapshotBeforeUpdate || "function" != typeof a6.UNSAFE_componentWillMount && "function" != typeof a6.componentWillMount || (o5 = a6.state, "function" == typeof a6.componentWillMount && a6.componentWillMount(), "function" == typeof a6.UNSAFE_componentWillMount && a6.UNSAFE_componentWillMount(), o5 !== a6.state && (console.error("%s.componentWillMount(): Assigning directly to this.state is deprecated (except inside a component's constructor). Use setState instead.", c4(n7) || "Component"), mf.enqueueReplaceState(a6, a6.state, null)), Un(n7, r6, a6, l5), Ln2(), a6.state = n7.memoizedState), "function" == typeof a6.componentDidMount && (n7.flags |= 4194308), (16 & n7.mode) !== ts4 && (n7.flags |= 134217728), a6 = true;
+        a6 = n7.stateNode, o5 = s4(t6) || "Component", a6.render || (t6.prototype && "function" == typeof t6.prototype.render ? console.error("No `render` method found on the %s instance: did you accidentally return an object from the constructor?", o5) : console.error("No `render` method found on the %s instance: you may have forgotten to define `render`.", o5)), !a6.getInitialState || a6.getInitialState.isReactClassApproved || a6.state || console.error("getInitialState was defined on %s, a plain JavaScript class. This is only supported for classes created using React.createClass. Did you mean to define a state property instead?", o5), a6.getDefaultProps && !a6.getDefaultProps.isReactClassApproved && console.error("getDefaultProps was defined on %s, a plain JavaScript class. This is only supported for classes created using React.createClass. Use a static property to define defaultProps instead.", o5), a6.contextType && console.error("contextType was defined as an instance property on %s. Use a static property to define contextType instead.", o5), t6.childContextTypes && !df.has(t6) && (df.add(t6), console.error("%s uses the legacy childContextTypes API which was removed in React 19. Use React.createContext() instead. (https://react.dev/link/legacy-context)", o5)), t6.contextTypes && !cf.has(t6) && (cf.add(t6), console.error("%s uses the legacy contextTypes API which was removed in React 19. Use React.createContext() with static contextType instead. (https://react.dev/link/legacy-context)", o5)), "function" == typeof a6.componentShouldUpdate && console.error("%s has a method called componentShouldUpdate(). Did you mean shouldComponentUpdate()? The name is phrased as a question because the function is expected to return a value.", o5), t6.prototype && t6.prototype.isPureReactComponent && void 0 !== a6.shouldComponentUpdate && console.error("%s has a method called shouldComponentUpdate(). shouldComponentUpdate should not be used when extending React.PureComponent. Please extend React.Component if shouldComponentUpdate is used.", s4(t6) || "A pure component"), "function" == typeof a6.componentDidUnmount && console.error("%s has a method called componentDidUnmount(). But there is no such lifecycle method. Did you mean componentWillUnmount()?", o5), "function" == typeof a6.componentDidReceiveProps && console.error("%s has a method called componentDidReceiveProps(). But there is no such lifecycle method. If you meant to update the state in response to changing props, use componentWillReceiveProps(). If you meant to fetch data or run side-effects or mutations after React has updated the UI, use componentDidUpdate().", o5), "function" == typeof a6.componentWillRecieveProps && console.error("%s has a method called componentWillRecieveProps(). Did you mean componentWillReceiveProps()?", o5), "function" == typeof a6.UNSAFE_componentWillRecieveProps && console.error("%s has a method called UNSAFE_componentWillRecieveProps(). Did you mean UNSAFE_componentWillReceiveProps()?", o5), u4 = a6.props !== r6, void 0 !== a6.props && u4 && console.error("When calling super() in `%s`, make sure to pass up the same props that your component's constructor was passed.", o5), a6.defaultProps && console.error("Setting defaultProps as an instance property on %s is not supported and will be ignored. Instead, define defaultProps as a static property on %s.", o5, o5), "function" != typeof a6.getSnapshotBeforeUpdate || "function" == typeof a6.componentDidUpdate || af.has(t6) || (af.add(t6), console.error("%s: getSnapshotBeforeUpdate() should be used with componentDidUpdate(). This component defines getSnapshotBeforeUpdate() only.", s4(t6))), "function" == typeof a6.getDerivedStateFromProps && console.error("%s: getDerivedStateFromProps() is defined as an instance method and will be ignored. Instead, declare it as a static method.", o5), "function" == typeof a6.getDerivedStateFromError && console.error("%s: getDerivedStateFromError() is defined as an instance method and will be ignored. Instead, declare it as a static method.", o5), "function" == typeof t6.getSnapshotBeforeUpdate && console.error("%s: getSnapshotBeforeUpdate() is defined as a static method and will be ignored. Instead, declare it as an instance method.", o5), (u4 = a6.state) && ("object" != typeof u4 || Uo(u4)) && console.error("%s.state: must be set to an object or null", o5), "function" == typeof a6.getChildContext && "object" != typeof t6.childContextTypes && console.error("%s.getChildContext(): childContextTypes must be defined in order to use getChildContext().", o5), (a6 = n7.stateNode).props = r6, a6.state = n7.memoizedState, a6.refs = {}, Cn3(n7), o5 = t6.contextType, a6.context = "object" == typeof o5 && null !== o5 ? he(o5) : qu, a6.state === r6 && (o5 = s4(t6) || "Component", uf2.has(o5) || (uf2.add(o5), console.error("%s: It is not recommended to assign props directly to state because updates to props won't be reflected in state. In most cases, it is better to use props directly.", o5))), 8 & n7.mode && fc.recordLegacyContextWarning(n7, a6), fc.recordUnsafeLifecycleWarnings(n7, a6), a6.state = n7.memoizedState, "function" == typeof (o5 = t6.getDerivedStateFromProps) && (zr(n7, t6, o5, r6), a6.state = n7.memoizedState), "function" == typeof t6.getDerivedStateFromProps || "function" == typeof a6.getSnapshotBeforeUpdate || "function" != typeof a6.UNSAFE_componentWillMount && "function" != typeof a6.componentWillMount || (o5 = a6.state, "function" == typeof a6.componentWillMount && a6.componentWillMount(), "function" == typeof a6.UNSAFE_componentWillMount && a6.UNSAFE_componentWillMount(), o5 !== a6.state && (console.error("%s.componentWillMount(): Assigning directly to this.state is deprecated (except inside a component's constructor). Use setState instead.", c4(n7) || "Component"), mf.enqueueReplaceState(a6, a6.state, null)), Un(n7, r6, a6, l5), Ln2(), a6.state = n7.memoizedState), "function" == typeof a6.componentDidMount && (n7.flags |= 4194308), (16 & n7.mode) !== ts4 && (n7.flags |= 134217728), a6 = true;
       } else if (null === e4) {
         a6 = n7.stateNode;
         var f5 = n7.memoizedProps;
@@ -333683,7 +333724,7 @@ var c2 = { exports: {} };
     }, useEffectEvent: function(e4) {
       return Bd = "useEffectEvent", r5(), qn(), Vt2(e4);
     } };
-    var tf = {}, rf = /* @__PURE__ */ new Set(), lf = /* @__PURE__ */ new Set(), af = /* @__PURE__ */ new Set(), of = /* @__PURE__ */ new Set(), uf = /* @__PURE__ */ new Set(), sf = /* @__PURE__ */ new Set(), cf = /* @__PURE__ */ new Set(), df = /* @__PURE__ */ new Set(), ff = /* @__PURE__ */ new Set(), pf = /* @__PURE__ */ new Set();
+    var tf = {}, rf = /* @__PURE__ */ new Set(), lf = /* @__PURE__ */ new Set(), af = /* @__PURE__ */ new Set(), of = /* @__PURE__ */ new Set(), uf2 = /* @__PURE__ */ new Set(), sf = /* @__PURE__ */ new Set(), cf = /* @__PURE__ */ new Set(), df = /* @__PURE__ */ new Set(), ff = /* @__PURE__ */ new Set(), pf = /* @__PURE__ */ new Set();
     Object.freeze(tf);
     var mf = { enqueueSetState: function(e4, n7, t6) {
       var r6 = da(e4 = e4._reactInternals), l5 = _n2(r6);
@@ -333816,7 +333857,7 @@ var u3 = l3(n3);
   }
   var c4 = a5.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
   c4.hasOwnProperty("ReactCurrentDispatcher") || (c4.ReactCurrentDispatcher = { current: null }), c4.hasOwnProperty("ReactCurrentBatchConfig") || (c4.ReactCurrentBatchConfig = { suspense: null });
-  var s4 = "function" == typeof Symbol && Symbol.for, d3 = s4 ? Symbol.for("react.element") : 60103, p4 = s4 ? Symbol.for("react.portal") : 60106, m4 = s4 ? Symbol.for("react.fragment") : 60107, h3 = s4 ? Symbol.for("react.strict_mode") : 60108, g3 = s4 ? Symbol.for("react.profiler") : 60114, b3 = s4 ? Symbol.for("react.provider") : 60109, y4 = s4 ? Symbol.for("react.context") : 60110, v4 = s4 ? Symbol.for("react.concurrent_mode") : 60111, T = s4 ? Symbol.for("react.forward_ref") : 60112, x2 = s4 ? Symbol.for("react.suspense") : 60113, E2 = s4 ? Symbol.for("react.suspense_list") : 60120, k3 = s4 ? Symbol.for("react.memo") : 60115, S4 = s4 ? Symbol.for("react.lazy") : 60116, C = "function" == typeof Symbol && Symbol.iterator;
+  var s4 = "function" == typeof Symbol && Symbol.for, d3 = s4 ? Symbol.for("react.element") : 60103, p4 = s4 ? Symbol.for("react.portal") : 60106, m4 = s4 ? Symbol.for("react.fragment") : 60107, h3 = s4 ? Symbol.for("react.strict_mode") : 60108, g3 = s4 ? Symbol.for("react.profiler") : 60114, b3 = s4 ? Symbol.for("react.provider") : 60109, y4 = s4 ? Symbol.for("react.context") : 60110, v4 = s4 ? Symbol.for("react.concurrent_mode") : 60111, T2 = s4 ? Symbol.for("react.forward_ref") : 60112, x2 = s4 ? Symbol.for("react.suspense") : 60113, E2 = s4 ? Symbol.for("react.suspense_list") : 60120, k3 = s4 ? Symbol.for("react.memo") : 60115, S4 = s4 ? Symbol.for("react.lazy") : 60116, C = "function" == typeof Symbol && Symbol.iterator;
   function w2(e4) {
     return null === e4 || "object" != typeof e4 ? null : "function" == typeof (e4 = C && e4[C] || e4["@@iterator"]) ? e4 : null;
   }
@@ -333843,7 +333884,7 @@ var u3 = l3(n3);
         return "Context.Consumer";
       case b3:
         return "Context.Provider";
-      case T:
+      case T2:
         var t5 = e4.render;
         return t5 = t5.displayName || t5.name || "", e4.displayName || ("" !== t5 ? "ForwardRef(" + t5 + ")" : "ForwardRef");
       case k3:
@@ -335702,8 +335743,8 @@ var u3 = l3(n3);
                   null !== v5 && wt2(0, v5, b4);
                   break;
                 case 3:
-                  var T2 = c5.updateQueue;
-                  if (null !== T2) {
+                  var T3 = c5.updateQueue;
+                  if (null !== T3) {
                     if (a6 = null, null !== c5.child) switch (c5.child.tag) {
                       case 5:
                         a6 = R(c5.child.stateNode);
@@ -335711,7 +335752,7 @@ var u3 = l3(n3);
                       case 1:
                         a6 = c5.child.stateNode;
                     }
-                    wt2(0, T2, a6);
+                    wt2(0, T3, a6);
                   }
                   break;
                 case 5:
@@ -335885,7 +335926,7 @@ var u3 = l3(n3);
         switch (l5 = l5._result, t5.type = l5, i4 = t5.tag = (function(e5) {
           if ("function" == typeof e5) return Hl(e5) ? 1 : 0;
           if (null != e5) {
-            if ((e5 = e5.$$typeof) === T) return 11;
+            if ((e5 = e5.$$typeof) === T2) return 11;
             if (e5 === k3) return 14;
           }
           return 2;
@@ -336027,7 +336068,7 @@ var u3 = l3(n3);
           case y4:
             a6 = 9;
             break e;
-          case T:
+          case T2:
             a6 = 11;
             break e;
           case k3:
@@ -336330,21 +336371,21 @@ var appendChildToContainer = (parentInstance, child) => {
 };
 var insertBefore = (parentInstance, child, beforeChild) => {
   var _parentInstance$child;
-  const index2 = (_parentInstance$child = parentInstance.children) === null || _parentInstance$child === void 0 ? void 0 : _parentInstance$child.indexOf(beforeChild);
-  if (index2 === void 0) return;
-  if (index2 !== -1 && child) parentInstance.children.splice(index2, 0, child);
+  const index3 = (_parentInstance$child = parentInstance.children) === null || _parentInstance$child === void 0 ? void 0 : _parentInstance$child.indexOf(beforeChild);
+  if (index3 === void 0) return;
+  if (index3 !== -1 && child) parentInstance.children.splice(index3, 0, child);
 };
 var removeChild = (parentInstance, child) => {
   var _parentInstance$child2;
-  const index2 = (_parentInstance$child2 = parentInstance.children) === null || _parentInstance$child2 === void 0 ? void 0 : _parentInstance$child2.indexOf(child);
-  if (index2 === void 0) return;
-  if (index2 !== -1) parentInstance.children.splice(index2, 1);
+  const index3 = (_parentInstance$child2 = parentInstance.children) === null || _parentInstance$child2 === void 0 ? void 0 : _parentInstance$child2.indexOf(child);
+  if (index3 === void 0) return;
+  if (index3 !== -1) parentInstance.children.splice(index3, 1);
 };
 var removeChildFromContainer = (parentInstance, child) => {
   var _parentInstance$child3;
-  const index2 = (_parentInstance$child3 = parentInstance.children) === null || _parentInstance$child3 === void 0 ? void 0 : _parentInstance$child3.indexOf(child);
-  if (index2 === void 0) return;
-  if (index2 !== -1) parentInstance.children.splice(index2, 1);
+  const index3 = (_parentInstance$child3 = parentInstance.children) === null || _parentInstance$child3 === void 0 ? void 0 : _parentInstance$child3.indexOf(child);
+  if (index3 === void 0) return;
+  if (index3 !== -1) parentInstance.children.splice(index3, 1);
 };
 var commitTextUpdate = (textInstance, oldText, newText) => {
   textInstance.value = newText;
@@ -336590,7 +336631,7 @@ var BlobProvider = () => {
   throwEnvironmentError("BlobProvider");
 };
 var render3 = renderToFile;
-var index = {
+var index2 = {
   pdf,
   Font,
   version: version2,
@@ -340023,10 +340064,10 @@ function cargoScopeCondition() {
 var municipios_default = [[1200013, "Acrel\xE2ndia", "AC", -9.8258, -66.8972, "0643"], [1200054, "Assis Brasil", "AC", -10.9298, -69.5738, "0157"], [1200104, "Brasil\xE9ia", "AC", -10.995, -68.7497, "0105"], [1200138, "Bujari", "AC", -9.8153, -67.955, "0645"], [1200179, "Capixaba", "AC", -10.566, -67.686, "0647"], [1200203, "Cruzeiro do Sul", "AC", -7.6276, -72.6756, "0107"], [1200252, "Epitaciol\xE2ndia", "AC", -11.0188, -68.7341, "0651"], [1200302, "Feij\xF3", "AC", -8.1705, -70.351, "0113"], [1200328, "Jord\xE3o", "AC", -9.1908, -71.9503, "0653"], [1200344, "Manoel Urbano", "AC", -8.8329, -69.2679, "0155"], [1200351, "Marechal Thaumaturgo", "AC", -8.939, -72.7997, "0655"], [1200336, "M\xE2ncio Lima", "AC", -7.6166, -72.8997, "0109"], [1200385, "Pl\xE1cido de Castro", "AC", -10.2806, -67.1371, "0151"], [1200807, "Porto Acre", "AC", -9.5814, -67.5478, "0649"], [1200393, "Porto Walter", "AC", -8.2632, -72.7537, "0657"], [1200401, "Rio Branco", "AC", -9.975, -67.8243, "0139"], [1200427, "Rodrigues Alves", "AC", -7.7386, -72.661, "0659"], [1200435, "Santa Rosa do Purus", "AC", -9.4465, -70.4902, "0661"], [1200500, "Sena Madureira", "AC", -9.066, -68.6571, "0145"], [1200450, "Senador Guiomard", "AC", -10.1497, -67.7362, "0153"], [1200609, "Tarauac\xE1", "AC", -8.157, -70.7722, "0147"], [1200708, "Xapuri", "AC", -10.6516, -68.4969, "0149"], [2700201, "Anadia", "AL", -9.6849, -36.3078, "2703"], [2700300, "Arapiraca", "AL", -9.7549, -36.6615, "2705"], [2700409, "Atalaia", "AL", -9.5119, -36.0086, "2707"], [2700508, "Barra de Santo Ant\xF4nio", "AL", -9.4023, -35.5101, "2709"], [2700607, "Barra de S\xE3o Miguel", "AL", -9.8384, -35.9057, "2711"], [2700706, "Batalha", "AL", -9.6742, -37.133, "2713"], [2700904, "Belo Monte", "AL", -9.8227, -37.277, "2717"], [2700805, "Bel\xE9m", "AL", -9.5705, -36.4904, "2715"], [2701001, "Boca da Mata", "AL", -9.6431, -36.2125, "2719"], [2701100, "Branquinha", "AL", -9.2334, -36.0162, "2721"], [2701209, "Cacimbinhas", "AL", -9.4012, -36.9911, "2723"], [2701308, "Cajueiro", "AL", -9.3994, -36.1559, "2725"], [2701357, "Campestre", "AL", -8.8472, -35.5685, "0560"], [2701407, "Campo Alegre", "AL", -9.7845, -36.3525, "2727"], [2701506, "Campo Grande", "AL", -9.9554, -36.7926, "2729"], [2701605, "Canapi", "AL", -9.1193, -37.5967, "2731"], [2701704, "Capela", "AL", -9.415, -36.0826, "2733"], [2701803, "Carneiros", "AL", -9.4848, -37.3773, "2735"], [2701902, "Ch\xE3 Preta", "AL", -9.2556, -36.2983, "2737"], [2702009, "Coit\xE9 do N\xF3ia", "AL", -9.6335, -36.5845, "2739"], [2702108, "Col\xF4nia Leopoldina", "AL", -8.9181, -35.7214, "2741"], [2702207, "Coqueiro Seco", "AL", -9.6372, -35.7994, "2743"], [2702306, "Coruripe", "AL", -10.1276, -36.1717, "2745"], [2702355, "Cra\xEDbas", "AL", -9.6178, -36.7697, "2889"], [2702405, "Delmiro Gouveia", "AL", -9.3853, -37.9987, "2747"], [2702504, "Dois Riachos", "AL", -9.3847, -37.0965, "2749"], [2702553, "Estrela de Alagoas", "AL", -9.3909, -36.7644, "2643"], [2702603, "Feira Grande", "AL", -9.8986, -36.6815, "2751"], [2702702, "Feliz Deserto", "AL", -10.2935, -36.3028, "2753"], [2702801, "Flexeiras", "AL", -9.2728, -35.7139, "2755"], [2702900, "Girau do Ponciano", "AL", -9.884, -36.8316, "2757"], [2703007, "Ibateguara", "AL", -8.9782, -35.9373, "2759"], [2703106, "Igaci", "AL", -9.5377, -36.6372, "2761"], [2703205, "Igreja Nova", "AL", -10.1235, -36.6597, "2763"], [2703304, "Inhapi", "AL", -9.2259, -37.7509, "2765"], [2703403, "Jacar\xE9 dos Homens", "AL", -9.6355, -37.2076, "2767"], [2703502, "Jacu\xEDpe", "AL", -8.8395, -35.4591, "2769"], [2703601, "Japaratinga", "AL", -9.0875, -35.2634, "2771"], [2703700, "Jaramataia", "AL", -9.6622, -37.0046, "2773"], [2703759, "Jequi\xE1 da Praia", "AL", -10.0133, -36.0142, "0562"], [2703809, "Joaquim Gomes", "AL", -9.1328, -35.7474, "2775"], [2703908, "Jundi\xE1", "AL", -8.933, -35.5669, "2777"], [2704005, "Junqueiro", "AL", -9.907, -36.4803, "2779"], [2704104, "Lagoa da Canoa", "AL", -9.8329, -36.7413, "2781"], [2704203, "Limoeiro de Anadia", "AL", -9.741, -36.5121, "2783"], [2704302, "Macei\xF3", "AL", -9.666, -35.735, "2785"], [2704401, "Major Isidoro", "AL", -9.5301, -36.992, "2787"], [2704906, "Mar Vermelho", "AL", -9.4474, -36.3881, "2797"], [2704500, "Maragogi", "AL", -9.0074, -35.2267, "2789"], [2704609, "Maravilha", "AL", -9.2304, -37.3524, "2791"], [2704708, "Marechal Deodoro", "AL", -9.7097, -35.8967, "2793"], [2704807, "Maribondo", "AL", -9.5835, -36.3045, "2795"], [2705002, "Mata Grande", "AL", -9.1182, -37.7323, "2799"], [2705101, "Matriz de Camaragibe", "AL", -9.1544, -35.5243, "2801"], [2705200, "Messias", "AL", -9.3938, -35.8392, "2803"], [2705309, "Minador do Negr\xE3o", "AL", -9.3124, -36.8696, "2805"], [2705408, "Monteir\xF3polis", "AL", -9.6036, -37.2505, "2807"], [2705507, "Murici", "AL", -9.3068, -35.9428, "2809"], [2705606, "Novo Lino", "AL", -8.9419, -35.664, "2811"], [2705903, "Olho d'\xC1gua Grande", "AL", -10.0572, -36.8101, "2817"], [2705705, "Olho d'\xC1gua das Flores", "AL", -9.5369, -37.2971, "2813"], [2705804, "Olho d'\xC1gua do Casado", "AL", -9.5036, -37.8301, "2815"], [2706e3, "Oliven\xE7a", "AL", -9.5195, -37.1954, "2819"], [2706109, "Ouro Branco", "AL", -9.1588, -37.3556, "2821"], [2706208, "Palestina", "AL", -9.6749, -37.339, "2823"], [2706307, "Palmeira dos \xCDndios", "AL", -9.4057, -36.6328, "2825"], [2706422, "Pariconha", "AL", -9.2563, -37.9988, "2645"], [2706448, "Paripueira", "AL", -9.4631, -35.552, "2641"], [2706505, "Passo de Camaragibe", "AL", -9.2451, -35.4745, "2829"], [2706604, "Paulo Jacinto", "AL", -9.3679, -36.3672, "2831"], [2706703, "Penedo", "AL", -10.2874, -36.5819, "2833"], [2706802, "Pia\xE7abu\xE7u", "AL", -10.406, -36.434, "2835"], [2706901, "Pilar", "AL", -9.6014, -35.9543, "2837"], [2707008, "Pindoba", "AL", -9.4738, -36.2918, "2839"], [2707107, "Piranhas", "AL", -9.624, -37.757, "2841"], [2707305, "Porto Calvo", "AL", -9.0519, -35.3987, "2845"], [2707503, "Porto Real do Col\xE9gio", "AL", -10.1849, -36.8376, "2849"], [2707404, "Porto de Pedras", "AL", -9.1601, -35.3049, "2847"], [2707206, "Po\xE7o das Trincheiras", "AL", -9.3074, -37.2889, "2843"], [2706406, "P\xE3o de A\xE7\xFAcar", "AL", -9.7403, -37.4403, "2827"], [2707602, "Quebrangulo", "AL", -9.32, -36.4692, "2851"], [2707701, "Rio Largo", "AL", -9.4778, -35.8394, "2853"], [2707800, "Roteiro", "AL", -9.835, -35.9782, "2855"], [2707909, "Santa Luzia do Norte", "AL", -9.6037, -35.8232, "2857"], [2708006, "Santana do Ipanema", "AL", -9.37, -37.248, "2859"], [2708105, "Santana do Munda\xFA", "AL", -9.1714, -36.2176, "2861"], [2708907, "Satuba", "AL", -9.5691, -35.8227, "2877"], [2708956, "Senador Rui Palmeira", "AL", -9.4699, -37.4576, "2891"], [2708204, "S\xE3o Br\xE1s", "AL", -10.1141, -36.8522, "2863"], [2708303, "S\xE3o Jos\xE9 da Laje", "AL", -9.0128, -36.0515, "2865"], [2708402, "S\xE3o Jos\xE9 da Tapera", "AL", -9.5577, -37.3831, "2867"], [2708501, "S\xE3o Lu\xEDs do Quitunde", "AL", -9.3182, -35.5606, "2869"], [2708600, "S\xE3o Miguel dos Campos", "AL", -9.783, -36.0971, "2871"], [2708709, "S\xE3o Miguel dos Milagres", "AL", -9.2649, -35.3763, "2873"], [2708808, "S\xE3o Sebasti\xE3o", "AL", -9.9304, -36.559, "2875"], [2709004, "Tanque d'Arca", "AL", -9.5338, -36.4366, "2879"], [2709103, "Taquarana", "AL", -9.6453, -36.4928, "2881"], [2709152, "Teot\xF4nio Vilela", "AL", -9.9166, -36.3492, "0971"], [2709202, "Traipu", "AL", -9.9626, -37.0071, "2883"], [2709301, "Uni\xE3o dos Palmares", "AL", -9.1592, -36.0223, "2885"], [2709400, "Vi\xE7osa", "AL", -9.3676, -36.2431, "2887"], [2700102, "\xC1gua Branca", "AL", -9.262, -37.938, "2701"], [1300029, "Alvar\xE3es", "AM", -3.2273, -64.8007, "0289"], [1300060, "Amatur\xE1", "AM", -3.3746, -68.2005, "0291"], [1300086, "Anam\xE3", "AM", -3.567, -61.3963, "0293"], [1300102, "Anori", "AM", -3.746, -61.6575, "0203"], [1300144, "Apu\xED", "AM", -7.1941, -59.896, "0969"], [1300201, "Atalaia do Norte", "AM", -4.3705, -70.1967, "0205"], [1300300, "Autazes", "AM", -3.5857, -59.1256, "0207"], [1300409, "Barcelos", "AM", -0.9834, -62.9311, "0209"], [1300508, "Barreirinha", "AM", -2.7989, -57.0679, "0211"], [1300607, "Benjamin Constant", "AM", -4.3777, -70.0342, "0213"], [1300631, "Beruri", "AM", -3.8987, -61.3616, "0295"], [1300680, "Boa Vista do Ramos", "AM", -2.9741, -57.5873, "0297"], [1300706, "Boca do Acre", "AM", -8.7423, -67.3919, "0215"], [1300805, "Borba", "AM", -4.3915, -59.5874, "0217"], [1300839, "Caapiranga", "AM", -3.3154, -61.2206, "0299"], [1300904, "Canutama", "AM", -6.5258, -64.3953, "0219"], [1301001, "Carauari", "AM", -4.8816, -66.9086, "0221"], [1301100, "Careiro", "AM", -3.768, -60.369, "0223"], [1301159, "Careiro da V\xE1rzea", "AM", -3.314, -59.5557, "0965"], [1301209, "Coari", "AM", -4.0941, -63.1441, "0225"], [1301308, "Codaj\xE1s", "AM", -3.8305, -62.0658, "0227"], [1301407, "Eirunep\xE9", "AM", -6.6568, -69.8662, "0229"], [1301506, "Envira", "AM", -7.4379, -70.0281, "0231"], [1301605, "Fonte Boa", "AM", -2.5234, -66.0942, "0233"], [1301654, "Guajar\xE1", "AM", -7.538, -72.5907, "0967"], [1301704, "Humait\xE1", "AM", -7.5117, -63.0327, "0235"], [1301803, "Ipixuna", "AM", -7.0479, -71.6934, "0239"], [1301852, "Iranduba", "AM", -3.2748, -60.19, "9835"], [1301902, "Itacoatiara", "AM", -3.1386, -58.4449, "0241"], [1301951, "Itamarati", "AM", -6.4385, -68.2437, "9837"], [1302009, "Itapiranga", "AM", -2.7408, -58.0293, "0243"], [1302108, "Japur\xE1", "AM", -1.8824, -66.9291, "0245"], [1302207, "Juru\xE1", "AM", -3.4844, -66.0718, "0247"], [1302306, "Juta\xED", "AM", -2.7581, -66.7595, "0249"], [1302405, "L\xE1brea", "AM", -7.2641, -64.7948, "0251"], [1302504, "Manacapuru", "AM", -3.2907, -60.6216, "0253"], [1302553, "Manaquiri", "AM", -3.4408, -60.4612, "9839"], [1302603, "Manaus", "AM", -3.1187, -60.0212, "0255"], [1302702, "Manicor\xE9", "AM", -5.8046, -61.2895, "0257"], [1302801, "Mara\xE3", "AM", -1.8531, -65.573, "0259"], [1302900, "Mau\xE9s", "AM", -3.3929, -57.7067, "0261"], [1303007, "Nhamund\xE1", "AM", -2.2079, -56.7112, "0263"], [1303106, "Nova Olinda do Norte", "AM", -3.9004, -59.094, "0265"], [1303205, "Novo Air\xE3o", "AM", -2.6364, -60.9434, "0201"], [1303304, "Novo Aripuan\xE3", "AM", -5.1259, -60.3732, "0267"], [1303403, "Parintins", "AM", -2.6374, -56.729, "0269"], [1303502, "Pauini", "AM", -7.7131, -66.992, "0271"], [1303536, "Presidente Figueiredo", "AM", -2.0298, -60.0234, "9841"], [1303569, "Rio Preto da Eva", "AM", -2.7045, -59.6858, "9843"], [1303601, "Santa Isabel do Rio Negro", "AM", -0.4108, -65.0092, "0237"], [1303700, "Santo Ant\xF4nio do I\xE7\xE1", "AM", -3.0954, -67.9463, "0273"], [1304005, "Silves", "AM", -2.8175, -58.248, "0277"], [1303809, "S\xE3o Gabriel da Cachoeira", "AM", -0.1191, -67.084, "0283"], [1303908, "S\xE3o Paulo de Oliven\xE7a", "AM", -3.4729, -68.9646, "0275"], [1303957, "S\xE3o Sebasti\xE3o do Uatum\xE3", "AM", -2.5591, -57.8731, "9845"], [1304062, "Tabatinga", "AM", -4.2416, -69.9383, "9847"], [1304104, "Tapau\xE1", "AM", -5.6208, -63.1808, "0279"], [1304203, "Tef\xE9", "AM", -3.3682, -64.7193, "0281"], [1304237, "Tonantins", "AM", -2.8658, -67.7919, "9851"], [1304260, "Uarini", "AM", -2.9961, -65.1133, "9849"], [1304302, "Urucar\xE1", "AM", -2.5294, -57.7538, "0285"], [1304401, "Urucurituba", "AM", -3.1284, -58.1496, "0287"], [1600105, "Amap\xE1", "AP", 2.0527, -50.7957, "0601"], [1600204, "Cal\xE7oene", "AP", 2.5048, -50.9512, "0603"], [1600212, "Cutias", "AP", 0.9708, -50.8005, "0667"], [1600238, "Ferreira Gomes", "AP", 0.8573, -51.1795, "0611"], [1600253, "Itaubal", "AP", 0.6022, -50.6996, "0669"], [1600279, "Laranjal do Jari", "AP", -0.8049, -52.453, "0613"], [1600303, "Macap\xE1", "AP", 0.0349, -51.0694, "0605"], [1600402, "Mazag\xE3o", "AP", -0.1134, -51.2891, "0607"], [1600501, "Oiapoque", "AP", 3.8407, -51.8331, "0609"], [1600154, "Pedra Branca do Amapari", "AP", 0.7774, -51.9503, "0663"], [1600535, "Porto Grande", "AP", 0.7124, -51.4155, "0671"], [1600550, "Pracu\xFAba", "AP", 1.7454, -50.7892, "0673"], [1600600, "Santana", "AP", -0.0454, -51.1729, "0615"], [1600055, "Serra do Navio", "AP", 0.9014, -52.0036, "0665"], [1600709, "Tartarugalzinho", "AP", 1.5065, -50.9087, "0617"], [1600808, "Vit\xF3ria do Jari", "AP", -0.938, -52.424, "0070"], [2900207, "Abar\xE9", "BA", -8.7207, -39.1162, "3303"], [2900108, "Aba\xEDra", "BA", -13.2488, -41.6619, "3301"], [2900306, "Acajutiba", "BA", -11.6575, -38.0197, "3305"], [2900355, "Adustina", "BA", -10.5437, -38.1113, "3253"], [2900603, "Aiquara", "BA", -14.1269, -39.8937, "3311"], [2900702, "Alagoinhas", "BA", -12.1335, -38.4208, "3313"], [2900801, "Alcoba\xE7a", "BA", -17.5195, -39.2036, "3315"], [2900900, "Almadina", "BA", -14.7089, -39.6415, "3317"], [2901007, "Amargosa", "BA", -13.0215, -39.602, "3319"], [2901106, "Am\xE9lia Rodrigues", "BA", -12.3914, -38.7563, "3321"], [2901155, "Am\xE9rica Dourada", "BA", -11.4429, -41.439, "3071"], [2901205, "Anag\xE9", "BA", -14.6151, -41.1356, "3323"], [2901304, "Andara\xED", "BA", -12.8049, -41.3297, "3325"], [2901353, "Andorinha", "BA", -10.3482, -39.8391, "3255"], [2901403, "Angical", "BA", -12.0063, -44.7003, "3327"], [2901502, "Anguera", "BA", -12.1462, -39.2462, "3329"], [2901601, "Antas", "BA", -10.3856, -38.3401, "3331"], [2901700, "Ant\xF4nio Cardoso", "BA", -12.4335, -39.1176, "3333"], [2901809, "Ant\xF4nio Gon\xE7alves", "BA", -10.5767, -40.2785, "3335"], [2901908, "Apor\xE1", "BA", -11.6577, -38.0814, "3337"], [2901957, "Apuarema", "BA", -13.8542, -39.7501, "3257"], [2902005, "Aracatu", "BA", -14.428, -41.4648, "3339"], [2902104, "Araci", "BA", -11.3253, -38.9584, "3341"], [2902203, "Aramari", "BA", -12.0884, -38.4969, "3343"], [2902252, "Arataca", "BA", -15.2651, -39.419, "3073"], [2902302, "Aratu\xEDpe", "BA", -13.0716, -39.0038, "3345"], [2902054, "Ara\xE7as", "BA", -12.22, -38.2027, "3259"], [2902401, "Aurelino Leal", "BA", -14.321, -39.329, "3347"], [2902500, "Baian\xF3polis", "BA", -12.3016, -44.5388, "3349"], [2902609, "Baixa Grande", "BA", -11.9519, -40.169, "3351"], [2902658, "Banza\xEA", "BA", -10.5788, -38.6212, "3261"], [2902708, "Barra", "BA", -11.0859, -43.1459, "3353"], [2902807, "Barra da Estiva", "BA", -13.6237, -41.3347, "3355"], [2902906, "Barra do Cho\xE7a", "BA", -14.8654, -40.5791, "3357"], [2903003, "Barra do Mendes", "BA", -11.81, -42.059, "3359"], [2903102, "Barra do Rocha", "BA", -14.2, -39.5991, "3361"], [2903201, "Barreiras", "BA", -12.1439, -44.9968, "3363"], [2903235, "Barro Alto", "BA", -11.7605, -41.9054, "3075"], [2903300, "Barro Preto", "BA", -14.7948, -39.476, "3365"], [2903276, "Barrocas", "BA", -11.5272, -39.0776, "1110"], [2903409, "Belmonte", "BA", -15.8608, -38.8758, "3367"], [2903508, "Belo Campo", "BA", -15.0334, -41.2652, "3369"], [2903607, "Biritinga", "BA", -11.6072, -38.8051, "3371"], [2903706, "Boa Nova", "BA", -14.3598, -40.2064, "3373"], [2903805, "Boa Vista do Tupim", "BA", -12.6498, -40.6064, "3375"], [2903904, "Bom Jesus da Lapa", "BA", -13.2506, -43.4108, "3377"], [2903953, "Bom Jesus da Serra", "BA", -14.3663, -40.5126, "3263"], [2904001, "Boninal", "BA", -12.7069, -41.8286, "3379"], [2904050, "Bonito", "BA", -11.9668, -41.2647, "3265"], [2904100, "Boquira", "BA", -12.8205, -42.7324, "3381"], [2904209, "Botupor\xE3", "BA", -13.3772, -42.5163, "3383"], [2904407, "Brejol\xE2ndia", "BA", -12.4815, -43.9679, "3387"], [2904308, "Brej\xF5es", "BA", -13.1039, -39.7988, "3385"], [2904506, "Brotas de Maca\xFAbas", "BA", -11.9915, -42.6326, "3389"], [2904605, "Brumado", "BA", -14.2021, -41.6696, "3391"], [2904704, "Buerarema", "BA", -14.9595, -39.3028, "3393"], [2904753, "Buritirama", "BA", -10.7171, -43.6302, "3079"], [2904803, "Caatiba", "BA", -14.9699, -40.4092, "3395"], [2904852, "Cabaceiras do Paragua\xE7u", "BA", -12.5317, -39.1902, "3267"], [2904902, "Cachoeira", "BA", -12.5994, -38.9587, "3397"], [2905008, "Cacul\xE9", "BA", -14.5003, -42.2229, "3399"], [2905156, "Caetanos", "BA", -14.3347, -40.9175, "3269"], [2905206, "Caetit\xE9", "BA", -14.0684, -42.4861, "3403"], [2905305, "Cafarnaum", "BA", -11.6914, -41.4688, "3405"], [2905404, "Cairu", "BA", -13.4904, -39.0465, "3407"], [2905503, "Caldeir\xE3o Grande", "BA", -11.0208, -40.2956, "3409"], [2905602, "Camacan", "BA", -15.4142, -39.4919, "3411"], [2905800, "Camamu", "BA", -13.9398, -39.1071, "3415"], [2905701, "Cama\xE7ari", "BA", -12.6996, -38.3263, "3413"], [2905909, "Campo Alegre de Lourdes", "BA", -9.5222, -43.0126, "3417"], [2906006, "Campo Formoso", "BA", -10.5105, -40.32, "3419"], [2906204, "Canarana", "BA", -11.6858, -41.7677, "3423"], [2906303, "Canavieiras", "BA", -15.6722, -38.9536, "3425"], [2906402, "Candeal", "BA", -11.8049, -39.1203, "3427"], [2906501, "Candeias", "BA", -12.6716, -38.5472, "3429"], [2906600, "Candiba", "BA", -14.4097, -42.8667, "3431"], [2906808, "Cansan\xE7\xE3o", "BA", -10.6647, -39.4944, "3435"], [2906824, "Canudos", "BA", -9.9001, -39.1471, "3085"], [2906105, "Can\xE1polis", "BA", -13.0725, -44.201, "3421"], [2906857, "Capela do Alto Alegre", "BA", -11.6658, -39.8349, "3081"], [2906873, "Capim Grosso", "BA", -11.3797, -40.0089, "3083"], [2906907, "Caravelas", "BA", -17.7268, -39.2597, "3437"], [2906899, "Cara\xEDbas", "BA", -14.7177, -41.2603, "3271"], [2907004, "Cardeal da Silva", "BA", -11.9472, -37.9469, "3439"], [2907103, "Carinhanha", "BA", -14.2985, -43.7724, "3441"], [2907202, "Casa Nova", "BA", -9.1641, -40.974, "3443"], [2907301, "Castro Alves", "BA", -12.7579, -39.4248, "3445"], [2907400, "Catol\xE2ndia", "BA", -12.31, -44.8648, "3447"], [2907509, "Catu", "BA", -12.3513, -38.3791, "3449"], [2907558, "Caturama", "BA", -13.3239, -42.2904, "3273"], [2905107, "Ca\xE9m", "BA", -11.0677, -40.432, "3401"], [2907608, "Central", "BA", -11.1376, -42.1116, "3451"], [2907707, "Chorroch\xF3", "BA", -8.9695, -39.0979, "3453"], [2907905, "Cip\xF3", "BA", -11.1032, -38.5179, "3457"], [2908002, "Coaraci", "BA", -14.637, -39.5556, "3459"], [2908101, "Cocos", "BA", -14.1814, -44.5352, "3461"], [2908200, "Concei\xE7\xE3o da Feira", "BA", -12.5078, -38.9978, "3463"], [2908309, "Concei\xE7\xE3o do Almeida", "BA", -12.7836, -39.1715, "3465"], [2908408, "Concei\xE7\xE3o do Coit\xE9", "BA", -11.56, -39.2808, "3467"], [2908507, "Concei\xE7\xE3o do Jacu\xEDpe", "BA", -12.3268, -38.7684, "3469"], [2908606, "Conde", "BA", -11.8179, -37.6131, "3471"], [2908705, "Conde\xFAba", "BA", -14.9022, -41.9718, "3473"], [2908804, "Contendas do Sincor\xE1", "BA", -13.7537, -41.048, "3475"], [2908903, "Cora\xE7\xE3o de Maria", "BA", -12.2333, -38.7487, "3477"], [2909e3, "Cordeiros", "BA", -15.0356, -41.9308, "3479"], [2909109, "Coribe", "BA", -13.8232, -44.4586, "3481"], [2909208, "Coronel Jo\xE3o S\xE1", "BA", -10.2847, -37.9198, "3483"], [2909307, "Correntina", "BA", -13.3477, -44.6333, "3485"], [2909406, "Cotegipe", "BA", -12.0228, -44.2566, "3487"], [2909505, "Cravol\xE2ndia", "BA", -13.3531, -39.8031, "3489"], [2909703, "Crist\xF3polis", "BA", -12.2249, -44.4214, "3493"], [2909604, "Cris\xF3polis", "BA", -11.5059, -38.1515, "3491"], [2909802, "Cruz das Almas", "BA", -12.6675, -39.1008, "3495"], [2909901, "Cura\xE7\xE1", "BA", -8.9846, -39.8997, "3497"], [2906709, "C\xE2ndido Sales", "BA", -15.4993, -41.2414, "3433"], [2907806, "C\xEDcero Dantas", "BA", -10.5897, -38.3794, "3455"], [2910057, "Dias d'\xC1vila", "BA", -12.6187, -38.2926, "3087"], [2910107, "Dom Bas\xEDlio", "BA", -13.7565, -41.7677, "3501"], [2910206, "Dom Macedo Costa", "BA", -12.9016, -39.1923, "3503"], [2910008, "D\xE1rio Meira", "BA", -14.4229, -39.9031, "3499"], [2910305, "El\xEDsio Medrado", "BA", -12.9417, -39.5191, "3505"], [2910404, "Encruzilhada", "BA", -15.5302, -40.9124, "3507"], [2910503, "Entre Rios", "BA", -11.9392, -38.0871, "3509"], [2910602, "Esplanada", "BA", -11.7942, -37.9432, "3511"], [2910701, "Euclides da Cunha", "BA", -10.5078, -39.0153, "3513"], [2910727, "Eun\xE1polis", "BA", -16.3715, -39.5821, "3117"], [2910776, "Feira da Mata", "BA", -14.2044, -44.2744, "3275"], [2910800, "Feira de Santana", "BA", -12.2664, -38.9663, "3515"], [2910859, "Filad\xE9lfia", "BA", -10.7405, -40.1437, "3091"], [2910909, "Firmino Alves", "BA", -14.9823, -39.9269, "3517"], [2911006, "Floresta Azul", "BA", -14.8629, -39.6579, "3519"], [2911105, "Formosa do Rio Preto", "BA", -11.0328, -45.193, "3521"], [2910750, "F\xE1tima", "BA", -10.616, -38.2239, "3089"], [2911204, "Gandu", "BA", -13.7441, -39.4747, "3523"], [2911253, "Gavi\xE3o", "BA", -11.4688, -39.7757, "3093"], [2911303, "Gentio do Ouro", "BA", -11.4342, -42.5077, "3525"], [2911402, "Gl\xF3ria", "BA", -9.3438, -38.2544, "3527"], [2911501, "Gongogi", "BA", -14.3195, -39.469, "3529"], [2911600, "Governador Mangabeira", "BA", -12.5994, -39.0412, "3531"], [2911659, "Guajeru", "BA", -14.5467, -41.9381, "3095"], [2911709, "Guanambi", "BA", -14.2231, -42.7799, "3533"], [2911808, "Guaratinga", "BA", -16.5833, -39.7847, "3535"], [2911857, "Heli\xF3polis", "BA", -10.6825, -38.2907, "3097"], [2911907, "Ia\xE7u", "BA", -12.7666, -40.2056, "3537"], [2912004, "Ibiassuc\xEA", "BA", -14.2711, -42.257, "3539"], [2912103, "Ibicara\xED", "BA", -14.8579, -39.5914, "3541"], [2912202, "Ibicoara", "BA", -13.4059, -41.284, "3543"], [2912301, "Ibicu\xED", "BA", -14.845, -39.9879, "3545"], [2912400, "Ibipeba", "BA", -11.6438, -42.0195, "3547"], [2912509, "Ibipitanga", "BA", -12.8804, -42.4856, "3551"], [2912608, "Ibiquera", "BA", -12.6444, -40.9338, "3553"], [2912707, "Ibirapitanga", "BA", -14.1649, -39.3787, "3555"], [2912806, "Ibirapu\xE3", "BA", -17.6832, -40.1129, "3557"], [2912905, "Ibirataia", "BA", -14.0643, -39.6459, "3559"], [2913002, "Ibitiara", "BA", -12.6502, -42.2179, "3561"], [2913101, "Ibitit\xE1", "BA", -11.5414, -41.9748, "3563"], [2913200, "Ibotirama", "BA", -12.1779, -43.2167, "3565"], [2913309, "Ichu", "BA", -11.7431, -39.1905, "3567"], [2913408, "Igapor\xE3", "BA", -13.774, -42.7155, "3569"], [2913457, "Igrapi\xFAna", "BA", -13.8295, -39.1361, "3277"], [2913507, "Igua\xED", "BA", -14.7528, -40.0894, "3571"], [2913606, "Ilh\xE9us", "BA", -14.793, -39.046, "3573"], [2913705, "Inhambupe", "BA", -11.781, -38.355, "3575"], [2913804, "Ipecaet\xE1", "BA", -12.3028, -39.3069, "3577"], [2913903, "Ipia\xFA", "BA", -14.1226, -39.7353, "3579"], [2914e3, "Ipir\xE1", "BA", -12.1561, -39.7359, "3581"], [2914109, "Ipupiara", "BA", -11.8219, -42.6179, "3583"], [2914208, "Irajuba", "BA", -13.2563, -40.0848, "3585"], [2914307, "Iramaia", "BA", -13.2902, -40.9595, "3587"], [2914406, "Iraquara", "BA", -12.2429, -41.6155, "3589"], [2914505, "Irar\xE1", "BA", -12.0504, -38.7631, "3591"], [2914604, "Irec\xEA", "BA", -11.3033, -41.8535, "3593"], [2914653, "Itabela", "BA", -16.5732, -39.5593, "3279"], [2914703, "Itaberaba", "BA", -12.5242, -40.3059, "3595"], [2914802, "Itabuna", "BA", -14.7876, -39.2781, "3597"], [2914901, "Itacar\xE9", "BA", -14.2784, -38.9959, "3599"], [2915007, "Itaet\xE9", "BA", -12.9831, -40.9677, "3601"], [2915106, "Itagi", "BA", -14.1615, -40.0131, "3603"], [2915205, "Itagib\xE1", "BA", -14.2782, -39.8449, "3605"], [2915304, "Itagimirim", "BA", -16.0819, -39.6133, "3607"], [2915353, "Itagua\xE7u da Bahia", "BA", -11.0147, -42.3997, "3281"], [2915403, "Itaju do Col\xF4nia", "BA", -15.1366, -39.7283, "3609"], [2915502, "Itaju\xEDpe", "BA", -14.6788, -39.3698, "3611"], [2915601, "Itamaraju", "BA", -17.0378, -39.5386, "3613"], [2915700, "Itamari", "BA", -13.7782, -39.683, "3615"], [2915809, "Itamb\xE9", "BA", -15.2429, -40.63, "3617"], [2915908, "Itanagra", "BA", -12.2614, -38.0436, "3619"], [2916005, "Itanh\xE9m", "BA", -17.1642, -40.3321, "3621"], [2916104, "Itaparica", "BA", -12.8932, -38.68, "3623"], [2916302, "Itapebi", "BA", -15.9551, -39.5329, "3627"], [2916401, "Itapetinga", "BA", -15.2475, -40.2482, "3629"], [2916500, "Itapicuru", "BA", -11.3088, -38.2262, "3631"], [2916609, "Itapitanga", "BA", -14.4139, -39.5657, "3633"], [2916203, "Itap\xE9", "BA", -14.8876, -39.4239, "3625"], [2916708, "Itaquara", "BA", -13.4459, -39.9378, "3635"], [2916807, "Itarantim", "BA", -15.6528, -40.065, "3637"], [2916856, "Itatim", "BA", -12.7099, -39.6952, "3283"], [2916906, "Itiru\xE7u", "BA", -13.529, -40.1472, "3639"], [2917003, "Iti\xFAba", "BA", -10.6948, -39.8446, "3641"], [2917102, "Itoror\xF3", "BA", -15.11, -40.0684, "3643"], [2917201, "Itua\xE7u", "BA", -13.8107, -41.3003, "3645"], [2917300, "Ituber\xE1", "BA", -13.7249, -39.1481, "3647"], [2917334, "Iui\xFA", "BA", -14.4054, -43.5595, "3285"], [2917359, "Jaborandi", "BA", -13.6071, -44.4255, "9859"], [2917409, "Jacaraci", "BA", -14.8541, -42.4329, "3649"], [2917508, "Jacobina", "BA", -11.1812, -40.5117, "3651"], [2917607, "Jaguaquara", "BA", -13.5248, -39.964, "3653"], [2917706, "Jaguarari", "BA", -10.2569, -40.1999, "3655"], [2917805, "Jaguaripe", "BA", -13.1109, -38.8939, "3657"], [2917904, "Janda\xEDra", "BA", -11.5616, -37.7853, "3659"], [2918001, "Jequi\xE9", "BA", -13.8509, -40.0877, "3661"], [2918100, "Jeremoabo", "BA", -10.0685, -38.3471, "3663"], [2918209, "Jiquiri\xE7\xE1", "BA", -13.2621, -39.5737, "3665"], [2918308, "Jita\xFAna", "BA", -14.0131, -39.8969, "3667"], [2918357, "Jo\xE3o Dourado", "BA", -11.3486, -41.6548, "3099"], [2918407, "Juazeiro", "BA", -9.4162, -40.5033, "3669"], [2918456, "Jucuru\xE7u", "BA", -16.8488, -40.1641, "3287"], [2918506, "Jussara", "BA", -11.0431, -41.9702, "3671"], [2918555, "Jussari", "BA", -15.192, -39.491, "3069"], [2918605, "Jussiape", "BA", -13.5155, -41.5882, "3673"], [2918704, "Lafaiete Coutinho", "BA", -13.6541, -40.2119, "3675"], [2918753, "Lagoa Real", "BA", -14.0334, -42.1328, "3289"], [2918803, "Laje", "BA", -13.1673, -39.4213, "3677"], [2919009, "Lajedinho", "BA", -12.3529, -40.9048, "3681"], [2919058, "Lajedo do Tabocal", "BA", -13.4663, -40.2204, "3291"], [2918902, "Lajed\xE3o", "BA", -17.6056, -40.3383, "3679"], [2919108, "Lamar\xE3o", "BA", -11.773, -38.887, "3683"], [2919157, "Lap\xE3o", "BA", -11.3851, -41.8286, "3973"], [2919207, "Lauro de Freitas", "BA", -12.8978, -38.321, "3685"], [2919306, "Len\xE7\xF3is", "BA", -12.5616, -41.3928, "3687"], [2919405, "Lic\xEDnio de Almeida", "BA", -14.6842, -42.5095, "3689"], [2919504, "Livramento de Nossa Senhora", "BA", -13.6369, -41.8432, "3691"], [2919553, "Lu\xEDs Eduardo Magalh\xE3es", "BA", -12.0956, -45.7866, "1112"], [2919603, "Macajuba", "BA", -12.1326, -40.3571, "3693"], [2919702, "Macarani", "BA", -15.5646, -40.4209, "3695"], [2919801, "Maca\xFAbas", "BA", -13.0186, -42.6945, "3697"], [2919900, "Macurur\xE9", "BA", -9.1623, -39.0518, "3699"], [2919926, "Madre de Deus", "BA", -12.7446, -38.6153, "3293"], [2919959, "Maetinga", "BA", -14.6623, -41.4915, "3975"], [2920007, "Maiquinique", "BA", -15.624, -40.2587, "3701"], [2920106, "Mairi", "BA", -11.7107, -40.1437, "3703"], [2920205, "Malhada", "BA", -14.3371, -43.7686, "3705"], [2920304, "Malhada de Pedras", "BA", -14.3847, -41.8842, "3707"], [2920403, "Manoel Vitorino", "BA", -14.1476, -40.2399, "3709"], [2920452, "Mansid\xE3o", "BA", -10.7227, -44.0428, "3977"], [2920502, "Marac\xE1s", "BA", -13.4355, -40.4323, "3711"], [2920601, "Maragogipe", "BA", -12.776, -38.9175, "3713"], [2920700, "Mara\xFA", "BA", -14.1035, -39.0137, "3715"], [2920809, "Marcion\xEDlio Souza", "BA", -13.0064, -40.5295, "3717"], [2920908, "Mascote", "BA", -15.5542, -39.3016, "3719"], [2921005, "Mata de S\xE3o Jo\xE3o", "BA", -12.5307, -38.3009, "3721"], [2921054, "Matina", "BA", -13.9109, -42.8439, "3295"], [2921104, "Medeiros Neto", "BA", -17.3707, -40.2238, "3723"], [2921203, "Miguel Calmon", "BA", -11.4299, -40.6031, "3725"], [2921302, "Milagres", "BA", -12.8646, -39.8611, "3727"], [2921401, "Mirangaba", "BA", -10.961, -40.574, "3729"], [2921450, "Mirante", "BA", -14.2385, -40.7718, "3297"], [2921500, "Monte Santo", "BA", -10.4374, -39.3321, "3731"], [2921609, "Morpar\xE1", "BA", -11.5569, -43.2766, "3733"], [2921708, "Morro do Chap\xE9u", "BA", -11.5488, -41.1565, "3735"], [2921807, "Mortugaba", "BA", -15.0225, -42.3727, "3737"], [2921906, "Mucug\xEA", "BA", -13.0053, -41.3703, "3739"], [2922003, "Mucuri", "BA", -18.0754, -39.5565, "3741"], [2922052, "Mulungu do Morro", "BA", -11.9648, -41.6374, "3299"], [2922102, "Mundo Novo", "BA", -11.8541, -40.4714, "3743"], [2922201, "Muniz Ferreira", "BA", -13.0092, -39.1092, "3745"], [2922250, "Muqu\xE9m de S\xE3o Francisco", "BA", -12.065, -43.5497, "3005"], [2922300, "Muritiba", "BA", -12.6329, -38.9921, "3747"], [2922409, "Mutu\xEDpe", "BA", -13.2284, -39.5044, "3749"], [2922508, "Nazar\xE9", "BA", -13.0235, -39.0108, "3751"], [2922607, "Nilo Pe\xE7anha", "BA", -13.604, -39.1091, "3753"], [2922656, "Nordestina", "BA", -10.8192, -39.4297, "3979"], [2922706, "Nova Cana\xE3", "BA", -14.7912, -40.1458, "3755"], [2922730, "Nova F\xE1tima", "BA", -11.6031, -39.6302, "3007"], [2922755, "Nova Ibi\xE1", "BA", -13.812, -39.6182, "3009"], [2922805, "Nova Itarana", "BA", -13.0241, -40.0653, "3757"], [2922854, "Nova Reden\xE7\xE3o", "BA", -12.815, -41.0748, "3011"], [2922904, "Nova Soure", "BA", -11.2329, -38.4871, "3759"], [2923001, "Nova Vi\xE7osa", "BA", -17.8926, -39.3743, "3761"], [2923035, "Novo Horizonte", "BA", -12.8083, -42.1682, "3013"], [2923050, "Novo Triunfo", "BA", -10.3182, -38.4014, "3015"], [2923100, "Olindina", "BA", -11.3497, -38.3379, "3763"], [2923209, "Oliveira dos Brejinhos", "BA", -12.3132, -42.8969, "3765"], [2923308, "Ouri\xE7angas", "BA", -12.0175, -38.6166, "3767"], [2923357, "Ourol\xE2ndia", "BA", -10.9578, -41.0756, "3017"], [2923407, "Palmas de Monte Alto", "BA", -14.2676, -43.1609, "3769"], [2923506, "Palmeiras", "BA", -12.5059, -41.5809, "3771"], [2923605, "Paramirim", "BA", -13.4388, -42.2395, "3773"], [2923704, "Paratinga", "BA", -12.687, -43.1798, "3775"], [2923803, "Paripiranga", "BA", -10.6859, -37.8626, "3777"], [2923902, "Pau Brasil", "BA", -15.4572, -39.6458, "3779"], [2924009, "Paulo Afonso", "BA", -9.3983, -38.2216, "3781"], [2924207, "Pedro Alexandre", "BA", -10.012, -37.8932, "3785"], [2924108, "Pedr\xE3o", "BA", -12.1491, -38.6487, "3783"], [2924306, "Piat\xE3", "BA", -13.1465, -41.7702, "3787"], [2924405, "Pil\xE3o Arcado", "BA", -10.0051, -42.4936, "3789"], [2924504, "Pinda\xED", "BA", -14.4921, -42.686, "3791"], [2924603, "Pindoba\xE7u", "BA", -10.7433, -40.3675, "3793"], [2924652, "Pintadas", "BA", -11.8117, -39.9009, "3983"], [2924678, "Pira\xED do Norte", "BA", -13.759, -39.3836, "3019"], [2924702, "Pirip\xE1", "BA", -14.9444, -41.7168, "3795"], [2924801, "Piritiba", "BA", -11.73, -40.5587, "3797"], [2924900, "Planaltino", "BA", -13.2618, -40.3695, "3799"], [2925006, "Planalto", "BA", -14.6654, -40.4718, "3801"], [2925204, "Pojuca", "BA", -12.4303, -38.3374, "3805"], [2925253, "Ponto Novo", "BA", -10.8653, -40.1311, "3021"], [2925303, "Porto Seguro", "BA", -16.4435, -39.0643, "3807"], [2925402, "Potiragu\xE1", "BA", -15.5943, -39.8638, "3809"], [2925105, "Po\xE7\xF5es", "BA", -14.5234, -40.3634, "3803"], [2925501, "Prado", "BA", -17.3364, -39.2227, "3811"], [2925600, "Presidente Dutra", "BA", -11.2923, -41.9843, "3813"], [2925709, "Presidente J\xE2nio Quadros", "BA", -14.6885, -41.6798, "3815"], [2925758, "Presidente Tancredo Neves", "BA", -13.4471, -39.4203, "3023"], [2924058, "P\xE9 de Serra", "BA", -11.8313, -39.611, "3981"], [2925808, "Queimadas", "BA", -10.9736, -39.6293, "3817"], [2925907, "Quijingue", "BA", -10.7505, -39.2137, "3819"], [2925931, "Quixabeira", "BA", -11.4031, -40.12, "3025"], [2925956, "Rafael Jambeiro", "BA", -12.4053, -39.5007, "3985"], [2926004, "Remanso", "BA", -9.6194, -42.0848, "3821"], [2926103, "Retirol\xE2ndia", "BA", -11.4832, -39.4234, "3823"], [2926400, "Riacho de Santana", "BA", -13.6059, -42.9397, "3829"], [2926202, "Riach\xE3o das Neves", "BA", -11.7508, -44.9143, "3825"], [2926301, "Riach\xE3o do Jacu\xEDpe", "BA", -11.8067, -39.3818, "3827"], [2926509, "Ribeira do Amparo", "BA", -11.0421, -38.4242, "3831"], [2926608, "Ribeira do Pombal", "BA", -10.8373, -38.5382, "3833"], [2926657, "Ribeir\xE3o do Largo", "BA", -15.4508, -40.7441, "3027"], [2927002, "Rio Real", "BA", -11.4814, -37.9332, "3841"], [2926707, "Rio de Contas", "BA", -13.5852, -41.8048, "3835"], [2926806, "Rio do Ant\xF4nio", "BA", -14.4071, -42.0721, "3837"], [2926905, "Rio do Pires", "BA", -13.1185, -42.2902, "3839"], [2927101, "Rodelas", "BA", -8.8502, -38.78, "3843"], [2927200, "Ruy Barbosa", "BA", -12.2816, -40.4931, "3845"], [2927309, "Salinas da Margarida", "BA", -12.873, -38.7562, "3847"], [2927408, "Salvador", "BA", -12.9718, -38.5011, "3849"], [2927606, "Santa Br\xEDgida", "BA", -9.7323, -38.1209, "3853"], [2927507, "Santa B\xE1rbara", "BA", -11.9515, -38.9681, "3851"], [2927705, "Santa Cruz Cabr\xE1lia", "BA", -16.2825, -39.0295, "3855"], [2927804, "Santa Cruz da Vit\xF3ria", "BA", -14.964, -39.8115, "3857"], [2927903, "Santa In\xEAs", "BA", -13.2793, -39.814, "3859"], [2928059, "Santa Luzia", "BA", -15.4342, -39.3287, "3987"], [2928109, "Santa Maria da Vit\xF3ria", "BA", -13.3859, -44.2011, "3863"], [2928406, "Santa Rita de C\xE1ssia", "BA", -11.0063, -44.5255, "3549"], [2928505, "Santa Teresinha", "BA", -12.7697, -39.5215, "3869"], [2928e3, "Santaluz", "BA", -11.2508, -39.375, "3861"], [2928208, "Santana", "BA", -12.9792, -44.0506, "3865"], [2928307, "Santan\xF3polis", "BA", -12.0311, -38.8694, "3867"], [2928604, "Santo Amaro", "BA", -12.5472, -38.7137, "3871"], [2928703, "Santo Ant\xF4nio de Jesus", "BA", -12.9614, -39.2584, "3873"], [2928802, "Santo Est\xEAv\xE3o", "BA", -12.428, -39.2505, "3875"], [2929602, "Sapea\xE7u", "BA", -12.7208, -39.1824, "3891"], [2929750, "Saubara", "BA", -12.7387, -38.7625, "3037"], [2929800, "Sa\xFAde", "BA", -10.9428, -40.4155, "3895"], [2929909, "Seabra", "BA", -12.4169, -41.7722, "3897"], [2930006, "Sebasti\xE3o Laranjeiras", "BA", -14.571, -42.9434, "3899"], [2930105, "Senhor do Bonfim", "BA", -10.4594, -40.1865, "3901"], [2930204, "Sento S\xE9", "BA", -9.7414, -41.8786, "3903"], [2930303, "Serra Dourada", "BA", -12.759, -43.9504, "3905"], [2930402, "Serra Preta", "BA", -12.156, -39.3305, "3907"], [2930154, "Serra do Ramalho", "BA", -13.5659, -43.5929, "3039"], [2930501, "Serrinha", "BA", -11.6584, -39.01, "3909"], [2930600, "Serrol\xE2ndia", "BA", -11.4085, -40.2983, "3911"], [2930709, "Sim\xF5es Filho", "BA", -12.7866, -38.4029, "3913"], [2930774, "Sobradinho", "BA", -9.4502, -40.8145, "3045"], [2930808, "Souto Soares", "BA", -12.088, -41.6427, "3915"], [2929701, "S\xE1tiro Dias", "BA", -11.5929, -38.5938, "3893"], [2928901, "S\xE3o Desid\xE9rio", "BA", -12.3572, -44.9769, "3877"], [2928950, "S\xE3o Domingos", "BA", -11.4649, -39.5268, "3029"], [2929107, "S\xE3o Felipe", "BA", -12.8394, -39.0893, "3881"], [2929206, "S\xE3o Francisco do Conde", "BA", -12.6183, -38.6786, "3883"], [2929008, "S\xE3o F\xE9lix", "BA", -12.6104, -38.9727, "3879"], [2929057, "S\xE3o F\xE9lix do Coribe", "BA", -13.4019, -44.1837, "3031"], [2929255, "S\xE3o Gabriel", "BA", -11.2175, -41.8843, "3989"], [2929305, "S\xE3o Gon\xE7alo dos Campos", "BA", -12.4331, -38.9663, "3885"], [2929354, "S\xE3o Jos\xE9 da Vit\xF3ria", "BA", -15.0787, -39.3437, "3035"], [2929370, "S\xE3o Jos\xE9 do Jacu\xEDpe", "BA", -11.4137, -39.8669, "3033"], [2929404, "S\xE3o Miguel das Matas", "BA", -13.0434, -39.4578, "3887"], [2929503, "S\xE3o Sebasti\xE3o do Pass\xE9", "BA", -12.5123, -38.4905, "3889"], [2930758, "S\xEDtio do Mato", "BA", -13.0801, -43.4689, "3041"], [2930766, "S\xEDtio do Quinto", "BA", -10.3545, -38.2213, "3043"], [2930907, "Tabocas do Brejo Velho", "BA", -12.7026, -44.0075, "3917"], [2931004, "Tanha\xE7u", "BA", -14.0197, -41.2473, "3919"], [2931053, "Tanque Novo", "BA", -13.5485, -42.4934, "3991"], [2931103, "Tanquinho", "BA", -11.968, -39.1033, "3921"], [2931202, "Tapero\xE1", "BA", -13.5321, -39.1009, "3923"], [2931301, "Tapiramut\xE1", "BA", -11.8475, -40.7927, "3925"], [2931350, "Teixeira de Freitas", "BA", -17.5399, -39.74, "3993"], [2931400, "Teodoro Sampaio", "BA", -12.295, -38.6347, "3927"], [2931509, "Teofil\xE2ndia", "BA", -11.4827, -38.9913, "3929"], [2931608, "Teol\xE2ndia", "BA", -13.5896, -39.484, "3931"], [2931707, "Terra Nova", "BA", -12.3888, -38.6238, "3933"], [2931806, "Tremedal", "BA", -14.9736, -41.4142, "3935"], [2931905, "Tucano", "BA", -10.9584, -38.7894, "3937"], [2932002, "Uau\xE1", "BA", -9.8332, -39.4794, "3939"], [2932200, "Ubaitaba", "BA", -14.303, -39.3222, "3943"], [2932309, "Ubat\xE3", "BA", -14.2063, -39.5207, "3945"], [2932101, "Uba\xEDra", "BA", -13.2714, -39.666, "3941"], [2932408, "Uiba\xED", "BA", -11.3394, -42.1354, "3947"], [2932457, "Umburanas", "BA", -10.7339, -41.3234, "3047"], [2932507, "Una", "BA", -15.2791, -39.0765, "3949"], [2932606, "Urandi", "BA", -14.7678, -42.6498, "3951"], [2932705, "Uru\xE7uca", "BA", -14.5963, -39.2851, "3953"], [2932804, "Utinga", "BA", -12.0783, -41.0954, "3955"], [2933e3, "Valente", "BA", -11.4062, -39.457, "3959"], [2932903, "Valen\xE7a", "BA", -13.3669, -39.073, "3957"], [2933174, "Varzedo", "BA", -12.9672, -39.3919, "3049"], [2933208, "Vera Cruz", "BA", -12.9568, -38.6153, "3963"], [2933257, "Vereda", "BA", -17.2183, -40.0974, "3051"], [2933307, "Vit\xF3ria da Conquista", "BA", -14.8615, -40.8442, "3965"], [2933158, "V\xE1rzea Nova", "BA", -11.2557, -40.9432, "3995"], [2933059, "V\xE1rzea da Ro\xE7a", "BA", -11.6005, -40.1328, "3997"], [2933109, "V\xE1rzea do Po\xE7o", "BA", -11.5273, -40.3149, "3961"], [2933406, "Wagner", "BA", -12.2819, -41.1715, "3967"], [2933455, "Wanderley", "BA", -12.1144, -43.8958, "3999"], [2933505, "Wenceslau Guimar\xE3es", "BA", -13.6908, -39.4762, "3969"], [2933604, "Xique-Xique", "BA", -10.823, -42.7245, "3971"], [2900405, "\xC1gua Fria", "BA", -11.8618, -38.7639, "3307"], [2900504, "\xC9rico Cardoso", "BA", -13.4215, -42.1352, "3309"], [2300101, "Abaiara", "CE", -7.3459, -39.0416, "1301"], [2300150, "Acarape", "CE", -4.2208, -38.7055, "1231"], [2300200, "Acara\xFA", "CE", -2.8877, -40.1183, "1303"], [2300309, "Acopiara", "CE", -6.0891, -39.448, "1305"], [2300408, "Aiuaba", "CE", -6.5712, -40.1178, "1307"], [2300507, "Alc\xE2ntaras", "CE", -3.5854, -40.5479, "1309"], [2300606, "Altaneira", "CE", -6.9984, -39.7356, "1311"], [2300705, "Alto Santo", "CE", -5.5089, -38.2743, "1313"], [2300754, "Amontada", "CE", -3.3602, -39.8288, "1587"], [2300804, "Antonina do Norte", "CE", -6.7692, -39.987, "1315"], [2300903, "Apuiar\xE9s", "CE", -3.9451, -39.4359, "1317"], [2301e3, "Aquiraz", "CE", -3.8993, -38.3896, "1319"], [2301109, "Aracati", "CE", -4.5583, -37.7679, "1321"], [2301208, "Aracoiaba", "CE", -4.3687, -38.8125, "1323"], [2301257, "Ararend\xE1", "CE", -4.7457, -40.831, "0989"], [2301307, "Araripe", "CE", -7.2132, -40.1359, "1325"], [2301406, "Aratuba", "CE", -4.4123, -39.0471, "1327"], [2301505, "Arneiroz", "CE", -6.3165, -40.1653, "1329"], [2301604, "Assar\xE9", "CE", -6.8669, -39.8689, "1331"], [2301703, "Aurora", "CE", -6.9335, -38.9742, "1333"], [2301802, "Baixio", "CE", -6.7195, -38.7134, "1335"], [2301851, "Banabui\xFA", "CE", -5.3045, -38.9132, "1233"], [2301901, "Barbalha", "CE", -7.2982, -39.3021, "1337"], [2301950, "Barreira", "CE", -4.2892, -38.6429, "1235"], [2302008, "Barro", "CE", -7.1719, -38.7741, "1339"], [2302057, "Barroquinha", "CE", -3.0205, -41.1358, "1237"], [2302107, "Baturit\xE9", "CE", -4.326, -38.8812, "1341"], [2302206, "Beberibe", "CE", -4.1774, -38.1271, "1343"], [2302305, "Bela Cruz", "CE", -3.05, -40.1671, "1345"], [2302404, "Boa Viagem", "CE", -5.1126, -39.7337, "1347"], [2302503, "Brejo Santo", "CE", -7.4847, -38.9799, "1349"], [2302602, "Camocim", "CE", -2.9005, -40.8544, "1351"], [2302701, "Campos Sales", "CE", -7.0676, -40.3687, "1353"], [2302800, "Canind\xE9", "CE", -4.3516, -39.3155, "1355"], [2302909, "Capistrano", "CE", -4.4557, -38.9048, "1357"], [2303006, "Caridade", "CE", -4.2251, -39.1912, "1359"], [2303204, "Cariria\xE7u", "CE", -7.0281, -39.2828, "1363"], [2303105, "Carir\xE9", "CE", -3.9486, -40.476, "1361"], [2303303, "Cari\xFAs", "CE", -6.5243, -39.4916, "1365"], [2303402, "Carnaubal", "CE", -4.1598, -40.9413, "1367"], [2303501, "Cascavel", "CE", -4.1297, -38.2412, "1369"], [2303600, "Catarina", "CE", -6.1229, -39.8736, "1371"], [2303659, "Catunda", "CE", -4.6434, -40.2, "0983"], [2303709, "Caucaia", "CE", -3.728, -38.6619, "1373"], [2303808, "Cedro", "CE", -6.6003, -39.0609, "1375"], [2303907, "Chaval", "CE", -3.0357, -41.2435, "1377"], [2303956, "Chorozinho", "CE", -4.2887, -38.4986, "1239"], [2303931, "Chor\xF3", "CE", -4.8391, -39.1344, "0993"], [2304004, "Corea\xFA", "CE", -3.5415, -40.6587, "1381"], [2304103, "Crate\xFAs", "CE", -5.1677, -40.6536, "1383"], [2304202, "Crato", "CE", -7.2153, -39.4103, "1385"], [2304236, "Croat\xE1", "CE", -4.4048, -40.9022, "1241"], [2304251, "Cruz", "CE", -2.9181, -40.176, "1589"], [2304269, "Deputado Irapuan Pinheiro", "CE", -5.9149, -39.257, "1243"], [2304277, "Erer\xEA", "CE", -6.0275, -38.3461, "1245"], [2304285, "Eus\xE9bio", "CE", -3.8925, -38.4559, "1247"], [2304301, "Farias Brito", "CE", -6.9215, -39.5651, "1387"], [2304350, "Forquilha", "CE", -3.7995, -40.2634, "1591"], [2304400, "Fortaleza", "CE", -3.7166, -38.5423, "1389"], [2304459, "Fortim", "CE", -4.4513, -37.7981, "0987"], [2304509, "Frecheirinha", "CE", -3.7556, -40.818, "1391"], [2304608, "General Sampaio", "CE", -4.0435, -39.454, "1393"], [2304707, "Granja", "CE", -3.1279, -40.8372, "1395"], [2304806, "Granjeiro", "CE", -6.8813, -39.2144, "1397"], [2304657, "Gra\xE7a", "CE", -4.0442, -40.749, "1249"], [2304905, "Groa\xEDras", "CE", -3.9179, -40.3852, "1399"], [2304954, "Guai\xFAba", "CE", -4.0406, -38.6404, "1251"], [2305001, "Guaraciaba do Norte", "CE", -4.1581, -40.7476, "1401"], [2305100, "Guaramiranga", "CE", -4.2625, -38.932, "1403"], [2305209, "Hidrol\xE2ndia", "CE", -4.4096, -40.4056, "1405"], [2305233, "Horizonte", "CE", -4.1209, -38.4707, "1253"], [2305266, "Ibaretama", "CE", -4.8038, -38.7501, "1255"], [2305308, "Ibiapina", "CE", -3.924, -40.8911, "1407"], [2305332, "Ibicuitinga", "CE", -4.97, -38.6362, "1257"], [2305357, "Icapu\xED", "CE", -4.7121, -37.3531, "1593"], [2305407, "Ic\xF3", "CE", -6.3963, -38.8554, "1409"], [2305506, "Iguatu", "CE", -6.3628, -39.2892, "1411"], [2305605, "Independ\xEAncia", "CE", -5.3879, -40.3085, "1413"], [2305654, "Ipaporanga", "CE", -4.8976, -40.7537, "1259"], [2305704, "Ipaumirim", "CE", -6.7827, -38.7179, "1415"], [2305803, "Ipu", "CE", -4.3175, -40.7059, "1417"], [2305902, "Ipueiras", "CE", -4.538, -40.7118, "1419"], [2306009, "Iracema", "CE", -5.8124, -38.2919, "1421"], [2306108, "Irau\xE7uba", "CE", -3.7474, -39.7843, "1423"], [2306256, "Itaitinga", "CE", -3.9658, -38.5298, "0991"], [2306207, "Itai\xE7aba", "CE", -4.6715, -37.833, "1425"], [2306306, "Itapaj\xE9", "CE", -3.6831, -39.5855, "1427"], [2306405, "Itapipoca", "CE", -3.4993, -39.5836, "1429"], [2306504, "Itapi\xFAna", "CE", -4.5552, -38.9281, "1431"], [2306553, "Itarema", "CE", -2.9248, -39.9167, "1595"], [2306603, "Itatira", "CE", -4.5261, -39.6202, "1433"], [2306702, "Jaguaretama", "CE", -5.6051, -38.7639, "1435"], [2306801, "Jaguaribara", "CE", -5.6776, -38.5359, "1437"], [2306900, "Jaguaribe", "CE", -5.9021, -38.6227, "1439"], [2307007, "Jaguaruana", "CE", -4.8315, -37.781, "1441"], [2307106, "Jardim", "CE", -7.576, -39.2826, "1443"], [2307205, "Jati", "CE", -7.6797, -39.0029, "1445"], [2307254, "Jijoca de Jericoacoara", "CE", -2.7933, -40.5127, "0985"], [2307304, "Juazeiro do Norte", "CE", -7.1962, -39.3076, "1447"], [2307403, "Juc\xE1s", "CE", -6.5152, -39.5187, "1449"], [2307502, "Lavras da Mangabeira", "CE", -6.7448, -38.9706, "1451"], [2307601, "Limoeiro do Norte", "CE", -5.1439, -38.0847, "1453"], [2307635, "Madalena", "CE", -4.846, -39.5725, "1261"], [2307650, "Maracana\xFA", "CE", -3.867, -38.6259, "1585"], [2307700, "Maranguape", "CE", -3.8914, -38.6829, "1455"], [2307809, "Marco", "CE", -3.1285, -40.1582, "1457"], [2307908, "Martin\xF3pole", "CE", -3.2252, -40.6896, "1459"], [2308005, "Massap\xEA", "CE", -3.5236, -40.3423, "1461"], [2308104, "Mauriti", "CE", -7.386, -38.7708, "1463"], [2308203, "Meruoca", "CE", -3.5397, -40.4531, "1465"], [2308302, "Milagres", "CE", -7.2975, -38.9378, "1467"], [2308351, "Milh\xE3", "CE", -5.6725, -39.1875, "1597"], [2308377, "Mira\xEDma", "CE", -3.5687, -39.9663, "1263"], [2308401, "Miss\xE3o Velha", "CE", -7.2352, -39.143, "1469"], [2308500, "Momba\xE7a", "CE", -5.7384, -39.63, "1471"], [2308609, "Monsenhor Tabosa", "CE", -4.791, -40.0646, "1473"], [2308708, "Morada Nova", "CE", -5.0974, -38.3702, "1475"], [2308807, "Mora\xFAjo", "CE", -3.4631, -40.6776, "1477"], [2308906, "Morrinhos", "CE", -3.2343, -40.1233, "1479"], [2309003, "Mucambo", "CE", -3.9027, -40.7452, "1481"], [2309102, "Mulungu", "CE", -4.3029, -38.9951, "1483"], [2309201, "Nova Olinda", "CE", -7.0842, -39.6713, "1485"], [2309300, "Nova Russas", "CE", -4.7058, -40.5621, "1487"], [2309409, "Novo Oriente", "CE", -5.5255, -40.7713, "1489"], [2309458, "Ocara", "CE", -4.4852, -38.5933, "1265"], [2309508, "Or\xF3s", "CE", -6.2518, -38.9053, "1491"], [2309607, "Pacajus", "CE", -4.1711, -38.465, "1493"], [2309706, "Pacatuba", "CE", -3.9784, -38.6183, "1495"], [2309805, "Pacoti", "CE", -4.2249, -38.922, "1497"], [2309904, "Pacuj\xE1", "CE", -3.9833, -40.6989, "1499"], [2310001, "Palhano", "CE", -4.7367, -37.9655, "1501"], [2310100, "Palm\xE1cia", "CE", -4.1383, -38.8446, "1503"], [2310209, "Paracuru", "CE", -3.4144, -39.03, "1505"], [2310258, "Paraipaba", "CE", -3.438, -39.1479, "1599"], [2310308, "Parambu", "CE", -6.2077, -40.6905, "1507"], [2310407, "Paramoti", "CE", -4.0881, -39.2417, "1509"], [2310506, "Pedra Branca", "CE", -5.4534, -39.7078, "1511"], [2310605, "Penaforte", "CE", -7.8216, -39.0707, "1513"], [2310704, "Pentecoste", "CE", -3.7927, -39.2692, "1515"], [2310803, "Pereiro", "CE", -6.0358, -38.4624, "1517"], [2310852, "Pindoretama", "CE", -4.0158, -38.3061, "1267"], [2310902, "Piquet Carneiro", "CE", -5.8003, -39.417, "1519"], [2310951, "Pires Ferreira", "CE", -4.2392, -40.6442, "1269"], [2311009, "Poranga", "CE", -4.7467, -40.9205, "1521"], [2311108, "Porteiras", "CE", -7.5226, -39.114, "1523"], [2311207, "Potengi", "CE", -7.0915, -40.0233, "1525"], [2311231, "Potiretama", "CE", -5.7129, -38.1578, "1271"], [2311264, "Quiterian\xF3polis", "CE", -5.8425, -40.7002, "9917"], [2311306, "Quixad\xE1", "CE", -4.9663, -39.0155, "1527"], [2311355, "Quixel\xF4", "CE", -6.2464, -39.2011, "9853"], [2311405, "Quixeramobim", "CE", -5.1907, -39.2889, "1529"], [2311504, "Quixer\xE9", "CE", -5.0715, -37.9802, "1531"], [2311603, "Reden\xE7\xE3o", "CE", -4.2159, -38.7277, "1533"], [2311702, "Reriutaba", "CE", -4.1419, -40.5759, "1535"], [2311801, "Russas", "CE", -4.9267, -37.9721, "1537"], [2311900, "Saboeiro", "CE", -6.5346, -39.9017, "1539"], [2311959, "Salitre", "CE", -7.284, -40.45, "1273"], [2312205, "Santa Quit\xE9ria", "CE", -4.3261, -40.1523, "1545"], [2312007, "Santana do Acara\xFA", "CE", -3.4614, -40.2118, "1541"], [2312106, "Santana do Cariri", "CE", -7.1761, -39.7302, "1543"], [2312700, "Senador Pompeu", "CE", -5.5824, -39.3704, "1555"], [2312809, "Senador S\xE1", "CE", -3.3531, -40.4662, "1557"], [2312908, "Sobral", "CE", -3.6891, -40.3482, "1559"], [2313005, "Solon\xF3pole", "CE", -5.7189, -39.0107, "1561"], [2312304, "S\xE3o Benedito", "CE", -4.0471, -40.8596, "1547"], [2312403, "S\xE3o Gon\xE7alo do Amarante", "CE", -3.6052, -38.9726, "1549"], [2312502, "S\xE3o Jo\xE3o do Jaguaribe", "CE", -5.2752, -38.2694, "1551"], [2312601, "S\xE3o Lu\xEDs do Curu", "CE", -3.6698, -39.2391, "1553"], [2313104, "Tabuleiro do Norte", "CE", -5.2435, -38.1282, "1563"], [2313203, "Tamboril", "CE", -4.8314, -40.3196, "1565"], [2313252, "Tarrafas", "CE", -6.6784, -39.753, "1275"], [2313302, "Tau\xE1", "CE", -5.9859, -40.2968, "1567"], [2313351, "Teju\xE7uoca", "CE", -3.9883, -39.5799, "1277"], [2313401, "Tiangu\xE1", "CE", -3.7296, -40.9923, "1569"], [2313500, "Trairi", "CE", -3.2693, -39.2681, "1571"], [2313559, "Tururu", "CE", -3.5841, -39.4297, "1279"], [2313609, "Ubajara", "CE", -3.8545, -40.9204, "1573"], [2313708, "Umari", "CE", -6.6389, -38.7008, "1575"], [2313757, "Umirim", "CE", -3.6765, -39.3465, "9855"], [2313807, "Uruburetama", "CE", -3.6232, -39.5107, "1577"], [2313906, "Uruoca", "CE", -3.3082, -40.5628, "1579"], [2313955, "Varjota", "CE", -4.1939, -40.4741, "9857"], [2314102, "Vi\xE7osa do Cear\xE1", "CE", -3.5667, -41.0916, "1583"], [2314003, "V\xE1rzea Alegre", "CE", -6.7826, -39.2942, "1581"], [5300108, "Bras\xEDlia", "DF", -15.7795, -47.9297, "9701"], [3200102, "Afonso Cl\xE1udio", "ES", -20.0778, -41.1261, "5601"], [3200201, "Alegre", "ES", -20.758, -41.5382, "5603"], [3200300, "Alfredo Chaves", "ES", -20.6396, -40.7543, "5605"], [3200359, "Alto Rio Novo", "ES", -19.0618, -41.0209, "5719"], [3200409, "Anchieta", "ES", -20.7955, -40.6425, "5607"], [3200508, "Apiac\xE1", "ES", -21.1523, -41.5693, "5609"], [3200607, "Aracruz", "ES", -19.82, -40.2764, "5611"], [3200706, "Atilio Vivacqua", "ES", -20.913, -41.1986, "5613"], [3200805, "Baixo Guandu", "ES", -19.5213, -41.0109, "5615"], [3200904, "Barra de S\xE3o Francisco", "ES", -18.7548, -40.8965, "5617"], [3201001, "Boa Esperan\xE7a", "ES", -18.5395, -40.3025, "5619"], [3201100, "Bom Jesus do Norte", "ES", -21.1173, -41.6731, "5621"], [3201159, "Brejetuba", "ES", -20.1395, -41.2954, "0758"], [3201209, "Cachoeiro de Itapemirim", "ES", -20.8462, -41.1198, "5623"], [3201308, "Cariacica", "ES", -20.2632, -40.4165, "5625"], [3201407, "Castelo", "ES", -20.6033, -41.2031, "5627"], [3201506, "Colatina", "ES", -19.5493, -40.6269, "5629"], [3201605, "Concei\xE7\xE3o da Barra", "ES", -18.5883, -39.7362, "5631"], [3201704, "Concei\xE7\xE3o do Castelo", "ES", -20.3639, -41.2417, "5633"], [3201803, "Divino de S\xE3o Louren\xE7o", "ES", -20.6229, -41.6937, "5635"], [3201902, "Domingos Martins", "ES", -20.3603, -40.6594, "5637"], [3202009, "Dores do Rio Preto", "ES", -20.6931, -41.8405, "5639"], [3202108, "Ecoporanga", "ES", -18.3702, -40.836, "5641"], [3202207, "Fund\xE3o", "ES", -19.937, -40.4078, "5643"], [3202256, "Governador Lindenberg", "ES", -19.1864, -40.4473, "1114"], [3202405, "Guarapari", "ES", -20.6772, -40.5093, "5647"], [3202306, "Gua\xE7u\xED", "ES", -20.7668, -41.6734, "5645"], [3202454, "Ibatiba", "ES", -20.2347, -41.5087, "5709"], [3202504, "Ibira\xE7u", "ES", -19.8366, -40.3732, "5649"], [3202553, "Ibitirama", "ES", -20.5466, -41.6667, "6011"], [3202603, "Iconha", "ES", -20.7913, -40.8132, "5651"], [3202652, "Irupi", "ES", -20.3501, -41.6444, "2931"], [3202702, "Itagua\xE7u", "ES", -19.8018, -40.8601, "5653"], [3202801, "Itapemirim", "ES", -21.0095, -40.8307, "5655"], [3202900, "Itarana", "ES", -19.875, -40.8753, "5657"], [3203007, "I\xFAna", "ES", -20.3531, -41.5334, "5659"], [3203056, "Jaguar\xE9", "ES", -18.907, -40.0759, "5713"], [3203106, "Jer\xF4nimo Monteiro", "ES", -20.7994, -41.3948, "5661"], [3203130, "Jo\xE3o Neiva", "ES", -19.7577, -40.386, "5721"], [3203163, "Laranja da Terra", "ES", -19.8994, -41.0621, "5723"], [3203205, "Linhares", "ES", -19.3946, -40.0643, "5663"], [3203304, "Manten\xF3polis", "ES", -18.8594, -41.124, "5665"], [3203320, "Marata\xEDzes", "ES", -21.0398, -40.8384, "0760"], [3203346, "Marechal Floriano", "ES", -20.4159, -40.67, "2929"], [3203353, "Maril\xE2ndia", "ES", -19.4114, -40.5456, "5707"], [3203403, "Mimoso do Sul", "ES", -21.0628, -41.3615, "5667"], [3203502, "Montanha", "ES", -18.1303, -40.3668, "5669"], [3203601, "Mucurici", "ES", -18.0965, -40.52, "5671"], [3203700, "Muniz Freire", "ES", -20.4652, -41.4156, "5673"], [3203809, "Muqui", "ES", -20.9509, -41.346, "5675"], [3203908, "Nova Ven\xE9cia", "ES", -18.715, -40.4053, "5677"], [3204005, "Pancas", "ES", -19.2229, -40.8534, "5679"], [3204054, "Pedro Can\xE1rio", "ES", -18.3004, -39.9574, "5715"], [3204104, "Pinheiros", "ES", -18.4141, -40.2171, "5681"], [3204203, "Pi\xFAma", "ES", -20.8334, -40.7268, "5683"], [3204252, "Ponto Belo", "ES", -18.1253, -40.5458, "0762"], [3204302, "Presidente Kennedy", "ES", -21.0964, -41.0468, "5685"], [3204351, "Rio Bananal", "ES", -19.2719, -40.3366, "5711"], [3204401, "Rio Novo do Sul", "ES", -20.8556, -40.9388, "5687"], [3204500, "Santa Leopoldina", "ES", -20.0999, -40.527, "5689"], [3204559, "Santa Maria de Jetib\xE1", "ES", -20.0253, -40.7439, "5725"], [3204609, "Santa Teresa", "ES", -19.9363, -40.5979, "5691"], [3205002, "Serra", "ES", -20.121, -40.3074, "5699"], [3205010, "Sooretama", "ES", -19.1897, -40.0974, "0766"], [3204658, "S\xE3o Domingos do Norte", "ES", -19.1452, -40.6281, "2933"], [3204708, "S\xE3o Gabriel da Palha", "ES", -19.0182, -40.5365, "5693"], [3204807, "S\xE3o Jos\xE9 do Cal\xE7ado", "ES", -21.0274, -41.6636, "5695"], [3204906, "S\xE3o Mateus", "ES", -18.7214, -39.8579, "5697"], [3204955, "S\xE3o Roque do Cana\xE3", "ES", -19.7411, -40.6526, "0764"], [3205036, "Vargem Alta", "ES", -20.669, -41.0179, "5727"], [3205069, "Venda Nova do Imigrante", "ES", -20.327, -41.1355, "5729"], [3205101, "Viana", "ES", -20.3825, -40.4933, "5701"], [3205150, "Vila Pav\xE3o", "ES", -18.6091, -40.609, "2935"], [3205176, "Vila Val\xE9rio", "ES", -18.9958, -40.3849, "0768"], [3205200, "Vila Velha", "ES", -20.3417, -40.2875, "5703"], [3205309, "Vit\xF3ria", "ES", -20.3155, -40.3128, "5705"], [3200169, "\xC1gua Doce do Norte", "ES", -18.5482, -40.9854, "5717"], [3200136, "\xC1guia Branca", "ES", -18.9846, -40.7437, "5733"], [5200050, "Abadia de Goi\xE1s", "GO", -16.7573, -49.4412, "1050"], [5200100, "Abadi\xE2nia", "GO", -16.197, -48.7057, "9201"], [5200134, "Acre\xFAna", "GO", -17.396, -50.3749, "9645"], [5200159, "Adel\xE2ndia", "GO", -16.4127, -50.1657, "9769"], [5200308, "Alex\xE2nia", "GO", -16.0834, -48.5076, "9205"], [5200506, "Alo\xE2ndia", "GO", -17.7292, -49.4769, "9209"], [5200555, "Alto Horizonte", "GO", -14.1978, -49.3378, "0085"], [5200605, "Alto Para\xEDso de Goi\xE1s", "GO", -14.1305, -47.51, "9211"], [5200803, "Alvorada do Norte", "GO", -14.4797, -46.491, "9215"], [5200829, "Amaralina", "GO", -13.9236, -49.2962, "1054"], [5200852, "Americano do Brasil", "GO", -16.2514, -49.9831, "9661"], [5200902, "Amorin\xF3polis", "GO", -16.6151, -51.0919, "9217"], [5201207, "Anhanguera", "GO", -18.3339, -48.2204, "9223"], [5201306, "Anicuns", "GO", -16.4642, -49.9617, "9225"], [5201108, "An\xE1polis", "GO", -16.3281, -48.953, "9221"], [5201405, "Aparecida de Goi\xE2nia", "GO", -16.8198, -49.2469, "9227"], [5201454, "Aparecida do Rio Doce", "GO", -18.2941, -51.1516, "0071"], [5201504, "Apor\xE9", "GO", -18.9607, -51.9232, "9229"], [5201702, "Aragar\xE7as", "GO", -15.8955, -52.2372, "9233"], [5201801, "Aragoi\xE2nia", "GO", -16.9087, -49.4476, "9235"], [5202155, "Araguapaz", "GO", -15.0909, -50.6315, "9669"], [5201603, "Ara\xE7u", "GO", -16.3563, -49.6804, "9231"], [5202353, "Aren\xF3polis", "GO", -16.3837, -51.5563, "9671"], [5202502, "Aruan\xE3", "GO", -14.9166, -51.075, "9249"], [5202601, "Auril\xE2ndia", "GO", -16.6773, -50.4641, "9251"], [5202809, "Avelin\xF3polis", "GO", -16.4672, -49.7579, "9255"], [5203104, "Baliza", "GO", -16.1966, -52.5393, "9261"], [5203203, "Barro Alto", "GO", -14.9658, -48.9086, "9263"], [5203302, "Bela Vista de Goi\xE1s", "GO", -16.9693, -48.9513, "9265"], [5203401, "Bom Jardim de Goi\xE1s", "GO", -16.2063, -52.1728, "9267"], [5203500, "Bom Jesus de Goi\xE1s", "GO", -18.2173, -49.74, "9269"], [5203559, "Bonfin\xF3polis", "GO", -16.6173, -48.9616, "9775"], [5203575, "Bon\xF3polis", "GO", -13.6329, -49.8106, "1056"], [5203609, "Brazabrantes", "GO", -16.4281, -49.3863, "9271"], [5203807, "Brit\xE2nia", "GO", -15.2428, -51.1602, "9275"], [5203906, "Buriti Alegre", "GO", -18.1378, -49.0404, "9277"], [5203939, "Buriti de Goi\xE1s", "GO", -16.1792, -50.4302, "0063"], [5203962, "Buritin\xF3polis", "GO", -14.4772, -46.4076, "0061"], [5204003, "Cabeceiras", "GO", -15.7995, -46.9265, "9279"], [5204102, "Cachoeira Alta", "GO", -18.7618, -50.9432, "9281"], [5204250, "Cachoeira Dourada", "GO", -18.4859, -49.4766, "9673"], [5204201, "Cachoeira de Goi\xE1s", "GO", -16.6635, -50.646, "9283"], [5204409, "Caiap\xF4nia", "GO", -16.9539, -51.8091, "9287"], [5204508, "Caldas Novas", "GO", -17.7441, -48.6246, "9289"], [5204557, "Caldazinha", "GO", -16.7117, -49.0013, "0031"], [5204607, "Campestre de Goi\xE1s", "GO", -16.7624, -49.695, "9291"], [5204656, "Campina\xE7u", "GO", -13.787, -48.5704, "9687"], [5204706, "Campinorte", "GO", -14.3137, -49.1511, "9293"], [5204805, "Campo Alegre de Goi\xE1s", "GO", -17.6363, -47.7768, "9295"], [5204854, "Campo Limpo de Goi\xE1s", "GO", -16.2971, -49.0895, "1070"], [5204904, "Campos Belos", "GO", -13.035, -46.7681, "9297"], [5204953, "Campos Verdes", "GO", -14.2442, -49.6528, "9781"], [5205e3, "Carmo do Rio Verde", "GO", -15.3549, -49.708, "9299"], [5205059, "Castel\xE2ndia", "GO", -18.0921, -50.203, "0081"], [5205109, "Catal\xE3o", "GO", -18.1656, -47.944, "9301"], [5205208, "Catura\xED", "GO", -16.4447, -49.4936, "9303"], [5205307, "Cavalcante", "GO", -13.7976, -47.4566, "9305"], [5204300, "Ca\xE7u", "GO", -18.5594, -51.1328, "9285"], [5205406, "Ceres", "GO", -15.3061, -49.6, "9307"], [5205455, "Cezarina", "GO", -16.9718, -49.7758, "9785"], [5205471, "Chapad\xE3o do C\xE9u", "GO", -18.4073, -52.549, "0073"], [5205497, "Cidade Ocidental", "GO", -16.0765, -47.9252, "0077"], [5205513, "Cocalzinho de Goi\xE1s", "GO", -15.7914, -48.7747, "0055"], [5205521, "Colinas do Sul", "GO", -14.1528, -48.076, "9791"], [5205901, "Corumba\xEDba", "GO", -18.1415, -48.5626, "9319"], [5205802, "Corumb\xE1 de Goi\xE1s", "GO", -15.9245, -48.8117, "9317"], [5206206, "Cristalina", "GO", -16.7676, -47.6131, "9325"], [5206305, "Cristian\xF3polis", "GO", -17.1987, -48.7034, "9327"], [5206404, "Crix\xE1s", "GO", -14.5412, -49.974, "9329"], [5206503, "Crom\xEDnia", "GO", -17.2883, -49.3798, "9331"], [5206602, "Cumari", "GO", -18.2644, -48.1511, "9333"], [5205703, "C\xF3rrego do Ouro", "GO", -16.2918, -50.5503, "9315"], [5206701, "Damian\xF3polis", "GO", -14.5604, -46.178, "9335"], [5206800, "Damol\xE2ndia", "GO", -16.2544, -49.3631, "9337"], [5206909, "Davin\xF3polis", "GO", -18.1501, -47.5568, "9339"], [5207105, "Diorama", "GO", -16.2329, -51.2543, "9343"], [5208301, "Divin\xF3polis de Goi\xE1s", "GO", -13.2853, -46.3999, "9309"], [5207253, "Doverl\xE2ndia", "GO", -16.7188, -52.3189, "9675"], [5207352, "Edealina", "GO", -17.4239, -49.6644, "9795"], [5207402, "Ed\xE9ia", "GO", -17.3406, -49.9295, "9349"], [5207501, "Estrela do Norte", "GO", -13.8665, -49.0716, "9351"], [5207535, "Faina", "GO", -15.4473, -50.3622, "9797"], [5207600, "Fazenda Nova", "GO", -16.1834, -50.7781, "9353"], [5207808, "Firmin\xF3polis", "GO", -16.5778, -50.304, "9357"], [5207907, "Flores de Goi\xE1s", "GO", -14.4451, -47.0417, "9359"], [5208004, "Formosa", "GO", -15.54, -47.337, "9361"], [5208103, "Formoso", "GO", -13.6499, -48.8775, "9363"], [5208152, "Gameleira de Goi\xE1s", "GO", -16.4854, -48.6454, "1072"], [5208509, "Goiandira", "GO", -18.1352, -48.0875, "9369"], [5208806, "Goianira", "GO", -16.4947, -49.427, "9375"], [5208400, "Goian\xE1polis", "GO", -16.5098, -49.0234, "9367"], [5208608, "Goian\xE9sia", "GO", -15.3118, -49.1162, "9371"], [5209101, "Goiatuba", "GO", -18.0105, -49.3658, "9379"], [5208905, "Goi\xE1s", "GO", -15.9333, -50.14, "9377"], [5208707, "Goi\xE2nia", "GO", -16.6864, -49.2643, "9373"], [5209150, "Gouvel\xE2ndia", "GO", -18.6238, -50.0805, "9799"], [5209200, "Guap\xF3", "GO", -16.8297, -49.5345, "9381"], [5209408, "Guarani de Goi\xE1s", "GO", -13.9421, -46.4868, "9383"], [5209291, "Guara\xEDta", "GO", -15.6121, -50.0265, "0065"], [5209457, "Guarinos", "GO", -14.7292, -49.7006, "9993"], [5209606, "Heitora\xED", "GO", -15.719, -49.8268, "9387"], [5209804, "Hidrolina", "GO", -14.7261, -49.4634, "9391"], [5209705, "Hidrol\xE2ndia", "GO", -16.9626, -49.2265, "9389"], [5209903, "Iaciara", "GO", -14.1011, -46.6335, "9393"], [5209937, "Inaciol\xE2ndia", "GO", -18.4869, -49.9888, "0069"], [5209952, "Indiara", "GO", -17.1387, -49.9862, "9681"], [521e4, "Inhumas", "GO", -16.3611, -49.5001, "9395"], [5210109, "Ipameri", "GO", -17.7215, -48.1581, "9397"], [5210158, "Ipiranga de Goi\xE1s", "GO", -15.1689, -49.6695, "1074"], [5210208, "Ipor\xE1", "GO", -16.4398, -51.118, "9399"], [5210307, "Israel\xE2ndia", "GO", -16.3144, -50.9087, "9401"], [5210406, "Itabera\xED", "GO", -16.0206, -49.806, "9403"], [5210562, "Itaguari", "GO", -15.918, -49.6071, "9919"], [5210604, "Itaguaru", "GO", -15.7565, -49.6354, "9407"], [5210802, "Itaj\xE1", "GO", -19.0673, -51.5495, "9411"], [5210901, "Itapaci", "GO", -14.9522, -49.5511, "9413"], [5211008, "Itapirapu\xE3", "GO", -15.8205, -50.6094, "9415"], [5211206, "Itapuranga", "GO", -15.5606, -49.949, "9419"], [5211305, "Itarum\xE3", "GO", -18.7646, -51.3485, "9421"], [5211404, "Itau\xE7u", "GO", -16.2029, -49.6109, "9423"], [5211503, "Itumbiara", "GO", -18.4093, -49.2158, "9425"], [5211602, "Ivol\xE2ndia", "GO", -16.5995, -50.7921, "9427"], [5211701, "Jandaia", "GO", -17.0481, -50.1453, "9429"], [5211800, "Jaragu\xE1", "GO", -15.7529, -49.3344, "9431"], [5211909, "Jata\xED", "GO", -17.8784, -51.7204, "9433"], [5212006, "Jaupaci", "GO", -16.1773, -50.9508, "9435"], [5212055, "Jes\xFApolis", "GO", -15.9484, -49.3739, "0049"], [5212105, "Jovi\xE2nia", "GO", -17.802, -49.6197, "9437"], [5212204, "Jussara", "GO", -15.8659, -50.8668, "9439"], [5212253, "Lagoa Santa", "GO", -19.1832, -51.3998, "1076"], [5212303, "Leopoldo de Bulh\xF5es", "GO", -16.619, -48.7428, "9443"], [5212501, "Luzi\xE2nia", "GO", -16.253, -47.95, "9445"], [5212600, "Mairipotaba", "GO", -17.2975, -49.4898, "9447"], [5212709, "Mamba\xED", "GO", -14.4823, -46.1165, "9449"], [5212808, "Mara Rosa", "GO", -14.0148, -49.1777, "9451"], [5212907, "Marzag\xE3o", "GO", -17.983, -48.6415, "9453"], [5212956, "Matrinch\xE3", "GO", -15.4342, -50.7456, "9927"], [5213004, "Mauril\xE2ndia", "GO", -17.9719, -50.3388, "9457"], [5213053, "Mimoso de Goi\xE1s", "GO", -15.0515, -48.1611, "9931"], [5213087, "Mina\xE7u", "GO", -13.5304, -48.2206, "9647"], [5213103, "Mineiros", "GO", -17.5654, -52.5537, "9459"], [5213400, "Moipor\xE1", "GO", -16.5434, -50.739, "9465"], [5213509, "Monte Alegre de Goi\xE1s", "GO", -13.2552, -46.8928, "9467"], [5213707, "Montes Claros de Goi\xE1s", "GO", -16.0059, -51.3979, "9471"], [5213756, "Montividiu", "GO", -17.4439, -51.1728, "9933"], [5213772, "Montividiu do Norte", "GO", -13.3485, -48.6853, "0079"], [5213806, "Morrinhos", "GO", -17.7334, -49.1059, "9473"], [5213855, "Morro Agudo de Goi\xE1s", "GO", -15.3184, -50.0553, "9935"], [5213905, "Moss\xE2medes", "GO", -16.124, -50.2136, "9475"], [5214002, "Mozarl\xE2ndia", "GO", -14.7457, -50.5713, "9477"], [5214051, "Mundo Novo", "GO", -13.7729, -50.2814, "9651"], [5214101, "Mutun\xF3polis", "GO", -13.7303, -49.2745, "9479"], [5214408, "Naz\xE1rio", "GO", -16.5808, -49.8817, "9485"], [5214507, "Ner\xF3polis", "GO", -16.4047, -49.2227, "9487"], [5214606, "Niquel\xE2ndia", "GO", -14.4662, -48.4599, "9489"], [5214705, "Nova Am\xE9rica", "GO", -15.0206, -49.8953, "9491"], [5214804, "Nova Aurora", "GO", -18.0597, -48.2552, "9493"], [5214838, "Nova Crix\xE1s", "GO", -14.0957, -50.33, "9653"], [5214861, "Nova Gl\xF3ria", "GO", -15.145, -49.5737, "9655"], [5214879, "Nova Igua\xE7u de Goi\xE1s", "GO", -14.2868, -49.3872, "0087"], [5214903, "Nova Roma", "GO", -13.7388, -46.8734, "9495"], [5215009, "Nova Veneza", "GO", -16.3695, -49.3168, "9497"], [5215207, "Novo Brasil", "GO", -16.0313, -50.7113, "9501"], [5215231, "Novo Gama", "GO", -16.0592, -48.0417, "1058"], [5215256, "Novo Planalto", "GO", -13.2424, -49.506, "9735"], [5215306, "Orizona", "GO", -17.0334, -48.2964, "9503"], [5215405, "Ouro Verde de Goi\xE1s", "GO", -16.2181, -49.1942, "9505"], [5215504, "Ouvidor", "GO", -18.2277, -47.8355, "9507"], [5215603, "Padre Bernardo", "GO", -15.1605, -48.2833, "9509"], [5215652, "Palestina de Goi\xE1s", "GO", -16.7392, -51.5309, "9737"], [5215702, "Palmeiras de Goi\xE1s", "GO", -16.8044, -49.924, "9511"], [5215801, "Palmelo", "GO", -17.3258, -48.426, "9513"], [5215900, "Palmin\xF3polis", "GO", -16.7924, -50.1652, "9515"], [5216007, "Panam\xE1", "GO", -18.1783, -49.355, "9517"], [5216304, "Paranaiguara", "GO", -18.9141, -50.6539, "9455"], [5216403, "Para\xFAna", "GO", -16.9463, -50.4484, "9523"], [5216452, "Perol\xE2ndia", "GO", -17.5258, -52.065, "0075"], [5216809, "Petrolina de Goi\xE1s", "GO", -16.0968, -49.3364, "9531"], [5216908, "Pilar de Goi\xE1s", "GO", -14.7608, -49.5784, "9535"], [5217104, "Piracanjuba", "GO", -17.302, -49.017, "9539"], [5217203, "Piranhas", "GO", -16.4258, -51.8235, "9541"], [5217302, "Piren\xF3polis", "GO", -15.8507, -48.9584, "9543"], [5217401, "Pires do Rio", "GO", -17.3019, -48.2768, "9545"], [5217609, "Planaltina", "GO", -15.452, -47.6089, "9595"], [5217708, "Pontalina", "GO", -17.5225, -49.4489, "9549"], [5218003, "Porangatu", "GO", -13.4391, -49.1503, "9555"], [5218052, "Porteir\xE3o", "GO", -17.8143, -50.1653, "1060"], [5218102, "Portel\xE2ndia", "GO", -17.3554, -52.6799, "9557"], [5218300, "Posse", "GO", -14.0859, -46.3704, "9561"], [5218391, "Professor Jamil", "GO", -17.2497, -49.244, "0051"], [5218508, "Quirin\xF3polis", "GO", -18.4472, -50.4547, "9563"], [5218607, "Rialma", "GO", -15.3145, -49.5814, "9565"], [5218706, "Rian\xE1polis", "GO", -15.4456, -49.5114, "9567"], [5218789, "Rio Quente", "GO", -17.774, -48.7725, "9995"], [5218805, "Rio Verde", "GO", -17.7923, -50.9192, "9571"], [5218904, "Rubiataba", "GO", -15.1617, -49.8048, "9573"], [5219001, "Sanclerl\xE2ndia", "GO", -16.197, -50.3124, "9575"], [5219100, "Santa B\xE1rbara de Goi\xE1s", "GO", -16.5714, -49.6954, "9577"], [5219209, "Santa Cruz de Goi\xE1s", "GO", -17.3155, -48.4809, "9579"], [5219258, "Santa F\xE9 de Goi\xE1s", "GO", -15.7664, -51.1037, "9743"], [5219308, "Santa Helena de Goi\xE1s", "GO", -17.8115, -50.5977, "9581"], [5219357, "Santa Isabel", "GO", -15.2958, -49.4259, "9689"], [5219407, "Santa Rita do Araguaia", "GO", -17.3269, -53.2012, "9583"], [5219456, "Santa Rita do Novo Destino", "GO", -15.1351, -49.1203, "1062"], [5219506, "Santa Rosa de Goi\xE1s", "GO", -16.084, -49.4953, "9585"], [5219605, "Santa Tereza de Goi\xE1s", "GO", -13.7138, -49.0144, "9587"], [5219704, "Santa Terezinha de Goi\xE1s", "GO", -14.4326, -49.7091, "9589"], [5219712, "Santo Ant\xF4nio da Barra", "GO", -17.5585, -50.6345, "0083"], [5219738, "Santo Ant\xF4nio de Goi\xE1s", "GO", -16.4815, -49.3096, "0053"], [5219753, "Santo Ant\xF4nio do Descoberto", "GO", -15.9412, -48.2578, "9677"], [5220454, "Senador Canedo", "GO", -16.7084, -49.0914, "9753"], [5220504, "Serran\xF3polis", "GO", -18.3067, -51.9586, "9607"], [5220603, "Silv\xE2nia", "GO", -16.66, -48.6083, "9609"], [5220686, "Simol\xE2ndia", "GO", -14.4644, -46.4847, "9755"], [5219803, "S\xE3o Domingos", "GO", -13.621, -46.7415, "9591"], [5219902, "S\xE3o Francisco de Goi\xE1s", "GO", -15.9256, -49.2605, "9593"], [5220009, "S\xE3o Jo\xE3o d'Alian\xE7a", "GO", -14.7048, -47.5228, "9597"], [5220058, "S\xE3o Jo\xE3o da Para\xFAna", "GO", -16.8126, -50.4092, "9747"], [5220157, "S\xE3o Luiz do Norte", "GO", -14.8608, -49.3285, "9749"], [5220108, "S\xE3o Lu\xEDs de Montes Belos", "GO", -16.5211, -50.3726, "9599"], [5220207, "S\xE3o Miguel do Araguaia", "GO", -13.2731, -50.1634, "9601"], [5220264, "S\xE3o Miguel do Passa Quatro", "GO", -17.0582, -48.662, "9751"], [5220280, "S\xE3o Patr\xEDcio", "GO", -15.35, -49.818, "1064"], [5220405, "S\xE3o Sim\xE3o", "GO", -18.996, -50.547, "9605"], [5220702, "S\xEDtio d'Abadia", "GO", -14.7992, -46.2506, "9611"], [5221007, "Taquaral de Goi\xE1s", "GO", -16.0521, -49.6039, "9617"], [5221080, "Teresina de Goi\xE1s", "GO", -13.7801, -47.2659, "9759"], [5221197, "Terez\xF3polis de Goi\xE1s", "GO", -16.3945, -49.0797, "0057"], [5221403, "Trindade", "GO", -16.6517, -49.4927, "9625"], [5221452, "Trombas", "GO", -13.5079, -48.7417, "9761"], [5221304, "Tr\xEAs Ranchos", "GO", -18.3539, -47.776, "9623"], [5221551, "Turvel\xE2ndia", "GO", -17.8502, -50.3024, "9765"], [5221502, "Turv\xE2nia", "GO", -16.6125, -50.1369, "9631"], [5221577, "Uirapuru", "GO", -14.2835, -49.9201, "0059"], [5221700, "Uruana", "GO", -15.4993, -49.6861, "9635"], [5221601, "Urua\xE7u", "GO", -14.5238, -49.1396, "9633"], [5221809, "Uruta\xED", "GO", -17.4651, -48.2015, "9637"], [5221858, "Valpara\xEDso de Goi\xE1s", "GO", -16.0651, -47.9757, "1066"], [5221908, "Varj\xE3o", "GO", -17.0471, -49.6312, "9639"], [5222005, "Vian\xF3polis", "GO", -16.7405, -48.5159, "9641"], [5222054, "Vicentin\xF3polis", "GO", -17.7322, -49.8047, "9657"], [5222203, "Vila Boa", "GO", -15.0387, -47.052, "0067"], [5222302, "Vila Prop\xEDcio", "GO", -15.4542, -48.8819, "1068"], [5200175, "\xC1gua Fria de Goi\xE1s", "GO", -14.9778, -47.7823, "9771"], [5200209, "\xC1gua Limpa", "GO", -18.0771, -48.7603, "9203"], [5200258, "\xC1guas Lindas de Goi\xE1s", "GO", -15.7617, -48.2816, "1052"], [2100105, "Afonso Cunha", "MA", -4.1363, -43.3275, "0701"], [2100204, "Alc\xE2ntara", "MA", -2.3957, -44.4062, "0703"], [2100303, "Aldeias Altas", "MA", -4.6262, -43.4689, "0705"], [2100402, "Altamira do Maranh\xE3o", "MA", -4.166, -45.4706, "0707"], [2100436, "Alto Alegre do Maranh\xE3o", "MA", -4.213, -44.446, "0106"], [2100477, "Alto Alegre do Pindar\xE9", "MA", -3.6669, -45.8421, "0108"], [2100501, "Alto Parna\xEDba", "MA", -9.1027, -45.9303, "0709"], [2100550, "Amap\xE1 do Maranh\xE3o", "MA", -1.6752, -46.0024, "0110"], [2100600, "Amarante do Maranh\xE3o", "MA", -5.5691, -46.7473, "0711"], [2100709, "Anajatuba", "MA", -3.2627, -44.6126, "0713"], [2100808, "Anapurus", "MA", -3.6758, -43.1014, "0715"], [2100832, "Apicum-A\xE7u", "MA", -1.4586, -45.0864, "0112"], [2100873, "Araguan\xE3", "MA", -2.9464, -45.6589, "0114"], [2100907, "Araioses", "MA", -2.8909, -41.905, "0717"], [2100956, "Arame", "MA", -4.8835, -46.0032, "1281"], [2101004, "Arari", "MA", -3.4521, -44.7665, "0719"], [2101103, "Axix\xE1", "MA", -2.8394, -44.062, "0721"], [2100055, "A\xE7ail\xE2ndia", "MA", -4.9471, -47.5004, "0961"], [2101202, "Bacabal", "MA", -4.2245, -44.7832, "0723"], [2101251, "Bacabeira", "MA", -2.9645, -44.3164, "0116"], [2101301, "Bacuri", "MA", -1.6965, -45.1328, "0725"], [2101350, "Bacurituba", "MA", -2.71, -44.7329, "0118"], [2101400, "Balsas", "MA", -7.5321, -46.0372, "0727"], [2101608, "Barra do Corda", "MA", -5.4968, -45.2485, "0731"], [2101707, "Barreirinhas", "MA", -2.7586, -42.8232, "0733"], [2101509, "Bar\xE3o de Graja\xFA", "MA", -6.7446, -43.0261, "0729"], [2101772, "Bela Vista do Maranh\xE3o", "MA", -3.7262, -45.3075, "0122"], [2101731, "Bel\xE1gua", "MA", -3.1549, -43.5122, "0120"], [2101806, "Benedito Leite", "MA", -7.2104, -44.5577, "0735"], [2101905, "Bequim\xE3o", "MA", -2.4416, -44.7842, "0737"], [2101939, "Bernardo do Mearim", "MA", -4.6267, -44.7608, "0124"], [2101970, "Boa Vista do Gurupi", "MA", -1.7761, -46.3002, "0126"], [2102002, "Bom Jardim", "MA", -3.5413, -45.606, "0955"], [2102036, "Bom Jesus das Selvas", "MA", -4.4764, -46.8641, "0128"], [2102077, "Bom Lugar", "MA", -4.3731, -45.0326, "0130"], [2102101, "Brejo", "MA", -3.678, -42.7527, "0739"], [2102150, "Brejo de Areia", "MA", -4.334, -45.581, "0132"], [2102200, "Buriti", "MA", -3.9417, -42.9179, "0741"], [2102309, "Buriti Bravo", "MA", -5.8324, -43.8353, "0743"], [2102325, "Buriticupu", "MA", -4.3238, -46.4409, "0134"], [2102358, "Buritirana", "MA", -5.5982, -47.0131, "0136"], [2102374, "Cachoeira Grande", "MA", -2.9307, -44.0528, "0138"], [2102408, "Cajapi\xF3", "MA", -2.8733, -44.6741, "0745"], [2102507, "Cajari", "MA", -3.3274, -45.0145, "0747"], [2102556, "Campestre do Maranh\xE3o", "MA", -6.1707, -47.3625, "0140"], [2102705, "Cantanhede", "MA", -3.6376, -44.383, "0751"], [2102754, "Capinzal do Norte", "MA", -4.7236, -44.328, "0142"], [2102804, "Carolina", "MA", -7.3358, -47.4634, "0753"], [2102903, "Carutapera", "MA", -1.197, -46.0085, "0755"], [2103e3, "Caxias", "MA", -4.8651, -43.3617, "0757"], [2103109, "Cedral", "MA", -2.0003, -44.5281, "0759"], [2103125, "Central do Maranh\xE3o", "MA", -2.1983, -44.8254, "0144"], [2103174, "Centro Novo do Maranh\xE3o", "MA", -2.127, -46.1228, "0148"], [2103158, "Centro do Guilherme", "MA", -2.4489, -46.0345, "0146"], [2103208, "Chapadinha", "MA", -3.7388, -43.3538, "0761"], [2103257, "Cidel\xE2ndia", "MA", -5.1746, -47.7781, "0150"], [2103307, "Cod\xF3", "MA", -4.4556, -43.8924, "0763"], [2103406, "Coelho Neto", "MA", -4.2524, -43.0108, "0765"], [2103505, "Colinas", "MA", -6.032, -44.2543, "0767"], [2103554, "Concei\xE7\xE3o do Lago-A\xE7u", "MA", -3.8514, -44.8895, "0152"], [2103604, "Coroat\xE1", "MA", -4.1344, -44.1244, "0769"], [2103703, "Cururupu", "MA", -1.8148, -44.8644, "0771"], [2102606, "C\xE2ndido Mendes", "MA", -1.4326, -45.7161, "0749"], [2103752, "Davin\xF3polis", "MA", -5.5464, -47.4217, "0154"], [2103802, "Dom Pedro", "MA", -5.0352, -44.4409, "0773"], [2103901, "Duque Bacelar", "MA", -4.15, -42.9477, "0775"], [2104008, "Esperantin\xF3polis", "MA", -4.8794, -44.6926, "0777"], [2104057, "Estreito", "MA", -6.5608, -47.4431, "0963"], [2104073, "Feira Nova do Maranh\xE3o", "MA", -6.9651, -46.6786, "0156"], [2104081, "Fernando Falc\xE3o", "MA", -6.1621, -44.8979, "0158"], [2104099, "Formosa da Serra Negra", "MA", -6.4402, -46.1916, "0160"], [2104107, "Fortaleza dos Nogueiras", "MA", -6.9598, -46.1749, "0779"], [2104206, "Fortuna", "MA", -5.7279, -44.1565, "0781"], [2104305, "Godofredo Viana", "MA", -1.4026, -45.7795, "0783"], [2104404, "Gon\xE7alves Dias", "MA", -5.1475, -44.3013, "0785"], [2104503, "Governador Archer", "MA", -5.0208, -44.2754, "0787"], [2104552, "Governador Edison Lob\xE3o", "MA", -5.7497, -47.3646, "0162"], [2104602, "Governador Eug\xEAnio Barros", "MA", -5.319, -44.2469, "0789"], [2104628, "Governador Luiz Rocha", "MA", -5.4783, -44.0774, "0164"], [2104651, "Governador Newton Bello", "MA", -3.4324, -45.6619, "0166"], [2104677, "Governador Nunes Freire", "MA", -2.129, -45.8777, "0168"], [2104800, "Graja\xFA", "MA", -5.8137, -46.1462, "0793"], [2104701, "Gra\xE7a Aranha", "MA", -5.4055, -44.3358, "0791"], [2104909, "Guimar\xE3es", "MA", -2.1275, -44.602, "0795"], [2105005, "Humberto de Campos", "MA", -2.5983, -43.4649, "0797"], [2105104, "Icatu", "MA", -2.7721, -44.0501, "0799"], [2105203, "Igarap\xE9 Grande", "MA", -4.6625, -44.8558, "0801"], [2105153, "Igarap\xE9 do Meio", "MA", -3.6577, -45.2114, "0170"], [2105302, "Imperatriz", "MA", -5.5185, -47.4777, "0803"], [2105351, "Itaipava do Graja\xFA", "MA", -5.1425, -45.7877, "0172"], [2105401, "Itapecuru Mirim", "MA", -3.402, -44.3508, "0807"], [2105427, "Itinga do Maranh\xE3o", "MA", -4.4529, -47.5235, "0174"], [2105450, "Jatob\xE1", "MA", -5.8228, -44.2153, "0176"], [2105476, "Jenipapo dos Vieiras", "MA", -5.3624, -45.6356, "0178"], [2105609, "Josel\xE2ndia", "MA", -4.9861, -44.6958, "0811"], [2105500, "Jo\xE3o Lisboa", "MA", -5.4436, -47.4064, "0809"], [2105658, "Junco do Maranh\xE3o", "MA", -1.8389, -46.09, "0180"], [2105906, "Lago Verde", "MA", -3.9466, -44.826, "0817"], [2105708, "Lago da Pedra", "MA", -4.5697, -45.1319, "0813"], [2105807, "Lago do Junco", "MA", -4.609, -45.049, "0815"], [2105948, "Lago dos Rodrigues", "MA", -4.6117, -44.9798, "0184"], [2105963, "Lagoa Grande do Maranh\xE3o", "MA", -4.9889, -45.3816, "0186"], [2105922, "Lagoa do Mato", "MA", -6.0502, -43.5333, "0182"], [2105989, "Lajeado Novo", "MA", -6.1854, -47.0293, "0188"], [2106003, "Lima Campos", "MA", -4.5184, -44.4646, "0819"], [2106102, "Loreto", "MA", -7.0811, -45.1451, "0821"], [2106201, "Lu\xEDs Domingues", "MA", -1.2749, -45.867, "0823"], [2106300, "Magalh\xE3es de Almeida", "MA", -3.3923, -42.2117, "0825"], [2106326, "Maraca\xE7um\xE9", "MA", -2.0492, -45.9587, "0190"], [2106359, "Maraj\xE1 do Sena", "MA", -4.6281, -45.4531, "0192"], [2106375, "Maranh\xE3ozinho", "MA", -2.2408, -45.8507, "0194"], [2106409, "Mata Roma", "MA", -3.6204, -43.1112, "0827"], [2106508, "Matinha", "MA", -3.0985, -45.035, "0829"], [2106607, "Mat\xF5es", "MA", -5.5136, -43.2018, "0831"], [2106631, "Mat\xF5es do Norte", "MA", -3.6244, -44.5468, "0196"], [2106672, "Milagres do Maranh\xE3o", "MA", -3.5744, -42.6131, "0198"], [2106706, "Mirador", "MA", -6.3745, -44.3683, "0833"], [2106755, "Miranda do Norte", "MA", -3.5631, -44.5814, "1283"], [2106805, "Mirinzal", "MA", -2.0709, -44.7787, "0835"], [2107001, "Montes Altos", "MA", -5.8307, -47.0673, "0839"], [2106904, "Mon\xE7\xE3o", "MA", -3.4813, -45.2496, "0837"], [2107100, "Morros", "MA", -2.8538, -44.0357, "0841"], [2107209, "Nina Rodrigues", "MA", -3.4679, -43.9134, "0843"], [2107258, "Nova Colinas", "MA", -7.1226, -46.2607, "0200"], [2107308, "Nova Iorque", "MA", -6.7305, -44.0471, "0845"], [2107357, "Nova Olinda do Maranh\xE3o", "MA", -2.8423, -45.6953, "0202"], [2107407, "Olho d'\xC1gua das Cunh\xE3s", "MA", -4.1342, -45.1163, "0847"], [2107456, "Olinda Nova do Maranh\xE3o", "MA", -2.9929, -44.9897, "0204"], [2107605, "Palmeir\xE2ndia", "MA", -2.6443, -44.8933, "0851"], [2107704, "Paraibano", "MA", -6.4264, -43.9792, "0853"], [2107803, "Parnarama", "MA", -5.6737, -43.1011, "0855"], [2107902, "Passagem Franca", "MA", -6.1775, -43.7755, "0857"], [2108009, "Pastos Bons", "MA", -6.603, -44.0745, "0859"], [2108058, "Paulino Neves", "MA", -2.7209, -42.5258, "0206"], [2108108, "Paulo Ramos", "MA", -4.4448, -45.2398, "0959"], [2107506, "Pa\xE7o do Lumiar", "MA", -2.5166, -44.1019, "0849"], [2108207, "Pedreiras", "MA", -4.5648, -44.6006, "0861"], [2108256, "Pedro do Ros\xE1rio", "MA", -2.9727, -45.3493, "0208"], [2108306, "Penalva", "MA", -3.2767, -45.1768, "0863"], [2108405, "Peri Mirim", "MA", -2.5768, -44.8504, "0865"], [2108454, "Peritor\xF3", "MA", -4.3746, -44.3369, "0210"], [2108504, "Pindar\xE9-Mirim", "MA", -3.6098, -45.342, "0867"], [2108603, "Pinheiro", "MA", -2.5222, -45.0788, "0869"], [2108702, "Pio XII", "MA", -3.8931, -45.1759, "0871"], [2108801, "Pirapemas", "MA", -3.7204, -44.2216, "0873"], [2109007, "Porto Franco", "MA", -6.3415, -47.3962, "0877"], [2109056, "Porto Rico do Maranh\xE3o", "MA", -1.8593, -44.5842, "0212"], [2108900, "Po\xE7\xE3o de Pedras", "MA", -4.7463, -44.9432, "0875"], [2109106, "Presidente Dutra", "MA", -5.2898, -44.495, "0879"], [2109205, "Presidente Juscelino", "MA", -2.9187, -44.0715, "0881"], [2109239, "Presidente M\xE9dici", "MA", -2.3899, -45.82, "0214"], [2109270, "Presidente Sarney", "MA", -2.588, -45.3595, "0216"], [2109304, "Presidente Vargas", "MA", -3.4079, -44.0234, "0883"], [2109403, "Primeira Cruz", "MA", -2.5057, -43.4232, "0885"], [2109452, "Raposa", "MA", -2.4254, -44.0973, "0218"], [2109502, "Riach\xE3o", "MA", -7.3582, -46.6225, "0887"], [2109551, "Ribamar Fiquene", "MA", -5.9307, -47.3888, "0220"], [2109601, "Ros\xE1rio", "MA", -2.9344, -44.2531, "0891"], [2109700, "Samba\xEDba", "MA", -7.1345, -45.3515, "0893"], [2109759, "Santa Filomena do Maranh\xE3o", "MA", -5.4967, -44.5638, "0222"], [2109809, "Santa Helena", "MA", -2.2443, -45.29, "0895"], [2109908, "Santa In\xEAs", "MA", -3.6511, -45.3774, "0957"], [2110005, "Santa Luzia", "MA", -4.0687, -45.69, "0897"], [2110039, "Santa Luzia do Paru\xE1", "MA", -2.5112, -45.7801, "1285"], [2110104, "Santa Quit\xE9ria do Maranh\xE3o", "MA", -3.4931, -42.5688, "0899"], [2110203, "Santa Rita", "MA", -3.1424, -44.3211, "0901"], [2110237, "Santana do Maranh\xE3o", "MA", -3.109, -42.4064, "0224"], [2110278, "Santo Amaro do Maranh\xE3o", "MA", -2.5007, -43.238, "0226"], [2110302, "Santo Ant\xF4nio dos Lopes", "MA", -4.8661, -44.3653, "0903"], [2111722, "Satubinha", "MA", -4.0491, -45.2457, "0248"], [2111748, "Senador Alexandre Costa", "MA", -5.251, -44.0533, "0250"], [2111763, "Senador La Rocque", "MA", -5.4461, -47.2959, "0252"], [2111789, "Serrano do Maranh\xE3o", "MA", -1.8523, -45.1207, "0254"], [2111904, "Sucupira do Norte", "MA", -6.4784, -44.1919, "0931"], [2111953, "Sucupira do Riach\xE3o", "MA", -6.4086, -43.5455, "0256"], [2110401, "S\xE3o Benedito do Rio Preto", "MA", -3.3352, -43.5287, "0905"], [2110500, "S\xE3o Bento", "MA", -2.6978, -44.8289, "0907"], [2110609, "S\xE3o Bernardo", "MA", -3.3722, -42.4191, "0909"], [2110658, "S\xE3o Domingos do Azeit\xE3o", "MA", -6.8147, -44.6509, "0228"], [2110708, "S\xE3o Domingos do Maranh\xE3o", "MA", -5.5809, -44.3822, "0911"], [2110856, "S\xE3o Francisco do Brej\xE3o", "MA", -5.1258, -47.389, "0230"], [2110906, "S\xE3o Francisco do Maranh\xE3o", "MA", -6.2516, -42.8668, "0915"], [2110807, "S\xE3o F\xE9lix de Balsas", "MA", -7.0754, -44.8092, "0913"], [2111201, "S\xE3o Jos\xE9 de Ribamar", "MA", -2.547, -44.0597, "0889"], [2111250, "S\xE3o Jos\xE9 dos Bas\xEDlios", "MA", -5.0549, -44.5809, "0238"], [2111003, "S\xE3o Jo\xE3o Batista", "MA", -2.954, -44.7953, "0917"], [2111029, "S\xE3o Jo\xE3o do Car\xFA", "MA", -3.5503, -46.2507, "0232"], [2111052, "S\xE3o Jo\xE3o do Para\xEDso", "MA", -6.4563, -47.0594, "0234"], [2111078, "S\xE3o Jo\xE3o do Soter", "MA", -5.1082, -43.8163, "0236"], [2111102, "S\xE3o Jo\xE3o dos Patos", "MA", -6.4934, -43.7036, "0919"], [2111300, "S\xE3o Lu\xEDs", "MA", -2.5387, -44.2825, "0921"], [2111409, "S\xE3o Lu\xEDs Gonzaga do Maranh\xE3o", "MA", -4.3854, -44.6654, "0805"], [2111508, "S\xE3o Mateus do Maranh\xE3o", "MA", -4.0374, -44.4707, "0923"], [2111532, "S\xE3o Pedro da \xC1gua Branca", "MA", -5.0847, -48.4291, "0240"], [2111573, "S\xE3o Pedro dos Crentes", "MA", -6.8239, -46.5319, "0242"], [2111607, "S\xE3o Raimundo das Mangabeiras", "MA", -7.0218, -45.4809, "0925"], [2111631, "S\xE3o Raimundo do Doca Bezerra", "MA", -5.1105, -45.0696, "0244"], [2111672, "S\xE3o Roberto", "MA", -5.0231, -45.001, "0246"], [2111706, "S\xE3o Vicente Ferrer", "MA", -2.8949, -44.8681, "0927"], [2111805, "S\xEDtio Novo", "MA", -5.876, -46.7033, "0929"], [2112001, "Tasso Fragoso", "MA", -8.4662, -45.7536, "0933"], [2112100, "Timbiras", "MA", -4.256, -43.932, "0935"], [2112209, "Timon", "MA", -5.0977, -42.8329, "0937"], [2112233, "Trizidela do Vale", "MA", -4.538, -44.628, "0258"], [2112274, "Tufil\xE2ndia", "MA", -3.6736, -45.6238, "0260"], [2112308, "Tuntum", "MA", -5.2548, -44.6444, "0939"], [2112407, "Turia\xE7u", "MA", -1.6589, -45.3798, "0941"], [2112456, "Turil\xE2ndia", "MA", -2.2164, -45.3044, "0262"], [2112506, "Tut\xF3ia", "MA", -2.7614, -42.2755, "0943"], [2112605, "Urbano Santos", "MA", -3.2064, -43.3878, "0945"], [2112704, "Vargem Grande", "MA", -3.5364, -43.917, "0947"], [2112803, "Viana", "MA", -3.2045, -44.9912, "0949"], [2112852, "Vila Nova dos Mart\xEDrios", "MA", -5.1889, -48.1336, "0264"], [2113009, "Vitorino Freire", "MA", -4.2818, -45.2505, "0953"], [2112902, "Vit\xF3ria do Mearim", "MA", -3.4512, -44.8643, "0951"], [2114007, "Z\xE9 Doca", "MA", -3.2701, -45.6553, "1287"], [2100154, "\xC1gua Doce do Maranh\xE3o", "MA", -2.8405, -42.1189, "0104"], [3100104, "Abadia dos Dourados", "MG", -18.4831, -47.3916, "4001"], [3100203, "Abaet\xE9", "MG", -19.1551, -45.4444, "4003"], [3100302, "Abre Campo", "MG", -20.2996, -42.4743, "4005"], [3100401, "Acaiaca", "MG", -20.359, -43.1439, "4007"], [3100807, "Aguanil", "MG", -20.9439, -45.3915, "4015"], [3101102, "Aimor\xE9s", "MG", -19.5007, -41.0746, "4021"], [3101201, "Aiuruoca", "MG", -21.9736, -44.6042, "4023"], [3101300, "Alagoa", "MG", -22.171, -44.6413, "4025"], [3101409, "Albertina", "MG", -22.2018, -46.6139, "4027"], [3101607, "Alfenas", "MG", -21.4256, -45.9477, "4031"], [3101631, "Alfredo Vasconcelos", "MG", -21.1535, -43.7718, "2681"], [3101706, "Almenara", "MG", -16.1785, -40.6942, "4033"], [3101805, "Alpercata", "MG", -18.974, -41.97, "4035"], [3101904, "Alpin\xF3polis", "MG", -20.8631, -46.3878, "4037"], [3102001, "Alterosa", "MG", -21.2488, -46.1387, "4039"], [3102050, "Alto Capara\xF3", "MG", -20.431, -41.8738, "0564"], [3153509, "Alto Jequitib\xE1", "MG", -20.4208, -41.967, "5069"], [3102100, "Alto Rio Doce", "MG", -21.0281, -43.4067, "4041"], [3102209, "Alvarenga", "MG", -19.4174, -41.7317, "4043"], [3102308, "Alvin\xF3polis", "MG", -20.1098, -43.0535, "4045"], [3102407, "Alvorada de Minas", "MG", -18.7334, -43.3638, "4047"], [3101508, "Al\xE9m Para\xEDba", "MG", -21.8797, -42.7176, "4029"], [3102506, "Amparo do Serra", "MG", -20.5051, -42.8009, "4049"], [3102605, "Andradas", "MG", -22.0695, -46.5724, "4051"], [3102803, "Andrel\xE2ndia", "MG", -21.7411, -44.3117, "4055"], [3102852, "Angel\xE2ndia", "MG", -17.7279, -42.2641, "0566"], [3102902, "Ant\xF4nio Carlos", "MG", -21.321, -43.7451, "4057"], [3103009, "Ant\xF4nio Dias", "MG", -19.6491, -42.8732, "4059"], [3103108, "Ant\xF4nio Prado de Minas", "MG", -21.0192, -42.1109, "4061"], [3103306, "Aracitaba", "MG", -21.3446, -43.3736, "4065"], [3103504, "Araguari", "MG", -18.6456, -48.1934, "4069"], [3103603, "Arantina", "MG", -21.9102, -44.2555, "4071"], [3103702, "Araponga", "MG", -20.6686, -42.5178, "4073"], [3103751, "Arapor\xE3", "MG", -18.4357, -49.1847, "2903"], [3103801, "Arapu\xE1", "MG", -19.0268, -46.1484, "4075"], [3104007, "Arax\xE1", "MG", -19.5902, -46.9438, "4079"], [3103207, "Ara\xE7a\xED", "MG", -19.1955, -44.2493, "4063"], [3103405, "Ara\xE7ua\xED", "MG", -16.8523, -42.0637, "4067"], [3103900, "Ara\xFAjos", "MG", -19.9405, -45.1671, "4077"], [3104106, "Arceburgo", "MG", -21.359, -46.9401, "4081"], [3104205, "Arcos", "MG", -20.2863, -45.5373, "4083"], [3104304, "Areado", "MG", -21.3572, -46.1421, "4085"], [3104403, "Argirita", "MG", -21.6083, -42.8292, "4087"], [3104452, "Aricanduva", "MG", -17.8666, -42.5533, "0568"], [3104502, "Arinos", "MG", -15.9187, -46.1043, "4089"], [3104601, "Astolfo Dutra", "MG", -21.3184, -42.8572, "4091"], [3104700, "Atal\xE9ia", "MG", -18.0438, -41.1149, "4093"], [3104809, "Augusto de Lima", "MG", -18.0997, -44.2655, "4095"], [3100500, "A\xE7ucena", "MG", -19.0671, -42.5419, "4009"], [3104908, "Baependi", "MG", -21.957, -44.8874, "4097"], [3105004, "Baldim", "MG", -19.2832, -43.9613, "4099"], [3105103, "Bambu\xED", "MG", -20.0166, -45.9754, "4101"], [3105202, "Bandeira", "MG", -15.8783, -40.5622, "4103"], [3105301, "Bandeira do Sul", "MG", -21.7308, -46.3833, "4105"], [3105608, "Barbacena", "MG", -21.2214, -43.7703, "4111"], [3105707, "Barra Longa", "MG", -20.2869, -43.0402, "4113"], [3105905, "Barroso", "MG", -21.1907, -43.972, "4117"], [3105400, "Bar\xE3o de Cocais", "MG", -19.9389, -43.4755, "4107"], [3105509, "Bar\xE3o de Monte Alto", "MG", -21.2444, -42.2372, "4109"], [3106002, "Bela Vista de Minas", "MG", -19.8302, -43.0922, "4119"], [3106101, "Belmiro Braga", "MG", -21.944, -43.4084, "4121"], [3106200, "Belo Horizonte", "MG", -19.9102, -43.9266, "4123"], [3106309, "Belo Oriente", "MG", -19.2199, -42.4828, "4125"], [3106408, "Belo Vale", "MG", -20.4077, -44.0275, "4127"], [3106507, "Berilo", "MG", -16.9567, -42.4606, "4129"], [3106655, "Berizal", "MG", -15.61, -41.7432, "0570"], [3106606, "Bert\xF3polis", "MG", -17.059, -40.58, "4131"], [3106705, "Betim", "MG", -19.9668, -44.2008, "4133"], [3106804, "Bias Fortes", "MG", -21.602, -43.7574, "4135"], [3106903, "Bicas", "MG", -21.7232, -43.056, "4137"], [3107e3, "Biquinhas", "MG", -18.7754, -45.4974, "4139"], [3107109, "Boa Esperan\xE7a", "MG", -21.0927, -45.5612, "4141"], [3107208, "Bocaina de Minas", "MG", -22.1697, -44.3972, "4143"], [3107307, "Bocai\xFAva", "MG", -17.1135, -43.8104, "4145"], [3107406, "Bom Despacho", "MG", -19.7386, -45.2622, "4147"], [3107505, "Bom Jardim de Minas", "MG", -21.9479, -44.1885, "4149"], [3107604, "Bom Jesus da Penha", "MG", -21.0148, -46.5174, "4151"], [3107703, "Bom Jesus do Amparo", "MG", -19.7054, -43.4782, "4153"], [3107802, "Bom Jesus do Galho", "MG", -19.836, -42.3165, "4155"], [3107901, "Bom Repouso", "MG", -22.4675, -46.144, "4157"], [3108008, "Bom Sucesso", "MG", -21.0329, -44.7537, "4159"], [3108107, "Bonfim", "MG", -20.3302, -44.2366, "4161"], [3108206, "Bonfin\xF3polis de Minas", "MG", -16.568, -45.9839, "4163"], [3108255, "Bonito de Minas", "MG", -15.3231, -44.7543, "0572"], [3108305, "Borda da Mata", "MG", -22.2707, -46.1653, "4165"], [3108404, "Botelhos", "MG", -21.6412, -46.391, "4167"], [3108503, "Botumirim", "MG", -16.8657, -43.0086, "4169"], [3108552, "Brasil\xE2ndia de Minas", "MG", -16.9999, -46.0081, "0574"], [3108602, "Bras\xEDlia de Minas", "MG", -16.2104, -44.4299, "4171"], [3108909, "Braz\xF3polis", "MG", -22.4743, -45.6166, "4177"], [3108800, "Bra\xFAnas", "MG", -19.0562, -42.7099, "4175"], [3109006, "Brumadinho", "MG", -20.151, -44.2007, "4179"], [3108701, "Br\xE1s Pires", "MG", -20.8419, -43.2406, "4173"], [3109105, "Bueno Brand\xE3o", "MG", -22.4383, -46.3491, "4181"], [3109204, "Buen\xF3polis", "MG", -17.8744, -44.1775, "4183"], [3109253, "Bugre", "MG", -19.4231, -42.2552, "0576"], [3109303, "Buritis", "MG", -15.6218, -46.4221, "4185"], [3109402, "Buritizeiro", "MG", -17.3656, -44.9606, "4187"], [3109451, "Cabeceira Grande", "MG", -16.0335, -47.0862, "0578"], [3109501, "Cabo Verde", "MG", -21.4699, -46.3919, "4189"], [3109808, "Cachoeira Dourada", "MG", -18.5161, -49.5039, "4195"], [3109600, "Cachoeira da Prata", "MG", -19.521, -44.4544, "4191"], [3109709, "Cachoeira de Minas", "MG", -22.3511, -45.7809, "4193"], [3102704, "Cachoeira de Paje\xFA", "MG", -15.9688, -41.4948, "4053"], [3109907, "Caetan\xF3polis", "MG", -19.2971, -44.4189, "4197"], [3110004, "Caet\xE9", "MG", -19.8826, -43.6704, "4199"], [3110103, "Caiana", "MG", -20.6956, -41.9292, "4201"], [3110202, "Cajuri", "MG", -20.7903, -42.7925, "4203"], [3110301, "Caldas", "MG", -21.9183, -46.3843, "4205"], [3110400, "Camacho", "MG", -20.6294, -45.1593, "4207"], [3110509, "Camanducaia", "MG", -22.7515, -46.1494, "4209"], [3110707, "Cambuquira", "MG", -21.854, -45.2896, "4213"], [3110608, "Cambu\xED", "MG", -22.6115, -46.0572, "4211"], [3110905, "Campanha", "MG", -21.836, -45.4004, "4217"], [3110806, "Campan\xE1rio", "MG", -18.2427, -41.7355, "4215"], [3111002, "Campestre", "MG", -21.7079, -46.2381, "4219"], [3111101, "Campina Verde", "MG", -19.5382, -49.4862, "4221"], [3111150, "Campo Azul", "MG", -16.5028, -44.8096, "0580"], [3111200, "Campo Belo", "MG", -20.8932, -45.2699, "4223"], [3111408, "Campo Florido", "MG", -19.7631, -48.5716, "4227"], [3111309, "Campo do Meio", "MG", -21.1127, -45.8273, "4225"], [3111507, "Campos Altos", "MG", -19.6914, -46.1725, "4229"], [3111606, "Campos Gerais", "MG", -21.237, -45.7569, "4231"], [3111903, "Cana Verde", "MG", -21.0232, -45.1801, "4237"], [3111705, "Cana\xE3", "MG", -20.6869, -42.6167, "4233"], [3112e3, "Candeias", "MG", -20.7692, -45.2765, "4239"], [3112059, "Cantagalo", "MG", -18.5248, -42.6223, "0582"], [3111804, "Can\xE1polis", "MG", -18.7212, -49.2035, "4235"], [3112109, "Capara\xF3", "MG", -20.5289, -41.9061, "4241"], [3112208, "Capela Nova", "MG", -20.9179, -43.622, "4243"], [3112307, "Capelinha", "MG", -17.6888, -42.5147, "4245"], [3112406, "Capetinga", "MG", -20.6163, -47.0571, "4247"], [3112505, "Capim Branco", "MG", -19.5471, -44.1304, "4249"], [3112604, "Capin\xF3polis", "MG", -18.6862, -49.5706, "4251"], [3112653, "Capit\xE3o Andrade", "MG", -19.0748, -41.8614, "2651"], [3112703, "Capit\xE3o En\xE9as", "MG", -16.3265, -43.7084, "4253"], [3112802, "Capit\xF3lio", "MG", -20.6164, -46.0493, "4255"], [3112901, "Caputira", "MG", -20.1703, -42.2683, "4257"], [3113107, "Carana\xEDba", "MG", -20.8707, -43.7417, "4261"], [3113206, "Caranda\xED", "MG", -20.9566, -43.811, "4263"], [3113305, "Carangola", "MG", -20.7343, -42.0313, "4265"], [3113404, "Caratinga", "MG", -19.7868, -42.1292, "4267"], [3113008, "Cara\xED", "MG", -17.1862, -41.7004, "4259"], [3113503, "Carbonita", "MG", -17.5255, -43.0137, "4269"], [3113602, "Carea\xE7u", "MG", -22.0424, -45.696, "4271"], [3113701, "Carlos Chagas", "MG", -17.6973, -40.7723, "4273"], [3113909, "Carmo da Cachoeira", "MG", -21.4633, -45.2201, "4277"], [3114006, "Carmo da Mata", "MG", -20.5575, -44.8735, "4279"], [3114105, "Carmo de Minas", "MG", -22.1204, -45.1307, "4281"], [3114204, "Carmo do Cajuru", "MG", -20.1912, -44.7664, "4283"], [3114303, "Carmo do Parana\xEDba", "MG", -18.991, -46.3167, "4285"], [3114402, "Carmo do Rio Claro", "MG", -20.9736, -46.1149, "4287"], [3113800, "Carm\xE9sia", "MG", -19.0877, -43.1382, "4275"], [3114501, "Carm\xF3polis de Minas", "MG", -20.5396, -44.6336, "4289"], [3114550, "Carneirinho", "MG", -19.6987, -50.6894, "2685"], [3114600, "Carrancas", "MG", -21.4898, -44.6446, "4291"], [3114808, "Carvalhos", "MG", -22, -44.4632, "4295"], [3114709, "Carvalh\xF3polis", "MG", -21.7735, -45.8421, "4293"], [3114907, "Casa Grande", "MG", -20.7925, -43.9343, "4297"], [3115003, "Cascalho Rico", "MG", -18.5772, -47.8716, "4299"], [3115300, "Cataguases", "MG", -21.3924, -42.6896, "4305"], [3115359, "Catas Altas", "MG", -20.0734, -43.4061, "0584"], [3115409, "Catas Altas da Noruega", "MG", -20.6901, -43.4939, "4307"], [3115458, "Catuji", "MG", -17.3018, -41.5276, "2653"], [3115474, "Catuti", "MG", -15.3616, -42.9627, "0586"], [3115508, "Caxambu", "MG", -21.9753, -44.9319, "4309"], [3115607, "Cedro do Abaet\xE9", "MG", -19.1458, -45.712, "4311"], [3115706, "Central de Minas", "MG", -18.7612, -41.3143, "4313"], [3115805, "Centralina", "MG", -18.5852, -49.2014, "4315"], [3116001, "Chal\xE9", "MG", -20.0453, -41.6897, "4319"], [3116159, "Chapada Ga\xFAcha", "MG", -15.3014, -45.6116, "0588"], [3116100, "Chapada do Norte", "MG", -17.0881, -42.5392, "4321"], [3116209, "Chiador", "MG", -21.9996, -43.0617, "4323"], [3115904, "Ch\xE1cara", "MG", -21.6733, -43.215, "4317"], [3116308, "Cipot\xE2nea", "MG", -20.9026, -43.3629, "4325"], [3116407, "Claraval", "MG", -20.397, -47.2768, "4327"], [3116506, "Claro dos Po\xE7\xF5es", "MG", -17.082, -44.2061, "4329"], [3116605, "Cl\xE1udio", "MG", -20.4437, -44.7673, "4331"], [3116704, "Coimbra", "MG", -20.8535, -42.8008, "4333"], [3116803, "Coluna", "MG", -18.2311, -42.8352, "4335"], [3116902, "Comendador Gomes", "MG", -19.6973, -49.0789, "4337"], [3117009, "Comercinho", "MG", -16.2963, -41.7945, "4339"], [3117108, "Concei\xE7\xE3o da Aparecida", "MG", -21.096, -46.2049, "4341"], [3115201, "Concei\xE7\xE3o da Barra de Minas", "MG", -21.1316, -44.4729, "4303"], [3117306, "Concei\xE7\xE3o das Alagoas", "MG", -19.9172, -48.3839, "4345"], [3117207, "Concei\xE7\xE3o das Pedras", "MG", -22.1576, -45.4562, "4343"], [3117405, "Concei\xE7\xE3o de Ipanema", "MG", -19.9326, -41.6908, "4347"], [3117504, "Concei\xE7\xE3o do Mato Dentro", "MG", -19.0344, -43.4221, "4349"], [3117603, "Concei\xE7\xE3o do Par\xE1", "MG", -19.7456, -44.8945, "4351"], [3117702, "Concei\xE7\xE3o do Rio Verde", "MG", -21.8778, -45.087, "4353"], [3117801, "Concei\xE7\xE3o dos Ouros", "MG", -22.4078, -45.7996, "4355"], [3117876, "Confins", "MG", -19.6282, -43.9931, "0592"], [3117900, "Congonhal", "MG", -22.1488, -46.043, "4357"], [3118007, "Congonhas", "MG", -20.4958, -43.851, "4359"], [3118106, "Congonhas do Norte", "MG", -18.8021, -43.6767, "4361"], [3118205, "Conquista", "MG", -19.9312, -47.5492, "4363"], [3118304, "Conselheiro Lafaiete", "MG", -20.6634, -43.7846, "4365"], [3118403, "Conselheiro Pena", "MG", -19.1789, -41.4736, "4367"], [3118502, "Consola\xE7\xE3o", "MG", -22.5493, -45.9255, "4369"], [3118601, "Contagem", "MG", -19.9321, -44.0539, "4371"], [3118700, "Coqueiral", "MG", -21.1858, -45.4366, "4373"], [3118809, "Cora\xE7\xE3o de Jesus", "MG", -16.6841, -44.3635, "4375"], [3118908, "Cordisburgo", "MG", -19.1224, -44.3224, "4377"], [3119005, "Cordisl\xE2ndia", "MG", -21.7891, -45.6999, "4379"], [3119104, "Corinto", "MG", -18.369, -44.4542, "4381"], [3119203, "Coroaci", "MG", -18.6156, -42.2791, "4383"], [3119302, "Coromandel", "MG", -18.4734, -47.1933, "4385"], [3119401, "Coronel Fabriciano", "MG", -19.5179, -42.6276, "4387"], [3119500, "Coronel Murta", "MG", -16.6148, -42.184, "4389"], [3119609, "Coronel Pacheco", "MG", -21.5898, -43.256, "4391"], [3119708, "Coronel Xavier Chaves", "MG", -21.0277, -44.2206, "4393"], [3120102, "Couto de Magalh\xE3es de Minas", "MG", -18.0727, -43.4648, "4401"], [3120201, "Cristais", "MG", -20.8733, -45.5167, "4403"], [3120409, "Cristiano Otoni", "MG", -20.8324, -43.8166, "4407"], [3120508, "Cristina", "MG", -22.208, -45.2673, "4409"], [3120300, "Crist\xE1lia", "MG", -16.716, -42.8571, "4405"], [3120151, "Cris\xF3lita", "MG", -17.2381, -40.9184, "0596"], [3120607, "Crucil\xE2ndia", "MG", -20.3923, -44.3334, "4411"], [3120706, "Cruzeiro da Fortaleza", "MG", -18.944, -46.6669, "4413"], [3120805, "Cruz\xEDlia", "MG", -21.84, -44.8067, "4415"], [3120839, "Cuparaque", "MG", -18.9648, -41.0986, "0598"], [3120870, "Curral de Dentro", "MG", -15.9327, -41.8557, "0600"], [3120904, "Curvelo", "MG", -18.7527, -44.4303, "4417"], [3115102, "C\xE1ssia", "MG", -20.5831, -46.9201, "4301"], [3119807, "C\xF3rrego Danta", "MG", -19.8198, -45.9032, "4395"], [3119955, "C\xF3rrego Fundo", "MG", -20.4474, -45.5617, "0594"], [3120003, "C\xF3rrego Novo", "MG", -19.8361, -42.3988, "4399"], [3119906, "C\xF3rrego do Bom Jesus", "MG", -22.6269, -46.0241, "4397"], [3117836, "C\xF4nego Marinho", "MG", -15.2892, -44.4181, "0590"], [3121001, "Datas", "MG", -18.4478, -43.6591, "4419"], [3121100, "Delfim Moreira", "MG", -22.5036, -45.2792, "4421"], [3121209, "Delfin\xF3polis", "MG", -20.3468, -46.8456, "4423"], [3121258, "Delta", "MG", -19.9721, -47.7841, "0602"], [3121308, "Descoberto", "MG", -21.46, -42.9618, "4425"], [3121407, "Desterro de Entre Rios", "MG", -20.665, -44.3334, "4427"], [3121506, "Desterro do Melo", "MG", -21.143, -43.5178, "4429"], [3121605, "Diamantina", "MG", -18.2413, -43.6031, "4431"], [3121704, "Diogo de Vasconcelos", "MG", -20.4879, -43.1953, "4433"], [3121803, "Dion\xEDsio", "MG", -19.8433, -42.7701, "4435"], [3122009, "Divino", "MG", -20.6134, -42.1438, "4439"], [3122108, "Divino das Laranjeiras", "MG", -18.7755, -41.4781, "4441"], [3122207, "Divinol\xE2ndia de Minas", "MG", -18.8004, -42.6103, "4443"], [3121902, "Divin\xE9sia", "MG", -20.9917, -43.0003, "4437"], [3122306, "Divin\xF3polis", "MG", -20.1446, -44.8912, "4445"], [3122355, "Divisa Alegre", "MG", -15.7221, -41.3463, "0604"], [3122405, "Divisa Nova", "MG", -21.5092, -46.1904, "4447"], [3122454, "Divis\xF3polis", "MG", -15.7254, -40.9997, "2657"], [3122470, "Dom Bosco", "MG", -16.652, -46.2597, "0606"], [3122504, "Dom Cavati", "MG", -19.3735, -42.1121, "4449"], [3122603, "Dom Joaquim", "MG", -18.961, -43.2544, "4451"], [3122702, "Dom Silv\xE9rio", "MG", -20.1627, -42.9627, "4453"], [3122801, "Dom Vi\xE7oso", "MG", -22.2511, -45.1643, "4455"], [3122900, "Dona Eus\xE9bia", "MG", -21.319, -42.807, "4457"], [3123007, "Dores de Campos", "MG", -21.1139, -44.0207, "4459"], [3123106, "Dores de Guanh\xE3es", "MG", -19.0516, -42.9254, "4461"], [3123205, "Dores do Indai\xE1", "MG", -19.4628, -45.5927, "4463"], [3123304, "Dores do Turvo", "MG", -20.9785, -43.1834, "4465"], [3123403, "Dores\xF3polis", "MG", -20.2868, -45.9007, "4467"], [3123502, "Douradoquara", "MG", -18.4338, -47.5993, "4469"], [3123528, "Durand\xE9", "MG", -20.2058, -41.7977, "2675"], [3123601, "El\xF3i Mendes", "MG", -21.6088, -45.5691, "4471"], [3123700, "Engenheiro Caldas", "MG", -19.2065, -42.0503, "4473"], [3123809, "Engenheiro Navarro", "MG", -17.2831, -43.947, "4475"], [3123858, "Entre Folhas", "MG", -19.6218, -42.2306, "2663"], [3123908, "Entre Rios de Minas", "MG", -20.6706, -44.0654, "4477"], [3124005, "Erv\xE1lia", "MG", -20.8403, -42.6544, "4479"], [3124104, "Esmeraldas", "MG", -19.764, -44.3065, "4481"], [3124203, "Espera Feliz", "MG", -20.6508, -41.9119, "4483"], [3124302, "Espinosa", "MG", -14.9249, -42.809, "4485"], [3124401, "Esp\xEDrito Santo do Dourado", "MG", -22.0454, -45.9548, "4487"], [3124500, "Estiva", "MG", -22.4577, -46.0191, "4489"], [3124609, "Estrela Dalva", "MG", -21.7412, -42.4574, "4491"], [3124708, "Estrela do Indai\xE1", "MG", -19.5169, -45.7859, "4493"], [3124807, "Estrela do Sul", "MG", -18.7399, -47.6956, "4495"], [3124906, "Eugen\xF3polis", "MG", -21.1002, -42.1878, "4497"], [3125002, "Ewbank da C\xE2mara", "MG", -21.5498, -43.5068, "4499"], [3125101, "Extrema", "MG", -22.854, -46.3178, "4501"], [3125200, "Fama", "MG", -21.4089, -45.8286, "4503"], [3125309, "Faria Lemos", "MG", -20.8097, -42.0213, "4505"], [3125606, "Felisburgo", "MG", -16.6348, -40.7605, "4511"], [3125705, "Felixl\xE2ndia", "MG", -18.7507, -44.9004, "4513"], [3125408, "Fel\xEDcio dos Santos", "MG", -18.0755, -43.2422, "4507"], [3125804, "Fernandes Tourinho", "MG", -19.1541, -42.0803, "4515"], [3125903, "Ferros", "MG", -19.2343, -43.0192, "4517"], [3125952, "Fervedouro", "MG", -20.726, -42.279, "2683"], [3126e3, "Florestal", "MG", -19.888, -44.4318, "4519"], [3126109, "Formiga", "MG", -20.4618, -45.4268, "4521"], [3126208, "Formoso", "MG", -14.9446, -46.2371, "4523"], [3126307, "Fortaleza de Minas", "MG", -20.8508, -46.712, "4525"], [3126406, "Fortuna de Minas", "MG", -19.5578, -44.4472, "4527"], [3126505, "Francisco Badar\xF3", "MG", -16.9883, -42.3568, "4529"], [3126604, "Francisco Dumont", "MG", -17.3107, -44.2317, "4531"], [3126703, "Francisco S\xE1", "MG", -16.4827, -43.4896, "4533"], [3126752, "Francisc\xF3polis", "MG", -17.9578, -42.0094, "0608"], [3126802, "Frei Gaspar", "MG", -18.0709, -41.4325, "4535"], [3126901, "Frei Inoc\xEAncio", "MG", -18.5556, -41.9121, "4537"], [3126950, "Frei Lagonegro", "MG", -18.1751, -42.7617, "0610"], [3127008, "Fronteira", "MG", -20.2748, -49.1984, "4539"], [3127057, "Fronteira dos Vales", "MG", -16.8898, -40.923, "4935"], [3127073, "Fruta de Leite", "MG", -16.1225, -42.5288, "0612"], [3127107, "Frutal", "MG", -20.0259, -48.9355, "4541"], [3127206, "Funil\xE2ndia", "MG", -19.3661, -44.061, "4543"], [3127305, "Galil\xE9ia", "MG", -19.0005, -41.5387, "4545"], [3127339, "Gameleiras", "MG", -15.0829, -43.125, "0614"], [3127354, "Glaucil\xE2ndia", "MG", -16.8481, -43.692, "0616"], [3127370, "Goiabeira", "MG", -18.9807, -41.2235, "0618"], [3127388, "Goian\xE1", "MG", -21.536, -43.1957, "0620"], [3127503, "Gonzaga", "MG", -18.8196, -42.4769, "4549"], [3127404, "Gon\xE7alves", "MG", -22.6545, -45.8556, "4547"], [3127602, "Gouveia", "MG", -18.4519, -43.7423, "4551"], [3127701, "Governador Valadares", "MG", -18.8545, -41.9555, "4553"], [3127909, "Grupiara", "MG", -18.5003, -47.7318, "4557"], [3127800, "Gr\xE3o Mogol", "MG", -16.5662, -42.8923, "4555"], [3128006, "Guanh\xE3es", "MG", -18.7713, -42.9312, "4559"], [3128105, "Guap\xE9", "MG", -20.7631, -45.9152, "4561"], [3128204, "Guaraciaba", "MG", -20.5716, -43.0094, "4563"], [3128253, "Guaraciama", "MG", -17.0142, -43.6675, "0622"], [3128402, "Guarani", "MG", -21.3563, -43.0328, "4567"], [3128303, "Guaran\xE9sia", "MG", -21.3009, -46.7964, "4565"], [3128501, "Guarar\xE1", "MG", -21.7304, -43.0334, "4569"], [3128600, "Guarda-Mor", "MG", -17.7673, -47.0998, "4571"], [3128709, "Guaxup\xE9", "MG", -21.305, -46.7081, "4573"], [3128808, "Guidoval", "MG", -21.155, -42.7887, "4575"], [3128907, "Guimar\xE2nia", "MG", -18.8425, -46.7901, "4577"], [3129004, "Guiricema", "MG", -21.0098, -42.7207, "4579"], [3129103, "Gurinhat\xE3", "MG", -19.2143, -49.7876, "4581"], [3129202, "Heliodora", "MG", -22.0644, -45.5453, "4583"], [3129301, "Iapu", "MG", -19.4387, -42.2147, "4585"], [3129400, "Ibertioga", "MG", -21.433, -43.9639, "4587"], [3129608, "Ibia\xED", "MG", -16.8591, -44.9046, "4591"], [3129657, "Ibiracatu", "MG", -15.6605, -44.1667, "0624"], [3129707, "Ibiraci", "MG", -20.4611, -47.1222, "4593"], [3129806, "Ibirit\xE9", "MG", -20.0252, -44.0569, "4595"], [3129905, "Ibiti\xFAra de Minas", "MG", -22.0604, -46.4368, "4597"], [3130002, "Ibituruna", "MG", -21.1541, -44.7479, "4599"], [3129509, "Ibi\xE1", "MG", -19.4749, -46.5474, "4589"], [3130051, "Icara\xED de Minas", "MG", -16.214, -44.9034, "2693"], [3130101, "Igarap\xE9", "MG", -20.0707, -44.2994, "4601"], [3130200, "Igaratinga", "MG", -19.9476, -44.7063, "4603"], [3130309, "Iguatama", "MG", -20.1776, -45.7111, "4605"], [3130408, "Ijaci", "MG", -21.1738, -44.9233, "4607"], [3130507, "Ilic\xEDnea", "MG", -20.9402, -45.8308, "4609"], [3130556, "Imb\xE9 de Minas", "MG", -19.6017, -41.9695, "0626"], [3130606, "Inconfidentes", "MG", -22.3136, -46.3264, "4611"], [3130655, "Indaiabira", "MG", -15.4911, -42.2005, "0628"], [3130705, "Indian\xF3polis", "MG", -19.0341, -47.9155, "4613"], [3130804, "Inga\xED", "MG", -21.4024, -44.9152, "4615"], [3130903, "Inhapim", "MG", -19.5476, -42.1147, "4617"], [3131e3, "Inha\xFAma", "MG", -19.4898, -44.3934, "4619"], [3131109, "Inimutaba", "MG", -18.7271, -44.3584, "4621"], [3131158, "Ipaba", "MG", -19.4158, -42.4139, "2665"], [3131208, "Ipanema", "MG", -19.7992, -41.7164, "4623"], [3131307, "Ipatinga", "MG", -19.4703, -42.5476, "4625"], [3131406, "Ipia\xE7u", "MG", -18.6927, -49.9436, "4627"], [3131505, "Ipui\xFAna", "MG", -22.1013, -46.1915, "4629"], [3131604, "Ira\xED de Minas", "MG", -18.9819, -47.461, "4631"], [3131703, "Itabira", "MG", -19.6239, -43.2312, "4633"], [3131802, "Itabirinha", "MG", -18.5712, -41.234, "4635"], [3131901, "Itabirito", "MG", -20.2501, -43.8038, "4637"], [3132008, "Itacambira", "MG", -17.0625, -43.3069, "4639"], [3132107, "Itacarambi", "MG", -15.089, -44.095, "4641"], [3132206, "Itaguara", "MG", -20.3947, -44.4875, "4643"], [3132305, "Itaip\xE9", "MG", -17.4014, -41.6697, "4645"], [3132404, "Itajub\xE1", "MG", -22.4225, -45.4598, "4647"], [3132503, "Itamarandiba", "MG", -17.8552, -42.8561, "4649"], [3132602, "Itamarati de Minas", "MG", -21.4179, -42.813, "4651"], [3132701, "Itambacuri", "MG", -18.035, -41.683, "4653"], [3132800, "Itamb\xE9 do Mato Dentro", "MG", -19.4158, -43.3182, "4655"], [3132909, "Itamogi", "MG", -21.0758, -47.046, "4657"], [3133006, "Itamonte", "MG", -22.2859, -44.868, "4659"], [3133105, "Itanhandu", "MG", -22.2942, -44.9382, "4661"], [3133204, "Itanhomi", "MG", -19.1736, -41.863, "4663"], [3133303, "Itaobim", "MG", -16.5571, -41.5017, "4665"], [3133402, "Itapagipe", "MG", -19.9062, -49.3781, "4667"], [3133501, "Itapecerica", "MG", -20.4704, -45.127, "4669"], [3133600, "Itapeva", "MG", -22.7665, -46.2241, "4671"], [3133709, "Itatiaiu\xE7u", "MG", -20.1983, -44.4211, "4673"], [3133907, "Itaverava", "MG", -20.6769, -43.6141, "4677"], [3133758, "Ita\xFA de Minas", "MG", -20.7375, -46.7525, "5731"], [3133808, "Ita\xFAna", "MG", -20.0818, -44.5801, "4675"], [3134004, "Itinga", "MG", -16.61, -41.7672, "4679"], [3134103, "Itueta", "MG", -19.3999, -41.1746, "4681"], [3134202, "Ituiutaba", "MG", -18.9772, -49.4639, "4683"], [3134301, "Itumirim", "MG", -21.3171, -44.8724, "4685"], [3134400, "Iturama", "MG", -19.7276, -50.1966, "4687"], [3134509, "Itutinga", "MG", -21.3, -44.6567, "4689"], [3134608, "Jaboticatubas", "MG", -19.5119, -43.7373, "4691"], [3134707, "Jacinto", "MG", -16.1428, -40.295, "4693"], [3134905, "Jacutinga", "MG", -22.286, -46.6166, "4697"], [3134806, "Jacu\xED", "MG", -21.0137, -46.7359, "4695"], [3135001, "Jaguara\xE7u", "MG", -19.647, -42.7498, "4699"], [3135076, "Jampruca", "MG", -18.461, -41.809, "2655"], [3135100, "Jana\xFAba", "MG", -15.8022, -43.3132, "4701"], [3135209, "Janu\xE1ria", "MG", -15.4802, -44.3639, "4703"], [3135308, "Japara\xEDba", "MG", -20.1442, -45.5015, "4705"], [3135357, "Japonvar", "MG", -15.9891, -44.2758, "0630"], [3135050, "Ja\xEDba", "MG", -15.3432, -43.6688, "2893"], [3135407, "Jeceaba", "MG", -20.5339, -43.9894, "4707"], [3135456, "Jenipapo de Minas", "MG", -17.0831, -42.2589, "0632"], [3135506, "Jequeri", "MG", -20.4542, -42.6651, "4709"], [3135605, "Jequita\xED", "MG", -17.229, -44.4376, "4711"], [3135704, "Jequitib\xE1", "MG", -19.2345, -44.0304, "4713"], [3135803, "Jequitinhonha", "MG", -16.4375, -41.0117, "4715"], [3135902, "Jesu\xE2nia", "MG", -21.9887, -45.2911, "4717"], [3136108, "Joan\xE9sia", "MG", -19.1729, -42.6775, "4721"], [3136405, "Joaquim Fel\xEDcio", "MG", -17.758, -44.1643, "4727"], [3136009, "Joa\xEDma", "MG", -16.6522, -41.0229, "4719"], [3136504, "Jord\xE2nia", "MG", -15.9009, -40.1841, "4729"], [3136579, "Josen\xF3polis", "MG", -16.5417, -42.5151, "0638"], [3136520, "Jos\xE9 Gon\xE7alves de Minas", "MG", -16.9053, -42.6014, "0634"], [3136553, "Jos\xE9 Raydan", "MG", -18.2195, -42.4946, "0636"], [3136207, "Jo\xE3o Monlevade", "MG", -19.8126, -43.1735, "4723"], [3136306, "Jo\xE3o Pinheiro", "MG", -17.7398, -46.1715, "4725"], [3136652, "Juatuba", "MG", -19.9448, -44.3451, "2691"], [3136702, "Juiz de Fora", "MG", -21.7595, -43.3398, "4733"], [3136801, "Juramento", "MG", -16.8473, -43.5865, "4735"], [3136900, "Juruaia", "MG", -21.2493, -46.5735, "4737"], [3136959, "Juven\xEDlia", "MG", -14.2662, -44.1597, "0640"], [3137007, "Ladainha", "MG", -17.6279, -41.7488, "4739"], [3137106, "Lagamar", "MG", -18.1759, -46.8063, "4741"], [3137403, "Lagoa Dourada", "MG", -20.9139, -44.0797, "4747"], [3137502, "Lagoa Formosa", "MG", -18.7715, -46.4012, "4749"], [3137536, "Lagoa Grande", "MG", -17.8323, -46.5165, "2905"], [3137601, "Lagoa Santa", "MG", -19.6397, -43.8932, "4751"], [3137205, "Lagoa da Prata", "MG", -20.0237, -45.5401, "4743"], [3137304, "Lagoa dos Patos", "MG", -16.978, -44.5754, "4745"], [3137700, "Lajinha", "MG", -20.1539, -41.6228, "4753"], [3137809, "Lambari", "MG", -21.9671, -45.3498, "4755"], [3137908, "Lamim", "MG", -20.79, -43.4706, "4757"], [3138005, "Laranjal", "MG", -21.3715, -42.4732, "4759"], [3138104, "Lassance", "MG", -17.887, -44.5735, "4761"], [3138203, "Lavras", "MG", -21.248, -45.0009, "4763"], [3138302, "Leandro Ferreira", "MG", -19.7193, -45.0279, "4765"], [3138351, "Leme do Prado", "MG", -17.0793, -42.6936, "0642"], [3138401, "Leopoldina", "MG", -21.5296, -42.6421, "4767"], [3138500, "Liberdade", "MG", -22.0275, -44.3208, "4769"], [3138609, "Lima Duarte", "MG", -21.8386, -43.7934, "4771"], [3138625, "Limeira do Oeste", "MG", -19.5512, -50.5815, "2687"], [3138658, "Lontra", "MG", -15.9013, -44.306, "2695"], [3138674, "Luisburgo", "MG", -20.4468, -42.0976, "0644"], [3138682, "Luisl\xE2ndia", "MG", -16.1095, -44.5886, "0646"], [3138708, "Lumin\xE1rias", "MG", -21.5145, -44.9034, "4773"], [3138807, "Luz", "MG", -19.7911, -45.6794, "4775"], [3138906, "Machacalis", "MG", -17.0723, -40.7245, "4777"], [3139003, "Machado", "MG", -21.6778, -45.9219, "4779"], [3139102, "Madre de Deus de Minas", "MG", -21.483, -44.3287, "4781"], [3139201, "Malacacheta", "MG", -17.8456, -42.0769, "4783"], [3139250, "Mamonas", "MG", -15.0479, -42.9469, "2895"], [3139300, "Manga", "MG", -14.7529, -43.9391, "4785"], [3139409, "Manhua\xE7u", "MG", -20.2572, -42.028, "4787"], [3139508, "Manhumirim", "MG", -20.3591, -41.9589, "4789"], [3139607, "Mantena", "MG", -18.7761, -40.9874, "4791"], [3139805, "Mar de Espanha", "MG", -21.8707, -43.0062, "4795"], [3139706, "Maravilhas", "MG", -19.5076, -44.6779, "4793"], [3139904, "Maria da F\xE9", "MG", -22.3044, -45.3773, "4797"], [3140001, "Mariana", "MG", -20.3765, -43.414, "4799"], [3140100, "Marilac", "MG", -18.5079, -42.0822, "4801"], [3140209, "Marip\xE1 de Minas", "MG", -21.6979, -42.9546, "4803"], [3140308, "Marli\xE9ria", "MG", -19.7096, -42.7327, "4805"], [3140407, "Marmel\xF3polis", "MG", -22.447, -45.1645, "4807"], [3140506, "Martinho Campos", "MG", -19.3306, -45.2434, "4809"], [3140530, "Martins Soares", "MG", -20.2546, -41.8786, "0650"], [3140555, "Mata Verde", "MG", -15.6869, -40.7366, "2659"], [3140605, "Materl\xE2ndia", "MG", -18.4699, -43.0579, "4811"], [3140704, "Mateus Leme", "MG", -19.9794, -44.4318, "4813"], [3171501, "Mathias Lobato", "MG", -18.59, -41.9166, "5431"], [3140803, "Matias Barbosa", "MG", -21.869, -43.3135, "4815"], [3140852, "Matias Cardoso", "MG", -14.8563, -43.9146, "2897"], [3140902, "Matip\xF3", "MG", -20.2873, -42.3401, "4817"], [3141009, "Mato Verde", "MG", -15.3944, -42.86, "4819"], [3141108, "Matozinhos", "MG", -19.5543, -44.0868, "4821"], [3141207, "Matutina", "MG", -19.2179, -45.9664, "4823"], [3141306, "Medeiros", "MG", -19.9865, -46.2181, "4825"], [3141405, "Medina", "MG", -16.2245, -41.4728, "4827"], [3141504, "Mendes Pimentel", "MG", -18.6631, -41.4052, "4829"], [3141603, "Merc\xEAs", "MG", -21.1976, -43.3337, "4831"], [3141702, "Mesquita", "MG", -19.224, -42.6079, "4833"], [3141801, "Minas Novas", "MG", -17.2156, -42.5884, "4835"], [3141900, "Minduri", "MG", -21.6797, -44.6051, "4837"], [3142007, "Mirabela", "MG", -16.256, -44.1602, "4839"], [3142106, "Miradouro", "MG", -20.8899, -42.3458, "4841"], [3142254, "Mirav\xE2nia", "MG", -14.7348, -44.4092, "0652"], [3142205, "Mira\xED", "MG", -21.2021, -42.6122, "4843"], [3142304, "Moeda", "MG", -20.3399, -44.0509, "4845"], [3142403, "Moema", "MG", -19.8387, -45.4127, "4847"], [3142502, "Monjolos", "MG", -18.3245, -44.118, "4849"], [3142601, "Monsenhor Paulo", "MG", -21.7579, -45.5391, "4851"], [3142700, "Montalv\xE2nia", "MG", -14.4197, -44.3719, "4853"], [3142809, "Monte Alegre de Minas", "MG", -18.869, -48.881, "4855"], [3142908, "Monte Azul", "MG", -15.1514, -42.8718, "4857"], [3143005, "Monte Belo", "MG", -21.3271, -46.3635, "4859"], [3143104, "Monte Carmelo", "MG", -18.7302, -47.4912, "4861"], [3143153, "Monte Formoso", "MG", -16.8691, -41.2473, "0654"], [3143203, "Monte Santo de Minas", "MG", -21.1873, -46.9753, "4863"], [3143401, "Monte Si\xE3o", "MG", -22.4335, -46.573, "4867"], [3143302, "Montes Claros", "MG", -16.7282, -43.8578, "4865"], [3143450, "Montezuma", "MG", -15.1702, -42.4941, "2697"], [3143500, "Morada Nova de Minas", "MG", -18.5998, -45.3584, "4869"], [3143609, "Morro da Gar\xE7a", "MG", -18.5356, -44.601, "4871"], [3143708, "Morro do Pilar", "MG", -19.2236, -43.3795, "4873"], [3143807, "Munhoz", "MG", -22.6092, -46.362, "4875"], [3143906, "Muria\xE9", "MG", -21.13, -42.3693, "4877"], [3144003, "Mutum", "MG", -19.8121, -41.4407, "4879"], [3144102, "Muzambinho", "MG", -21.3692, -46.5213, "4881"], [3140159, "M\xE1rio Campos", "MG", -20.0582, -44.1883, "0648"], [3144201, "Nacip Raydan", "MG", -18.4544, -42.2481, "4883"], [3144300, "Nanuque", "MG", -17.8481, -40.3533, "4885"], [3144359, "Naque", "MG", -19.2291, -42.3312, "0656"], [3144375, "Natal\xE2ndia", "MG", -16.5021, -46.4874, "0658"], [3144409, "Nat\xE9rcia", "MG", -22.1158, -45.5123, "4887"], [3144508, "Nazareno", "MG", -21.2168, -44.6138, "4889"], [3144607, "Nepomuceno", "MG", -21.2324, -45.235, "4891"], [3144656, "Ninheira", "MG", -15.3148, -41.7564, "0660"], [3144672, "Nova Bel\xE9m", "MG", -18.4925, -41.1107, "0662"], [3144706, "Nova Era", "MG", -19.7577, -43.0333, "4893"], [3144805, "Nova Lima", "MG", -19.9758, -43.8509, "4895"], [3144904, "Nova M\xF3dica", "MG", -18.4417, -41.4984, "4897"], [3145e3, "Nova Ponte", "MG", -19.1461, -47.6779, "4899"], [3145059, "Nova Porteirinha", "MG", -15.7993, -43.2941, "0664"], [3145109, "Nova Resende", "MG", -21.1286, -46.4157, "4901"], [3145208, "Nova Serrana", "MG", -19.8713, -44.9847, "4903"], [3136603, "Nova Uni\xE3o", "MG", -19.6876, -43.583, "4731"], [3145307, "Novo Cruzeiro", "MG", -17.4654, -41.8826, "4905"], [3145356, "Novo Oriente de Minas", "MG", -17.4089, -41.2194, "0666"], [3145372, "Novorizonte", "MG", -16.0162, -42.4044, "0668"], [3145406, "Olaria", "MG", -21.8598, -43.9356, "4907"], [3145455, "Olhos d'\xC1gua", "MG", -17.3982, -43.5719, "0670"], [3145604, "Oliveira", "MG", -20.6982, -44.829, "4911"], [3145703, "Oliveira Fortes", "MG", -21.3401, -43.4499, "4913"], [3145505, "Ol\xEDmpio Noronha", "MG", -22.0685, -45.2657, "4909"], [3145802, "On\xE7a de Pitangui", "MG", -19.7276, -44.8058, "4915"], [3145851, "Orat\xF3rios", "MG", -20.4298, -42.7977, "0672"], [3145877, "Oriz\xE2nia", "MG", -20.5142, -42.1991, "0674"], [3145901, "Ouro Branco", "MG", -20.5263, -43.6962, "4917"], [3146008, "Ouro Fino", "MG", -22.2779, -46.3716, "4919"], [3146107, "Ouro Preto", "MG", -20.3796, -43.512, "4921"], [3146206, "Ouro Verde de Minas", "MG", -18.0719, -41.2734, "4923"], [3146255, "Padre Carvalho", "MG", -16.3646, -42.5088, "0676"], [3146305, "Padre Para\xEDso", "MG", -17.0758, -41.4821, "4925"], [3146552, "Pai Pedro", "MG", -15.5271, -43.07, "0678"], [3146404, "Paineiras", "MG", -18.8993, -45.5321, "4927"], [3146503, "Pains", "MG", -20.3705, -45.6627, "4929"], [3146602, "Paiva", "MG", -21.2913, -43.4088, "4931"], [3146701, "Palma", "MG", -21.3748, -42.3123, "4933"], [3146750, "Palm\xF3polis", "MG", -16.7364, -40.4296, "2661"], [3146909, "Papagaios", "MG", -19.4419, -44.7468, "4937"], [3147006, "Paracatu", "MG", -17.2252, -46.8711, "4939"], [3147204, "Paragua\xE7u", "MG", -21.5465, -45.7374, "4943"], [3147303, "Parais\xF3polis", "MG", -22.5539, -45.7803, "4945"], [3147402, "Paraopeba", "MG", -19.2732, -44.4044, "4947"], [3147105, "Par\xE1 de Minas", "MG", -19.8534, -44.6114, "4941"], [3147600, "Passa Quatro", "MG", -22.3871, -44.9709, "4951"], [3147709, "Passa Tempo", "MG", -20.6539, -44.4926, "4953"], [3147808, "Passa-Vinte", "MG", -22.2097, -44.2344, "4955"], [3147501, "Passab\xE9m", "MG", -19.3509, -43.1383, "4949"], [3147907, "Passos", "MG", -20.7193, -46.609, "4957"], [3147956, "Patis", "MG", -16.0773, -44.0787, "0680"], [3148004, "Patos de Minas", "MG", -18.5699, -46.5013, "4959"], [3148103, "Patroc\xEDnio", "MG", -18.9379, -46.9934, "4961"], [3148202, "Patroc\xEDnio do Muria\xE9", "MG", -21.1544, -42.2125, "4963"], [3148301, "Paula C\xE2ndido", "MG", -20.8754, -42.9752, "4965"], [3148400, "Paulistas", "MG", -18.4276, -42.8628, "4967"], [3148509, "Pav\xE3o", "MG", -17.4267, -41.0035, "4969"], [3148707, "Pedra Azul", "MG", -16.0086, -41.2909, "4973"], [3148756, "Pedra Bonita", "MG", -20.5219, -42.3304, "0682"], [3149002, "Pedra Dourada", "MG", -20.8266, -42.1515, "4979"], [3148806, "Pedra do Anta", "MG", -20.5968, -42.7123, "4975"], [3148905, "Pedra do Indai\xE1", "MG", -20.2563, -45.2107, "4977"], [3149101, "Pedralva", "MG", -22.2386, -45.4654, "4981"], [3149150, "Pedras de Maria da Cruz", "MG", -15.6032, -44.391, "2899"], [3149200, "Pedrin\xF3polis", "MG", -19.2241, -47.4579, "4983"], [3149309, "Pedro Leopoldo", "MG", -19.6308, -44.0383, "4985"], [3149408, "Pedro Teixeira", "MG", -21.7076, -43.743, "4987"], [3149507, "Pequeri", "MG", -21.8341, -43.1145, "4989"], [3149606, "Pequi", "MG", -19.6284, -44.6604, "4991"], [3149705, "Perdig\xE3o", "MG", -19.9411, -45.078, "4993"], [3149804, "Perdizes", "MG", -19.3434, -47.2963, "4995"], [3149903, "Perd\xF5es", "MG", -21.0932, -45.0896, "4997"], [3149952, "Periquito", "MG", -19.1573, -42.2333, "0684"], [315e4, "Pescador", "MG", -18.357, -41.6006, "4999"], [3148608, "Pe\xE7anha", "MG", -18.5441, -42.5583, "4971"], [3150109, "Piau", "MG", -21.5096, -43.313, "5001"], [3150158, "Piedade de Caratinga", "MG", -19.7593, -42.0756, "0686"], [3150208, "Piedade de Ponte Nova", "MG", -20.2438, -42.7379, "5003"], [3150307, "Piedade do Rio Grande", "MG", -21.469, -44.1938, "5005"], [3150406, "Piedade dos Gerais", "MG", -20.4715, -44.2243, "5007"], [3150505, "Pimenta", "MG", -20.4827, -45.8049, "5009"], [3150539, "Pingo-d'\xC1gua", "MG", -19.7287, -42.4095, "0688"], [3150570, "Pint\xF3polis", "MG", -16.0572, -45.1402, "0690"], [3150604, "Piracema", "MG", -20.5089, -44.4783, "5011"], [3150703, "Pirajuba", "MG", -19.9092, -48.7027, "5013"], [3150802, "Piranga", "MG", -20.6834, -43.2967, "5015"], [3151008, "Piranguinho", "MG", -22.395, -45.5324, "5019"], [3150901, "Pirangu\xE7u", "MG", -22.5249, -45.4945, "5017"], [3151107, "Pirapetinga", "MG", -21.6554, -42.3434, "5021"], [3151206, "Pirapora", "MG", -17.3392, -44.934, "5023"], [3151305, "Pira\xFAba", "MG", -21.2825, -43.0172, "5025"], [3151404, "Pitangui", "MG", -19.6741, -44.8964, "5027"], [3151503, "Piumhi", "MG", -20.4762, -45.9589, "5029"], [3151602, "Planura", "MG", -20.1376, -48.7, "5031"], [3151909, "Pocrane", "MG", -19.6208, -41.6334, "5037"], [3152006, "Pomp\xE9u", "MG", -19.2257, -45.0141, "5039"], [3152105, "Ponte Nova", "MG", -20.4111, -42.8978, "5041"], [3152131, "Ponto Chique", "MG", -16.6282, -45.0588, "0692"], [3152170, "Ponto dos Volantes", "MG", -16.7473, -41.5025, "0694"], [3152204, "Porteirinha", "MG", -15.7404, -43.0281, "5043"], [3152303, "Porto Firme", "MG", -20.6642, -43.0834, "5045"], [3152402, "Pot\xE9", "MG", -17.8077, -41.786, "5047"], [3152501, "Pouso Alegre", "MG", -22.2266, -45.9389, "5049"], [3152600, "Pouso Alto", "MG", -22.1964, -44.9748, "5051"], [3151701, "Po\xE7o Fundo", "MG", -21.78, -45.9658, "5033"], [3151800, "Po\xE7os de Caldas", "MG", -21.78, -46.5692, "5035"], [3152709, "Prados", "MG", -21.0597, -44.0778, "5053"], [3152808, "Prata", "MG", -19.3086, -48.9276, "5055"], [3153004, "Pratinha", "MG", -19.739, -46.3755, "5059"], [3152907, "Prat\xE1polis", "MG", -20.7411, -46.8624, "5057"], [3153103, "Presidente Bernardes", "MG", -20.7656, -43.1895, "5061"], [3153202, "Presidente Juscelino", "MG", -18.6401, -44.06, "5063"], [3153301, "Presidente Kubitschek", "MG", -18.6193, -43.5628, "5065"], [3153400, "Presidente Oleg\xE1rio", "MG", -18.4096, -46.4165, "5067"], [3153608, "Prudente de Morais", "MG", -19.4742, -44.1591, "5071"], [3153707, "Quartel Geral", "MG", -19.2703, -45.5569, "5073"], [3153806, "Queluzito", "MG", -20.7416, -43.8851, "5075"], [3153905, "Raposos", "MG", -19.9636, -43.8079, "5077"], [3154002, "Raul Soares", "MG", -20.1061, -42.4502, "5079"], [3154101, "Recreio", "MG", -21.5289, -42.4676, "5081"], [3154150, "Reduto", "MG", -20.2401, -41.9848, "0696"], [3154200, "Resende Costa", "MG", -20.9171, -44.2407, "5083"], [3154309, "Resplendor", "MG", -19.3194, -41.2462, "5085"], [3154408, "Ressaquinha", "MG", -21.0642, -43.7598, "5087"], [3154457, "Riachinho", "MG", -16.2258, -45.9888, "2901"], [3154507, "Riacho dos Machados", "MG", -16.0091, -43.0488, "5089"], [3154705, "Ribeir\xE3o Vermelho", "MG", -21.1879, -45.0637, "5093"], [3154606, "Ribeir\xE3o das Neves", "MG", -19.7621, -44.0844, "5091"], [3154804, "Rio Acima", "MG", -20.0876, -43.7878, "5095"], [3154903, "Rio Casca", "MG", -20.2285, -42.6462, "5097"], [3155009, "Rio Doce", "MG", -20.2412, -42.8995, "5099"], [3155207, "Rio Espera", "MG", -20.855, -43.4721, "5103"], [3155306, "Rio Manso", "MG", -20.2666, -44.3069, "5105"], [3155405, "Rio Novo", "MG", -21.4649, -43.1168, "5107"], [3155504, "Rio Parana\xEDba", "MG", -19.1861, -46.2455, "5109"], [3155603, "Rio Pardo de Minas", "MG", -15.616, -42.5405, "5111"], [3155702, "Rio Piracicaba", "MG", -19.9284, -43.1829, "5113"], [3155801, "Rio Pomba", "MG", -21.2712, -43.1696, "5115"], [3155900, "Rio Preto", "MG", -22.0861, -43.8293, "5117"], [3156007, "Rio Vermelho", "MG", -18.2922, -43.0018, "5119"], [3155108, "Rio do Prado", "MG", -16.6056, -40.5714, "5101"], [3156106, "Rit\xE1polis", "MG", -21.0276, -44.3204, "5121"], [3156205, "Rochedo de Minas", "MG", -21.6284, -43.0165, "5123"], [3156304, "Rodeiro", "MG", -21.2035, -42.8586, "5125"], [3156403, "Romaria", "MG", -18.8838, -47.5782, "5127"], [3156452, "Ros\xE1rio da Limeira", "MG", -20.9812, -42.5112, "0698"], [3156502, "Rubelita", "MG", -16.4053, -42.261, "5129"], [3156601, "Rubim", "MG", -16.3775, -40.5397, "5131"], [3156700, "Sabar\xE1", "MG", -19.884, -43.8263, "5133"], [3156809, "Sabin\xF3polis", "MG", -18.6653, -43.0752, "5135"], [3156908, "Sacramento", "MG", -19.8622, -47.4508, "5137"], [3157005, "Salinas", "MG", -16.1753, -42.2964, "5139"], [3157104, "Salto da Divisa", "MG", -16.0063, -39.9391, "5141"], [3157203, "Santa B\xE1rbara", "MG", -19.9604, -43.4101, "5143"], [3157252, "Santa B\xE1rbara do Leste", "MG", -19.9753, -42.1457, "2667"], [3157278, "Santa B\xE1rbara do Monte Verde", "MG", -21.9592, -43.7027, "0700"], [3157302, "Santa B\xE1rbara do Tug\xFArio", "MG", -21.2431, -43.5607, "5145"], [3157336, "Santa Cruz de Minas", "MG", -21.1241, -44.2202, "0702"], [3157377, "Santa Cruz de Salinas", "MG", -16.0967, -41.7418, "0704"], [3157401, "Santa Cruz do Escalvado", "MG", -20.2372, -42.8169, "5147"], [3157500, "Santa Efig\xEAnia de Minas", "MG", -18.8235, -42.4388, "5149"], [3157609, "Santa F\xE9 de Minas", "MG", -16.6859, -45.4102, "5151"], [3157658, "Santa Helena de Minas", "MG", -16.9707, -40.6727, "0706"], [3157708, "Santa Juliana", "MG", -19.3108, -47.5322, "5153"], [3157807, "Santa Luzia", "MG", -19.7548, -43.8497, "5155"], [3157906, "Santa Margarida", "MG", -20.3839, -42.2519, "5157"], [3158003, "Santa Maria de Itabira", "MG", -19.4431, -43.1064, "5159"], [3158102, "Santa Maria do Salto", "MG", -16.2479, -40.1512, "5161"], [3158201, "Santa Maria do Sua\xE7u\xED", "MG", -18.1896, -42.4139, "5163"], [3159209, "Santa Rita de Caldas", "MG", -22.0292, -46.3385, "5183"], [3159407, "Santa Rita de Ibitipoca", "MG", -21.5658, -43.9163, "5187"], [3159308, "Santa Rita de Jacutinga", "MG", -22.1474, -44.0977, "5185"], [3159357, "Santa Rita de Minas", "MG", -19.876, -42.1363, "2669"], [3159506, "Santa Rita do Itueto", "MG", -19.3576, -41.3821, "5189"], [3159605, "Santa Rita do Sapuca\xED", "MG", -22.2461, -45.7034, "5191"], [3159704, "Santa Rosa da Serra", "MG", -19.5186, -45.9611, "5193"], [3159803, "Santa Vit\xF3ria", "MG", -18.8414, -50.1208, "5195"], [3158300, "Santana da Vargem", "MG", -21.2449, -45.5005, "5165"], [3158409, "Santana de Cataguases", "MG", -21.2893, -42.5524, "5167"], [3158508, "Santana de Pirapama", "MG", -18.9962, -44.0409, "5169"], [3158607, "Santana do Deserto", "MG", -21.9512, -43.1583, "5171"], [3158706, "Santana do Garamb\xE9u", "MG", -21.5983, -44.105, "5173"], [3158805, "Santana do Jacar\xE9", "MG", -20.9007, -45.1285, "5175"], [3158904, "Santana do Manhua\xE7u", "MG", -20.1031, -41.9278, "5177"], [3158953, "Santana do Para\xEDso", "MG", -19.3661, -42.5446, "2673"], [3159001, "Santana do Riacho", "MG", -19.1662, -43.722, "5179"], [3159100, "Santana dos Montes", "MG", -20.7868, -43.6949, "5181"], [3159902, "Santo Ant\xF4nio do Amparo", "MG", -20.943, -44.9176, "5197"], [3160009, "Santo Ant\xF4nio do Aventureiro", "MG", -21.7606, -42.8115, "5199"], [3160108, "Santo Ant\xF4nio do Grama", "MG", -20.3185, -42.6047, "5201"], [3160207, "Santo Ant\xF4nio do Itamb\xE9", "MG", -18.4609, -43.3006, "5203"], [3160306, "Santo Ant\xF4nio do Jacinto", "MG", -16.5332, -40.1817, "5205"], [3160405, "Santo Ant\xF4nio do Monte", "MG", -20.085, -45.2947, "5207"], [3160454, "Santo Ant\xF4nio do Retiro", "MG", -15.3393, -42.6171, "0708"], [3160504, "Santo Ant\xF4nio do Rio Abaixo", "MG", -19.2374, -43.2604, "5209"], [3160603, "Santo Hip\xF3lito", "MG", -18.2968, -44.2229, "5211"], [3160702, "Santos Dumont", "MG", -21.4634, -43.5499, "5213"], [3165404, "Sapuca\xED-Mirim", "MG", -22.7409, -45.738, "5307"], [3165503, "Sardo\xE1", "MG", -18.7828, -42.3629, "5309"], [3165537, "Sarzedo", "MG", -20.0367, -44.1446, "0730"], [3165560, "Sem-Peixe", "MG", -20.1008, -42.8483, "0734"], [3165578, "Senador Amaral", "MG", -22.5869, -46.1763, "2689"], [3165602, "Senador Cortes", "MG", -21.7986, -42.9424, "5311"], [3165701, "Senador Firmino", "MG", -20.9158, -43.0904, "5313"], [3165800, "Senador Jos\xE9 Bento", "MG", -22.1633, -46.1792, "5315"], [3165909, "Senador Modestino Gon\xE7alves", "MG", -17.9465, -43.2172, "5317"], [3166006, "Senhora de Oliveira", "MG", -20.7972, -43.3394, "5319"], [3166105, "Senhora do Porto", "MG", -18.8909, -43.0799, "5321"], [3166204, "Senhora dos Rem\xE9dios", "MG", -21.0351, -43.5812, "5323"], [3166303, "Sericita", "MG", -20.4748, -42.4828, "5325"], [3166402, "Seritinga", "MG", -21.9134, -44.518, "5327"], [3166501, "Serra Azul de Minas", "MG", -18.3602, -43.1675, "5329"], [3166600, "Serra da Saudade", "MG", -19.4447, -45.795, "5331"], [3166808, "Serra do Salitre", "MG", -19.1083, -46.6961, "5335"], [3166709, "Serra dos Aimor\xE9s", "MG", -17.7872, -40.2453, "5333"], [3166907, "Serrania", "MG", -21.5441, -46.0417, "5337"], [3167004, "Serranos", "MG", -21.8857, -44.5125, "5339"], [3166956, "Serran\xF3polis de Minas", "MG", -15.8176, -42.8732, "0736"], [3167103, "Serro", "MG", -18.5991, -43.3744, "5341"], [3167202, "Sete Lagoas", "MG", -19.4569, -44.2413, "5343"], [3165552, "Setubinha", "MG", -17.6002, -42.1587, "0732"], [3167301, "Silveir\xE2nia", "MG", -21.1615, -43.2128, "5345"], [3167400, "Silvian\xF3polis", "MG", -22.0274, -45.8385, "5347"], [3167608, "Simon\xE9sia", "MG", -20.1341, -42.0091, "5351"], [3167509, "Sim\xE3o Pereira", "MG", -21.964, -43.3088, "5349"], [3167707, "Sobr\xE1lia", "MG", -19.2345, -42.0998, "5353"], [3167806, "Soledade de Minas", "MG", -22.0554, -45.0464, "5355"], [3160801, "S\xE3o Bento Abade", "MG", -21.5839, -45.0699, "5215"], [3160900, "S\xE3o Br\xE1s do Sua\xE7u\xED", "MG", -20.6242, -43.9515, "5217"], [3160959, "S\xE3o Domingos das Dores", "MG", -19.5246, -42.0106, "0710"], [3161007, "S\xE3o Domingos do Prata", "MG", -19.8678, -42.971, "5219"], [3161106, "S\xE3o Francisco", "MG", -15.9514, -44.8593, "5221"], [3161205, "S\xE3o Francisco de Paula", "MG", -20.7036, -44.9838, "5223"], [3161304, "S\xE3o Francisco de Sales", "MG", -19.8611, -49.7727, "5225"], [3161403, "S\xE3o Francisco do Gl\xF3ria", "MG", -20.7923, -42.2673, "5227"], [3161056, "S\xE3o F\xE9lix de Minas", "MG", -18.5959, -41.4889, "0712"], [3161502, "S\xE3o Geraldo", "MG", -20.9252, -42.8364, "5229"], [3161601, "S\xE3o Geraldo da Piedade", "MG", -18.8411, -42.2867, "5231"], [3161650, "S\xE3o Geraldo do Baixio", "MG", -18.9097, -41.363, "0714"], [3161700, "S\xE3o Gon\xE7alo do Abaet\xE9", "MG", -18.3315, -45.8265, "5233"], [3161809, "S\xE3o Gon\xE7alo do Par\xE1", "MG", -19.9822, -44.8593, "5235"], [3161908, "S\xE3o Gon\xE7alo do Rio Abaixo", "MG", -19.8221, -43.366, "5237"], [3125507, "S\xE3o Gon\xE7alo do Rio Preto", "MG", -18.0025, -43.3854, "4509"], [3162005, "S\xE3o Gon\xE7alo do Sapuca\xED", "MG", -21.8932, -45.5893, "5239"], [3162104, "S\xE3o Gotardo", "MG", -19.3087, -46.0465, "5241"], [3162922, "S\xE3o Joaquim de Bicas", "MG", -20.048, -44.2749, "0722"], [3162948, "S\xE3o Jos\xE9 da Barra", "MG", -20.7178, -46.313, "0724"], [3162955, "S\xE3o Jos\xE9 da Lapa", "MG", -19.6971, -43.9586, "2649"], [3163003, "S\xE3o Jos\xE9 da Safira", "MG", -18.3243, -42.1431, "5259"], [3163102, "S\xE3o Jos\xE9 da Varginha", "MG", -19.7006, -44.556, "5261"], [3163201, "S\xE3o Jos\xE9 do Alegre", "MG", -22.3243, -45.5258, "5263"], [3163300, "S\xE3o Jos\xE9 do Divino", "MG", -18.4793, -41.3907, "5265"], [3163409, "S\xE3o Jos\xE9 do Goiabal", "MG", -19.9214, -42.7035, "5267"], [3163508, "S\xE3o Jos\xE9 do Jacuri", "MG", -18.281, -42.6729, "5269"], [3163607, "S\xE3o Jos\xE9 do Mantimento", "MG", -20.0058, -41.7486, "5271"], [3162203, "S\xE3o Jo\xE3o Batista do Gl\xF3ria", "MG", -20.635, -46.508, "5243"], [3162807, "S\xE3o Jo\xE3o Evangelista", "MG", -18.548, -42.7655, "5255"], [3162906, "S\xE3o Jo\xE3o Nepomuceno", "MG", -21.5381, -43.0069, "5257"], [3162252, "S\xE3o Jo\xE3o da Lagoa", "MG", -16.8455, -44.3507, "0716"], [3162302, "S\xE3o Jo\xE3o da Mata", "MG", -21.928, -45.9297, "5245"], [3162401, "S\xE3o Jo\xE3o da Ponte", "MG", -15.9271, -44.0096, "5247"], [3162450, "S\xE3o Jo\xE3o das Miss\xF5es", "MG", -14.8859, -44.0922, "0718"], [3162500, "S\xE3o Jo\xE3o del Rei", "MG", -21.1311, -44.2526, "5249"], [3162559, "S\xE3o Jo\xE3o do Manhua\xE7u", "MG", -20.3933, -42.1533, "2677"], [3162575, "S\xE3o Jo\xE3o do Manteninha", "MG", -18.723, -41.1628, "2679"], [3162609, "S\xE3o Jo\xE3o do Oriente", "MG", -19.3384, -42.1575, "5251"], [3162658, "S\xE3o Jo\xE3o do Pacu\xED", "MG", -16.5373, -44.5134, "0720"], [3162708, "S\xE3o Jo\xE3o do Para\xEDso", "MG", -15.3168, -42.0213, "5253"], [3163706, "S\xE3o Louren\xE7o", "MG", -22.1166, -45.0506, "5273"], [3163805, "S\xE3o Miguel do Anta", "MG", -20.7067, -42.7174, "5275"], [3163904, "S\xE3o Pedro da Uni\xE3o", "MG", -21.131, -46.6123, "5277"], [3164100, "S\xE3o Pedro do Sua\xE7u\xED", "MG", -18.3609, -42.5981, "5281"], [3164001, "S\xE3o Pedro dos Ferros", "MG", -20.1732, -42.5251, "5279"], [3164209, "S\xE3o Rom\xE3o", "MG", -16.3641, -45.0749, "5283"], [3164308, "S\xE3o Roque de Minas", "MG", -20.249, -46.3639, "5285"], [3164407, "S\xE3o Sebasti\xE3o da Bela Vista", "MG", -22.1583, -45.7546, "5287"], [3164431, "S\xE3o Sebasti\xE3o da Vargem Alegre", "MG", -19.7477, -43.3679, "0726"], [3164472, "S\xE3o Sebasti\xE3o do Anta", "MG", -19.5064, -41.985, "0728"], [3164506, "S\xE3o Sebasti\xE3o do Maranh\xE3o", "MG", -18.0873, -42.5659, "5289"], [3164605, "S\xE3o Sebasti\xE3o do Oeste", "MG", -20.2758, -45.0063, "5291"], [3164704, "S\xE3o Sebasti\xE3o do Para\xEDso", "MG", -20.9167, -46.9837, "5293"], [3164803, "S\xE3o Sebasti\xE3o do Rio Preto", "MG", -19.2959, -43.1757, "5295"], [3164902, "S\xE3o Sebasti\xE3o do Rio Verde", "MG", -22.2183, -44.9761, "5297"], [3165206, "S\xE3o Thom\xE9 das Letras", "MG", -21.7218, -44.9849, "5303"], [3165008, "S\xE3o Tiago", "MG", -20.9075, -44.5098, "5299"], [3165107, "S\xE3o Tom\xE1s de Aquino", "MG", -20.7791, -47.0962, "5301"], [3165305, "S\xE3o Vicente de Minas", "MG", -21.7042, -44.4431, "5305"], [3167905, "Tabuleiro", "MG", -21.3632, -43.2381, "5357"], [3168002, "Taiobeiras", "MG", -15.8106, -42.2259, "5359"], [3168051, "Taparuba", "MG", -19.7621, -41.608, "0738"], [3168101, "Tapira", "MG", -19.9166, -46.8264, "5361"], [3168200, "Tapira\xED", "MG", -19.8936, -46.0221, "5363"], [3168309, "Taquara\xE7u de Minas", "MG", -19.6652, -43.6922, "5365"], [3168408, "Tarumirim", "MG", -19.2835, -42.0097, "5367"], [3168507, "Teixeiras", "MG", -20.6561, -42.8564, "5369"], [3168606, "Te\xF3filo Otoni", "MG", -17.8595, -41.5087, "5371"], [3168705, "Tim\xF3teo", "MG", -19.5811, -42.6471, "5373"], [3168804, "Tiradentes", "MG", -21.1102, -44.1744, "5375"], [3168903, "Tiros", "MG", -19.0037, -45.9626, "5377"], [3169e3, "Tocantins", "MG", -21.1774, -43.0127, "5379"], [3169059, "Tocos do Moji", "MG", -22.3698, -46.0971, "0740"], [3169109, "Toledo", "MG", -22.7421, -46.3728, "5381"], [3169208, "Tombos", "MG", -20.9086, -42.0228, "5383"], [3169307, "Tr\xEAs Cora\xE7\xF5es", "MG", -21.6921, -45.2511, "5385"], [3169356, "Tr\xEAs Marias", "MG", -18.2048, -45.2473, "4115"], [3169406, "Tr\xEAs Pontas", "MG", -21.3694, -45.5109, "5387"], [3169505, "Tumiritinga", "MG", -18.9844, -41.6527, "5389"], [3169604, "Tupaciguara", "MG", -18.5866, -48.6985, "5391"], [3169703, "Turmalina", "MG", -17.2828, -42.7285, "5393"], [3169802, "Turvol\xE2ndia", "MG", -21.8733, -45.7859, "5395"], [3170057, "Ubaporanga", "MG", -19.6351, -42.1059, "2671"], [3170008, "Uba\xED", "MG", -16.2885, -44.7783, "5399"], [3170107, "Uberaba", "MG", -19.7472, -47.9381, "5401"], [3170206, "Uberl\xE2ndia", "MG", -18.9141, -48.2749, "5403"], [3169901, "Ub\xE1", "MG", -21.1204, -42.9359, "5397"], [3170305, "Umburatiba", "MG", -17.2548, -40.5779, "5405"], [3170404, "Una\xED", "MG", -16.3592, -46.9022, "5407"], [3170438, "Uni\xE3o de Minas", "MG", -19.5299, -50.338, "0742"], [3170479, "Uruana de Minas", "MG", -16.0634, -46.2443, "0744"], [3170529, "Urucuia", "MG", -16.1244, -45.7352, "2699"], [3170503, "Uruc\xE2nia", "MG", -20.3521, -42.737, "5409"], [3170578, "Vargem Alegre", "MG", -19.5988, -42.2949, "0746"], [3170602, "Vargem Bonita", "MG", -20.3333, -46.3688, "5411"], [3170651, "Vargem Grande do Rio Pardo", "MG", -15.3987, -42.3085, "0748"], [3170701, "Varginha", "MG", -21.5556, -45.4364, "5413"], [3170750, "Varj\xE3o de Minas", "MG", -18.3741, -46.0313, "0750"], [3170909, "Varzel\xE2ndia", "MG", -15.6992, -44.0278, "5417"], [3171006, "Vazante", "MG", -17.9827, -46.9088, "5419"], [3171030, "Verdel\xE2ndia", "MG", -15.5845, -43.6121, "0752"], [3171071, "Veredinha", "MG", -17.3974, -42.7307, "0754"], [3171154, "Vermelho Novo", "MG", -20.0406, -42.2688, "0756"], [3171105, "Ver\xEDssimo", "MG", -19.6657, -48.3118, "5423"], [3171204, "Vespasiano", "MG", -19.6883, -43.9239, "5425"], [3171402, "Vieiras", "MG", -20.867, -42.2401, "5429"], [3171600, "Virgem da Lapa", "MG", -16.807, -42.3431, "5433"], [3171808, "Virgin\xF3polis", "MG", -18.8154, -42.7015, "5437"], [3171907, "Virgol\xE2ndia", "MG", -18.4738, -42.3067, "5439"], [3171709, "Virg\xEDnia", "MG", -22.3264, -45.0965, "5435"], [3172004, "Visconde do Rio Branco", "MG", -21.0127, -42.8361, "5441"], [3171303, "Vi\xE7osa", "MG", -20.7559, -42.8742, "5427"], [3172103, "Volta Grande", "MG", -21.7671, -42.5375, "5443"], [3170800, "V\xE1rzea da Palma", "MG", -17.5944, -44.7226, "5415"], [3172202, "Wenceslau Braz", "MG", -22.5368, -45.3626, "5421"], [3100609, "\xC1gua Boa", "MG", -17.9914, -42.3806, "4011"], [3100708, "\xC1gua Comprida", "MG", -20.0576, -48.1069, "4013"], [3100906, "\xC1guas Formosas", "MG", -17.0802, -40.9384, "4017"], [3101003, "\xC1guas Vermelhas", "MG", -15.7431, -41.4571, "4019"], [5000252, "Alcin\xF3polis", "MS", -18.3255, -53.7042, "0141"], [5000609, "Amambai", "MS", -23.1058, -55.2253, "9011"], [5000708, "Anast\xE1cio", "MS", -20.4823, -55.8104, "9013"], [5000807, "Anauril\xE2ndia", "MS", -22.1852, -52.7191, "9015"], [5000856, "Ang\xE9lica", "MS", -22.1527, -53.7708, "9169"], [5000906, "Ant\xF4nio Jo\xE3o", "MS", -22.1927, -55.9517, "9017"], [5001003, "Aparecida do Taboado", "MS", -20.0873, -51.0961, "9019"], [5001102, "Aquidauana", "MS", -20.4666, -55.7868, "9021"], [5001243, "Aral Moreira", "MS", -22.9385, -55.6334, "9171"], [5001508, "Bandeirantes", "MS", -19.9275, -54.3585, "9029"], [5001904, "Bataguassu", "MS", -21.7159, -52.4221, "9037"], [5002001, "Bataypor\xE3", "MS", -22.2944, -53.2705, "9039"], [5002100, "Bela Vista", "MS", -22.1073, -56.5263, "9041"], [5002159, "Bodoquena", "MS", -20.537, -56.7127, "9801"], [5002209, "Bonito", "MS", -21.1261, -56.4836, "9043"], [5002308, "Brasil\xE2ndia", "MS", -21.2544, -52.0365, "9045"], [5002407, "Caarap\xF3", "MS", -22.6368, -54.8209, "9055"], [5002605, "Camapu\xE3", "MS", -19.5347, -54.0431, "9049"], [5002704, "Campo Grande", "MS", -20.4486, -54.6295, "9051"], [5002803, "Caracol", "MS", -22.011, -57.0277, "9053"], [5002902, "Cassil\xE2ndia", "MS", -19.1179, -51.7313, "9057"], [5002951, "Chapad\xE3o do Sul", "MS", -18.788, -52.6263, "9787"], [5003108, "Corguinho", "MS", -19.8243, -54.8281, "9061"], [5003157, "Coronel Sapucaia", "MS", -23.2724, -55.5278, "9997"], [5003207, "Corumb\xE1", "MS", -19.0077, -57.651, "9063"], [5003256, "Costa Rica", "MS", -18.5432, -53.1287, "9803"], [5003306, "Coxim", "MS", -18.5013, -54.751, "9065"], [5003454, "Deod\xE1polis", "MS", -22.2763, -54.1682, "9175"], [5003488, "Dois Irm\xE3os do Buriti", "MS", -20.6848, -55.2915, "9793"], [5003504, "Douradina", "MS", -22.0405, -54.6158, "9805"], [5003702, "Dourados", "MS", -22.2231, -54.812, "9073"], [5003751, "Eldorado", "MS", -23.7868, -54.2838, "9173"], [5003900, "Figueir\xE3o", "MS", -18.6782, -53.638, "1178"], [5003801, "F\xE1tima do Sul", "MS", -22.3789, -54.5131, "9075"], [5004007, "Gl\xF3ria de Dourados", "MS", -22.4136, -54.2335, "9079"], [5004106, "Guia Lopes da Laguna", "MS", -21.4583, -56.1117, "9081"], [5004304, "Iguatemi", "MS", -23.6736, -54.5637, "9085"], [5004403, "Inoc\xEAncia", "MS", -19.7277, -51.9281, "9087"], [5004502, "Itapor\xE3", "MS", -22.08, -54.7934, "9089"], [5004601, "Itaquira\xED", "MS", -23.4779, -54.187, "9807"], [5004700, "Ivinhema", "MS", -22.3046, -53.8184, "9093"], [5004809, "Japor\xE3", "MS", -23.8903, -54.4059, "0161"], [5004908, "Jaraguari", "MS", -20.1386, -54.3996, "9097"], [5005004, "Jardim", "MS", -21.4799, -56.1489, "9099"], [5005103, "Jate\xED", "MS", -22.4806, -54.3079, "9101"], [5005152, "Juti", "MS", -22.8596, -54.6061, "9923"], [5005202, "Lad\xE1rio", "MS", -19.0089, -57.5973, "9103"], [5005251, "Laguna Carap\xE3", "MS", -22.5448, -55.1502, "0163"], [5005400, "Maracaju", "MS", -21.6105, -55.1678, "9107"], [5005608, "Miranda", "MS", -20.2355, -56.3746, "9111"], [5005681, "Mundo Novo", "MS", -23.9355, -54.281, "9179"], [5005707, "Navira\xED", "MS", -23.0618, -54.1995, "9113"], [5005806, "Nioaque", "MS", -21.1419, -55.8296, "9115"], [5006002, "Nova Alvorada do Sul", "MS", -21.4657, -54.3825, "0143"], [5006200, "Nova Andradina", "MS", -22.238, -53.3437, "9123"], [5006259, "Novo Horizonte do Sul", "MS", -22.6693, -53.8601, "0159"], [5006309, "Parana\xEDba", "MS", -19.6746, -51.1909, "9125"], [5006358, "Paranhos", "MS", -23.8911, -55.429, "9739"], [5006275, "Para\xEDso das \xC1guas", "MS", -19.0216, -53.0116, "1196"], [5006408, "Pedro Gomes", "MS", -18.0996, -54.5507, "9127"], [5006606, "Ponta Por\xE3", "MS", -22.5296, -55.7203, "9131"], [5006903, "Porto Murtinho", "MS", -21.6981, -57.8836, "9137"], [5007109, "Ribas do Rio Pardo", "MS", -20.4445, -53.7588, "9141"], [5007208, "Rio Brilhante", "MS", -21.8033, -54.5427, "9143"], [5007307, "Rio Negro", "MS", -19.447, -54.9859, "9145"], [5007406, "Rio Verde de Mato Grosso", "MS", -18.9249, -54.8434, "9147"], [5007505, "Rochedo", "MS", -19.9565, -54.8848, "9149"], [5007554, "Santa Rita do Pardo", "MS", -21.3016, -52.8333, "9745"], [5007802, "Selv\xEDria", "MS", -20.3637, -51.4192, "9811"], [5007703, "Sete Quedas", "MS", -23.9705, -55.0398, "9813"], [5007901, "Sidrol\xE2ndia", "MS", -20.9302, -54.9692, "9157"], [5007935, "Sonora", "MS", -17.5698, -54.7551, "9757"], [5007695, "S\xE3o Gabriel do Oeste", "MS", -19.3889, -54.5507, "9809"], [5007950, "Tacuru", "MS", -23.636, -55.0141, "9815"], [5007976, "Taquarussu", "MS", -22.4898, -53.3519, "9817"], [5008008, "Terenos", "MS", -20.4378, -54.8647, "9159"], [5008305, "Tr\xEAs Lagoas", "MS", -20.7849, -51.7007, "9165"], [5008404, "Vicentina", "MS", -22.4098, -54.4415, "9187"], [5000203, "\xC1gua Clara", "MS", -20.4452, -52.879, "9003"], [5100102, "Acorizal", "MT", -15.194, -56.3632, "9001"], [5100250, "Alta Floresta", "MT", -9.8667, -56.0867, "8987"], [5100300, "Alto Araguaia", "MT", -17.3153, -53.2181, "9005"], [5100359, "Alto Boa Vista", "MT", -11.6732, -51.3883, "0127"], [5100409, "Alto Gar\xE7as", "MT", -16.9462, -53.5272, "9007"], [5100508, "Alto Paraguai", "MT", -14.5137, -56.4776, "9009"], [5100607, "Alto Taquari", "MT", -17.8241, -53.2792, "9911"], [5100805, "Apiac\xE1s", "MT", -9.5398, -57.4587, "9773"], [5101001, "Araguaiana", "MT", -15.7291, -51.8341, "9869"], [5101209, "Araguainha", "MT", -16.857, -53.0318, "9023"], [5101258, "Araputanga", "MT", -15.4641, -58.3425, "8989"], [5101308, "Aren\xE1polis", "MT", -14.4472, -56.8437, "9025"], [5101407, "Aripuan\xE3", "MT", -10.1723, -59.4568, "9027"], [5101704, "Barra do Bugres", "MT", -15.0702, -57.1878, "9033"], [5101803, "Barra do Gar\xE7as", "MT", -15.8804, -52.264, "9035"], [5101605, "Bar\xE3o de Melga\xE7o", "MT", -16.2067, -55.9623, "9031"], [5101837, "Boa Esperan\xE7a do Norte", "MT", -13.5067, -55.1486, "1182"], [5101852, "Bom Jesus do Araguaia", "MT", -12.1706, -51.5032, "1078"], [5101902, "Brasnorte", "MT", -12.1474, -57.9833, "9873"], [5102603, "Campin\xE1polis", "MT", -14.5162, -52.893, "9863"], [5102637, "Campo Novo do Parecis", "MT", -13.6587, -57.8907, "9777"], [5102678, "Campo Verde", "MT", -15.545, -55.1626, "9779"], [5102686, "Campos de J\xFAlio", "MT", -13.7242, -59.2858, "1032"], [5102694, "Canabrava do Norte", "MT", -11.0556, -51.8209, "0129"], [5102702, "Canarana", "MT", -13.5515, -52.2705, "9193"], [5102793, "Carlinda", "MT", -9.9491, -55.8417, "1034"], [5102850, "Castanheira", "MT", -11.1251, -58.6081, "9783"], [5103007, "Chapada dos Guimar\xE3es", "MT", -15.4643, -55.7499, "9059"], [5103056, "Cl\xE1udia", "MT", -11.5075, -54.8835, "9789"], [5103106, "Cocalinho", "MT", -14.3903, -51.0001, "9865"], [5103254, "Colniza", "MT", -9.4612, -59.2252, "1080"], [5103205, "Col\xEDder", "MT", -10.8135, -55.461, "8979"], [5103304, "Comodoro", "MT", -13.6614, -59.7848, "9883"], [5103353, "Confresa", "MT", -10.6437, -51.5699, "0131"], [5103361, "Conquista D'Oeste", "MT", -14.5381, -59.5444, "1082"], [5103379, "Cotrigua\xE7u", "MT", -9.8566, -58.4192, "0089"], [5103403, "Cuiab\xE1", "MT", -15.601, -56.0974, "9067"], [5103437, "Curvel\xE2ndia", "MT", -15.6084, -57.9133, "1084"], [5102504, "C\xE1ceres", "MT", -16.0764, -57.6818, "9047"], [5103452, "Denise", "MT", -14.7324, -57.0583, "9833"], [5103502, "Diamantino", "MT", -14.4037, -56.4366, "9069"], [5103601, "Dom Aquino", "MT", -15.8099, -54.9223, "9071"], [5103700, "Feliz Natal", "MT", -12.385, -54.9227, "1036"], [5103809, "Figueir\xF3polis D'Oeste", "MT", -15.4439, -58.7391, "9881"], [5103858, "Ga\xFAcha do Norte", "MT", -13.2443, -53.0809, "1038"], [5103908, "General Carneiro", "MT", -15.7094, -52.7574, "9077"], [5103957, "Gl\xF3ria D'Oeste", "MT", -15.768, -58.3108, "0135"], [5104104, "Guarant\xE3 do Norte", "MT", -9.9622, -54.9121, "9887"], [5104203, "Guiratinga", "MT", -16.346, -53.7575, "9083"], [5104500, "Indiava\xED", "MT", -15.4921, -58.5802, "9877"], [5104526, "Ipiranga do Norte", "MT", -12.2408, -56.1531, "1184"], [5104542, "Itanhang\xE1", "MT", -12.2259, -56.6463, "1186"], [5104559, "Ita\xFAba", "MT", -11.0614, -55.2766, "9901"], [5104609, "Itiquira", "MT", -17.2147, -54.1422, "9091"], [5104807, "Jaciara", "MT", -15.9548, -54.9733, "9095"], [5104906, "Jangada", "MT", -15.235, -56.4917, "9861"], [5105002, "Jauru", "MT", -15.3342, -58.8723, "8991"], [5105101, "Juara", "MT", -11.2639, -57.5244, "9819"], [5105176, "Juruena", "MT", -10.3178, -58.3592, "9921"], [5105200, "Juscimeira", "MT", -16.0633, -54.8859, "9189"], [5105150, "Ju\xEDna", "MT", -11.3728, -58.7483, "9831"], [5105234, "Lambari D'Oeste", "MT", -15.3188, -58.0046, "0137"], [5105259, "Lucas do Rio Verde", "MT", -13.0588, -55.9042, "9925"], [5105309, "Luciara", "MT", -11.2219, -50.6676, "9105"], [5105580, "Marcel\xE2ndia", "MT", -11.0463, -54.4377, "9899"], [5105606, "Matup\xE1", "MT", -10.1821, -54.9467, "9929"], [5105622, "Mirassol d'Oeste", "MT", -15.6759, -58.0951, "9177"], [5105903, "Nobres", "MT", -14.7192, -56.3284, "9117"], [5106e3, "Nortel\xE2ndia", "MT", -14.454, -56.7945, "9119"], [5106109, "Nossa Senhora do Livramento", "MT", -15.772, -56.3432, "9121"], [5106158, "Nova Bandeirantes", "MT", -9.8498, -57.8139, "0117"], [5106208, "Nova Brasil\xE2ndia", "MT", -14.9612, -54.9685, "8981"], [5106216, "Nova Cana\xE3 do Norte", "MT", -10.558, -55.953, "9889"], [5108808, "Nova Guarita", "MT", -10.312, -55.4061, "0121"], [5106182, "Nova Lacerda", "MT", -14.4727, -59.6001, "1040"], [5108857, "Nova Maril\xE2ndia", "MT", -14.3568, -56.9696, "0103"], [5108907, "Nova Maring\xE1", "MT", -13.0136, -57.0908, "0111"], [5108956, "Nova Monte Verde", "MT", -10, -57.5261, "0119"], [5106224, "Nova Mutum", "MT", -13.8374, -56.0743, "9937"], [5106174, "Nova Nazar\xE9", "MT", -13.9486, -51.8002, "1086"], [5106232, "Nova Ol\xEDmpia", "MT", -14.7889, -57.2886, "9893"], [5106190, "Nova Santa Helena", "MT", -10.8651, -55.1872, "1088"], [5106240, "Nova Ubirat\xE3", "MT", -12.9834, -55.2556, "1042"], [5106257, "Nova Xavantina", "MT", -14.6771, -52.3502, "9195"], [5106273, "Novo Horizonte do Norte", "MT", -11.4089, -57.3488, "9903"], [5106265, "Novo Mundo", "MT", -9.9562, -55.2029, "1044"], [5106315, "Novo Santo Ant\xF4nio", "MT", -12.2875, -50.9686, "1090"], [5106281, "Novo S\xE3o Joaquim", "MT", -14.9054, -53.0194, "9867"], [5106307, "Paranatinga", "MT", -14.4265, -54.0524, "8983"], [5106299, "Parana\xEDta", "MT", -9.6584, -56.4786, "9885"], [5106372, "Pedra Preta", "MT", -16.6245, -54.4722, "9181"], [5106422, "Peixoto de Azevedo", "MT", -10.2262, -54.9794, "9891"], [5106455, "Planalto da Serra", "MT", -14.6518, -54.7819, "0091"], [5106505, "Pocon\xE9", "MT", -16.266, -56.6261, "9129"], [5106653, "Pontal do Araguaia", "MT", -15.9274, -52.3273, "0095"], [5106703, "Ponte Branca", "MT", -16.7584, -52.8369, "9133"], [5106752, "Pontes e Lacerda", "MT", -15.2219, -59.3435, "8999"], [5106778, "Porto Alegre do Norte", "MT", -10.8761, -51.6357, "9895"], [5106828, "Porto Esperidi\xE3o", "MT", -15.857, -58.4619, "9875"], [5106851, "Porto Estrela", "MT", -15.3235, -57.2204, "0101"], [5106802, "Porto dos Ga\xFAchos", "MT", -11.533, -57.4132, "9135"], [5107008, "Poxor\xE9u", "MT", -15.8299, -54.4208, "9139"], [5107040, "Primavera do Leste", "MT", -15.544, -54.2811, "9871"], [5107065, "Quer\xEAncia", "MT", -12.6093, -52.1821, "0097"], [5107156, "Reserva do Caba\xE7al", "MT", -15.0743, -58.4585, "9879"], [5107180, "Ribeir\xE3o Cascalheira", "MT", -12.9367, -51.8244, "9741"], [5107198, "Ribeir\xE3ozinho", "MT", -16.4856, -52.6924, "0099"], [5107206, "Rio Branco", "MT", -15.2483, -58.1259, "8995"], [5107578, "Rondol\xE2ndia", "MT", -10.8376, -61.4697, "1092"], [5107602, "Rondon\xF3polis", "MT", -16.4673, -54.6372, "9151"], [5107701, "Ros\xE1rio Oeste", "MT", -14.8259, -56.4236, "9153"], [5107750, "Salto do C\xE9u", "MT", -15.1303, -58.1317, "8997"], [5107248, "Santa Carmem", "MT", -11.9125, -55.2263, "0123"], [5107743, "Santa Cruz do Xingu", "MT", -10.1532, -52.3953, "1094"], [5107768, "Santa Rita do Trivelato", "MT", -13.8146, -55.2706, "1096"], [5107776, "Santa Terezinha", "MT", -10.4704, -50.514, "9197"], [5107263, "Santo Afonso", "MT", -14.4945, -57.0091, "0115"], [5107792, "Santo Ant\xF4nio do Leste", "MT", -14.805, -53.6075, "1098"], [5107800, "Santo Ant\xF4nio do Leverger", "MT", -15.8632, -56.0788, "9155"], [5107875, "Sapezal", "MT", -12.9892, -58.7645, "1046"], [5107883, "Serra Nova Dourada", "MT", -12.0896, -51.4025, "1100"], [5107909, "Sinop", "MT", -11.8604, -55.5091, "8985"], [5107925, "Sorriso", "MT", -12.5425, -55.7211, "9907"], [5107859, "S\xE3o F\xE9lix do Araguaia", "MT", -11.615, -50.6706, "9183"], [5107297, "S\xE3o Jos\xE9 do Povo", "MT", -16.4549, -54.2487, "6087"], [5107305, "S\xE3o Jos\xE9 do Rio Claro", "MT", -13.4398, -56.7218, "9199"], [5107354, "S\xE3o Jos\xE9 do Xingu", "MT", -10.7982, -52.7486, "0133"], [5107107, "S\xE3o Jos\xE9 dos Quatro Marcos", "MT", -15.6276, -58.1772, "8993"], [5107404, "S\xE3o Pedro da Cipa", "MT", -16.0109, -54.9176, "0093"], [5107941, "Tabapor\xE3", "MT", -11.3007, -56.8312, "0125"], [5107958, "Tangar\xE1 da Serra", "MT", -14.6229, -57.4933, "9185"], [5108006, "Tapurah", "MT", -12.695, -56.5178, "9763"], [5108055, "Terra Nova do Norte", "MT", -10.517, -55.231, "9909"], [5108105, "Tesouro", "MT", -16.0809, -53.559, "9161"], [5108204, "Torixor\xE9u", "MT", -16.2006, -52.5571, "9163"], [5108303, "Uni\xE3o do Sul", "MT", -11.5308, -54.3616, "1048"], [5108352, "Vale de S\xE3o Domingos", "MT", -15.286, -59.0683, "1102"], [5108501, "Vera", "MT", -12.3017, -55.3045, "9905"], [5105507, "Vila Bela da Sant\xEDssima Trindade", "MT", -15.0068, -59.9504, "9109"], [5108600, "Vila Rica", "MT", -10.0137, -51.1186, "9897"], [5108402, "V\xE1rzea Grande", "MT", -15.6458, -56.1322, "9167"], [5100201, "\xC1gua Boa", "MT", -14.051, -52.1601, "9191"], [1500107, "Abaetetuba", "PA", -1.7218, -48.8788, "0401"], [1500131, "Abel Figueiredo", "PA", -4.9533, -48.3933, "0375"], [1500206, "Acar\xE1", "PA", -1.9538, -48.1985, "0403"], [1500305, "Afu\xE1", "PA", -0.1549, -50.3861, "0405"], [1500404, "Alenquer", "PA", -1.9462, -54.7384, "0407"], [1500503, "Almeirim", "PA", -1.529, -52.5788, "0409"], [1500602, "Altamira", "PA", -3.2041, -52.21, "0411"], [1500701, "Anaj\xE1s", "PA", -0.9968, -49.9354, "0413"], [1500800, "Ananindeua", "PA", -1.3639, -48.3743, "0415"], [1500859, "Anapu", "PA", -3.4699, -51.2003, "0040"], [1500909, "Augusto Corr\xEAa", "PA", -1.0511, -46.6147, "0417"], [1500958, "Aurora do Par\xE1", "PA", -2.149, -47.5677, "0389"], [1501006, "Aveiro", "PA", -3.6084, -55.3199, "0419"], [1501105, "Bagre", "PA", -1.9006, -50.1987, "0421"], [1501204, "Bai\xE3o", "PA", -2.7902, -49.6694, "0423"], [1501253, "Bannach", "PA", -7.3478, -50.3959, "0042"], [1501303, "Barcarena", "PA", -1.5119, -48.6195, "0425"], [1501451, "Belterra", "PA", -2.6361, -54.9374, "0044"], [1501402, "Bel\xE9m", "PA", -1.4554, -48.4898, "0427"], [1501501, "Benevides", "PA", -1.3618, -48.2434, "0429"], [1501576, "Bom Jesus do Tocantins", "PA", -5.0424, -48.6047, "0575"], [1501600, "Bonito", "PA", -1.3675, -47.3066, "0431"], [1501709, "Bragan\xE7a", "PA", -1.0613, -46.7826, "0433"], [1501725, "Brasil Novo", "PA", -3.2979, -52.534, "0639"], [1501758, "Brejo Grande do Araguaia", "PA", -5.6982, -48.4103, "0577"], [1501782, "Breu Branco", "PA", -3.7719, -49.5735, "0625"], [1501808, "Breves", "PA", -1.6804, -50.4791, "0435"], [1501907, "Bujaru", "PA", -1.5176, -48.0381, "0437"], [1502004, "Cachoeira do Arari", "PA", -1.0123, -48.9503, "0439"], [1501956, "Cachoeira do Piri\xE1", "PA", -1.7597, -46.5459, "0046"], [1502103, "Camet\xE1", "PA", -2.2429, -49.4979, "0441"], [1502152, "Cana\xE3 dos Caraj\xE1s", "PA", -6.4966, -49.8776, "0048"], [1502202, "Capanema", "PA", -1.2053, -47.1778, "0443"], [1502301, "Capit\xE3o Po\xE7o", "PA", -1.7478, -47.0629, "0445"], [1502400, "Castanhal", "PA", -1.298, -47.9167, "0447"], [1502509, "Chaves", "PA", -0.1642, -49.987, "0449"], [1502608, "Colares", "PA", -0.9364, -48.2803, "0451"], [1502707, "Concei\xE7\xE3o do Araguaia", "PA", -8.2614, -49.2689, "0453"], [1502756, "Conc\xF3rdia do Par\xE1", "PA", -1.9924, -47.9422, "0579"], [1502764, "Cumaru do Norte", "PA", -7.811, -50.7698, "0385"], [1502772, "Curion\xF3polis", "PA", -6.0996, -49.6068, "0581"], [1502806, "Curralinho", "PA", -1.8118, -49.7952, "0455"], [1502855, "Curu\xE1", "PA", -1.8878, -55.1168, "0050"], [1502905, "Curu\xE7\xE1", "PA", -0.7332, -47.8515, "0457"], [1502939, "Dom Eliseu", "PA", -4.1994, -47.8245, "0583"], [1502954, "Eldorado do Caraj\xE1s", "PA", -6.1039, -49.3553, "0377"], [1503002, "Faro", "PA", -2.1681, -56.7405, "0459"], [1503044, "Floresta do Araguaia", "PA", -7.5534, -49.7125, "0052"], [1503077, "Garraf\xE3o do Norte", "PA", -1.9299, -47.0505, "0585"], [1503093, "Goian\xE9sia do Par\xE1", "PA", -3.8434, -49.0974, "0627"], [1503101, "Gurup\xE1", "PA", -1.4141, -51.6338, "0461"], [1503200, "Igarap\xE9-A\xE7u", "PA", -1.1254, -47.626, "0463"], [1503309, "Igarap\xE9-Miri", "PA", -1.9753, -48.9575, "0465"], [1503408, "Inhangapi", "PA", -1.4349, -47.9114, "0467"], [1503457, "Ipixuna do Par\xE1", "PA", -2.5599, -47.5059, "0621"], [1503507, "Irituia", "PA", -1.7698, -47.446, "0469"], [1503606, "Itaituba", "PA", -4.2667, -55.9926, "0471"], [1503705, "Itupiranga", "PA", -5.1327, -49.3358, "0473"], [1503754, "Jacareacanga", "PA", -6.2147, -57.7544, "0631"], [1503804, "Jacund\xE1", "PA", -4.4462, -49.1153, "0475"], [1503903, "Juruti", "PA", -2.1635, -56.0889, "0477"], [1504e3, "Limoeiro do Ajuru", "PA", -1.8985, -49.3903, "0479"], [1504109, "Magalh\xE3es Barata", "PA", -0.8034, -47.6014, "0481"], [1504208, "Marab\xE1", "PA", -5.3807, -49.1327, "0483"], [1504307, "Maracan\xE3", "PA", -0.7789, -47.452, "0485"], [1504406, "Marapanim", "PA", -0.7147, -47.7034, "0487"], [1504422, "Marituba", "PA", -1.36, -48.3421, "0054"], [1504455, "Medicil\xE2ndia", "PA", -3.4464, -52.8875, "0589"], [1504505, "Melga\xE7o", "PA", -1.8032, -50.7149, "0489"], [1504604, "Mocajuba", "PA", -2.5831, -49.5042, "0491"], [1504703, "Moju", "PA", -1.8899, -48.7668, "0493"], [1504752, "Moju\xED dos Campos", "PA", -2.6822, -54.6425, "1190"], [1504802, "Monte Alegre", "PA", -1.9977, -54.0724, "0495"], [1504901, "Muan\xE1", "PA", -1.5394, -49.2224, "0497"], [1504059, "M\xE3e do Rio", "PA", -2.0568, -47.5601, "0587"], [1504950, "Nova Esperan\xE7a do Piri\xE1", "PA", -2.2669, -46.9731, "0391"], [1504976, "Nova Ipixuna", "PA", -4.9162, -49.0822, "0056"], [1505007, "Nova Timboteua", "PA", -1.2087, -47.3921, "0499"], [1505031, "Novo Progresso", "PA", -7.1435, -55.3786, "0633"], [1505064, "Novo Repartimento", "PA", -4.2475, -49.9499, "0629"], [1505205, "Oeiras do Par\xE1", "PA", -2.0036, -49.8628, "0503"], [1505304, "Oriximin\xE1", "PA", -1.7599, -55.8579, "0505"], [1505437, "Ouril\xE2ndia do Norte", "PA", -6.7529, -51.0858, "0591"], [1505403, "Our\xE9m", "PA", -1.5417, -47.1126, "0507"], [1505486, "Pacaj\xE1", "PA", -3.8354, -50.6399, "0593"], [1505494, "Palestina do Par\xE1", "PA", -5.7403, -48.3181, "0379"], [1505502, "Paragominas", "PA", -3.0021, -47.3527, "0509"], [1505536, "Parauapebas", "PA", -6.0678, -49.9037, "0595"], [1505551, "Pau d'Arco", "PA", -1.5977, -46.9268, "0387"], [1505601, "Peixe-Boi", "PA", -1.1938, -47.324, "0511"], [1505635, "Pi\xE7arra", "PA", -6.4378, -48.8716, "0058"], [1505650, "Placas", "PA", -3.8681, -54.2124, "0060"], [1505700, "Ponta de Pedras", "PA", -1.3959, -48.8661, "0513"], [1505809, "Portel", "PA", -1.9364, -50.8194, "0515"], [1505908, "Porto de Moz", "PA", -1.7469, -52.2361, "0517"], [1506005, "Prainha", "PA", -1.798, -53.4779, "0519"], [1506104, "Primavera", "PA", -0.9454, -47.1253, "0521"], [1506112, "Quatipuru", "PA", -0.8996, -47.0134, "0062"], [1506138, "Reden\xE7\xE3o", "PA", -8.0253, -50.0317, "0567"], [1506161, "Rio Maria", "PA", -7.3124, -50.0379, "0569"], [1506187, "Rondon do Par\xE1", "PA", -4.7779, -48.067, "0573"], [1506195, "Rur\xF3polis", "PA", -4.1003, -54.9092, "0597"], [1506203, "Salin\xF3polis", "PA", -0.6308, -47.3465, "0523"], [1506302, "Salvaterra", "PA", -0.7584, -48.5139, "0525"], [1506351, "Santa B\xE1rbara do Par\xE1", "PA", -1.1922, -48.238, "0369"], [1506401, "Santa Cruz do Arari", "PA", -0.661, -49.1771, "0527"], [1506500, "Santa Izabel do Par\xE1", "PA", -1.2969, -48.1606, "0529"], [1506559, "Santa Luzia do Par\xE1", "PA", -1.5215, -46.9008, "0371"], [1506583, "Santa Maria das Barreiras", "PA", -8.8578, -49.7215, "0599"], [1506609, "Santa Maria do Par\xE1", "PA", -1.3539, -47.5712, "0531"], [1506708, "Santana do Araguaia", "PA", -9.3281, -50.35, "0533"], [1506807, "Santar\xE9m", "PA", -2.4385, -54.6996, "0535"], [1506906, "Santar\xE9m Novo", "PA", -0.931, -47.3855, "0537"], [1507003, "Santo Ant\xF4nio do Tau\xE1", "PA", -1.1522, -48.1314, "0539"], [1507755, "Sapucaia", "PA", -6.9402, -49.6834, "0066"], [1507805, "Senador Jos\xE9 Porf\xEDrio", "PA", -4.3124, -51.5764, "0555"], [1507904, "Soure", "PA", -0.7303, -48.5015, "0557"], [1507102, "S\xE3o Caetano de Odivelas", "PA", -0.7473, -48.0246, "0541"], [1507151, "S\xE3o Domingos do Araguaia", "PA", -5.5373, -48.7366, "0381"], [1507201, "S\xE3o Domingos do Capim", "PA", -1.6877, -47.7665, "0543"], [1507409, "S\xE3o Francisco do Par\xE1", "PA", -1.1696, -47.7917, "0547"], [1507300, "S\xE3o F\xE9lix do Xingu", "PA", -6.6425, -51.9904, "0545"], [1507458, "S\xE3o Geraldo do Araguaia", "PA", -6.3947, -48.5592, "0619"], [1507466, "S\xE3o Jo\xE3o da Ponta", "PA", -0.8579, -47.918, "0064"], [1507474, "S\xE3o Jo\xE3o de Pirabas", "PA", -0.7802, -47.181, "0393"], [1507508, "S\xE3o Jo\xE3o do Araguaia", "PA", -5.3633, -48.7926, "0549"], [1507607, "S\xE3o Miguel do Guam\xE1", "PA", -1.6131, -47.4784, "0551"], [1507706, "S\xE3o Sebasti\xE3o da Boa Vista", "PA", -1.716, -49.5249, "0553"], [1507953, "Tail\xE2ndia", "PA", -2.9458, -48.9489, "0395"], [1507961, "Terra Alta", "PA", -1.0296, -47.9004, "0373"], [1507979, "Terra Santa", "PA", -2.1044, -56.4877, "0637"], [1508001, "Tom\xE9-A\xE7u", "PA", -2.413, -48.1415, "0559"], [1508035, "Tracuateua", "PA", -1.0765, -46.9031, "0068"], [1508050, "Trair\xE3o", "PA", -4.5735, -55.9429, "0635"], [1508084, "Tucum\xE3", "PA", -6.7469, -51.1626, "0397"], [1508100, "Tucuru\xED", "PA", -3.7657, -49.6773, "0561"], [1508126, "Ulian\xF3polis", "PA", -3.7501, -47.4892, "0623"], [1508159, "Uruar\xE1", "PA", -3.7152, -53.7396, "0399"], [1508209, "Vigia", "PA", -0.8612, -48.1386, "0563"], [1508308, "Viseu", "PA", -1.1912, -46.1399, "0565"], [1508357, "Vit\xF3ria do Xingu", "PA", -2.8792, -52.0088, "0641"], [1508407, "Xinguara", "PA", -7.0983, -49.9437, "0571"], [1500347, "\xC1gua Azul do Norte", "PA", -6.7905, -50.4791, "0383"], [1505106, "\xD3bidos", "PA", -1.9011, -55.5208, "0501"], [2500205, "Aguiar", "PB", -7.0918, -38.1681, "1903"], [2500304, "Alagoa Grande", "PB", -7.0394, -35.6206, "1905"], [2500403, "Alagoa Nova", "PB", -7.0538, -35.7591, "1907"], [2500502, "Alagoinha", "PB", -6.9466, -35.5332, "1909"], [2500536, "Alcantil", "PB", -7.7367, -36.0511, "0440"], [2500577, "Algod\xE3o de Janda\xEDra", "PB", -6.8929, -36.0129, "0442"], [2500601, "Alhandra", "PB", -7.4298, -34.9057, "1911"], [2500734, "Amparo", "PB", -7.555, -37.0628, "0444"], [2500775, "Aparecida", "PB", -6.7847, -38.0803, "0446"], [2500908, "Arara", "PB", -6.8281, -35.7552, "1917"], [2501005, "Araruna", "PB", -6.5485, -35.7498, "1919"], [2500809, "Ara\xE7agi", "PB", -6.8437, -35.3737, "1915"], [2501104, "Areia", "PB", -6.964, -35.6977, "1921"], [2501153, "Areia de Bara\xFAnas", "PB", -7.117, -36.9404, "0448"], [2501203, "Areial", "PB", -7.0479, -35.9313, "1923"], [2501302, "Aroeiras", "PB", -7.5447, -35.7066, "1925"], [2501351, "Assun\xE7\xE3o", "PB", -7.0723, -36.725, "0450"], [2501500, "Bananeiras", "PB", -6.7477, -35.6246, "1931"], [2501534, "Bara\xFAna", "PB", -6.6348, -36.2601, "0452"], [2501609, "Barra de Santa Rosa", "PB", -6.7182, -36.0671, "1933"], [2501575, "Barra de Santana", "PB", -7.5181, -35.9913, "0454"], [2501708, "Barra de S\xE3o Miguel", "PB", -7.746, -36.3209, "1935"], [2501807, "Bayeux", "PB", -7.1238, -34.9293, "1937"], [2501401, "Ba\xEDa da Trai\xE7\xE3o", "PB", -6.6921, -34.9381, "1929"], [2501906, "Bel\xE9m", "PB", -6.7426, -35.5166, "1939"], [2502003, "Bel\xE9m do Brejo do Cruz", "PB", -6.1852, -37.5348, "1941"], [2502052, "Bernardino Batista", "PB", -6.4457, -38.5521, "0456"], [2502102, "Boa Ventura", "PB", -7.4098, -38.2113, "1943"], [2502151, "Boa Vista", "PB", -7.2637, -36.2357, "0458"], [2502201, "Bom Jesus", "PB", -6.816, -38.6453, "1945"], [2502300, "Bom Sucesso", "PB", -6.4418, -37.9234, "1947"], [2502409, "Bonito de Santa F\xE9", "PB", -7.3134, -38.5133, "1949"], [2502508, "Boqueir\xE3o", "PB", -7.487, -36.1309, "1951"], [2502706, "Borborema", "PB", -6.802, -35.6187, "1955"], [2502805, "Brejo do Cruz", "PB", -6.3418, -37.4943, "1957"], [2502904, "Brejo dos Santos", "PB", -6.3707, -37.8253, "1959"], [2503001, "Caapor\xE3", "PB", -7.5135, -34.9055, "1961"], [2503100, "Cabaceiras", "PB", -7.489, -36.287, "1963"], [2503209, "Cabedelo", "PB", -6.9873, -34.8284, "1965"], [2503308, "Cachoeira dos \xCDndios", "PB", -6.9135, -38.676, "1967"], [2503407, "Cacimba de Areia", "PB", -7.1213, -37.1563, "1969"], [2503506, "Cacimba de Dentro", "PB", -6.6386, -35.7778, "1971"], [2503555, "Cacimbas", "PB", -7.2072, -37.0604, "0460"], [2503605, "Cai\xE7ara", "PB", -6.6212, -35.4581, "1973"], [2503704, "Cajazeiras", "PB", -6.88, -38.5577, "1975"], [2503753, "Cajazeirinhas", "PB", -6.9602, -37.8009, "0462"], [2503803, "Caldas Brand\xE3o", "PB", -7.1025, -35.3272, "1977"], [2503902, "Camala\xFA", "PB", -7.885, -36.8242, "1979"], [2504009, "Campina Grande", "PB", -7.222, -35.8731, "1981"], [2504033, "Capim", "PB", -6.9162, -35.1673, "0464"], [2504074, "Cara\xFAbas", "PB", -7.7205, -36.492, "0466"], [2504108, "Carrapateira", "PB", -7.0341, -38.3399, "1983"], [2504157, "Casserengue", "PB", -6.7795, -35.8179, "0468"], [2504207, "Catingueira", "PB", -7.1201, -37.6064, "1985"], [2504306, "Catol\xE9 do Rocha", "PB", -6.3406, -37.747, "1987"], [2504355, "Caturit\xE9", "PB", -7.4166, -36.0306, "0470"], [2504405, "Concei\xE7\xE3o", "PB", -7.5511, -38.5014, "1989"], [2504504, "Condado", "PB", -6.8983, -37.606, "1991"], [2504603, "Conde", "PB", -7.2575, -34.8999, "1993"], [2504702, "Congo", "PB", -7.7908, -36.6581, "1995"], [2504801, "Coremas", "PB", -7.0071, -37.9346, "1997"], [2504850, "Coxixola", "PB", -7.6236, -36.6064, "0472"], [2504900, "Cruz do Esp\xEDrito Santo", "PB", -7.139, -35.0857, "1999"], [2505006, "Cubati", "PB", -6.8669, -36.3619, "2001"], [2505204, "Cuitegi", "PB", -6.8906, -35.5215, "2005"], [2505105, "Cuit\xE9", "PB", -6.4765, -36.1515, "2003"], [2505238, "Cuit\xE9 de Mamanguape", "PB", -6.9129, -35.2502, "0474"], [2505303, "Curral Velho", "PB", -7.5308, -38.1962, "2007"], [2505279, "Curral de Cima", "PB", -6.7233, -35.2639, "0476"], [2505352, "Dami\xE3o", "PB", -6.6316, -35.9101, "0478"], [2505402, "Desterro", "PB", -7.287, -37.0925, "2009"], [2505600, "Diamante", "PB", -7.4174, -38.2615, "2013"], [2505709, "Dona In\xEAs", "PB", -6.6157, -35.6205, "2015"], [2505808, "Duas Estradas", "PB", -6.685, -35.418, "2017"], [2505907, "Emas", "PB", -7.0996, -37.7163, "2019"], [2506004, "Esperan\xE7a", "PB", -7.0228, -35.8597, "2021"], [2506103, "Fagundes", "PB", -7.3445, -35.7931, "2023"], [2506202, "Frei Martinho", "PB", -6.3976, -36.4526, "2025"], [2506251, "Gado Bravo", "PB", -7.5828, -35.7899, "0480"], [2506301, "Guarabira", "PB", -6.8506, -35.485, "2027"], [2506400, "Gurinh\xE9m", "PB", -7.1233, -35.4222, "2029"], [2506509, "Gurj\xE3o", "PB", -7.2483, -36.4923, "2031"], [2506608, "Ibiara", "PB", -7.4796, -38.4059, "2033"], [2502607, "Igaracy", "PB", -7.1718, -38.1478, "1953"], [2506707, "Imaculada", "PB", -7.3889, -37.5079, "2035"], [2506806, "Ing\xE1", "PB", -7.2814, -35.605, "2037"], [2506905, "Itabaiana", "PB", -7.3317, -35.3317, "2039"], [2507002, "Itaporanga", "PB", -7.302, -38.1504, "2041"], [2507101, "Itapororoca", "PB", -6.8237, -35.2406, "2043"], [2507200, "Itatuba", "PB", -7.3811, -35.638, "2045"], [2507309, "Jacara\xFA", "PB", -6.6145, -35.289, "2047"], [2507408, "Jeric\xF3", "PB", -6.5458, -37.8036, "2049"], [2513653, "Joca Claudino", "PB", -6.4836, -38.4764, "0514"], [2507507, "Jo\xE3o Pessoa", "PB", -7.1151, -34.8641, "2051"], [2507606, "Juarez T\xE1vora", "PB", -7.1713, -35.5686, "2053"], [2507705, "Juazeirinho", "PB", -7.0609, -36.5793, "2055"], [2507804, "Junco do Serid\xF3", "PB", -6.9927, -36.7166, "2057"], [2507903, "Juripiranga", "PB", -7.3618, -35.2321, "2059"], [2508e3, "Juru", "PB", -7.5298, -37.815, "2061"], [2508109, "Lagoa", "PB", -6.5857, -37.9127, "2063"], [2508307, "Lagoa Seca", "PB", -7.1554, -35.8491, "2067"], [2508208, "Lagoa de Dentro", "PB", -6.6721, -35.3706, "2065"], [2508406, "Lastro", "PB", -6.506, -38.1742, "2069"], [2508505, "Livramento", "PB", -7.3711, -36.9491, "2071"], [2508554, "Logradouro", "PB", -6.6119, -35.4384, "0482"], [2508604, "Lucena", "PB", -6.9026, -34.8748, "2073"], [2508802, "Malta", "PB", -6.8972, -37.5221, "2077"], [2508901, "Mamanguape", "PB", -6.8337, -35.1213, "2079"], [2509008, "Mana\xEDra", "PB", -7.7033, -38.1523, "2081"], [2509057, "Marca\xE7\xE3o", "PB", -6.7653, -35.0087, "0484"], [2509107, "Mari", "PB", -7.0594, -35.318, "2083"], [2509156, "Mariz\xF3polis", "PB", -6.8275, -38.3528, "0486"], [2509206, "Massaranduba", "PB", -7.1899, -35.7848, "2085"], [2509305, "Mataraca", "PB", -6.5967, -35.0531, "2087"], [2509339, "Matinhas", "PB", -7.1249, -35.7669, "0488"], [2509370, "Mato Grosso", "PB", -6.5402, -37.7279, "0490"], [2509396, "Matur\xE9ia", "PB", -7.2619, -37.351, "0492"], [2509404, "Mogeiro", "PB", -7.2852, -35.4832, "2089"], [2509503, "Montadas", "PB", -7.0885, -35.9592, "2091"], [2509602, "Monte Horebe", "PB", -7.204, -38.5838, "2093"], [2509701, "Monteiro", "PB", -7.8836, -37.1184, "2095"], [2509800, "Mulungu", "PB", -7.0252, -35.46, "2097"], [2508703, "M\xE3e d'\xC1gua", "PB", -7.252, -37.4322, "2075"], [2509909, "Natuba", "PB", -7.6351, -35.5586, "2099"], [2510006, "Nazarezinho", "PB", -6.9114, -38.322, "2101"], [2510105, "Nova Floresta", "PB", -6.4506, -36.2057, "2103"], [2510204, "Nova Olinda", "PB", -7.4723, -38.0382, "2105"], [2510303, "Nova Palmeira", "PB", -6.6712, -36.422, "2107"], [2510402, "Olho d'\xC1gua", "PB", -7.2212, -37.7406, "2109"], [2510501, "Olivedos", "PB", -6.9843, -36.241, "2111"], [2510600, "Ouro Velho", "PB", -7.616, -37.1519, "2113"], [2510659, "Parari", "PB", -7.3098, -36.6522, "0494"], [2510709, "Passagem", "PB", -7.1347, -37.0433, "2115"], [2510808, "Patos", "PB", -7.0174, -37.2747, "2117"], [2510907, "Paulista", "PB", -6.5914, -37.6185, "2119"], [2511004, "Pedra Branca", "PB", -7.4217, -38.0689, "2121"], [2511103, "Pedra Lavrada", "PB", -6.75, -36.4758, "2123"], [2511202, "Pedras de Fogo", "PB", -7.3911, -35.1065, "2125"], [2512721, "Pedro R\xE9gis", "PB", -6.6332, -35.2966, "0500"], [2511301, "Pianc\xF3", "PB", -7.1928, -37.9289, "2127"], [2511400, "Picu\xED", "PB", -6.5084, -36.3497, "2129"], [2511509, "Pilar", "PB", -7.264, -35.2523, "2131"], [2511608, "Pil\xF5es", "PB", -6.8683, -35.613, "2133"], [2511707, "Pil\xF5ezinhos", "PB", -6.8428, -35.531, "2135"], [2511806, "Pirpirituba", "PB", -6.7792, -35.4906, "2137"], [2511905, "Pitimbu", "PB", -7.4664, -34.8151, "2139"], [2512002, "Pocinhos", "PB", -7.0666, -36.0668, "2141"], [2512101, "Pombal", "PB", -6.7661, -37.8003, "2143"], [2512036, "Po\xE7o Dantas", "PB", -6.3988, -38.4909, "0496"], [2512077, "Po\xE7o de Jos\xE9 de Moura", "PB", -6.564, -38.5111, "0498"], [2512200, "Prata", "PB", -7.6883, -37.0801, "2145"], [2512309, "Princesa Isabel", "PB", -7.7317, -37.9886, "2147"], [2512408, "Puxinan\xE3", "PB", -7.1548, -35.9543, "2149"], [2512507, "Queimadas", "PB", -7.3503, -35.9031, "2151"], [2512606, "Quixab\xE1", "PB", -7.0224, -37.1458, "2153"], [2512705, "Rem\xEDgio", "PB", -6.9499, -35.8011, "2155"], [2512788, "Riacho de Santo Ant\xF4nio", "PB", -7.6802, -36.157, "0508"], [2512804, "Riacho dos Cavalos", "PB", -6.4407, -37.6483, "2157"], [2512747, "Riach\xE3o", "PB", -6.5427, -35.661, "0502"], [2512754, "Riach\xE3o do Bacamarte", "PB", -7.2535, -35.6693, "0504"], [2512762, "Riach\xE3o do Po\xE7o", "PB", -7.1417, -35.2914, "0506"], [2512903, "Rio Tinto", "PB", -6.8038, -35.0776, "2159"], [2513e3, "Salgadinho", "PB", -7.101, -36.8458, "2161"], [2513109, "Salgado de S\xE3o F\xE9lix", "PB", -7.3534, -35.4305, "2163"], [2513158, "Santa Cec\xEDlia", "PB", -7.7389, -35.8764, "0510"], [2513208, "Santa Cruz", "PB", -6.5237, -38.0617, "2165"], [2513307, "Santa Helena", "PB", -6.7176, -38.6427, "2167"], [2513356, "Santa In\xEAs", "PB", -7.621, -38.554, "0512"], [2513406, "Santa Luzia", "PB", -6.8609, -36.9178, "2169"], [2513703, "Santa Rita", "PB", -7.1172, -34.9753, "2175"], [2513802, "Santa Teresinha", "PB", -7.0796, -37.4435, "2177"], [2513505, "Santana de Mangueira", "PB", -7.547, -38.3236, "2171"], [2513604, "Santana dos Garrotes", "PB", -7.3816, -37.9819, "2173"], [2513851, "Santo Andr\xE9", "PB", -7.2202, -36.6213, "0516"], [2515302, "Sap\xE9", "PB", -7.0936, -35.228, "2207"], [2515500, "Serra Branca", "PB", -7.4803, -36.666, "2211"], [2515708, "Serra Grande", "PB", -7.2096, -38.3647, "2215"], [2515807, "Serra Redonda", "PB", -7.1862, -35.6842, "2217"], [2515609, "Serra da Raiz", "PB", -6.6853, -35.4379, "2213"], [2515906, "Serraria", "PB", -6.8157, -35.6282, "2219"], [2515930, "Sert\xE3ozinho", "PB", -6.7513, -35.4372, "0532"], [2515971, "Sobrado", "PB", -7.1443, -35.2357, "0534"], [2516102, "Soledade", "PB", -7.0583, -36.3668, "2223"], [2516003, "Sol\xE2nea", "PB", -6.7516, -35.6636, "2221"], [2516151, "Soss\xEAgo", "PB", -6.7707, -36.2538, "0536"], [2516201, "Sousa", "PB", -6.7515, -38.2311, "2225"], [2516300, "Sum\xE9", "PB", -7.6621, -36.884, "2227"], [2513927, "S\xE3o Bentinho", "PB", -6.886, -37.7243, "0518"], [2513901, "S\xE3o Bento", "PB", -6.4853, -37.4488, "2179"], [2513968, "S\xE3o Domingos", "PB", -6.8031, -37.9488, "0522"], [2513943, "S\xE3o Domingos do Cariri", "PB", -7.6327, -36.4374, "0520"], [2513984, "S\xE3o Francisco", "PB", -6.6077, -38.0968, "0524"], [2514206, "S\xE3o Jos\xE9 da Lagoa Tapada", "PB", -6.9365, -38.1622, "2185"], [2514305, "S\xE3o Jos\xE9 de Caiana", "PB", -7.2464, -38.2989, "2187"], [2514404, "S\xE3o Jos\xE9 de Espinharas", "PB", -6.8397, -37.3214, "2189"], [2514503, "S\xE3o Jos\xE9 de Piranhas", "PB", -7.1187, -38.502, "2191"], [2514552, "S\xE3o Jos\xE9 de Princesa", "PB", -7.7363, -38.0894, "0528"], [2514602, "S\xE3o Jos\xE9 do Bonfim", "PB", -7.1607, -37.3036, "2193"], [2514651, "S\xE3o Jos\xE9 do Brejo do Cruz", "PB", -6.2105, -37.3601, "0530"], [2514701, "S\xE3o Jos\xE9 do Sabugi", "PB", -6.763, -36.7972, "2195"], [2514800, "S\xE3o Jos\xE9 dos Cordeiros", "PB", -7.3877, -36.8085, "2197"], [2514453, "S\xE3o Jos\xE9 dos Ramos", "PB", -7.2524, -35.3725, "0526"], [2514008, "S\xE3o Jo\xE3o do Cariri", "PB", -7.3817, -36.5345, "2181"], [2500700, "S\xE3o Jo\xE3o do Rio do Peixe", "PB", -6.7219, -38.4468, "1913"], [2514107, "S\xE3o Jo\xE3o do Tigre", "PB", -8.077, -36.8547, "2183"], [2514909, "S\xE3o Mamede", "PB", -6.9239, -37.0954, "2199"], [2515005, "S\xE3o Miguel de Taipu", "PB", -7.2476, -35.2016, "2201"], [2515104, "S\xE3o Sebasti\xE3o de Lagoa de Ro\xE7a", "PB", -7.1103, -35.8678, "2203"], [2515203, "S\xE3o Sebasti\xE3o do Umbuzeiro", "PB", -8.1529, -37.0138, "2205"], [2515401, "S\xE3o Vicente do Serid\xF3", "PB", -6.8543, -36.4122, "2209"], [2516409, "Tacima", "PB", -6.4876, -35.6367, "2229"], [2516508, "Tapero\xE1", "PB", -7.2063, -36.8245, "2231"], [2516607, "Tavares", "PB", -7.627, -37.8712, "2233"], [2516706, "Teixeira", "PB", -7.221, -37.2525, "2235"], [2516755, "Ten\xF3rio", "PB", -6.9386, -36.6273, "0538"], [2516805, "Triunfo", "PB", -6.5713, -38.5986, "2237"], [2516904, "Uira\xFAna", "PB", -6.515, -38.4128, "2239"], [2517001, "Umbuzeiro", "PB", -7.692, -35.6582, "2241"], [2517209, "Vieir\xF3polis", "PB", -6.5068, -38.2567, "0540"], [2505501, "Vista Serrana", "PB", -6.7303, -37.5704, "2011"], [2517100, "V\xE1rzea", "PB", -6.7619, -36.9913, "2243"], [2517407, "Zabel\xEA", "PB", -8.079, -37.1057, "0542"], [2500106, "\xC1gua Branca", "PB", -7.5114, -37.6357, "1901"], [2600054, "Abreu e Lima", "PE", -7.9007, -34.8984, "2631"], [2600104, "Afogados da Ingazeira", "PE", -7.7431, -37.631, "2301"], [2600203, "Afr\xE2nio", "PE", -8.5114, -41.0095, "2303"], [2600302, "Agrestina", "PE", -8.4597, -35.9447, "2305"], [2600609, "Alagoinha", "PE", -8.4665, -36.7788, "2311"], [2600708, "Alian\xE7a", "PE", -7.604, -35.2227, "2313"], [2600807, "Altinho", "PE", -8.4848, -36.0644, "2315"], [2600906, "Amaraji", "PE", -8.3769, -35.4501, "2317"], [2601003, "Angelim", "PE", -8.8843, -36.2902, "2319"], [2601102, "Araripina", "PE", -7.5707, -40.494, "2321"], [2601052, "Ara\xE7oiaba", "PE", -7.7839, -35.0809, "0544"], [2601201, "Arcoverde", "PE", -8.4152, -37.0577, "2323"], [2601300, "Barra de Guabiraba", "PE", -8.4207, -35.6585, "2325"], [2601409, "Barreiros", "PE", -8.8161, -35.1832, "2327"], [2601706, "Belo Jardim", "PE", -8.3313, -36.4258, "2333"], [2601508, "Bel\xE9m de Maria", "PE", -8.625, -35.8335, "2329"], [2601607, "Bel\xE9m do S\xE3o Francisco", "PE", -8.7505, -38.9623, "2331"], [2601805, "Bet\xE2nia", "PE", -8.2679, -38.0345, "2335"], [2601904, "Bezerros", "PE", -8.2328, -35.796, "2337"], [2602001, "Bodoc\xF3", "PE", -7.7776, -39.9338, "2339"], [2602100, "Bom Conselho", "PE", -9.1692, -36.6857, "2341"], [2602209, "Bom Jardim", "PE", -7.7969, -35.5784, "2343"], [2602308, "Bonito", "PE", -8.4716, -35.7292, "2345"], [2602506, "Brejinho", "PE", -7.3469, -37.2865, "2349"], [2602605, "Brejo da Madre de Deus", "PE", -8.1493, -36.3741, "2351"], [2602407, "Brej\xE3o", "PE", -9.0291, -36.566, "2347"], [2602704, "Buenos Aires", "PE", -7.7245, -35.3182, "2353"], [2602803, "Bu\xEDque", "PE", -8.6195, -37.1606, "2355"], [2602902, "Cabo de Santo Agostinho", "PE", -8.2822, -35.0253, "2357"], [2603009, "Cabrob\xF3", "PE", -8.5055, -39.3094, "2359"], [2603108, "Cachoeirinha", "PE", -8.4867, -36.2402, "2361"], [2603207, "Caet\xE9s", "PE", -8.7803, -36.6268, "2363"], [2603405, "Calumbi", "PE", -7.9355, -38.1482, "2367"], [2603306, "Cal\xE7ado", "PE", -8.7311, -36.3366, "2365"], [2603454, "Camaragibe", "PE", -8.0235, -34.9782, "2629"], [2603504, "Camocim de S\xE3o F\xE9lix", "PE", -8.3587, -35.7653, "2369"], [2603603, "Camutanga", "PE", -7.4055, -35.2664, "2371"], [2603702, "Canhotinho", "PE", -8.8765, -36.1979, "2373"], [2603801, "Capoeiras", "PE", -8.7342, -36.6306, "2375"], [2603926, "Carnaubeira da Penha", "PE", -8.318, -38.7512, "2635"], [2603900, "Carna\xEDba", "PE", -7.7934, -37.7946, "2377"], [2604007, "Carpina", "PE", -7.8457, -35.2514, "2379"], [2604106, "Caruaru", "PE", -8.2845, -35.9699, "2381"], [2604155, "Casinhas", "PE", -7.7408, -35.7206, "0546"], [2604205, "Catende", "PE", -8.6751, -35.7024, "2383"], [2604304, "Cedro", "PE", -7.7118, -39.2367, "2385"], [2604502, "Ch\xE3 Grande", "PE", -8.2383, -35.4571, "2389"], [2604403, "Ch\xE3 de Alegria", "PE", -8.0068, -35.204, "2387"], [2604601, "Condado", "PE", -7.5879, -35.0999, "2391"], [2604700, "Correntes", "PE", -9.1212, -36.3244, "2393"], [2604809, "Cort\xEAs", "PE", -8.4744, -35.5468, "2395"], [2604908, "Cumaru", "PE", -8.0083, -35.6957, "2397"], [2605004, "Cupira", "PE", -8.6243, -35.9518, "2399"], [2605103, "Cust\xF3dia", "PE", -8.0855, -37.6443, "2401"], [2605152, "Dormentes", "PE", -8.4412, -40.7662, "2299"], [2605202, "Escada", "PE", -8.3567, -35.2241, "2403"], [2605301, "Exu", "PE", -7.5036, -39.7238, "2405"], [2605400, "Feira Nova", "PE", -7.947, -35.3801, "2407"], [2605459, "Fernando de Noronha", "PE", -3.8396, -32.4107, "3001"], [2605509, "Ferreiros", "PE", -7.4467, -35.2373, "2409"], [2605608, "Flores", "PE", -7.8584, -37.9715, "2411"], [2605707, "Floresta", "PE", -8.6031, -38.5687, "2413"], [2605806, "Frei Miguelinho", "PE", -7.9392, -35.9113, "2415"], [2605905, "Gameleira", "PE", -8.5798, -35.3846, "2417"], [2606002, "Garanhuns", "PE", -8.8824, -36.4966, "2419"], [2606101, "Gl\xF3ria do Goit\xE1", "PE", -8.0057, -35.2904, "2421"], [2606200, "Goiana", "PE", -7.5606, -34.9959, "2423"], [2606309, "Granito", "PE", -7.7071, -39.615, "2425"], [2606408, "Gravat\xE1", "PE", -8.2112, -35.5675, "2427"], [2606507, "Iati", "PE", -9.0456, -36.8498, "2429"], [2606606, "Ibimirim", "PE", -8.5403, -37.7032, "2431"], [2606705, "Ibirajuba", "PE", -8.5763, -36.1812, "2433"], [2606804, "Igarassu", "PE", -7.8288, -34.9013, "2435"], [2606903, "Iguaracy", "PE", -7.8322, -37.5082, "2437"], [2607604, "Ilha de Itamarac\xE1", "PE", -7.7477, -34.8303, "2451"], [2607e3, "Inaj\xE1", "PE", -8.9021, -37.8351, "2439"], [2607109, "Ingazeira", "PE", -7.6691, -37.4576, "2441"], [2607208, "Ipojuca", "PE", -8.393, -35.0609, "2443"], [2607307, "Ipubi", "PE", -7.6451, -40.1476, "2445"], [2607406, "Itacuruba", "PE", -8.8223, -38.6975, "2447"], [2607653, "Itamb\xE9", "PE", -7.414, -35.0963, "2597"], [2607703, "Itapetim", "PE", -7.3718, -37.1863, "2453"], [2607752, "Itapissuma", "PE", -7.768, -34.8971, "2633"], [2607802, "Itaquitinga", "PE", -7.6637, -35.1002, "2455"], [2607505, "Ita\xEDba", "PE", -8.9457, -37.4173, "2449"], [2607901, "Jaboat\xE3o dos Guararapes", "PE", -8.113, -35.015, "2457"], [2607950, "Jaqueira", "PE", -8.7262, -35.7942, "0548"], [2608008, "Jata\xFAba", "PE", -7.9767, -36.4943, "2459"], [2608057, "Jatob\xE1", "PE", -9.1748, -38.2607, "0550"], [2608206, "Joaquim Nabuco", "PE", -8.6228, -35.5288, "2463"], [2608107, "Jo\xE3o Alfredo", "PE", -7.8656, -35.5787, "2461"], [2608255, "Jucati", "PE", -8.702, -36.4871, "2295"], [2608305, "Jupi", "PE", -8.709, -36.4126, "2465"], [2608404, "Jurema", "PE", -8.7071, -36.1347, "2467"], [2608750, "Lagoa Grande", "PE", -8.9945, -40.2767, "0552"], [2608503, "Lagoa de Itaenga", "PE", -7.93, -35.2874, "2469"], [2608453, "Lagoa do Carro", "PE", -7.8438, -35.3108, "2289"], [2608602, "Lagoa do Ouro", "PE", -9.1257, -36.4584, "2471"], [2608701, "Lagoa dos Gatos", "PE", -8.6602, -35.904, "2473"], [2608800, "Lajedo", "PE", -8.6579, -36.3293, "2475"], [2608909, "Limoeiro", "PE", -7.8726, -35.4402, "2477"], [2609006, "Macaparana", "PE", -7.5556, -35.4425, "2479"], [2609105, "Machados", "PE", -7.6883, -35.5114, "2481"], [2609154, "Manari", "PE", -8.9649, -37.6313, "0554"], [2609204, "Maraial", "PE", -8.7906, -35.8266, "2483"], [2609303, "Mirandiba", "PE", -8.1211, -38.7388, "2485"], [2614303, "Moreil\xE2ndia", "PE", -7.6193, -39.546, "2585"], [2609402, "Moreno", "PE", -8.1087, -35.0835, "2487"], [2609501, "Nazar\xE9 da Mata", "PE", -7.7415, -35.2193, "2489"], [2609600, "Olinda", "PE", -8.0102, -34.8545, "2491"], [2609709, "Orob\xF3", "PE", -7.7455, -35.5956, "2493"], [2609808, "Oroc\xF3", "PE", -8.6103, -39.6026, "2495"], [2609907, "Ouricuri", "PE", -7.8792, -40.08, "2497"], [2610004, "Palmares", "PE", -8.6842, -35.589, "2499"], [2610103, "Palmeirina", "PE", -9.0109, -36.3242, "2501"], [2610202, "Panelas", "PE", -8.6612, -36.0125, "2503"], [2610301, "Paranatama", "PE", -8.9187, -36.6549, "2505"], [2610400, "Parnamirim", "PE", -8.0873, -39.5795, "2507"], [2610509, "Passira", "PE", -7.9971, -35.5813, "2509"], [2610608, "Paudalho", "PE", -7.9029, -35.1716, "2511"], [2610707, "Paulista", "PE", -7.934, -34.8684, "2513"], [2610806, "Pedra", "PE", -8.4964, -36.94, "2515"], [2610905, "Pesqueira", "PE", -8.358, -36.6978, "2517"], [2611101, "Petrolina", "PE", -9.3887, -40.5027, "2521"], [2611002, "Petrol\xE2ndia", "PE", -9.0686, -38.3027, "2519"], [2611309, "Pombos", "PE", -8.1398, -35.3967, "2525"], [2611200, "Po\xE7\xE3o", "PE", -8.1873, -36.7111, "2523"], [2611408, "Primavera", "PE", -8.33, -35.3544, "2527"], [2611507, "Quipap\xE1", "PE", -8.8117, -36.0137, "2529"], [2611533, "Quixaba", "PE", -7.7073, -37.8446, "2637"], [2611606, "Recife", "PE", -8.0467, -34.8771, "2531"], [2611705, "Riacho das Almas", "PE", -8.1374, -35.8648, "2533"], [2611804, "Ribeir\xE3o", "PE", -8.5096, -35.3698, "2535"], [2611903, "Rio Formoso", "PE", -8.6592, -35.1532, "2537"], [2612e3, "Sair\xE9", "PE", -8.3286, -35.6967, "2539"], [2612109, "Salgadinho", "PE", -7.9269, -35.6503, "2541"], [2612208, "Salgueiro", "PE", -8.0737, -39.1247, "2543"], [2612307, "Salo\xE1", "PE", -8.9723, -36.691, "2545"], [2612406, "Sanhar\xF3", "PE", -8.361, -36.5696, "2547"], [2612455, "Santa Cruz", "PE", -8.2415, -40.3434, "2297"], [2612471, "Santa Cruz da Baixa Verde", "PE", -7.8134, -38.1476, "2639"], [2612505, "Santa Cruz do Capibaribe", "PE", -7.948, -36.2061, "2549"], [2612554, "Santa Filomena", "PE", -8.1669, -40.6079, "0556"], [2612604, "Santa Maria da Boa Vista", "PE", -8.7977, -39.8241, "2551"], [2612703, "Santa Maria do Cambuc\xE1", "PE", -7.8368, -35.8941, "2553"], [2612802, "Santa Terezinha", "PE", -7.377, -37.4787, "2555"], [2613909, "Serra Talhada", "PE", -7.9818, -38.289, "2577"], [2614006, "Serrita", "PE", -7.9404, -39.2951, "2579"], [2614105, "Sert\xE2nia", "PE", -8.0685, -37.2684, "2581"], [2614204, "Sirinha\xE9m", "PE", -8.5878, -35.1126, "2583"], [2614402, "Solid\xE3o", "PE", -7.5947, -37.6445, "2587"], [2614501, "Surubim", "PE", -7.8475, -35.7481, "2589"], [2612901, "S\xE3o Benedito do Sul", "PE", -8.8166, -35.9453, "2557"], [2613008, "S\xE3o Bento do Una", "PE", -8.5264, -36.4465, "2559"], [2613107, "S\xE3o Caetano", "PE", -8.3376, -36.2869, "2561"], [2613305, "S\xE3o Joaquim do Monte", "PE", -8.432, -35.8035, "2565"], [2613404, "S\xE3o Jos\xE9 da Coroa Grande", "PE", -8.8894, -35.1515, "2567"], [2613503, "S\xE3o Jos\xE9 do Belmonte", "PE", -7.8572, -38.7577, "2569"], [2613602, "S\xE3o Jos\xE9 do Egito", "PE", -7.4695, -37.274, "2571"], [2613206, "S\xE3o Jo\xE3o", "PE", -8.8758, -36.3653, "2563"], [2613701, "S\xE3o Louren\xE7o da Mata", "PE", -8.0068, -35.0124, "2573"], [2613800, "S\xE3o Vicente Ferrer", "PE", -7.5897, -35.4808, "2575"], [2614600, "Tabira", "PE", -7.5837, -37.5377, "2591"], [2614709, "Tacaimb\xF3", "PE", -8.3087, -36.3, "2593"], [2614808, "Tacaratu", "PE", -9.098, -38.1504, "2595"], [2614857, "Tamandar\xE9", "PE", -8.7567, -35.1033, "0558"], [2615003, "Taquaritinga do Norte", "PE", -7.8945, -36.0423, "2599"], [2615102, "Terezinha", "PE", -9.0562, -36.6272, "2601"], [2615201, "Terra Nova", "PE", -8.2224, -39.3825, "2603"], [2615300, "Timba\xFAba", "PE", -7.5048, -35.3119, "2605"], [2615409, "Toritama", "PE", -8.0096, -36.0637, "2607"], [2615508, "Tracunha\xE9m", "PE", -7.8023, -35.2314, "2609"], [2615607, "Trindade", "PE", -7.759, -40.2647, "2611"], [2615706, "Triunfo", "PE", -7.8327, -38.0978, "2613"], [2615805, "Tupanatinga", "PE", -8.748, -37.3445, "2615"], [2615904, "Tuparetama", "PE", -7.6003, -37.3165, "2617"], [2616001, "Venturosa", "PE", -8.5788, -36.8742, "2619"], [2616100, "Verdejante", "PE", -7.9223, -38.9701, "2621"], [2616183, "Vertente do L\xE9rio", "PE", -7.7708, -35.8491, "2291"], [2616209, "Vertentes", "PE", -7.9016, -35.9681, "2623"], [2616308, "Vic\xEAncia", "PE", -7.6566, -35.3139, "2625"], [2616407, "Vit\xF3ria de Santo Ant\xE3o", "PE", -8.1282, -35.2976, "2627"], [2616506, "Xex\xE9u", "PE", -8.8046, -35.6212, "2293"], [2600401, "\xC1gua Preta", "PE", -8.7061, -35.5263, "2307"], [2600500, "\xC1guas Belas", "PE", -9.1113, -37.1226, "2309"], [2200053, "Acau\xE3", "PI", -8.2195, -41.0831, "0266"], [2200103, "Agricol\xE2ndia", "PI", -5.7968, -42.6664, "1001"], [2200251, "Alagoinha do Piau\xED", "PI", -7.0004, -40.9282, "9767"], [2200277, "Alegrete do Piau\xED", "PI", -7.242, -40.8566, "2269"], [2200301, "Alto Long\xE1", "PI", -5.2563, -42.2096, "1005"], [2200400, "Altos", "PI", -5.0389, -42.4612, "1007"], [2200459, "Alvorada do Gurgu\xE9ia", "PI", -8.4242, -43.777, "0268"], [2200509, "Amarante", "PI", -6.243, -42.8433, "1009"], [2200608, "Angical do Piau\xED", "PI", -6.0879, -42.74, "1011"], [2200806, "Ant\xF4nio Almeida", "PI", -7.2128, -44.1889, "1015"], [2200707, "An\xEDsio de Abreu", "PI", -9.1856, -43.0494, "1013"], [2200905, "Aroazes", "PI", -6.1102, -41.7822, "1017"], [2200954, "Aroeiras do Itaim", "PI", -7.245, -41.5325, "1188"], [2201002, "Arraial", "PI", -6.6508, -42.5418, "1019"], [2201051, "Assun\xE7\xE3o do Piau\xED", "PI", -5.865, -41.0389, "0270"], [2201101, "Avelino Lopes", "PI", -10.1345, -43.9563, "1021"], [2201150, "Baixa Grande do Ribeiro", "PI", -7.849, -45.219, "2245"], [2201176, "Barra D'Alc\xE2ntara", "PI", -6.5164, -42.1146, "0272"], [2201200, "Barras", "PI", -4.2447, -42.2922, "1023"], [2201309, "Barreiras do Piau\xED", "PI", -9.9296, -45.4702, "1025"], [2201408, "Barro Duro", "PI", -5.8167, -42.5147, "1027"], [2201507, "Batalha", "PI", -4.0223, -42.0787, "1029"], [2201556, "Bela Vista do Piau\xED", "PI", -7.9881, -41.8675, "0274"], [2201572, "Bel\xE9m do Piau\xED", "PI", -7.3665, -40.9688, "0276"], [2201606, "Beneditinos", "PI", -5.4568, -42.3638, "1031"], [2201705, "Bertol\xEDnia", "PI", -7.6334, -43.9498, "1033"], [2201739, "Bet\xE2nia do Piau\xED", "PI", -8.1438, -40.7989, "0278"], [2201770, "Boa Hora", "PI", -4.414, -42.1357, "0280"], [2201804, "Bocaina", "PI", -6.9412, -41.3168, "1035"], [2201903, "Bom Jesus", "PI", -9.0712, -44.359, "1037"], [2201919, "Bom Princ\xEDpio do Piau\xED", "PI", -3.1963, -41.6403, "2287"], [2201929, "Bonfim do Piau\xED", "PI", -9.1605, -42.8865, "2251"], [2201945, "Boqueir\xE3o do Piau\xED", "PI", -4.4818, -42.1212, "0282"], [2201960, "Brasileira", "PI", -4.1337, -41.7859, "2283"], [2201988, "Brejo do Piau\xED", "PI", -8.2031, -42.8229, "0284"], [2202e3, "Buriti dos Lopes", "PI", -3.1826, -41.8695, "1039"], [2202026, "Buriti dos Montes", "PI", -5.3058, -41.0933, "1297"], [2202059, "Cabeceiras do Piau\xED", "PI", -4.4773, -42.3069, "1299"], [2202075, "Cajazeiras do Piau\xED", "PI", -6.7967, -42.3903, "0286"], [2202083, "Cajueiro da Praia", "PI", -2.9311, -41.3408, "0288"], [2202091, "Caldeir\xE3o Grande do Piau\xED", "PI", -7.3314, -40.6366, "2271"], [2202109, "Campinas do Piau\xED", "PI", -7.6593, -41.8775, "1041"], [2202117, "Campo Alegre do Fidalgo", "PI", -8.3824, -41.8344, "0290"], [2202133, "Campo Grande do Piau\xED", "PI", -7.1283, -41.0315, "0292"], [2202174, "Campo Largo do Piau\xED", "PI", -3.8044, -42.64, "0294"], [2202208, "Campo Maior", "PI", -4.8217, -42.1641, "1043"], [2202251, "Canavieira", "PI", -7.6882, -43.7233, "2247"], [2202307, "Canto do Buriti", "PI", -8.1111, -42.9517, "1045"], [2202455, "Capit\xE3o Gerv\xE1sio Oliveira", "PI", -8.4965, -41.814, "0296"], [2202406, "Capit\xE3o de Campos", "PI", -4.457, -41.944, "1047"], [2202505, "Caracol", "PI", -9.2793, -43.329, "1049"], [2202539, "Cara\xFAbas do Piau\xED", "PI", -3.4752, -41.8425, "0298"], [2202554, "Caridade do Piau\xED", "PI", -7.7344, -40.9848, "0300"], [2202604, "Castelo do Piau\xED", "PI", -5.3187, -41.5499, "1051"], [2202653, "Caxing\xF3", "PI", -3.419, -41.8955, "0302"], [2202703, "Cocal", "PI", -3.4728, -41.5546, "1053"], [2202711, "Cocal de Telha", "PI", -4.5571, -41.9587, "0304"], [2202729, "Cocal dos Alves", "PI", -3.6205, -41.4402, "0306"], [2202737, "Coivaras", "PI", -5.0922, -42.208, "0995"], [2202752, "Col\xF4nia do Gurgu\xE9ia", "PI", -8.1837, -43.794, "2249"], [2202778, "Col\xF4nia do Piau\xED", "PI", -7.2265, -42.1756, "2253"], [2202802, "Concei\xE7\xE3o do Canind\xE9", "PI", -7.8764, -41.5942, "1055"], [2202851, "Coronel Jos\xE9 Dias", "PI", -8.814, -42.5232, "2255"], [2202901, "Corrente", "PI", -10.4333, -45.1633, "1057"], [2203008, "Cristal\xE2ndia do Piau\xED", "PI", -10.6443, -45.1893, "1059"], [2203107, "Cristino Castro", "PI", -8.8227, -44.223, "1061"], [2203206, "Curimat\xE1", "PI", -10.0326, -44.3002, "1063"], [2203230, "Currais", "PI", -9.0117, -44.4062, "0308"], [2203271, "Curral Novo do Piau\xED", "PI", -7.8313, -40.8957, "0312"], [2203255, "Curralinhos", "PI", -5.6082, -42.8376, "0310"], [2203305, "Demerval Lob\xE3o", "PI", -5.3587, -42.6776, "1065"], [2203354, "Dirceu Arcoverde", "PI", -9.3394, -42.4348, "1229"], [2203404, "Dom Expedito Lopes", "PI", -6.9533, -41.6396, "1067"], [2203453, "Dom Inoc\xEAncio", "PI", -9.0052, -41.9697, "1289"], [2203420, "Domingos Mour\xE3o", "PI", -4.2495, -41.2683, "1141"], [2203503, "Elesb\xE3o Veloso", "PI", -6.1995, -42.1355, "1069"], [2203602, "Eliseu Martins", "PI", -8.0963, -43.6705, "1071"], [2203701, "Esperantina", "PI", -3.8886, -42.2324, "1073"], [2203750, "Fartura do Piau\xED", "PI", -9.4834, -42.7912, "2257"], [2203800, "Flores do Piau\xED", "PI", -7.7879, -42.918, "1075"], [2203859, "Floresta do Piau\xED", "PI", -7.4668, -41.7883, "0314"], [2203909, "Floriano", "PI", -6.7718, -43.0241, "1077"], [2204006, "Francin\xF3polis", "PI", -6.3933, -42.2591, "1079"], [2204105, "Francisco Ayres", "PI", -6.6261, -42.6881, "1081"], [2204154, "Francisco Macedo", "PI", -7.331, -40.788, "0316"], [2204204, "Francisco Santos", "PI", -6.9949, -41.1288, "1083"], [2204303, "Fronteiras", "PI", -7.0817, -40.6146, "1085"], [2204352, "Geminiano", "PI", -7.1548, -41.3409, "0318"], [2204402, "Gilbu\xE9s", "PI", -9.83, -45.3423, "1087"], [2204501, "Guadalupe", "PI", -6.7828, -43.5594, "1089"], [2204550, "Guaribas", "PI", -9.3865, -43.6943, "0320"], [2204600, "Hugo Napole\xE3o", "PI", -5.9886, -42.5598, "1091"], [2204659, "Ilha Grande", "PI", -2.8577, -41.8186, "0322"], [2204709, "Inhuma", "PI", -6.665, -41.7041, "1093"], [2204808, "Ipiranga do Piau\xED", "PI", -6.8242, -41.7381, "1095"], [2204907, "Isa\xEDas Coelho", "PI", -7.736, -41.6735, "1097"], [2205003, "Itain\xF3polis", "PI", -7.4434, -41.4687, "1099"], [2205102, "Itaueira", "PI", -7.5999, -43.0249, "1101"], [2205151, "Jacobina do Piau\xED", "PI", -7.9306, -41.2075, "2273"], [2205201, "Jaic\xF3s", "PI", -7.3623, -41.1371, "1103"], [2205250, "Jardim do Mulato", "PI", -6.099, -42.63, "0997"], [2205276, "Jatob\xE1 do Piau\xED", "PI", -4.7702, -41.817, "0324"], [2205300, "Jerumenha", "PI", -7.0913, -43.5033, "1105"], [2205409, "Joaquim Pires", "PI", -3.5016, -42.1865, "1107"], [2205458, "Joca Marques", "PI", -3.4804, -42.4255, "0328"], [2205508, "Jos\xE9 de Freitas", "PI", -4.7515, -42.5746, "1109"], [2205359, "Jo\xE3o Costa", "PI", -8.5074, -42.4264, "0326"], [2205516, "Juazeiro do Piau\xED", "PI", -5.1746, -41.6976, "0330"], [2205532, "Jurema", "PI", -9.2199, -43.1337, "0334"], [2205524, "J\xFAlio Borges", "PI", -10.3225, -44.2381, "0332"], [2205557, "Lagoa Alegre", "PI", -4.5154, -42.6309, "0999"], [2205573, "Lagoa de S\xE3o Francisco", "PI", -4.385, -41.5969, "0338"], [2205565, "Lagoa do Barro do Piau\xED", "PI", -8.4767, -41.5342, "2259"], [2205581, "Lagoa do Piau\xED", "PI", -5.4186, -42.6437, "0340"], [2205599, "Lagoa do S\xEDtio", "PI", -6.5077, -41.5653, "0342"], [2205540, "Lagoinha do Piau\xED", "PI", -5.8307, -42.6223, "0336"], [2205607, "Landri Sales", "PI", -7.2592, -43.9364, "1111"], [2205805, "Luzil\xE2ndia", "PI", -3.4683, -42.3718, "1115"], [2205706, "Lu\xEDs Correia", "PI", -2.8844, -41.6641, "1113"], [2205854, "Madeiro", "PI", -3.4862, -42.4981, "0344"], [2205904, "Manoel Em\xEDdio", "PI", -8.0123, -43.8755, "1117"], [2205953, "Marcol\xE2ndia", "PI", -7.4417, -40.6602, "2275"], [2206001, "Marcos Parente", "PI", -7.1156, -43.8926, "1119"], [2206050, "Massap\xEA do Piau\xED", "PI", -7.4747, -41.1103, "0346"], [2206100, "Matias Ol\xEDmpio", "PI", -3.7149, -42.5507, "1121"], [2206209, "Miguel Alves", "PI", -4.1686, -42.8963, "1123"], [2206308, "Miguel Le\xE3o", "PI", -5.6808, -42.7436, "1125"], [2206357, "Milton Brand\xE3o", "PI", -4.6829, -41.4173, "0348"], [2206407, "Monsenhor Gil", "PI", -5.562, -42.6075, "1127"], [2206506, "Monsenhor Hip\xF3lito", "PI", -6.9928, -41.026, "1129"], [2206605, "Monte Alegre do Piau\xED", "PI", -9.7536, -45.3037, "1131"], [2206654, "Morro Cabe\xE7a no Tempo", "PI", -9.7189, -43.9072, "0350"], [2206670, "Morro do Chap\xE9u do Piau\xED", "PI", -3.7334, -42.3024, "0352"], [2206696, "Murici dos Portelas", "PI", -3.319, -42.094, "0354"], [2206704, "Nazar\xE9 do Piau\xED", "PI", -6.9702, -42.6773, "1133"], [2206720, "Naz\xE1ria", "PI", -5.3513, -42.8153, "1180"], [2206753, "Nossa Senhora de Nazar\xE9", "PI", -4.6302, -42.173, "0356"], [2206803, "Nossa Senhora dos Rem\xE9dios", "PI", -3.9757, -42.6184, "1135"], [2207959, "Nova Santa Rita", "PI", -8.0971, -42.0471, "0370"], [2206902, "Novo Oriente do Piau\xED", "PI", -6.449, -41.9261, "1137"], [2206951, "Novo Santo Ant\xF4nio", "PI", -5.2875, -41.9325, "0358"], [2207009, "Oeiras", "PI", -7.0191, -42.1283, "1139"], [2207108, "Olho D'\xC1gua do Piau\xED", "PI", -5.8412, -42.5594, "0360"], [2207207, "Padre Marcos", "PI", -7.351, -40.8997, "1143"], [2207306, "Paes Landim", "PI", -7.7737, -42.2474, "1145"], [2207355, "Paje\xFA do Piau\xED", "PI", -7.8551, -42.8248, "0362"], [2207405, "Palmeira do Piau\xED", "PI", -8.7308, -44.2466, "1147"], [2207504, "Palmeirais", "PI", -5.9709, -43.056, "1149"], [2207553, "Paquet\xE1", "PI", -7.103, -41.7, "0364"], [2207603, "Parnagu\xE1", "PI", -10.2166, -44.63, "1151"], [2207702, "Parna\xEDba", "PI", -2.9059, -41.7754, "1153"], [2207751, "Passagem Franca do Piau\xED", "PI", -5.8604, -42.4436, "1293"], [2207777, "Patos do Piau\xED", "PI", -7.6723, -41.2408, "2277"], [2207793, "Pau D'Arco do Piau\xED", "PI", -5.2607, -42.3908, "1104"], [2207801, "Paulistana", "PI", -8.1344, -41.1431, "1155"], [2207850, "Pavussu", "PI", -7.9606, -43.2284, "0366"], [2207900, "Pedro II", "PI", -4.4258, -41.4482, "1157"], [2207934, "Pedro Laurentino", "PI", -8.0681, -42.2847, "0368"], [2208007, "Picos", "PI", -7.0772, -41.467, "1159"], [2208106, "Pimenteiras", "PI", -6.2384, -41.4113, "1161"], [2208205, "Pio IX", "PI", -6.83, -40.6083, "1163"], [2208304, "Piracuruca", "PI", -3.9333, -41.7088, "1165"], [2208403, "Piripiri", "PI", -4.2716, -41.7716, "1167"], [2208502, "Porto", "PI", -3.8881, -42.6998, "1169"], [2208551, "Porto Alegre do Piau\xED", "PI", -6.9642, -44.1837, "0372"], [2208601, "Prata do Piau\xED", "PI", -5.6726, -42.2046, "1171"], [2208650, "Queimada Nova", "PI", -8.5706, -41.4106, "2279"], [2208700, "Reden\xE7\xE3o do Gurgu\xE9ia", "PI", -9.4794, -44.5811, "1173"], [2208809, "Regenera\xE7\xE3o", "PI", -6.2312, -42.6842, "1175"], [2208858, "Riacho Frio", "PI", -10.1244, -44.9503, "0374"], [2208874, "Ribeira do Piau\xED", "PI", -7.6903, -42.7128, "0376"], [2208908, "Ribeiro Gon\xE7alves", "PI", -7.5565, -45.2447, "1177"], [2209005, "Rio Grande do Piau\xED", "PI", -7.7803, -43.1369, "1179"], [2209104, "Santa Cruz do Piau\xED", "PI", -7.1785, -41.7609, "1181"], [2209153, "Santa Cruz dos Milagres", "PI", -5.8058, -41.9506, "1295"], [2209203, "Santa Filomena", "PI", -9.1123, -45.9116, "1183"], [2209302, "Santa Luz", "PI", -8.9488, -44.1296, "1185"], [2209377, "Santa Rosa do Piau\xED", "PI", -6.7958, -42.2814, "2261"], [2209351, "Santana do Piau\xED", "PI", -6.947, -41.5178, "2281"], [2209401, "Santo Ant\xF4nio de Lisboa", "PI", -6.9868, -41.2252, "1187"], [2209450, "Santo Ant\xF4nio dos Milagres", "PI", -6.0465, -42.7123, "0378"], [2209500, "Santo In\xE1cio do Piau\xED", "PI", -7.4207, -41.9063, "1189"], [2210623, "Sebasti\xE3o Barros", "PI", -10.817, -44.8337, "0396"], [2210631, "Sebasti\xE3o Leal", "PI", -7.568, -44.06, "0398"], [2210656, "Sigefredo Pacheco", "PI", -4.9166, -41.7311, "1379"], [2210805, "Simpl\xEDcio Mendes", "PI", -7.8529, -41.9075, "1215"], [2210706, "Sim\xF5es", "PI", -7.5911, -40.8137, "1213"], [2210904, "Socorro do Piau\xED", "PI", -7.8677, -42.4922, "1217"], [2210938, "Sussuapara", "PI", -7.0369, -41.3767, "0400"], [2209559, "S\xE3o Braz do Piau\xED", "PI", -9.058, -43.0076, "2263"], [2209658, "S\xE3o Francisco de Assis do Piau\xED", "PI", -8.236, -41.6873, "0380"], [2209708, "S\xE3o Francisco do Piau\xED", "PI", -7.2463, -42.541, "1193"], [2209609, "S\xE3o F\xE9lix do Piau\xED", "PI", -5.9348, -42.1172, "1191"], [2209757, "S\xE3o Gon\xE7alo do Gurgu\xE9ia", "PI", -10.0319, -45.3092, "0382"], [2209807, "S\xE3o Gon\xE7alo do Piau\xED", "PI", -5.9939, -42.7095, "1195"], [2210052, "S\xE3o Jos\xE9 do Divino", "PI", -3.8141, -41.8308, "2285"], [2210102, "S\xE3o Jos\xE9 do Peixe", "PI", -7.4855, -42.5672, "1201"], [2210201, "S\xE3o Jos\xE9 do Piau\xED", "PI", -6.8719, -41.4731, "1203"], [2209856, "S\xE3o Jo\xE3o da Canabrava", "PI", -6.812, -41.3415, "1291"], [2209872, "S\xE3o Jo\xE3o da Fronteira", "PI", -3.955, -41.2569, "0384"], [2209906, "S\xE3o Jo\xE3o da Serra", "PI", -5.5108, -41.8923, "1197"], [2209955, "S\xE3o Jo\xE3o da Varjota", "PI", -6.9408, -41.8889, "0386"], [2209971, "S\xE3o Jo\xE3o do Arraial", "PI", -3.8186, -42.4459, "0388"], [2210003, "S\xE3o Jo\xE3o do Piau\xED", "PI", -8.3547, -42.2559, "1199"], [2210300, "S\xE3o Juli\xE3o", "PI", -7.0839, -40.8246, "1205"], [2210359, "S\xE3o Louren\xE7o do Piau\xED", "PI", -9.1646, -42.5496, "2265"], [2210375, "S\xE3o Luis do Piau\xED", "PI", -6.8194, -41.3175, "0390"], [2210383, "S\xE3o Miguel da Baixa Grande", "PI", -5.8565, -42.1934, "0392"], [2210391, "S\xE3o Miguel do Fidalgo", "PI", -7.5971, -42.3676, "0394"], [2210409, "S\xE3o Miguel do Tapuio", "PI", -5.4973, -41.3165, "1207"], [2210508, "S\xE3o Pedro do Piau\xED", "PI", -5.9208, -42.7192, "1209"], [2210607, "S\xE3o Raimundo Nonato", "PI", -9.0124, -42.6987, "1211"], [2210953, "Tamboril do Piau\xED", "PI", -8.4094, -42.9211, "0402"], [2210979, "Tanque do Piau\xED", "PI", -6.5979, -42.2795, "0404"], [2211001, "Teresina", "PI", -5.0919, -42.8034, "1219"], [2211100, "Uni\xE3o", "PI", -4.5857, -42.8583, "1221"], [2211209, "Uru\xE7u\xED", "PI", -7.2394, -44.5577, "1223"], [2211308, "Valen\xE7a do Piau\xED", "PI", -6.403, -41.7375, "1225"], [2211506, "Vera Mendes", "PI", -7.5975, -41.4673, "0406"], [2211605, "Vila Nova do Piau\xED", "PI", -7.1327, -40.9345, "0408"], [2211357, "V\xE1rzea Branca", "PI", -9.238, -42.9692, "2267"], [2211407, "V\xE1rzea Grande", "PI", -6.549, -42.248, "1227"], [2211704, "Wall Ferraz", "PI", -7.2315, -41.905, "0410"], [2200202, "\xC1gua Branca", "PI", -5.8886, -42.637, "1003"], [4100103, "Abati\xE1", "PR", -23.3049, -50.3133, "7401"], [4100202, "Adrian\xF3polis", "PR", -24.6606, -48.9922, "7403"], [4100301, "Agudos do Sul", "PR", -25.9899, -49.3343, "7405"], [4100400, "Almirante Tamandar\xE9", "PR", -25.3188, -49.3037, "7407"], [4100459, "Altamira do Paran\xE1", "PR", -24.7983, -52.7128, "8455"], [4100608, "Alto Paran\xE1", "PR", -23.1312, -52.3189, "7409"], [4128625, "Alto Para\xEDso", "PR", -26.1146, -52.7469, "5523"], [4100707, "Alto Piquiri", "PR", -24.0224, -53.44, "7411"], [4100509, "Alt\xF4nia", "PR", -23.8759, -53.8958, "7951"], [4100806, "Alvorada do Sul", "PR", -22.7813, -51.2297, "7413"], [4100905, "Amapor\xE3", "PR", -23.0943, -52.7866, "7415"], [4101002, "Amp\xE9re", "PR", -25.9168, -53.4686, "7417"], [4101051, "Anahy", "PR", -24.6449, -53.1332, "5463"], [4101101, "Andir\xE1", "PR", -23.0533, -50.2304, "7419"], [4101200, "Antonina", "PR", -25.4386, -48.7191, "7421"], [4101309, "Ant\xF4nio Olinto", "PR", -25.9804, -50.1972, "7423"], [4101408, "Apucarana", "PR", -23.55, -51.4635, "7425"], [4101507, "Arapongas", "PR", -23.4153, -51.4259, "7427"], [4101606, "Arapoti", "PR", -24.1548, -49.8285, "7429"], [4101655, "Arapu\xE3", "PR", -24.3132, -51.7856, "0830"], [4101705, "Araruna", "PR", -23.9315, -52.5021, "7431"], [4101804, "Arauc\xE1ria", "PR", -25.5859, -49.4047, "7435"], [4101853, "Ariranha do Iva\xED", "PR", -24.3857, -51.5839, "0832"], [4101903, "Assa\xED", "PR", -23.3697, -50.8459, "7437"], [4102e3, "Assis Chateaubriand", "PR", -24.4168, -53.5213, "7953"], [4102109, "Astorga", "PR", -23.2318, -51.6668, "7439"], [4102208, "Atalaia", "PR", -23.1517, -52.0551, "7441"], [4102307, "Balsa Nova", "PR", -25.5804, -49.6291, "7443"], [4102406, "Bandeirantes", "PR", -23.1078, -50.3704, "7445"], [4102505, "Barbosa Ferraz", "PR", -24.0334, -52.004, "7447"], [4102703, "Barra do Jacar\xE9", "PR", -23.116, -50.1842, "7451"], [4102604, "Barrac\xE3o", "PR", -26.2502, -53.6324, "7449"], [4102752, "Bela Vista da Caroba", "PR", -25.8842, -53.6725, "0834"], [4102802, "Bela Vista do Para\xEDso", "PR", -22.9937, -51.1927, "7453"], [4102901, "Bituruna", "PR", -26.1607, -51.5518, "7455"], [4103008, "Boa Esperan\xE7a", "PR", -24.2467, -52.7876, "7457"], [4103024, "Boa Esperan\xE7a do Igua\xE7u", "PR", -25.6324, -53.2108, "5471"], [4103040, "Boa Ventura de S\xE3o Roque", "PR", -24.8688, -51.6276, "0836"], [4103057, "Boa Vista da Aparecida", "PR", -25.4308, -53.4117, "7981"], [4103107, "Bocai\xFAva do Sul", "PR", -25.2066, -49.1141, "7459"], [4103156, "Bom Jesus do Sul", "PR", -26.1958, -53.5955, "0838"], [4103206, "Bom Sucesso", "PR", -23.7063, -51.7671, "7461"], [4103222, "Bom Sucesso do Sul", "PR", -26.0731, -52.8353, "9979"], [4103305, "Borraz\xF3polis", "PR", -23.9366, -51.5875, "7463"], [4103354, "Braganey", "PR", -24.8173, -53.1218, "7983"], [4103370, "Brasil\xE2ndia do Sul", "PR", -24.1978, -53.5275, "5521"], [4103404, "Cafeara", "PR", -22.789, -51.7142, "7465"], [4103453, "Cafel\xE2ndia", "PR", -24.6189, -53.3207, "7985"], [4103479, "Cafezal do Sul", "PR", -23.9005, -53.5124, "5491"], [4103503, "Calif\xF3rnia", "PR", -23.6566, -51.3574, "7467"], [4103602, "Cambar\xE1", "PR", -23.0423, -50.0753, "7469"], [4103800, "Cambira", "PR", -23.589, -51.5792, "7473"], [4103701, "Camb\xE9", "PR", -23.2766, -51.2798, "7471"], [4104006, "Campina Grande do Sul", "PR", -25.3044, -49.0551, "7477"], [4103909, "Campina da Lagoa", "PR", -24.5893, -52.7976, "7475"], [4103958, "Campina do Sim\xE3o", "PR", -25.0802, -51.8237, "0840"], [4104055, "Campo Bonito", "PR", -25.0294, -52.9939, "8475"], [4104204, "Campo Largo", "PR", -25.4525, -49.529, "7481"], [4104253, "Campo Magro", "PR", -25.3687, -49.4501, "0842"], [4104303, "Campo Mour\xE3o", "PR", -24.0463, -52.378, "7483"], [4104105, "Campo do Tenente", "PR", -25.98, -49.6844, "7479"], [4104428, "Cand\xF3i", "PR", -25.5758, -52.0409, "5499"], [4104451, "Cantagalo", "PR", -25.3734, -52.1198, "8451"], [4104501, "Capanema", "PR", -25.6691, -53.8055, "7487"], [4104600, "Capit\xE3o Le\xF4nidas Marques", "PR", -25.4816, -53.6112, "7489"], [4104659, "Carambe\xED", "PR", -24.9152, -50.0986, "0844"], [4104709, "Carl\xF3polis", "PR", -23.4269, -49.7235, "7491"], [4104808, "Cascavel", "PR", -24.9573, -53.459, "7493"], [4104907, "Castro", "PR", -24.7891, -50.0108, "7495"], [4105003, "Catanduvas", "PR", -25.2044, -53.1548, "7497"], [4105102, "Centen\xE1rio do Sul", "PR", -22.8188, -51.5973, "7499"], [4105201, "Cerro Azul", "PR", -26.0891, -52.8691, "7501"], [4105409, "Chopinzinho", "PR", -25.8515, -52.5173, "7503"], [4105508, "Cianorte", "PR", -23.6599, -52.6054, "7505"], [4105607, "Cidade Ga\xFAcha", "PR", -23.3772, -52.9436, "7507"], [4105706, "Clevel\xE2ndia", "PR", -26.4043, -52.3508, "7509"], [4105805, "Colombo", "PR", -25.2925, -49.2262, "7513"], [4105904, "Colorado", "PR", -22.8374, -51.9743, "7515"], [4106001, "Congonhinhas", "PR", -23.5493, -50.5569, "7517"], [4106100, "Conselheiro Mairinck", "PR", -23.623, -50.1707, "7519"], [4106209, "Contenda", "PR", -25.6788, -49.535, "7521"], [4106308, "Corb\xE9lia", "PR", -24.7971, -53.3006, "7523"], [4106407, "Corn\xE9lio Proc\xF3pio", "PR", -23.1829, -50.6498, "7525"], [4106456, "Coronel Domingos Soares", "PR", -26.2277, -52.0356, "0846"], [4106506, "Coronel Vivida", "PR", -25.9767, -52.5641, "7527"], [4106555, "Corumbata\xED do Sul", "PR", -24.101, -52.1177, "8479"], [4106803, "Cruz Machado", "PR", -26.0166, -51.343, "7533"], [4106571, "Cruzeiro do Igua\xE7u", "PR", -25.6192, -53.1285, "5473"], [4106605, "Cruzeiro do Oeste", "PR", -23.7799, -53.0774, "7529"], [4106704, "Cruzeiro do Sul", "PR", -22.9624, -52.1622, "7531"], [4106852, "Cruzmaltina", "PR", -24.0132, -51.4563, "0848"], [4106902, "Curitiba", "PR", -25.4195, -49.2646, "7535"], [4107009, "Curi\xFAva", "PR", -24.0362, -50.4576, "7537"], [4104402, "C\xE2ndido de Abreu", "PR", -24.5649, -51.3372, "7485"], [4105300, "C\xE9u Azul", "PR", -25.1489, -53.8415, "7957"], [4107157, "Diamante D'Oeste", "PR", -24.9419, -54.1052, "9915"], [4107108, "Diamante do Norte", "PR", -22.655, -52.8617, "7539"], [4107124, "Diamante do Sul", "PR", -25.035, -52.6768, "5465"], [4107207, "Dois Vizinhos", "PR", -25.7407, -53.057, "7541"], [4107256, "Douradina", "PR", -23.3807, -53.2918, "8465"], [4107306, "Doutor Camargo", "PR", -23.5582, -52.2178, "7543"], [4128633, "Doutor Ulysses", "PR", -24.5665, -49.4219, "5449"], [4107504, "Engenheiro Beltr\xE3o", "PR", -23.797, -52.2659, "7547"], [4107538, "Entre Rios do Oeste", "PR", -24.7042, -54.2385, "5529"], [4107405, "En\xE9as Marques", "PR", -25.9445, -53.1659, "7545"], [4107520, "Esperan\xE7a Nova", "PR", -23.7238, -53.811, "0850"], [4107546, "Espig\xE3o Alto do Igua\xE7u", "PR", -25.4216, -52.8348, "0852"], [4107553, "Farol", "PR", -24.0958, -52.6217, "5511"], [4107603, "Faxinal", "PR", -24.0077, -51.3227, "7549"], [4107652, "Fazenda Rio Grande", "PR", -25.6624, -49.3073, "9983"], [4107736, "Fernandes Pinheiro", "PR", -25.4107, -50.5456, "0854"], [4107751, "Figueira", "PR", -23.8455, -50.4031, "8457"], [4107850, "Flor da Serra do Sul", "PR", -26.2523, -53.3092, "5475"], [4107801, "Flora\xED", "PR", -23.3178, -52.3029, "7553"], [4107900, "Floresta", "PR", -23.6031, -52.0807, "7555"], [4108007, "Florest\xF3polis", "PR", -22.8623, -51.3882, "7557"], [4108106, "Fl\xF3rida", "PR", -23.0847, -51.9546, "7559"], [4108205, "Formosa do Oeste", "PR", -24.2951, -53.3114, "7561"], [4108304, "Foz do Igua\xE7u", "PR", -25.5427, -54.5827, "7563"], [4108452, "Foz do Jord\xE3o", "PR", -25.7371, -52.1188, "0856"], [4108320, "Francisco Alves", "PR", -24.0667, -53.8461, "7977"], [4108403, "Francisco Beltr\xE3o", "PR", -26.0817, -53.0535, "7565"], [4107702, "F\xEAnix", "PR", -23.9135, -51.9805, "7551"], [4108502, "General Carneiro", "PR", -26.425, -51.3172, "7567"], [4108551, "Godoy Moreira", "PR", -24.173, -51.9246, "9947"], [4108601, "Goioer\xEA", "PR", -24.1835, -53.0248, "7569"], [4108650, "Goioxim", "PR", -25.1927, -51.9911, "0858"], [4108700, "Grandes Rios", "PR", -24.1466, -51.5094, "7959"], [4108908, "Guaira\xE7\xE1", "PR", -22.932, -52.6906, "7573"], [4108957, "Guamiranga", "PR", -25.1912, -50.8021, "0860"], [4109005, "Guapirama", "PR", -23.5203, -50.0407, "7575"], [4109104, "Guaporema", "PR", -23.3402, -52.7786, "7577"], [4109203, "Guaraci", "PR", -22.9694, -51.6504, "7579"], [4109302, "Guarania\xE7u", "PR", -25.0968, -52.8755, "7581"], [4109401, "Guarapuava", "PR", -25.3902, -51.4623, "7583"], [4109500, "Guaraque\xE7aba", "PR", -25.3071, -48.3204, "7585"], [4109609, "Guaratuba", "PR", -25.8817, -48.5752, "7587"], [4108809, "Gua\xEDra", "PR", -24.085, -54.2573, "7571"], [4109658, "Hon\xF3rio Serpa", "PR", -26.139, -52.3848, "9981"], [4109708, "Ibaiti", "PR", -23.8478, -50.1932, "7589"], [4109757, "Ibema", "PR", -25.1193, -53.0072, "9949"], [4109807, "Ibipor\xE3", "PR", -23.2659, -51.0522, "7591"], [4109906, "Icara\xEDma", "PR", -23.3944, -53.615, "7593"], [4110003, "Iguara\xE7u", "PR", -23.1949, -51.8256, "7595"], [4110052, "Iguatu", "PR", -24.7153, -53.0827, "5467"], [4110078, "Imba\xFA", "PR", -24.448, -50.7533, "0862"], [4110102, "Imbituva", "PR", -25.2285, -50.5989, "7597"], [4110300, "Inaj\xE1", "PR", -22.7509, -52.1995, "7601"], [4110409, "Indian\xF3polis", "PR", -23.4762, -52.6989, "7961"], [4110201, "In\xE1cio Martins", "PR", -25.5704, -51.0769, "7599"], [4110508, "Ipiranga", "PR", -25.0238, -50.5794, "7603"], [4110607, "Ipor\xE3", "PR", -24.0083, -53.706, "7605"], [4110656, "Iracema do Oeste", "PR", -24.4262, -53.3528, "5485"], [4110706, "Irati", "PR", -25.4697, -50.6493, "7607"], [4110805, "Iretama", "PR", -24.4253, -52.1012, "7609"], [4110904, "Itaguaj\xE9", "PR", -22.6183, -51.9674, "7611"], [4110953, "Itaipul\xE2ndia", "PR", -25.1366, -54.3001, "5525"], [4111001, "Itambarac\xE1", "PR", -23.0181, -50.4097, "7613"], [4111100, "Itamb\xE9", "PR", -23.6601, -51.9912, "7615"], [4111209, "Itapejara d'Oeste", "PR", -25.9619, -52.8152, "7617"], [4111258, "Itaperu\xE7u", "PR", -25.2193, -49.3454, "5451"], [4111308, "Ita\xFAna do Sul", "PR", -22.7289, -52.8874, "7619"], [4111506, "Ivaipor\xE3", "PR", -24.2485, -51.6754, "7623"], [4111605, "Ivatuba", "PR", -23.6187, -52.2203, "7625"], [4111555, "Ivat\xE9", "PR", -23.4072, -53.3687, "9955"], [4111407, "Iva\xED", "PR", -25.0067, -50.857, "7621"], [4111704, "Jaboti", "PR", -23.7435, -50.0729, "7627"], [4111803, "Jacarezinho", "PR", -23.1591, -49.9739, "7629"], [4111902, "Jaguapit\xE3", "PR", -23.1104, -51.5342, "7631"], [4112009, "Jaguaria\xEDva", "PR", -24.2439, -49.7066, "7633"], [4112108, "Jandaia do Sul", "PR", -23.6011, -51.6448, "7635"], [4112207, "Jani\xF3polis", "PR", -24.1401, -52.7784, "7637"], [4112306, "Japira", "PR", -23.8142, -50.1422, "7639"], [4112405, "Japur\xE1", "PR", -23.4693, -52.5557, "7641"], [4112504, "Jardim Alegre", "PR", -24.1809, -51.6902, "7643"], [4112603, "Jardim Olinda", "PR", -22.5523, -52.0503, "7645"], [4112702, "Jataizinho", "PR", -23.2578, -50.9777, "7647"], [4112751, "Jesu\xEDtas", "PR", -24.3839, -53.3849, "7997"], [4112801, "Joaquim T\xE1vora", "PR", -23.4987, -49.909, "7649"], [4112900, "Jundia\xED do Sul", "PR", -23.4357, -50.2496, "7651"], [4112959, "Juranda", "PR", -24.4209, -52.8413, "8463"], [4113007, "Jussara", "PR", -23.6219, -52.4693, "7653"], [4113106, "Kalor\xE9", "PR", -23.8188, -51.6687, "7655"], [4113205, "Lapa", "PR", -25.7671, -49.7168, "7657"], [4113254, "Laranjal", "PR", -24.8862, -52.47, "5501"], [4113304, "Laranjeiras do Sul", "PR", -25.4077, -52.4109, "7659"], [4113403, "Le\xF3polis", "PR", -23.0818, -50.7511, "7661"], [4113429, "Lidian\xF3polis", "PR", -24.11, -51.6506, "5507"], [4113452, "Lindoeste", "PR", -25.2596, -53.5733, "9959"], [4113502, "Loanda", "PR", -22.9232, -53.1362, "7663"], [4113601, "Lobato", "PR", -23.0058, -51.9524, "7665"], [4113700, "Londrina", "PR", -23.304, -51.1691, "7667"], [4113734, "Luiziana", "PR", -24.2853, -52.269, "8481"], [4113759, "Lunardelli", "PR", -24.0821, -51.7368, "8459"], [4113809, "Lupion\xF3polis", "PR", -22.755, -51.6601, "7669"], [4113908, "Mallet", "PR", -25.8806, -50.8173, "7671"], [4114005, "Mambor\xEA", "PR", -24.317, -52.5271, "7673"], [4114203, "Mandaguari", "PR", -23.5446, -51.671, "7677"], [4114104, "Mandagua\xE7u", "PR", -23.3458, -52.0944, "7675"], [4114302, "Mandirituba", "PR", -25.777, -49.3282, "7679"], [4114351, "Manfrin\xF3polis", "PR", -26.1441, -53.3113, "0864"], [4114401, "Mangueirinha", "PR", -25.9421, -52.1743, "7511"], [4114500, "Manoel Ribas", "PR", -24.5144, -51.6658, "7681"], [4114609, "Marechal C\xE2ndido Rondon", "PR", -24.557, -54.0571, "7683"], [4114708, "Maria Helena", "PR", -23.6158, -53.2053, "7685"], [4114807, "Marialva", "PR", -23.4843, -51.7928, "7687"], [4115002, "Marilena", "PR", -22.7336, -53.0402, "7975"], [4115101, "Mariluz", "PR", -24.0089, -53.1432, "7689"], [4114906, "Maril\xE2ndia do Sul", "PR", -23.7425, -51.3137, "7433"], [4115200, "Maring\xE1", "PR", -23.4205, -51.9333, "7691"], [4115358, "Marip\xE1", "PR", -24.42, -53.8286, "5487"], [4115309, "Mari\xF3polis", "PR", -26.355, -52.5532, "7693"], [4115408, "Marmeleiro", "PR", -26.1472, -53.0267, "7695"], [4115457, "Marquinho", "PR", -25.112, -52.2497, "0866"], [4115507, "Marumbi", "PR", -23.7058, -51.6404, "7697"], [4115606, "Matel\xE2ndia", "PR", -25.2496, -53.9935, "7699"], [4115705, "Matinhos", "PR", -25.8237, -48.549, "7963"], [4115739, "Mato Rico", "PR", -24.6995, -52.1454, "5503"], [4115754, "Mau\xE1 da Serra", "PR", -23.8988, -51.2277, "5459"], [4115804, "Medianeira", "PR", -25.2977, -54.0943, "7701"], [4115853, "Mercedes", "PR", -24.4538, -54.1618, "5531"], [4115903, "Mirador", "PR", -23.255, -52.7761, "7703"], [4116e3, "Miraselva", "PR", -22.9657, -51.4846, "7705"], [4116059, "Missal", "PR", -25.0919, -54.2477, "8469"], [4116109, "Moreira Sales", "PR", -24.0509, -53.0102, "7707"], [4116208, "Morretes", "PR", -25.4744, -48.8345, "7709"], [4116307, "Munhoz de Melo", "PR", -23.1487, -51.7737, "7711"], [4116406, "Nossa Senhora das Gra\xE7as", "PR", -22.9129, -51.7978, "7713"], [4116505, "Nova Alian\xE7a do Iva\xED", "PR", -23.1763, -52.6032, "7715"], [4116604, "Nova Am\xE9rica da Colina", "PR", -23.3308, -50.7168, "7717"], [4116703, "Nova Aurora", "PR", -24.5289, -53.2575, "7965"], [4116802, "Nova Cantu", "PR", -24.6723, -52.5661, "7719"], [4116901, "Nova Esperan\xE7a", "PR", -23.182, -52.2031, "7721"], [4116950, "Nova Esperan\xE7a do Sudoeste", "PR", -25.9004, -53.2618, "5477"], [4117008, "Nova F\xE1tima", "PR", -23.4324, -50.5665, "7723"], [4117057, "Nova Laranjeiras", "PR", -25.3054, -52.5447, "5479"], [4117107, "Nova Londrina", "PR", -22.7639, -52.9868, "7725"], [4117206, "Nova Ol\xEDmpia", "PR", -23.4703, -53.0898, "7967"], [4117255, "Nova Prata do Igua\xE7u", "PR", -25.6309, -53.3469, "7995"], [4117214, "Nova Santa B\xE1rbara", "PR", -23.5865, -50.7598, "5457"], [4117222, "Nova Santa Rosa", "PR", -24.4693, -53.9552, "7979"], [4117271, "Nova Tebas", "PR", -24.438, -51.9454, "9913"], [4117297, "Novo Itacolomi", "PR", -23.7631, -51.5079, "5517"], [4117305, "Ortigueira", "PR", -24.2058, -50.9185, "7727"], [4117404, "Ourizona", "PR", -23.4053, -52.1964, "7729"], [4117453, "Ouro Verde do Oeste", "PR", -24.7933, -53.9043, "9965"], [4117503, "Pai\xE7andu", "PR", -23.4555, -52.046, "7731"], [4117602, "Palmas", "PR", -26.4839, -51.9888, "7733"], [4117701, "Palmeira", "PR", -25.4257, -50.007, "7735"], [4117800, "Palmital", "PR", -24.8853, -52.2029, "7737"], [4117909, "Palotina", "PR", -24.2868, -53.8404, "7739"], [4118105, "Paranacity", "PR", -22.9297, -52.1549, "7743"], [4118204, "Paranagu\xE1", "PR", -25.5161, -48.5225, "7745"], [4118303, "Paranapoema", "PR", -22.6412, -52.0905, "7747"], [4118402, "Paranava\xED", "PR", -23.0816, -52.4617, "7749"], [4118006, "Para\xEDso do Norte", "PR", -23.2824, -52.6054, "7741"], [4118451, "Pato Bragado", "PR", -24.6271, -54.2265, "5533"], [4118501, "Pato Branco", "PR", -26.2292, -52.6706, "7751"], [4118600, "Paula Freitas", "PR", -26.2105, -50.931, "7753"], [4118709, "Paulo Frontin", "PR", -26.0466, -50.8304, "7755"], [4118808, "Peabiru", "PR", -23.914, -52.3431, "7757"], [4118857, "Perobal", "PR", -23.8949, -53.4098, "0868"], [4119152, "Pinhais", "PR", -25.4429, -49.1927, "5453"], [4119251, "Pinhal de S\xE3o Bento", "PR", -26.0324, -53.482, "5495"], [4119202, "Pinhal\xE3o", "PR", -23.7982, -50.0536, "7763"], [4119301, "Pinh\xE3o", "PR", -25.6944, -51.6536, "7765"], [4119509, "Piraquara", "PR", -25.4422, -49.0624, "7769"], [4119400, "Pira\xED do Sul", "PR", -24.5306, -49.9433, "7767"], [4119608, "Pitanga", "PR", -24.7588, -51.7596, "7771"], [4119657, "Pitangueiras", "PR", -23.2281, -51.5873, "5461"], [4119103, "Pi\xEAn", "PR", -26.0965, -49.4336, "7761"], [4119707, "Planaltina do Paran\xE1", "PR", -23.0101, -52.9162, "7773"], [4119806, "Planalto", "PR", -25.7211, -53.7642, "7775"], [4119905, "Ponta Grossa", "PR", -25.0916, -50.1668, "7777"], [4119954, "Pontal do Paran\xE1", "PR", -25.6735, -48.5111, "0870"], [4120002, "Porecatu", "PR", -22.7537, -51.3795, "7779"], [4120101, "Porto Amazonas", "PR", -25.54, -49.8946, "7781"], [4120150, "Porto Barreiro", "PR", -25.5477, -52.4067, "0872"], [4120200, "Porto Rico", "PR", -22.7747, -53.2677, "7783"], [4120309, "Porto Vit\xF3ria", "PR", -26.1674, -51.231, "7785"], [4120333, "Prado Ferreira", "PR", -23.0357, -51.4429, "0874"], [4120358, "Pranchita", "PR", -26.0209, -53.7397, "7991"], [4120408, "Presidente Castelo Branco", "PR", -23.2782, -52.1536, "7787"], [4120507, "Primeiro de Maio", "PR", -22.8517, -51.0293, "7789"], [4120606, "Prudent\xF3polis", "PR", -25.2111, -50.9754, "7791"], [4118907, "P\xE9rola", "PR", -23.8039, -53.6834, "7969"], [4119004, "P\xE9rola d'Oeste", "PR", -25.8278, -53.7433, "7759"], [4120655, "Quarto Centen\xE1rio", "PR", -24.2775, -53.0759, "0876"], [4120705, "Quatigu\xE1", "PR", -23.5671, -49.916, "7793"], [4120804, "Quatro Barras", "PR", -25.3673, -49.0763, "7795"], [4120853, "Quatro Pontes", "PR", -24.5752, -53.9759, "5535"], [4120903, "Quedas do Igua\xE7u", "PR", -25.4492, -52.9102, "7955"], [4121e3, "Quer\xEAncia do Norte", "PR", -23.0838, -53.483, "7797"], [4121109, "Quinta do Sol", "PR", -23.8533, -52.1309, "7799"], [4121208, "Quitandinha", "PR", -25.8734, -49.4973, "7801"], [4121257, "Ramil\xE2ndia", "PR", -25.1195, -54.023, "5527"], [4121307, "Rancho Alegre", "PR", -23.0676, -50.9145, "7803"], [4121356, "Rancho Alegre D'Oeste", "PR", -24.3065, -52.9552, "5513"], [4121406, "Realeza", "PR", -25.7711, -53.526, "7805"], [4121505, "Rebou\xE7as", "PR", -25.6232, -50.6877, "7807"], [4121604, "Renascen\xE7a", "PR", -26.1588, -52.9703, "7809"], [4121703, "Reserva", "PR", -24.6492, -50.8466, "7811"], [4121752, "Reserva do Igua\xE7u", "PR", -25.8319, -52.0272, "0878"], [4121802, "Ribeir\xE3o Claro", "PR", -23.1941, -49.7597, "7813"], [4121901, "Ribeir\xE3o do Pinhal", "PR", -23.4091, -50.3601, "7815"], [4122008, "Rio Azul", "PR", -25.7306, -50.7985, "7817"], [4122107, "Rio Bom", "PR", -23.7606, -51.4122, "7819"], [4122156, "Rio Bonito do Igua\xE7u", "PR", -25.4874, -52.5292, "5481"], [4122172, "Rio Branco do Iva\xED", "PR", -24.3244, -51.3187, "0880"], [4122206, "Rio Branco do Sul", "PR", -25.1892, -49.3115, "7821"], [4122305, "Rio Negro", "PR", -26.095, -49.7982, "7823"], [4122404, "Rol\xE2ndia", "PR", -23.3101, -51.3659, "7825"], [4122503, "Roncador", "PR", -24.5958, -52.2716, "7827"], [4122602, "Rondon", "PR", -23.412, -52.7659, "7829"], [4122651, "Ros\xE1rio do Iva\xED", "PR", -24.2682, -51.272, "8473"], [4122701, "Sab\xE1udia", "PR", -23.3155, -51.555, "7831"], [4122800, "Salgado Filho", "PR", -26.1777, -53.3631, "7833"], [4122909, "Salto do Itarar\xE9", "PR", -23.6074, -49.6354, "7835"], [4123006, "Salto do Lontra", "PR", -25.7813, -53.3135, "7837"], [4123105, "Santa Am\xE9lia", "PR", -23.2654, -50.4288, "7839"], [4123204, "Santa Cec\xEDlia do Pav\xE3o", "PR", -23.5201, -50.7835, "7841"], [4123303, "Santa Cruz de Monte Castelo", "PR", -22.9582, -53.2949, "7843"], [4123402, "Santa F\xE9", "PR", -23.04, -51.808, "7845"], [4123501, "Santa Helena", "PR", -24.8585, -54.336, "7971"], [4123600, "Santa In\xEAs", "PR", -22.6376, -51.9024, "7847"], [4123709, "Santa Isabel do Iva\xED", "PR", -23.0025, -53.1989, "7849"], [4123808, "Santa Izabel do Oeste", "PR", -25.8217, -53.4801, "7851"], [4123824, "Santa L\xFAcia", "PR", -25.4104, -53.5638, "5469"], [4123857, "Santa Maria do Oeste", "PR", -24.9377, -51.8696, "5505"], [4123907, "Santa Mariana", "PR", -23.1465, -50.5167, "7853"], [4123956, "Santa M\xF4nica", "PR", -23.108, -53.1103, "5519"], [4124020, "Santa Tereza do Oeste", "PR", -25.0543, -53.6274, "9969"], [4124053, "Santa Terezinha de Itaipu", "PR", -25.4391, -54.402, "8467"], [4124004, "Santana do Itarar\xE9", "PR", -23.7587, -49.6293, "7855"], [4124103, "Santo Ant\xF4nio da Platina", "PR", -23.2959, -50.0815, "7859"], [4124202, "Santo Ant\xF4nio do Caiu\xE1", "PR", -22.7351, -52.344, "7861"], [4124301, "Santo Ant\xF4nio do Para\xEDso", "PR", -23.4969, -50.6455, "7863"], [4124400, "Santo Ant\xF4nio do Sudoeste", "PR", -26.0737, -53.7251, "7857"], [4124509, "Santo In\xE1cio", "PR", -22.6957, -51.7969, "7865"], [4126207, "Sapopema", "PR", -23.9078, -50.5801, "7899"], [4126256, "Sarandi", "PR", -23.4441, -51.876, "8461"], [4126272, "Saudade do Igua\xE7u", "PR", -25.6917, -52.6184, "5493"], [4126306, "Seng\xE9s", "PR", -24.1129, -49.4616, "7901"], [4126355, "Serran\xF3polis do Igua\xE7u", "PR", -25.3799, -54.0518, "0882"], [4126405, "Sertaneja", "PR", -23.0361, -50.8317, "7903"], [4126504, "Sertan\xF3polis", "PR", -23.0571, -51.0399, "7905"], [4126603, "Siqueira Campos", "PR", -23.6875, -49.8304, "7907"], [4126652, "Sulina", "PR", -25.7066, -52.7299, "8477"], [4124608, "S\xE3o Carlos do Iva\xED", "PR", -23.3158, -52.4761, "7867"], [4124707, "S\xE3o Jer\xF4nimo da Serra", "PR", -23.7218, -50.7475, "7869"], [4125209, "S\xE3o Jorge d'Oeste", "PR", -25.7085, -52.9204, "7881"], [4125308, "S\xE3o Jorge do Iva\xED", "PR", -23.4336, -52.2929, "7879"], [4125357, "S\xE3o Jorge do Patroc\xEDnio", "PR", -23.7647, -53.8823, "7999"], [4125407, "S\xE3o Jos\xE9 da Boa Vista", "PR", -23.9122, -49.6577, "7883"], [4125456, "S\xE3o Jos\xE9 das Palmeiras", "PR", -24.8369, -54.0572, "8471"], [4125506, "S\xE3o Jos\xE9 dos Pinhais", "PR", -25.5313, -49.2031, "7885"], [4124806, "S\xE3o Jo\xE3o", "PR", -25.8214, -52.7252, "7871"], [4124905, "S\xE3o Jo\xE3o do Caiu\xE1", "PR", -22.8535, -52.3411, "7873"], [4125001, "S\xE3o Jo\xE3o do Iva\xED", "PR", -23.9833, -51.8215, "7875"], [4125100, "S\xE3o Jo\xE3o do Triunfo", "PR", -25.683, -50.2949, "7877"], [4125555, "S\xE3o Manoel do Paran\xE1", "PR", -23.3941, -52.6454, "5515"], [4125605, "S\xE3o Mateus do Sul", "PR", -25.8677, -50.384, "7887"], [4125704, "S\xE3o Miguel do Igua\xE7u", "PR", -25.3492, -54.2405, "7889"], [4125753, "S\xE3o Pedro do Igua\xE7u", "PR", -24.9373, -53.8521, "5489"], [4125803, "S\xE3o Pedro do Iva\xED", "PR", -23.8634, -51.8568, "7891"], [4125902, "S\xE3o Pedro do Paran\xE1", "PR", -22.8239, -53.2241, "7893"], [4126009, "S\xE3o Sebasti\xE3o da Amoreira", "PR", -23.4656, -50.7625, "7895"], [4126108, "S\xE3o Tom\xE9", "PR", -23.5349, -52.5901, "7897"], [4126678, "Tamarana", "PR", -23.7204, -51.0991, "0884"], [4126702, "Tamboara", "PR", -23.2036, -52.4743, "7909"], [4126801, "Tapejara", "PR", -23.7315, -52.8735, "7911"], [4126900, "Tapira", "PR", -23.3193, -53.0684, "7973"], [4127007, "Teixeira Soares", "PR", -25.3701, -50.4571, "7913"], [4127106, "Tel\xEAmaco Borba", "PR", -24.3245, -50.6176, "7915"], [4127205, "Terra Boa", "PR", -23.7683, -52.447, "7917"], [4127304, "Terra Rica", "PR", -22.7111, -52.6188, "7919"], [4127403, "Terra Roxa", "PR", -24.1575, -54.0988, "7921"], [4127502, "Tibagi", "PR", -24.5153, -50.4176, "7923"], [4127601, "Tijucas do Sul", "PR", -25.9311, -49.195, "7925"], [4127700, "Toledo", "PR", -24.7246, -53.7412, "7927"], [4127809, "Tomazina", "PR", -23.7796, -49.9499, "7929"], [4127858, "Tr\xEAs Barras do Paran\xE1", "PR", -25.4185, -53.1833, "7987"], [4127882, "Tunas do Paran\xE1", "PR", -24.9731, -49.0879, "5455"], [4127908, "Tuneiras do Oeste", "PR", -23.8648, -52.8769, "7931"], [4127957, "Tup\xE3ssi", "PR", -24.5879, -53.5105, "7993"], [4127965, "Turvo", "PR", -25.0437, -51.5282, "8453"], [4128005, "Ubirat\xE3", "PR", -24.5393, -52.9865, "7933"], [4128104, "Umuarama", "PR", -23.7656, -53.3201, "7935"], [4128302, "Uniflor", "PR", -23.0868, -52.1573, "7939"], [4128203, "Uni\xE3o da Vit\xF3ria", "PR", -26.2273, -51.0873, "7937"], [4128401, "Ura\xED", "PR", -23.2, -50.7939, "7941"], [4128534, "Ventania", "PR", -24.2458, -50.2376, "5497"], [4128559, "Vera Cruz do Oeste", "PR", -25.0577, -53.8771, "7989"], [4128609, "Ver\xEA", "PR", -25.8772, -52.9051, "7945"], [4128658, "Virmond", "PR", -25.3829, -52.1987, "5483"], [4128708, "Vitorino", "PR", -26.2683, -52.7843, "7947"], [4128500, "Wenceslau Braz", "PR", -23.8742, -49.8032, "7943"], [4128807, "Xambr\xEA", "PR", -23.7364, -53.4884, "7949"], [4101150, "\xC2ngulo", "PR", -23.1946, -51.9154, "5509"], [3300100, "Angra dos Reis", "RJ", -23.0011, -44.3196, "5801"], [3300159, "Aperib\xE9", "RJ", -21.6252, -42.1017, "2919"], [3300209, "Araruama", "RJ", -22.8697, -42.3326, "5803"], [3300225, "Areal", "RJ", -22.2283, -43.1118, "2925"], [3300233, "Arma\xE7\xE3o dos B\xFAzios", "RJ", -22.7528, -41.8846, "0770"], [3300258, "Arraial do Cabo", "RJ", -22.9774, -42.0267, "5927"], [3300407, "Barra Mansa", "RJ", -22.5481, -44.1752, "5807"], [3300308, "Barra do Pira\xED", "RJ", -22.4715, -43.8269, "5805"], [3300456, "Belford Roxo", "RJ", -22.764, -43.3992, "2909"], [3300506, "Bom Jardim", "RJ", -22.1545, -42.4251, "5809"], [3300605, "Bom Jesus do Itabapoana", "RJ", -21.1449, -41.6822, "5811"], [3300704, "Cabo Frio", "RJ", -22.8894, -42.0286, "5813"], [3300803, "Cachoeiras de Macacu", "RJ", -22.4658, -42.6523, "5815"], [3300902, "Cambuci", "RJ", -21.5691, -41.9187, "5817"], [3301009, "Campos dos Goytacazes", "RJ", -21.7622, -41.3181, "5819"], [3301108, "Cantagalo", "RJ", -21.9797, -42.3664, "5821"], [3300936, "Carapebus", "RJ", -22.1821, -41.663, "0772"], [3301157, "Cardoso Moreira", "RJ", -21.4846, -41.6165, "2915"], [3301207, "Carmo", "RJ", -21.931, -42.6046, "5823"], [3301306, "Casimiro de Abreu", "RJ", -22.4812, -42.2066, "5825"], [3300951, "Comendador Levy Gasparian", "RJ", -22.0404, -43.214, "2927"], [3301405, "Concei\xE7\xE3o de Macabu", "RJ", -22.0834, -41.8719, "5827"], [3301504, "Cordeiro", "RJ", -22.0267, -42.3648, "5829"], [3301603, "Duas Barras", "RJ", -22.0536, -42.5232, "5831"], [3301702, "Duque de Caxias", "RJ", -22.7858, -43.3049, "5833"], [3301801, "Engenheiro Paulo de Frontin", "RJ", -22.5498, -43.6827, "5835"], [3301850, "Guapimirim", "RJ", -22.5347, -42.9895, "2907"], [3301876, "Iguaba Grande", "RJ", -22.8495, -42.2299, "0774"], [3301900, "Itabora\xED", "RJ", -22.7565, -42.8639, "5837"], [3302007, "Itagua\xED", "RJ", -22.8636, -43.7798, "5839"], [3302056, "Italva", "RJ", -21.4296, -41.7014, "5929"], [3302106, "Itaocara", "RJ", -21.6748, -42.0758, "5841"], [3302205, "Itaperuna", "RJ", -21.1997, -41.8799, "5843"], [3302254, "Itatiaia", "RJ", -22.4897, -44.5675, "6003"], [3302270, "Japeri", "RJ", -22.6435, -43.6602, "2913"], [3302304, "Laje do Muria\xE9", "RJ", -21.2091, -42.1271, "5845"], [3302403, "Maca\xE9", "RJ", -22.3768, -41.7848, "5847"], [3302452, "Macuco", "RJ", -21.9813, -42.2533, "0776"], [3302502, "Mag\xE9", "RJ", -22.6632, -43.0315, "5849"], [3302601, "Mangaratiba", "RJ", -22.9594, -44.0409, "5851"], [3302700, "Maric\xE1", "RJ", -22.9354, -42.8246, "5853"], [3302809, "Mendes", "RJ", -22.5245, -43.7312, "5855"], [3302858, "Mesquita", "RJ", -22.8028, -43.4601, "1116"], [3302908, "Miguel Pereira", "RJ", -22.4572, -43.4803, "5857"], [3303005, "Miracema", "RJ", -21.4148, -42.1938, "5859"], [3303104, "Natividade", "RJ", -21.039, -41.9697, "5861"], [3303203, "Nil\xF3polis", "RJ", -22.8057, -43.4233, "5863"], [3303302, "Niter\xF3i", "RJ", -22.8832, -43.1034, "5865"], [3303401, "Nova Friburgo", "RJ", -22.2932, -42.5377, "5867"], [3303500, "Nova Igua\xE7u", "RJ", -22.7556, -43.4603, "5869"], [3303609, "Paracambi", "RJ", -22.6078, -43.7108, "5871"], [3303807, "Paraty", "RJ", -23.2221, -44.7175, "5875"], [3303708, "Para\xEDba do Sul", "RJ", -22.1585, -43.304, "5873"], [3303856, "Paty do Alferes", "RJ", -22.4309, -43.4285, "6005"], [3303906, "Petr\xF3polis", "RJ", -22.52, -43.1926, "5877"], [3303955, "Pinheiral", "RJ", -22.5172, -44.0022, "0778"], [3304003, "Pira\xED", "RJ", -22.6215, -43.9081, "5879"], [3304102, "Porci\xFAncula", "RJ", -20.9632, -42.0465, "5881"], [3304110, "Porto Real", "RJ", -22.4175, -44.2952, "0780"], [3304128, "Quatis", "RJ", -22.4045, -44.2597, "2923"], [3304144, "Queimados", "RJ", -22.7102, -43.5518, "2911"], [3304151, "Quissam\xE3", "RJ", -22.1031, -41.4693, "6007"], [3304201, "Resende", "RJ", -22.4705, -44.4509, "5883"], [3304300, "Rio Bonito", "RJ", -22.7181, -42.6276, "5885"], [3304409, "Rio Claro", "RJ", -22.72, -44.1419, "5887"], [3304508, "Rio das Flores", "RJ", -22.1692, -43.5856, "5889"], [3304524, "Rio das Ostras", "RJ", -22.5174, -41.9475, "2921"], [3304557, "Rio de Janeiro", "RJ", -22.9129, -43.2003, "6001"], [3304607, "Santa Maria Madalena", "RJ", -21.9547, -42.0098, "5891"], [3304706, "Santo Ant\xF4nio de P\xE1dua", "RJ", -21.541, -42.1832, "5893"], [3305406, "Sapucaia", "RJ", -21.9949, -42.9142, "5907"], [3305505, "Saquarema", "RJ", -22.9292, -42.5099, "5909"], [3305554, "Serop\xE9dica", "RJ", -22.7526, -43.7155, "0786"], [3305604, "Silva Jardim", "RJ", -22.6574, -42.3961, "5911"], [3305703, "Sumidouro", "RJ", -22.0485, -42.6761, "5913"], [3304805, "S\xE3o Fid\xE9lis", "RJ", -21.6551, -41.756, "5895"], [3304755, "S\xE3o Francisco de Itabapoana", "RJ", -21.4702, -41.1091, "0782"], [3304904, "S\xE3o Gon\xE7alo", "RJ", -22.8268, -43.0634, "5897"], [3305133, "S\xE3o Jos\xE9 de Ub\xE1", "RJ", -21.3661, -41.9511, "0784"], [3305158, "S\xE3o Jos\xE9 do Vale do Rio Preto", "RJ", -22.1525, -42.9327, "6009"], [3305e3, "S\xE3o Jo\xE3o da Barra", "RJ", -21.638, -41.0446, "5899"], [3305109, "S\xE3o Jo\xE3o de Meriti", "RJ", -22.8058, -43.3729, "5901"], [3305208, "S\xE3o Pedro da Aldeia", "RJ", -22.8429, -42.1026, "5903"], [3305307, "S\xE3o Sebasti\xE3o do Alto", "RJ", -21.9578, -42.1328, "5905"], [3305752, "Tangu\xE1", "RJ", -22.7423, -42.7202, "0788"], [3305802, "Teres\xF3polis", "RJ", -22.4165, -42.9752, "5915"], [3305901, "Trajano de Moraes", "RJ", -22.0638, -42.0643, "5917"], [3306008, "Tr\xEAs Rios", "RJ", -22.1165, -43.2185, "5919"], [3306107, "Valen\xE7a", "RJ", -22.2445, -43.7129, "5921"], [3306156, "Varre-Sai", "RJ", -20.9276, -41.8701, "2917"], [3306206, "Vassouras", "RJ", -22.4059, -43.6686, "5923"], [3306305, "Volta Redonda", "RJ", -22.5202, -44.0996, "5925"], [2400109, "Acari", "RN", -6.4282, -36.6347, "1601"], [2400307, "Afonso Bezerra", "RN", -5.4923, -36.5075, "1605"], [2400505, "Alexandria", "RN", -6.4053, -38.0142, "1609"], [2400604, "Almino Afonso", "RN", -6.1475, -37.7636, "1611"], [2400703, "Alto do Rodrigues", "RN", -5.2819, -36.75, "1613"], [2400802, "Angicos", "RN", -5.6579, -36.6094, "1615"], [2400901, "Ant\xF4nio Martins", "RN", -6.2137, -37.8834, "1617"], [2401008, "Apodi", "RN", -5.6535, -37.7946, "1619"], [2401107, "Areia Branca", "RN", -4.9525, -37.1252, "1621"], [2401206, "Ar\xEAs", "RN", -6.1883, -35.1608, "1623"], [2401305, "Augusto Severo (Campo Grande)", "RN", -5.8621, -37.3135, "1625"], [2400208, "A\xE7u", "RN", -5.5836, -36.914, "1603"], [2401453, "Bara\xFAna", "RN", -5.0698, -37.6129, "3003"], [2401503, "Barcelona", "RN", -5.9428, -35.9247, "1629"], [2401404, "Ba\xEDa Formosa", "RN", -6.3716, -35.0033, "1627"], [2401602, "Bento Fernandes", "RN", -5.6991, -35.813, "1631"], [2401651, "Bod\xF3", "RN", -5.9803, -36.4167, "0412"], [2401701, "Bom Jesus", "RN", -5.9865, -35.5792, "1633"], [2401800, "Brejinho", "RN", -6.1857, -35.3591, "1635"], [2402006, "Caic\xF3", "RN", -6.4544, -37.1067, "1639"], [2401859, "Cai\xE7ara do Norte", "RN", -5.0709, -36.0717, "0414"], [2401909, "Cai\xE7ara do Rio do Vento", "RN", -5.7654, -35.9938, "1637"], [2402105, "Campo Redondo", "RN", -6.2383, -36.1888, "1641"], [2402204, "Canguaretama", "RN", -6.3719, -35.1281, "1643"], [2402303, "Cara\xFAbas", "RN", -5.7839, -37.5586, "1645"], [2402501, "Carnaubais", "RN", -5.3418, -36.8335, "1649"], [2402402, "Carna\xFAba dos Dantas", "RN", -6.5502, -36.5868, "1647"], [2402600, "Cear\xE1-Mirim", "RN", -5.6432, -35.4247, "1651"], [2402709, "Cerro Cor\xE1", "RN", -6.035, -36.3503, "1653"], [2402808, "Coronel Ezequiel", "RN", -6.3748, -36.2223, "1655"], [2402907, "Coronel Jo\xE3o Pessoa", "RN", -6.2497, -38.4441, "1657"], [2403004, "Cruzeta", "RN", -6.4089, -36.7782, "1659"], [2403103, "Currais Novos", "RN", -6.2548, -36.5146, "1661"], [2403202, "Doutor Severiano", "RN", -6.0808, -38.3794, "1663"], [2403301, "Encanto", "RN", -6.1069, -38.3033, "1665"], [2403400, "Equador", "RN", -6.9383, -36.717, "1667"], [2403509, "Esp\xEDrito Santo", "RN", -6.3356, -35.3052, "1669"], [2403608, "Extremoz", "RN", -5.7014, -35.3048, "1671"], [2403707, "Felipe Guerra", "RN", -5.5927, -37.6875, "1673"], [2403756, "Fernando Pedroza", "RN", -5.691, -36.5282, "0416"], [2403806, "Flor\xE2nia", "RN", -6.1226, -36.8226, "1675"], [2403905, "Francisco Dantas", "RN", -6.0723, -38.1212, "1677"], [2404002, "Frutuoso Gomes", "RN", -6.1567, -37.8375, "1751"], [2404101, "Galinhos", "RN", -5.0909, -36.2754, "1679"], [2404200, "Goianinha", "RN", -6.2649, -35.1943, "1681"], [2404309, "Governador Dix-Sept Rosado", "RN", -5.4489, -37.5183, "1683"], [2404408, "Grossos", "RN", -4.9807, -37.1621, "1685"], [2404507, "Guamar\xE9", "RN", -5.1062, -36.3222, "1687"], [2404606, "Ielmo Marinho", "RN", -5.8245, -35.55, "1689"], [2404705, "Ipangua\xE7u", "RN", -5.4898, -36.8501, "1691"], [2404804, "Ipueira", "RN", -6.806, -37.2045, "1693"], [2404853, "Itaj\xE1", "RN", -5.6389, -36.8712, "0418"], [2404903, "Ita\xFA", "RN", -5.8363, -37.9912, "1695"], [2405108, "Janda\xEDra", "RN", -5.3521, -36.1278, "1699"], [2405207, "Jandu\xEDs", "RN", -6.0147, -37.4048, "1701"], [2405306, "Janu\xE1rio Cicco (Boa Sa\xFAde)", "RN", -6.1657, -35.6219, "1703"], [2405405, "Japi", "RN", -6.4654, -35.9346, "1705"], [2405504, "Jardim de Angicos", "RN", -5.65, -35.9713, "1707"], [2405603, "Jardim de Piranhas", "RN", -6.3766, -37.3496, "1709"], [2405702, "Jardim do Serid\xF3", "RN", -6.5805, -36.7736, "1711"], [2405009, "Ja\xE7an\xE3", "RN", -6.4186, -36.2031, "1697"], [2406007, "Jos\xE9 da Penha", "RN", -6.311, -38.2823, "1717"], [2405801, "Jo\xE3o C\xE2mara", "RN", -5.5409, -35.8122, "1713"], [2405900, "Jo\xE3o Dias", "RN", -6.2721, -37.7885, "1715"], [2406106, "Jucurutu", "RN", -6.0306, -37.009, "1719"], [2406155, "Jundi\xE1", "RN", -6.2687, -35.3495, "1108"], [2406502, "Lagoa Nova", "RN", -6.0934, -36.4703, "1729"], [2406601, "Lagoa Salgada", "RN", -6.123, -35.4724, "1731"], [2406205, "Lagoa d'Anta", "RN", -6.3949, -35.5949, "1723"], [2406304, "Lagoa de Pedras", "RN", -6.1508, -35.4299, "1725"], [2406403, "Lagoa de Velhos", "RN", -6.0119, -35.8729, "1727"], [2406700, "Lajes", "RN", -5.6932, -36.247, "1733"], [2406809, "Lajes Pintadas", "RN", -6.1494, -36.1171, "1735"], [2406908, "Lucr\xE9cia", "RN", -6.1052, -37.8134, "1737"], [2407005, "Lu\xEDs Gomes", "RN", -6.4059, -38.3899, "1739"], [2407203, "Macau", "RN", -5.1079, -36.6318, "1743"], [2407104, "Maca\xEDba", "RN", -5.8523, -35.3552, "1741"], [2407252, "Major Sales", "RN", -6.3995, -38.324, "0420"], [2407302, "Marcelino Vieira", "RN", -6.2846, -38.1642, "1745"], [2407401, "Martins", "RN", -6.0828, -37.908, "1747"], [2407500, "Maxaranguape", "RN", -5.5218, -35.2631, "1749"], [2407609, "Messias Targino", "RN", -6.0719, -37.5158, "1721"], [2407708, "Montanhas", "RN", -6.4852, -35.2842, "1753"], [2407807, "Monte Alegre", "RN", -6.0706, -35.3253, "1755"], [2407906, "Monte das Gameleiras", "RN", -6.437, -35.7831, "1757"], [2408003, "Mossor\xF3", "RN", -5.1837, -37.3474, "1759"], [2408102, "Natal", "RN", -5.7936, -35.1986, "1761"], [2408300, "Nova Cruz", "RN", -6.4751, -35.4286, "1765"], [2408201, "N\xEDsia Floresta", "RN", -6.0933, -35.1991, "1763"], [2408409, "Olho-d'\xC1gua do Borges", "RN", -5.9486, -37.7047, "1767"], [2408508, "Ouro Branco", "RN", -6.6958, -36.9428, "1769"], [2408607, "Paran\xE1", "RN", -6.4756, -38.3057, "1771"], [2408805, "Parazinho", "RN", -5.2228, -35.8398, "1775"], [2408706, "Para\xFA", "RN", -5.7689, -37.1032, "1773"], [2408904, "Parelhas", "RN", -6.6849, -36.6566, "1777"], [2403251, "Parnamirim", "RN", -5.9112, -35.271, "1779"], [2409100, "Passa e Fica", "RN", -6.4302, -35.6442, "1781"], [2409209, "Passagem", "RN", -6.2727, -35.37, "1783"], [2409308, "Patu", "RN", -6.1066, -37.6356, "1785"], [2409407, "Pau dos Ferros", "RN", -6.105, -38.2077, "1787"], [2409506, "Pedra Grande", "RN", -5.1499, -35.876, "1789"], [2409605, "Pedra Preta", "RN", -5.5735, -36.1084, "1791"], [2409704, "Pedro Avelino", "RN", -5.5161, -36.3867, "1793"], [2409803, "Pedro Velho", "RN", -6.4356, -35.2195, "1795"], [2409902, "Pend\xEAncias", "RN", -5.2564, -36.7095, "1797"], [2410009, "Pil\xF5es", "RN", -6.2636, -38.0461, "1799"], [2410207, "Portalegre", "RN", -6.0206, -37.9865, "1803"], [2410256, "Porto do Mangue", "RN", -5.0544, -36.7887, "0426"], [2410108, "Po\xE7o Branco", "RN", -5.6223, -35.6635, "1801"], [2410405, "Pureza", "RN", -5.4639, -35.5554, "1807"], [2410504, "Rafael Fernandes", "RN", -6.1899, -38.2211, "1809"], [2410603, "Rafael Godeiro", "RN", -6.0724, -37.716, "1893"], [2410702, "Riacho da Cruz", "RN", -5.9265, -37.949, "1811"], [2410801, "Riacho de Santana", "RN", -6.2514, -38.3116, "1813"], [2410900, "Riachuelo", "RN", -5.8216, -35.8215, "1815"], [2408953, "Rio do Fogo", "RN", -5.2765, -35.3794, "0422"], [2411007, "Rodolfo Fernandes", "RN", -5.7839, -38.0579, "1817"], [2411106, "Ruy Barbosa", "RN", -5.8875, -35.933, "1819"], [2411205, "Santa Cruz", "RN", -6.2248, -36.0193, "1823"], [2409332, "Santa Maria", "RN", -5.838, -35.6914, "0424"], [2411403, "Santana do Matos", "RN", -5.946, -36.6578, "1827"], [2411429, "Santana do Serid\xF3", "RN", -6.7664, -36.7312, "1825"], [2411502, "Santo Ant\xF4nio", "RN", -6.312, -35.4739, "1829"], [2413102, "Senador El\xF3i de Souza", "RN", -6.0333, -35.6978, "1859"], [2413201, "Senador Georgino Avelino", "RN", -6.1576, -35.1299, "1861"], [2410306, "Serra Caiada", "RN", -6.1048, -35.7113, "1805"], [2413409, "Serra Negra do Norte", "RN", -6.6603, -37.3996, "1865"], [2413300, "Serra de S\xE3o Bento", "RN", -6.4176, -35.7033, "1863"], [2413359, "Serra do Mel", "RN", -5.1772, -37.0242, "1927"], [2413508, "Serrinha", "RN", -6.2818, -35.5, "1867"], [2413557, "Serrinha dos Pintos", "RN", -6.1109, -37.9548, "0432"], [2413607, "Severiano Melo", "RN", -5.7767, -37.957, "1869"], [2411601, "S\xE3o Bento do Norte", "RN", -5.0926, -35.9587, "1831"], [2411700, "S\xE3o Bento do Trair\xED", "RN", -6.338, -36.0863, "1833"], [2411809, "S\xE3o Fernando", "RN", -6.3797, -37.1864, "1835"], [2411908, "S\xE3o Francisco do Oeste", "RN", -5.9747, -38.1519, "1821"], [2412005, "S\xE3o Gon\xE7alo do Amarante", "RN", -5.7907, -35.3257, "1837"], [2412203, "S\xE3o Jos\xE9 de Mipibu", "RN", -6.0773, -35.2417, "1841"], [2412302, "S\xE3o Jos\xE9 do Campestre", "RN", -6.3109, -35.7067, "1843"], [2412401, "S\xE3o Jos\xE9 do Serid\xF3", "RN", -6.44, -36.8746, "1845"], [2412104, "S\xE3o Jo\xE3o do Sabugi", "RN", -6.7139, -37.2027, "1839"], [2412500, "S\xE3o Miguel", "RN", -6.2028, -38.4947, "1847"], [2412559, "S\xE3o Miguel do Gostoso", "RN", -5.123, -35.6354, "0430"], [2412609, "S\xE3o Paulo do Potengi", "RN", -5.8994, -35.7642, "1849"], [2412708, "S\xE3o Pedro", "RN", -5.9056, -35.6317, "1851"], [2412807, "S\xE3o Rafael", "RN", -5.7979, -36.8778, "1853"], [2412906, "S\xE3o Tom\xE9", "RN", -5.964, -36.0798, "1855"], [2413003, "S\xE3o Vicente", "RN", -6.2189, -36.6827, "1857"], [2413706, "S\xEDtio Novo", "RN", -6.1113, -35.909, "1871"], [2413805, "Taboleiro Grande", "RN", -5.9195, -38.0367, "1873"], [2413904, "Taipu", "RN", -5.6306, -35.5918, "1875"], [2414001, "Tangar\xE1", "RN", -6.1965, -35.7989, "1877"], [2414100, "Tenente Ananias", "RN", -6.4582, -38.182, "1879"], [2414159, "Tenente Laurentino Cruz", "RN", -6.1378, -36.7135, "0434"], [2411056, "Tibau", "RN", -4.8373, -37.2554, "0428"], [2414209, "Tibau do Sul", "RN", -6.1918, -35.0866, "1881"], [2414308, "Timba\xFAba dos Batistas", "RN", -6.4577, -37.2745, "1883"], [2414407, "Touros", "RN", -5.2018, -35.4621, "1885"], [2414456, "Triunfo Potiguar", "RN", -5.8541, -37.1786, "0436"], [2414506, "Umarizal", "RN", -5.9824, -37.818, "1887"], [2414605, "Upanema", "RN", -5.6376, -37.2635, "1889"], [2414753, "Venha-Ver", "RN", -6.3202, -38.4896, "0438"], [2414803, "Vera Cruz", "RN", -6.044, -35.428, "1895"], [2415008, "Vila Flor", "RN", -6.3129, -35.067, "1899"], [2414902, "Vi\xE7osa", "RN", -5.9825, -37.9462, "1897"], [2414704, "V\xE1rzea", "RN", -6.3464, -35.3732, "1891"], [2400406, "\xC1gua Nova", "RN", -6.2035, -38.2941, "1607"], [1100015, "Alta Floresta D'Oeste", "RO", -11.9283, -61.9953, "0033"], [1100379, "Alto Alegre dos Parecis", "RO", -12.132, -61.835, "0002"], [1100403, "Alto Para\xEDso", "RO", -9.7143, -63.3188, "0675"], [1100346, "Alvorada D'Oeste", "RO", -11.3463, -62.2847, "0035"], [1100023, "Ariquemes", "RO", -9.9057, -63.0325, "0007"], [1100452, "Buritis", "RO", -10.1943, -63.8324, "0004"], [1100031, "Cabixi", "RO", -13.4945, -60.552, "0037"], [1100601, "Cacaul\xE2ndia", "RO", -10.349, -62.9043, "0677"], [1100049, "Cacoal", "RO", -11.4343, -61.4562, "0009"], [1100700, "Campo Novo de Rond\xF4nia", "RO", -10.5712, -63.6266, "0679"], [1100809, "Candeias do Jamari", "RO", -8.7907, -63.7005, "0681"], [1100908, "Castanheiras", "RO", -11.4253, -61.9482, "0691"], [1100056, "Cerejeiras", "RO", -13.187, -60.8168, "0027"], [1100924, "Chupinguaia", "RO", -12.5611, -60.8877, "0006"], [1100064, "Colorado do Oeste", "RO", -13.1174, -60.5454, "0023"], [1100072, "Corumbiara", "RO", -12.9551, -60.8947, "0981"], [1100080, "Costa Marques", "RO", -12.4367, -64.228, "0021"], [1100940, "Cujubim", "RO", -9.3606, -62.5846, "0008"], [1100098, "Espig\xE3o D'Oeste", "RO", -11.5266, -61.0252, "0025"], [1101005, "Governador Jorge Teixeira", "RO", -10.61, -62.7371, "0693"], [1100106, "Guajar\xE1-Mirim", "RO", -10.7889, -65.3296, "0001"], [1101104, "Itapu\xE3 do Oeste", "RO", -9.1969, -63.1809, "0683"], [1100114, "Jaru", "RO", -10.4318, -62.4788, "0015"], [1100122, "Ji-Paran\xE1", "RO", -10.8777, -61.9322, "0005"], [1100130, "Machadinho D'Oeste", "RO", -9.4436, -61.9818, "0039"], [1101203, "Ministro Andreazza", "RO", -11.196, -61.5174, "0695"], [1101302, "Mirante da Serra", "RO", -11.029, -62.6696, "0697"], [1101401, "Monte Negro", "RO", -10.2458, -63.29, "0685"], [1100148, "Nova Brasil\xE2ndia D'Oeste", "RO", -11.7247, -62.3127, "0041"], [1100338, "Nova Mamor\xE9", "RO", -10.4077, -65.3346, "0047"], [1101435, "Nova Uni\xE3o", "RO", -10.9068, -62.5564, "0010"], [1100502, "Novo Horizonte do Oeste", "RO", -11.6961, -61.9951, "0689"], [1100155, "Ouro Preto do Oeste", "RO", -10.7167, -62.2565, "0017"], [1101450, "Parecis", "RO", -12.1754, -61.6032, "0012"], [1100189, "Pimenta Bueno", "RO", -11.672, -61.198, "0011"], [1101468, "Pimenteiras do Oeste", "RO", -13.4823, -61.0471, "0014"], [1100205, "Porto Velho", "RO", -8.7608, -63.8999, "0003"], [1100254, "Presidente M\xE9dici", "RO", -11.169, -61.8986, "0019"], [1101476, "Primavera de Rond\xF4nia", "RO", -11.8295, -61.3153, "0016"], [1100262, "Rio Crespo", "RO", -9.6997, -62.9011, "0687"], [1100288, "Rolim de Moura", "RO", -11.7271, -61.7714, "0029"], [1100296, "Santa Luzia D'Oeste", "RO", -11.9074, -61.7777, "0043"], [1101500, "Seringueiras", "RO", -11.8055, -63.0182, "0699"], [1101484, "S\xE3o Felipe D'Oeste", "RO", -11.9023, -61.5026, "0018"], [1101492, "S\xE3o Francisco do Guapor\xE9", "RO", -12.052, -63.568, "0020"], [1100320, "S\xE3o Miguel do Guapor\xE9", "RO", -11.6953, -62.7192, "0045"], [1101559, "Teixeir\xF3polis", "RO", -10.9056, -62.242, "0022"], [1101609, "Theobroma", "RO", -10.2483, -62.3538, "0975"], [1101708, "Urup\xE1", "RO", -11.1261, -62.3639, "0977"], [1101757, "Vale do Anari", "RO", -9.8621, -62.1876, "0024"], [1101807, "Vale do Para\xEDso", "RO", -10.4465, -62.1352, "0979"], [1100304, "Vilhena", "RO", -12.7502, -60.1488, "0013"], [1400050, "Alto Alegre", "RR", 2.9886, -61.3072, "0305"], [1400027, "Amajari", "RR", 3.6457, -61.3692, "0026"], [1400100, "Boa Vista", "RR", 2.8238, -60.6753, "0301"], [1400159, "Bonfim", "RR", 3.3616, -59.8333, "0307"], [1400175, "Cant\xE1", "RR", 2.6099, -60.6058, "0028"], [1400209, "Caracara\xED", "RR", 1.8277, -61.1304, "0303"], [1400233, "Caroebe", "RR", 0.8842, -59.6959, "0030"], [1400282, "Iracema", "RR", 2.1831, -61.0415, "0032"], [1400308, "Mucaja\xED", "RR", 2.44, -60.9096, "0309"], [1400407, "Normandia", "RR", 3.8853, -59.6204, "0311"], [1400456, "Pacaraima", "RR", 4.4799, -61.1477, "0034"], [1400472, "Rorain\xF3polis", "RR", 0.94, -60.4389, "0036"], [1400506, "S\xE3o Jo\xE3o da Baliza", "RR", 0.9517, -59.9133, "0313"], [1400605, "S\xE3o Luiz", "RR", 1.0102, -60.0419, "0315"], [1400704, "Uiramut\xE3", "RR", 4.6031, -60.1815, "0038"], [4300034, "Acegu\xE1", "RS", -31.8665, -54.1615, "1118"], [4300109, "Agudo", "RS", -29.6447, -53.2515, "8501"], [4300208, "Ajuricaba", "RS", -28.2342, -53.7757, "8503"], [4300307, "Alecrim", "RS", -27.6579, -54.7649, "8505"], [4300406, "Alegrete", "RS", -29.7902, -55.7949, "8507"], [4300455, "Alegria", "RS", -27.8345, -54.0557, "8497"], [4300471, "Almirante Tamandar\xE9 do Sul", "RS", -28.1149, -52.9142, "1120"], [4300505, "Alpestre", "RS", -27.2502, -53.0341, "8509"], [4300554, "Alto Alegre", "RS", -28.7769, -52.9893, "8495"], [4300570, "Alto Feliz", "RS", -29.3919, -51.3123, "6045"], [4300604, "Alvorada", "RS", -29.9914, -51.0809, "8511"], [4300638, "Amaral Ferrador", "RS", -30.8756, -52.2509, "8493"], [4300646, "Ametista do Sul", "RS", -27.3607, -53.183, "5969"], [4300661, "Andr\xE9 da Rocha", "RS", -28.6283, -51.5797, "8491"], [4300703, "Anta Gorda", "RS", -28.9698, -52.0102, "8513"], [4300802, "Ant\xF4nio Prado", "RS", -28.8565, -51.2883, "8515"], [4300851, "Arambar\xE9", "RS", -30.9092, -51.5046, "5779"], [4300877, "Araric\xE1", "RS", -29.6168, -50.9291, "0952"], [4300901, "Aratiba", "RS", -27.3978, -52.2975, "8517"], [4301305, "Arroio Grande", "RS", -32.2327, -53.0862, "8525"], [4301008, "Arroio do Meio", "RS", -29.4014, -51.9557, "8519"], [4301073, "Arroio do Padre", "RS", -31.4389, -52.4246, "1122"], [4301057, "Arroio do Sal", "RS", -29.5439, -49.8895, "8489"], [4301206, "Arroio do Tigre", "RS", -29.3348, -53.0966, "8523"], [4301107, "Arroio dos Ratos", "RS", -30.0875, -51.7275, "8521"], [4301404, "Arvorezinha", "RS", -28.8737, -52.1781, "8527"], [4301503, "Augusto Pestana", "RS", -28.5172, -53.9883, "8529"], [4301602, "Bag\xE9", "RS", -31.3297, -54.0999, "8531"], [4301636, "Balne\xE1rio Pinhal", "RS", -30.2419, -50.2337, "0954"], [4301958, "Barra Funda", "RS", -27.9205, -53.0391, "5943"], [4301859, "Barra do Guarita", "RS", -27.1927, -53.7109, "6069"], [4301875, "Barra do Quara\xED", "RS", -30.2029, -57.5497, "0956"], [4301909, "Barra do Ribeiro", "RS", -30.2939, -51.3014, "8537"], [4301925, "Barra do Rio Azul", "RS", -27.4069, -52.4084, "5959"], [4301800, "Barrac\xE3o", "RS", -27.6739, -51.4585, "8535"], [4302006, "Barros Cassal", "RS", -29.0947, -52.5836, "8539"], [4301651, "Bar\xE3o", "RS", -29.3725, -51.4949, "8485"], [4301701, "Bar\xE3o de Cotegipe", "RS", -27.6208, -52.3798, "8533"], [4301750, "Bar\xE3o do Triunfo", "RS", -30.3891, -51.7384, "5771"], [4302055, "Benjamin Constant do Sul", "RS", -27.5086, -52.5995, "0958"], [4302105, "Bento Gon\xE7alves", "RS", -29.1662, -51.5165, "8541"], [4302154, "Boa Vista das Miss\xF5es", "RS", -27.6671, -53.3102, "5981"], [4302204, "Boa Vista do Buric\xE1", "RS", -27.6693, -54.1082, "8543"], [4302220, "Boa Vista do Cadeado", "RS", -28.5791, -53.8108, "1124"], [4302238, "Boa Vista do Incra", "RS", -28.8185, -53.391, "1126"], [4302253, "Boa Vista do Sul", "RS", -29.3544, -51.6687, "0960"], [4302303, "Bom Jesus", "RS", -28.6697, -50.4295, "8545"], [4302352, "Bom Princ\xEDpio", "RS", -29.4856, -51.3548, "9823"], [4302378, "Bom Progresso", "RS", -27.5399, -53.8716, "6071"], [4302402, "Bom Retiro do Sul", "RS", -29.6071, -51.9456, "8547"], [4302451, "Boqueir\xE3o do Le\xE3o", "RS", -29.3046, -52.4284, "8483"], [4302501, "Bossoroca", "RS", -28.7291, -54.9035, "8549"], [4302584, "Bozano", "RS", -28.3659, -53.772, "1128"], [4302600, "Braga", "RS", -27.6173, -53.7405, "8551"], [4302659, "Brochier", "RS", -29.5501, -51.5945, "8449"], [4302709, "Buti\xE1", "RS", -30.1179, -51.9601, "8553"], [4302907, "Cacequi", "RS", -29.8883, -54.822, "8557"], [4303004, "Cachoeira do Sul", "RS", -30.033, -52.8928, "8559"], [4303103, "Cachoeirinha", "RS", -29.9472, -51.1016, "8561"], [4303202, "Cacique Doble", "RS", -27.767, -51.6597, "8563"], [4303301, "Caibat\xE9", "RS", -28.2905, -54.6454, "8565"], [4303400, "Cai\xE7ara", "RS", -27.2791, -53.4257, "8567"], [4303509, "Camaqu\xE3", "RS", -30.8489, -51.8043, "8569"], [4303558, "Camargo", "RS", -28.588, -52.2003, "8447"], [4303608, "Cambar\xE1 do Sul", "RS", -29.0474, -50.1465, "8571"], [4303673, "Campestre da Serra", "RS", -28.7926, -51.0941, "6013"], [4303707, "Campina das Miss\xF5es", "RS", -27.9888, -54.8416, "8573"], [4303806, "Campinas do Sul", "RS", -27.7174, -52.6248, "8575"], [4303905, "Campo Bom", "RS", -29.6747, -51.0606, "8577"], [4304002, "Campo Novo", "RS", -27.6792, -53.8052, "8579"], [4304101, "Campos Borges", "RS", -28.8871, -53.0008, "8445"], [4304200, "Candel\xE1ria", "RS", -29.6684, -52.7895, "8581"], [4304358, "Candiota", "RS", -31.5516, -53.6773, "6083"], [4304408, "Canela", "RS", -29.356, -50.8119, "8585"], [4304507, "Cangu\xE7u", "RS", -31.396, -52.6783, "8587"], [4304606, "Canoas", "RS", -29.9128, -51.1857, "8589"], [4304614, "Canudos do Vale", "RS", -29.3271, -52.2374, "1130"], [4304689, "Capela de Santana", "RS", -29.6961, -51.328, "8443"], [4304697, "Capit\xE3o", "RS", -29.2674, -51.9853, "6025"], [4304671, "Capivari do Sul", "RS", -30.1383, -50.5152, "0962"], [4304622, "Cap\xE3o Bonito do Sul", "RS", -28.1254, -51.3961, "1132"], [4304630, "Cap\xE3o da Canoa", "RS", -29.7642, -50.0282, "8915"], [4304655, "Cap\xE3o do Cip\xF3", "RS", -28.9312, -54.5558, "1134"], [4304663, "Cap\xE3o do Le\xE3o", "RS", -31.7565, -52.4889, "8973"], [4304705, "Carazinho", "RS", -28.2958, -52.7933, "8591"], [4304713, "Cara\xE1", "RS", -29.7869, -50.4316, "0964"], [4304804, "Carlos Barbosa", "RS", -29.2969, -51.5028, "8593"], [4304853, "Carlos Gomes", "RS", -27.7167, -51.9121, "5961"], [4304903, "Casca", "RS", -28.5605, -51.9815, "8595"], [4304952, "Caseiros", "RS", -28.2582, -51.6861, "8441"], [4305009, "Catu\xEDpe", "RS", -28.2554, -54.0132, "8597"], [4305108, "Caxias do Sul", "RS", -29.1629, -51.1792, "8599"], [4302808, "Ca\xE7apava do Sul", "RS", -30.5144, -53.4827, "8555"], [4305116, "Centen\xE1rio", "RS", -27.7615, -51.9984, "5963"], [4305124, "Cerrito", "RS", -31.8419, -52.8004, "0966"], [4305132, "Cerro Branco", "RS", -29.657, -52.9406, "8439"], [4305157, "Cerro Grande", "RS", -27.6106, -53.1672, "8437"], [4305173, "Cerro Grande do Sul", "RS", -30.5905, -51.7418, "8435"], [4305207, "Cerro Largo", "RS", -28.1463, -54.7428, "8601"], [4305306, "Chapada", "RS", -28.0559, -53.0665, "8603"], [4305355, "Charqueadas", "RS", -29.9625, -51.6289, "8693"], [4305371, "Charrua", "RS", -27.9493, -52.015, "5965"], [4305405, "Chiapetta", "RS", -27.923, -53.9419, "8605"], [4305447, "Chuvisca", "RS", -30.7504, -51.9737, "0970"], [4305439, "Chu\xED", "RS", -33.6866, -53.4594, "0968"], [4305454, "Cidreira", "RS", -30.1604, -50.2337, "8433"], [4305504, "Cir\xEDaco", "RS", -28.3419, -51.8741, "8607"], [4305587, "Colinas", "RS", -29.3948, -51.8556, "6029"], [4305603, "Colorado", "RS", -28.5258, -52.9928, "8609"], [4305702, "Condor", "RS", -28.2075, -53.4905, "8611"], [4305801, "Constantina", "RS", -27.732, -52.9938, "8613"], [4305835, "Coqueiro Baixo", "RS", -29.1802, -52.0942, "1136"], [4305850, "Coqueiros do Sul", "RS", -28.1194, -52.7842, "5945"], [4305871, "Coronel Barros", "RS", -28.3921, -54.0686, "6055"], [4305900, "Coronel Bicaco", "RS", -27.7197, -53.7022, "8615"], [4305934, "Coronel Pilar", "RS", -29.2695, -51.6847, "1138"], [4305959, "Cotipor\xE3", "RS", -28.9891, -51.6971, "8977"], [4305975, "Coxilha", "RS", -28.128, -52.3023, "5797"], [4306007, "Crissiumal", "RS", -27.4999, -54.0994, "8617"], [4306056, "Cristal", "RS", -31.0046, -52.0436, "8431"], [4306072, "Cristal do Sul", "RS", -27.452, -53.2422, "0972"], [4306106, "Cruz Alta", "RS", -28.645, -53.6048, "8619"], [4306130, "Cruzaltense", "RS", -27.6672, -52.6522, "1140"], [4306205, "Cruzeiro do Sul", "RS", -29.5148, -51.9928, "8621"], [4304309, "C\xE2ndido God\xF3i", "RS", -27.9515, -54.7517, "8583"], [4306304, "David Canabarro", "RS", -28.3849, -51.8482, "8623"], [4306320, "Derrubadas", "RS", -27.2642, -53.8645, "6073"], [4306353, "Dezesseis de Novembro", "RS", -28.219, -55.0617, "8429"], [4306379, "Dilermando de Aguiar", "RS", -29.7054, -54.2122, "0974"], [4306403, "Dois Irm\xE3os", "RS", -29.5836, -51.0898, "8625"], [4306429, "Dois Irm\xE3os das Miss\xF5es", "RS", -27.6621, -53.5304, "5971"], [4306452, "Dois Lajeados", "RS", -28.983, -51.8396, "8427"], [4306502, "Dom Feliciano", "RS", -30.7004, -52.1026, "8627"], [4306601, "Dom Pedrito", "RS", -30.9756, -54.6694, "8629"], [4306551, "Dom Pedro de Alc\xE2ntara", "RS", -29.3639, -49.853, "0976"], [4306700, "Dona Francisca", "RS", -29.6195, -53.3617, "8631"], [4306734, "Doutor Maur\xEDcio Cardoso", "RS", -27.5103, -54.3577, "8425"], [4306759, "Doutor Ricardo", "RS", -29.084, -51.9972, "0978"], [4306767, "Eldorado do Sul", "RS", -30.0847, -51.6187, "8423"], [4306809, "Encantado", "RS", -29.2351, -51.8703, "8633"], [4306908, "Encruzilhada do Sul", "RS", -30.543, -52.5204, "8635"], [4306924, "Engenho Velho", "RS", -27.706, -52.9145, "5947"], [4306957, "Entre Rios do Sul", "RS", -27.5298, -52.7347, "8421"], [4306932, "Entre-Iju\xEDs", "RS", -28.3686, -54.2686, "8419"], [4306973, "Erebango", "RS", -27.8544, -52.3005, "8417"], [4307005, "Erechim", "RS", -27.6364, -52.2697, "8637"], [4307054, "Ernestina", "RS", -28.4977, -52.5836, "8415"], [4307203, "Erval Grande", "RS", -27.3926, -52.574, "8641"], [4307302, "Erval Seco", "RS", -27.5443, -53.5005, "8643"], [4307401, "Esmeralda", "RS", -28.0518, -51.1933, "8645"], [4307450, "Esperan\xE7a do Sul", "RS", -27.3603, -53.9891, "0980"], [4307500, "Espumoso", "RS", -28.7286, -52.8461, "8647"], [4307559, "Esta\xE7\xE3o", "RS", -27.9135, -52.2635, "7301"], [4307708, "Esteio", "RS", -29.852, -51.1841, "8651"], [4307807, "Estrela", "RS", -29.5002, -51.9495, "8653"], [4307815, "Estrela Velha", "RS", -29.1713, -53.1639, "0982"], [4307609, "Est\xE2ncia Velha", "RS", -29.6535, -51.1843, "8649"], [4307831, "Eug\xEAnio de Castro", "RS", -28.5315, -54.1506, "8413"], [4307864, "Fagundes Varela", "RS", -28.8794, -51.7014, "8411"], [4307906, "Farroupilha", "RS", -29.2227, -51.3419, "8655"], [4308003, "Faxinal do Soturno", "RS", -29.5788, -53.4484, "8657"], [4308052, "Faxinalzinho", "RS", -27.4238, -52.6789, "8409"], [4308078, "Fazenda Vilanova", "RS", -29.5885, -51.8217, "0984"], [4308102, "Feliz", "RS", -29.4527, -51.3032, "8659"], [4308201, "Flores da Cunha", "RS", -29.0261, -51.1875, "8661"], [4308250, "Floriano Peixoto", "RS", -27.8614, -52.0838, "0986"], [4308300, "Fontoura Xavier", "RS", -28.9817, -52.3445, "8663"], [4308409, "Formigueiro", "RS", -30.0035, -53.4959, "8665"], [4308433, "Forquetinha", "RS", -29.3828, -52.0981, "1142"], [4308458, "Fortaleza dos Valos", "RS", -28.7986, -53.2249, "9827"], [4308508, "Frederico Westphalen", "RS", -27.3586, -53.3958, "8667"], [4308607, "Garibaldi", "RS", -29.259, -51.5352, "8669"], [4308656, "Garruchos", "RS", -28.1944, -55.6383, "6081"], [4308706, "Gaurama", "RS", -27.5856, -52.0915, "8671"], [4308805, "General C\xE2mara", "RS", -29.9032, -51.7612, "8673"], [4308854, "Gentil", "RS", -28.4316, -52.0337, "5799"], [4308904, "Get\xFAlio Vargas", "RS", -27.8911, -52.2294, "8677"], [4309001, "Giru\xE1", "RS", -28.0297, -54.3517, "8679"], [4309050, "Glorinha", "RS", -29.8798, -50.7734, "8407"], [4309100, "Gramado", "RS", -29.3734, -50.8762, "8681"], [4309159, "Gramado Xavier", "RS", -29.2706, -52.5795, "5763"], [4309126, "Gramado dos Loureiros", "RS", -27.4429, -52.9149, "5949"], [4309209, "Gravata\xED", "RS", -29.9413, -50.9869, "8683"], [4309258, "Guabiju", "RS", -28.5421, -51.6948, "8405"], [4309407, "Guapor\xE9", "RS", -28.8399, -51.8895, "8687"], [4309506, "Guarani das Miss\xF5es", "RS", -28.1491, -54.5629, "8689"], [4309308, "Gua\xEDba", "RS", -30.1086, -51.3233, "8685"], [4309555, "Harmonia", "RS", -29.5456, -51.4185, "8403"], [4307104, "Herval", "RS", -32.024, -53.3944, "8639"], [4309571, "Herveiras", "RS", -29.4552, -52.6553, "0988"], [4309605, "Horizontina", "RS", -27.6282, -54.3053, "8691"], [4309654, "Hulha Negra", "RS", -31.4067, -53.8667, "6085"], [4309704, "Humait\xE1", "RS", -27.5691, -53.9695, "8695"], [4309753, "Ibarama", "RS", -29.4203, -53.1295, "8401"], [4309803, "Ibia\xE7\xE1", "RS", -28.0566, -51.8599, "8697"], [4309902, "Ibiraiaras", "RS", -28.3741, -51.6377, "8699"], [4309951, "Ibirapuit\xE3", "RS", -28.6247, -52.5158, "7299"], [4310009, "Ibirub\xE1", "RS", -28.6302, -53.0961, "8701"], [4310108, "Igrejinha", "RS", -29.5693, -50.7919, "8703"], [4310207, "Iju\xED", "RS", -28.388, -53.92, "8705"], [4310306, "Il\xF3polis", "RS", -28.9282, -52.1258, "8707"], [4310330, "Imb\xE9", "RS", -29.9753, -50.1281, "7297"], [4310363, "Imigrante", "RS", -29.3508, -51.7748, "7295"], [4310405, "Independ\xEAncia", "RS", -27.8354, -54.1886, "8709"], [4310413, "Inhacor\xE1", "RS", -27.8752, -54.015, "6051"], [4310462, "Ipiranga do Sul", "RS", -27.9404, -52.4271, "7399"], [4310439, "Ip\xEA", "RS", -28.8171, -51.2859, "8399"], [4310504, "Ira\xED", "RS", -27.1951, -53.2543, "8711"], [4310538, "Itaara", "RS", -29.6013, -53.7725, "0990"], [4310553, "Itacurubi", "RS", -28.7913, -55.2447, "7397"], [4310579, "Itapuca", "RS", -28.7768, -52.1693, "6027"], [4310603, "Itaqui", "RS", -29.1311, -56.5515, "8713"], [4310652, "Itati", "RS", -29.4974, -50.1016, "1144"], [4310702, "Itatiba do Sul", "RS", -27.3846, -52.4538, "8715"], [4310751, "Ivor\xE1", "RS", -29.5232, -53.5842, "7395"], [4310801, "Ivoti", "RS", -29.5995, -51.1533, "8717"], [4310850, "Jaboticaba", "RS", -27.6347, -53.2762, "7393"], [4310876, "Jacuizinho", "RS", -29.0401, -53.0657, "1146"], [4310900, "Jacutinga", "RS", -27.7291, -52.5372, "8719"], [4311106, "Jaguari", "RS", -29.4936, -54.703, "8723"], [4311007, "Jaguar\xE3o", "RS", -32.5604, -53.377, "8721"], [4311122, "Jaquirana", "RS", -28.8811, -50.3637, "7391"], [4311130, "Jari", "RS", -29.2922, -54.2237, "0992"], [4311155, "J\xF3ia", "RS", -28.6435, -54.1141, "9829"], [4311205, "J\xFAlio de Castilhos", "RS", -29.2299, -53.6772, "8725"], [4311239, "Lagoa Bonita do Sul", "RS", -29.4939, -53.017, "1148"], [4311304, "Lagoa Vermelha", "RS", -28.2093, -51.5248, "8727"], [4311270, "Lagoa dos Tr\xEAs Cantos", "RS", -28.5676, -52.8618, "5951"], [4311254, "Lago\xE3o", "RS", -29.2348, -52.7997, "7389"], [4311403, "Lajeado", "RS", -29.4591, -51.9644, "8729"], [4311429, "Lajeado do Bugre", "RS", -27.6913, -53.1818, "5983"], [4311502, "Lavras do Sul", "RS", -30.8071, -53.8931, "8731"], [4311601, "Liberato Salzano", "RS", -27.601, -53.0753, "8733"], [4311627, "Lindolfo Collor", "RS", -29.5859, -51.2141, "6017"], [4311643, "Linha Nova", "RS", -29.4679, -51.2003, "6047"], [4311700, "Machadinho", "RS", -27.5667, -51.6668, "8735"], [4311734, "Mampituba", "RS", -29.2136, -49.9311, "0996"], [4311759, "Manoel Viana", "RS", -29.5859, -55.4841, "6079"], [4311775, "Maquin\xE9", "RS", -29.6798, -50.2079, "5783"], [4311791, "Marat\xE1", "RS", -29.5457, -51.5573, "6039"], [4311809, "Marau", "RS", -28.4498, -52.1986, "8737"], [4311908, "Marcelino Ramos", "RS", -27.4676, -51.9095, "8739"], [4311981, "Mariana Pimentel", "RS", -30.353, -51.5803, "5759"], [4312005, "Mariano Moro", "RS", -27.3568, -52.1467, "8741"], [4312054, "Marques de Souza", "RS", -29.3311, -52.0973, "0998"], [4312104, "Mata", "RS", -29.5649, -54.4641, "8743"], [4312138, "Mato Castelhano", "RS", -28.28, -52.1932, "5931"], [4312153, "Mato Leit\xE3o", "RS", -29.5285, -52.1278, "6031"], [4312179, "Mato Queimado", "RS", -28.252, -54.6159, "1150"], [4312203, "Maximiliano de Almeida", "RS", -27.6325, -51.802, "8745"], [4311718, "Ma\xE7ambar\xE1", "RS", -29.1445, -56.0674, "0994"], [4312252, "Minas do Le\xE3o", "RS", -30.1346, -52.0423, "5773"], [4312302, "Miragua\xED", "RS", -27.497, -53.6891, "8747"], [4312351, "Montauri", "RS", -28.6462, -52.0767, "7387"], [4312377, "Monte Alegre dos Campos", "RS", -28.6805, -50.7834, "1000"], [4312385, "Monte Belo do Sul", "RS", -29.1607, -51.6333, "5993"], [4312401, "Montenegro", "RS", -29.6824, -51.4679, "8749"], [4312427, "Morma\xE7o", "RS", -28.6968, -52.6999, "5933"], [4312443, "Morrinhos do Sul", "RS", -29.3578, -49.9328, "5775"], [4312450, "Morro Redondo", "RS", -31.5887, -52.6261, "7385"], [4312476, "Morro Reuter", "RS", -29.5379, -51.0811, "6019"], [4312500, "Mostardas", "RS", -31.1054, -50.9167, "8751"], [4312617, "Muitos Cap\xF5es", "RS", -28.3132, -51.1836, "1002"], [4312625, "Muliterno", "RS", -28.3253, -51.7697, "5935"], [4312609, "Mu\xE7um", "RS", -29.163, -51.8714, "8753"], [4312674, "Nicolau Vergueiro", "RS", -28.5298, -52.4676, "5937"], [4312708, "Nonoai", "RS", -27.3689, -52.7756, "8757"], [4312757, "Nova Alvorada", "RS", -28.6822, -52.1631, "7383"], [4312807, "Nova Ara\xE7\xE1", "RS", -28.6537, -51.7458, "8759"], [4312906, "Nova Bassano", "RS", -28.7291, -51.7072, "8761"], [4312955, "Nova Boa Vista", "RS", -27.9926, -52.9784, "5953"], [4313003, "Nova Br\xE9scia", "RS", -29.2182, -52.0319, "8763"], [4313011, "Nova Candel\xE1ria", "RS", -27.6137, -54.1074, "1004"], [4313037, "Nova Esperan\xE7a do Sul", "RS", -29.4066, -54.8293, "7381"], [4313060, "Nova Hartz", "RS", -29.5808, -50.9051, "7379"], [4313102, "Nova Palma", "RS", -29.471, -53.4689, "8765"], [4313201, "Nova Petr\xF3polis", "RS", -29.3741, -51.1136, "8767"], [4313300, "Nova Prata", "RS", -28.7799, -51.6113, "8769"], [4313086, "Nova P\xE1dua", "RS", -29.0275, -51.3098, "5991"], [4313334, "Nova Ramada", "RS", -28.0667, -53.6992, "1006"], [4313359, "Nova Roma do Sul", "RS", -28.9882, -51.4095, "7377"], [4313375, "Nova Santa Rita", "RS", -29.8525, -51.2837, "5757"], [4313490, "Novo Barreiro", "RS", -27.9077, -53.1103, "5985"], [4313391, "Novo Cabrais", "RS", -29.7338, -52.9489, "1008"], [4313409, "Novo Hamburgo", "RS", -29.6875, -51.1328, "8771"], [4313425, "Novo Machado", "RS", -27.5765, -54.5036, "6057"], [4313441, "Novo Tiradentes", "RS", -27.5649, -53.1837, "5973"], [4313466, "Novo Xingu", "RS", -27.749, -53.0639, "1152"], [4312658, "N\xE3o-Me-Toque", "RS", -28.4548, -52.8182, "8755"], [4313508, "Os\xF3rio", "RS", -29.8881, -50.2667, "8773"], [4313607, "Paim Filho", "RS", -27.7075, -51.763, "8775"], [4313656, "Palmares do Sul", "RS", -30.2535, -50.5103, "8967"], [4313706, "Palmeira das Miss\xF5es", "RS", -27.9007, -53.3134, "8777"], [4313805, "Palmitinho", "RS", -27.3596, -53.558, "8779"], [4313904, "Panambi", "RS", -28.2833, -53.5023, "8781"], [4313953, "Pantano Grande", "RS", -30.1902, -52.3729, "7375"], [4314001, "Para\xED", "RS", -28.5964, -51.7896, "8783"], [4314027, "Para\xEDso do Sul", "RS", -29.6717, -53.144, "7373"], [4314035, "Pareci Novo", "RS", -29.6365, -51.3974, "6041"], [4314050, "Parob\xE9", "RS", -29.6243, -50.8312, "9825"], [4314068, "Passa Sete", "RS", -29.4577, -52.9599, "1010"], [4314100, "Passo Fundo", "RS", -28.2576, -52.4091, "8785"], [4314076, "Passo do Sobrado", "RS", -29.748, -52.2748, "5765"], [4314134, "Paulo Bento", "RS", -27.7051, -52.4169, "1154"], [4314159, "Paverama", "RS", -29.5486, -51.7339, "7371"], [4314175, "Pedras Altas", "RS", -31.7365, -53.5814, "1156"], [4314209, "Pedro Os\xF3rio", "RS", -31.8642, -52.8184, "8787"], [4314308, "Peju\xE7ara", "RS", -28.4283, -53.6579, "8789"], [4314407, "Pelotas", "RS", -31.7649, -52.3371, "8791"], [4314423, "Picada Caf\xE9", "RS", -29.4464, -51.1367, "6021"], [4314456, "Pinhal", "RS", -27.508, -53.2082, "7369"], [4314472, "Pinhal Grande", "RS", -29.345, -53.3206, "5787"], [4314464, "Pinhal da Serra", "RS", -27.8751, -51.1673, "1158"], [4314498, "Pinheirinho do Vale", "RS", -27.2109, -53.608, "5975"], [4314506, "Pinheiro Machado", "RS", -31.5794, -53.3798, "8793"], [4314548, "Pinto Bandeira", "RS", -29.0975, -51.4503, "1160"], [4314555, "Pirap\xF3", "RS", -28.0439, -55.2001, "7367"], [4314605, "Piratini", "RS", -31.4473, -53.0973, "8795"], [4314704, "Planalto", "RS", -27.3297, -53.0575, "8797"], [4314787, "Ponte Preta", "RS", -27.6587, -52.4848, "5967"], [4314779, "Pont\xE3o", "RS", -28.0585, -52.6791, "5939"], [4314902, "Porto Alegre", "RS", -30.0318, -51.2065, "8801"], [4315008, "Porto Lucena", "RS", -27.8569, -55.01, "8803"], [4315057, "Porto Mau\xE1", "RS", -27.5796, -54.6657, "6065"], [4315073, "Porto Vera Cruz", "RS", -27.7405, -54.8994, "6067"], [4315107, "Porto Xavier", "RS", -27.9082, -55.1379, "8805"], [4314803, "Port\xE3o", "RS", -29.7015, -51.2429, "8799"], [4315131, "Pouso Novo", "RS", -29.1738, -52.2136, "7363"], [4314753, "Po\xE7o das Antas", "RS", -29.4481, -51.6719, "7365"], [4315149, "Presidente Lucena", "RS", -29.5175, -51.1798, "6023"], [4315156, "Progresso", "RS", -29.2441, -52.3197, "7361"], [4315172, "Prot\xE1sio Alves", "RS", -28.7572, -51.4757, "7359"], [4315206, "Putinga", "RS", -29.0045, -52.1569, "8807"], [4315305, "Quara\xED", "RS", -30.384, -56.4483, "8809"], [4315313, "Quatro Irm\xE3os", "RS", -27.8257, -52.4424, "1162"], [4315321, "Quevedos", "RS", -29.3504, -54.0789, "5789"], [4315354, "Quinze de Novembro", "RS", -28.7466, -53.1011, "7357"], [4315404, "Redentora", "RS", -27.664, -53.6407, "8811"], [4315453, "Relvado", "RS", -29.1164, -52.0778, "7355"], [4315503, "Restinga S\xEAca", "RS", -29.8188, -53.3807, "8813"], [4315602, "Rio Grande", "RS", -32.0349, -52.1071, "8815"], [4315701, "Rio Pardo", "RS", -29.988, -52.3711, "8817"], [4315552, "Rio dos \xCDndios", "RS", -27.2973, -52.8417, "5955"], [4315750, "Riozinho", "RS", -29.639, -50.4488, "7353"], [4315800, "Roca Sales", "RS", -29.2884, -51.8658, "8819"], [4315909, "Rodeio Bonito", "RS", -27.4742, -53.1706, "8821"], [4315958, "Rolador", "RS", -28.2566, -54.8186, "1164"], [4316006, "Rolante", "RS", -29.6462, -50.5819, "8823"], [4316105, "Ronda Alta", "RS", -27.7758, -52.8056, "8825"], [4316204, "Rondinha", "RS", -27.8315, -52.9081, "8827"], [4316303, "Roque Gonzales", "RS", -28.1297, -55.0266, "8829"], [4316402, "Ros\xE1rio do Sul", "RS", -30.2515, -54.9221, "8831"], [4316428, "Sagrada Fam\xEDlia", "RS", -27.7085, -53.1351, "5987"], [4316436, "Saldanha Marinho", "RS", -28.3941, -53.097, "7339"], [4316451, "Salto do Jacu\xED", "RS", -29.0951, -53.2133, "8975"], [4316477, "Salvador das Miss\xF5es", "RS", -28.1233, -54.8373, "6061"], [4316501, "Salvador do Sul", "RS", -29.4386, -51.5077, "8833"], [4316600, "Sananduva", "RS", -27.947, -51.8079, "8835"], [4317103, "Sant'Ana do Livramento", "RS", -30.8773, -55.5392, "8845"], [4316709, "Santa B\xE1rbara do Sul", "RS", -28.3653, -53.251, "8837"], [4316733, "Santa Cec\xEDlia do Sul", "RS", -28.1609, -51.9279, "1166"], [4316758, "Santa Clara do Sul", "RS", -29.4747, -52.0843, "6033"], [4316808, "Santa Cruz do Sul", "RS", -29.722, -52.4343, "8839"], [4316972, "Santa Margarida do Sul", "RS", -30.3393, -54.0817, "1168"], [4316907, "Santa Maria", "RS", -29.6868, -53.8149, "8841"], [4316956, "Santa Maria do Herval", "RS", -29.4902, -50.9919, "7337"], [4317202, "Santa Rosa", "RS", -27.8702, -54.4796, "8847"], [4317251, "Santa Tereza", "RS", -29.1655, -51.7351, "5995"], [4317301, "Santa Vit\xF3ria do Palmar", "RS", -33.525, -53.3717, "8849"], [4317004, "Santana da Boa Vista", "RS", -30.8697, -53.11, "8843"], [4317400, "Santiago", "RS", -29.1897, -54.8666, "8851"], [4317608, "Santo Ant\xF4nio da Patrulha", "RS", -29.8268, -50.5175, "8855"], [4317707, "Santo Ant\xF4nio das Miss\xF5es", "RS", -28.514, -55.2251, "8857"], [4317558, "Santo Ant\xF4nio do Palma", "RS", -28.4956, -52.0267, "5941"], [4317756, "Santo Ant\xF4nio do Planalto", "RS", -28.403, -52.6992, "5957"], [4317806, "Santo Augusto", "RS", -27.8526, -53.7776, "8859"], [4317905, "Santo Cristo", "RS", -27.8263, -54.662, "8861"], [4317954, "Santo Expedito do Sul", "RS", -27.9074, -51.6434, "5977"], [4317509, "Santo \xC2ngelo", "RS", -28.3001, -54.2668, "8853"], [4319901, "Sapiranga", "RS", -29.6349, -51.0064, "8899"], [4320008, "Sapucaia do Sul", "RS", -29.8276, -51.145, "8901"], [4320107, "Sarandi", "RS", -27.942, -52.9231, "8903"], [4320206, "Seberi", "RS", -27.4829, -53.4026, "8905"], [4320230, "Sede Nova", "RS", -27.6367, -53.9493, "7335"], [4320263, "Segredo", "RS", -29.3523, -52.9767, "7317"], [4320305, "Selbach", "RS", -28.6294, -52.9498, "8907"], [4320321, "Senador Salgado Filho", "RS", -28.025, -54.5507, "1012"], [4320354, "Sentinela do Sul", "RS", -30.6107, -51.5862, "5781"], [4320404, "Serafina Corr\xEAa", "RS", -28.7126, -51.9352, "8909"], [4320503, "Sert\xE3o", "RS", -27.9798, -52.2588, "8911"], [4320552, "Sert\xE3o Santana", "RS", -30.4562, -51.6017, "5761"], [4320578, "Sete de Setembro", "RS", -28.1362, -54.4637, "1014"], [4320602, "Severiano de Almeida", "RS", -27.4362, -52.1217, "8913"], [4320651, "Silveira Martins", "RS", -29.6467, -53.591, "7315"], [4320677, "Sinimbu", "RS", -29.5357, -52.5304, "5767"], [4320701, "Sobradinho", "RS", -29.4194, -53.0326, "8917"], [4320800, "Soledade", "RS", -28.8306, -52.5131, "8919"], [4318002, "S\xE3o Borja", "RS", -28.6578, -56.0036, "8863"], [4318051, "S\xE3o Domingos do Sul", "RS", -28.5312, -51.886, "7351"], [4318101, "S\xE3o Francisco de Assis", "RS", -29.5547, -55.1253, "8865"], [4318200, "S\xE3o Francisco de Paula", "RS", -29.4404, -50.5828, "8867"], [4318309, "S\xE3o Gabriel", "RS", -30.3337, -54.3217, "8869"], [4318408, "S\xE3o Jer\xF4nimo", "RS", -29.9716, -51.7251, "8871"], [4318440, "S\xE3o Jorge", "RS", -28.4984, -51.7064, "7347"], [4318457, "S\xE3o Jos\xE9 das Miss\xF5es", "RS", -27.7789, -53.1226, "5989"], [4318465, "S\xE3o Jos\xE9 do Herval", "RS", -29.052, -52.295, "7345"], [4318481, "S\xE3o Jos\xE9 do Hort\xEAncio", "RS", -29.528, -51.245, "7343"], [4318499, "S\xE3o Jos\xE9 do Inhacor\xE1", "RS", -27.7251, -54.1275, "6059"], [4318507, "S\xE3o Jos\xE9 do Norte", "RS", -32.0151, -52.0331, "8873"], [4318606, "S\xE3o Jos\xE9 do Ouro", "RS", -27.7707, -51.5966, "8875"], [4318614, "S\xE3o Jos\xE9 do Sul", "RS", -29.5448, -51.4821, "1170"], [4318622, "S\xE3o Jos\xE9 dos Ausentes", "RS", -28.7476, -50.0677, "6015"], [4318424, "S\xE3o Jo\xE3o da Urtiga", "RS", -27.8195, -51.8257, "7349"], [4318432, "S\xE3o Jo\xE3o do Pol\xEAsine", "RS", -29.6194, -53.4439, "5791"], [4318705, "S\xE3o Leopoldo", "RS", -29.7545, -51.1498, "8877"], [4318804, "S\xE3o Louren\xE7o do Sul", "RS", -31.3564, -51.9715, "8879"], [4318903, "S\xE3o Luiz Gonzaga", "RS", -28.412, -54.9559, "8881"], [4319e3, "S\xE3o Marcos", "RS", -28.9677, -51.0696, "8883"], [4319109, "S\xE3o Martinho", "RS", -27.7112, -53.9699, "8885"], [4319125, "S\xE3o Martinho da Serra", "RS", -29.5397, -53.859, "5793"], [4319158, "S\xE3o Miguel das Miss\xF5es", "RS", -28.556, -54.5559, "7341"], [4319208, "S\xE3o Nicolau", "RS", -28.1834, -55.2654, "8887"], [4319307, "S\xE3o Paulo das Miss\xF5es", "RS", -28.0195, -54.9404, "8889"], [4319356, "S\xE3o Pedro da Serra", "RS", -29.4193, -51.5134, "6043"], [4319364, "S\xE3o Pedro das Miss\xF5es", "RS", -27.7706, -53.2513, "1172"], [4319372, "S\xE3o Pedro do Buti\xE1", "RS", -28.1243, -54.8926, "6063"], [4319406, "S\xE3o Pedro do Sul", "RS", -29.6202, -54.1855, "8891"], [4319505, "S\xE3o Sebasti\xE3o do Ca\xED", "RS", -29.5885, -51.3749, "8893"], [4319604, "S\xE3o Sep\xE9", "RS", -30.1643, -53.5603, "8895"], [4319703, "S\xE3o Valentim", "RS", -27.5583, -52.5237, "8897"], [4319711, "S\xE3o Valentim do Sul", "RS", -29.0451, -51.7684, "5997"], [4319737, "S\xE3o Val\xE9rio do Sul", "RS", -27.7906, -53.9368, "6075"], [4319752, "S\xE3o Vendelino", "RS", -29.3729, -51.3675, "7293"], [4319802, "S\xE3o Vicente do Sul", "RS", -29.6882, -54.6826, "8675"], [4320453, "S\xE9rio", "RS", -29.3904, -52.2685, "6035"], [4320859, "Taba\xED", "RS", -29.643, -51.6823, "1016"], [4320909, "Tapejara", "RS", -28.0652, -52.0097, "8921"], [4321006, "Tapera", "RS", -28.6277, -52.8613, "8923"], [4321105, "Tapes", "RS", -30.6683, -51.3991, "8925"], [4321204, "Taquara", "RS", -29.6505, -50.7753, "8927"], [4321303, "Taquari", "RS", -29.7943, -51.8653, "8929"], [4321329, "Taquaru\xE7u do Sul", "RS", -27.4005, -53.4702, "7313"], [4321352, "Tavares", "RS", -31.2843, -51.088, "8971"], [4321402, "Tenente Portela", "RS", -27.3711, -53.7585, "8931"], [4321436, "Terra de Areia", "RS", -29.5782, -50.0644, "7333"], [4321451, "Teut\xF4nia", "RS", -29.4482, -51.8044, "9821"], [4321469, "Tio Hugo", "RS", -28.5712, -52.5955, "1174"], [4321477, "Tiradentes do Sul", "RS", -27.4022, -54.0814, "6077"], [4321493, "Toropi", "RS", -29.4782, -54.2244, "1018"], [4321501, "Torres", "RS", -29.3334, -49.7333, "8933"], [4321600, "Tramanda\xED", "RS", -29.9841, -50.1322, "8935"], [4321626, "Travesseiro", "RS", -29.2977, -52.0532, "6037"], [4321956, "Trindade do Sul", "RS", -27.5239, -52.8956, "7325"], [4322004, "Triunfo", "RS", -29.9291, -51.7075, "8943"], [4321634, "Tr\xEAs Arroios", "RS", -27.5003, -52.1448, "7331"], [4321667, "Tr\xEAs Cachoeiras", "RS", -29.4487, -49.9275, "7329"], [4321709, "Tr\xEAs Coroas", "RS", -29.5137, -50.7739, "8937"], [4321832, "Tr\xEAs Forquilhas", "RS", -29.5384, -50.0708, "5777"], [4321857, "Tr\xEAs Palmeiras", "RS", -27.6139, -52.8437, "7327"], [4321907, "Tr\xEAs Passos", "RS", -27.4555, -53.9296, "8941"], [4321808, "Tr\xEAs de Maio", "RS", -27.78, -54.2357, "8939"], [4322103, "Tucunduva", "RS", -27.6573, -54.4439, "8945"], [4322152, "Tunas", "RS", -29.1039, -52.9538, "7323"], [4322186, "Tupanci do Sul", "RS", -27.9241, -51.5383, "5979"], [4322202, "Tupanciret\xE3", "RS", -29.0858, -53.8445, "8947"], [4322251, "Tupandi", "RS", -29.4772, -51.4174, "7321"], [4322301, "Tuparendi", "RS", -27.7598, -54.4814, "8949"], [4322327, "Turu\xE7u", "RS", -31.4173, -52.1706, "1020"], [4322343, "Ubiretama", "RS", -28.0404, -54.686, "1022"], [4322376, "Unistalda", "RS", -29.04, -55.1517, "1024"], [4322350, "Uni\xE3o da Serra", "RS", -28.7833, -52.0238, "5999"], [4322400, "Uruguaiana", "RS", -29.7614, -57.0853, "8951"], [4322509, "Vacaria", "RS", -28.5079, -50.9418, "8953"], [4322541, "Vale Real", "RS", -29.3919, -51.2559, "6049"], [4322525, "Vale Verde", "RS", -29.7864, -52.1857, "1026"], [4322533, "Vale do Sol", "RS", -29.5967, -52.6839, "5769"], [4322558, "Vanini", "RS", -28.4758, -51.8447, "7319"], [4322608, "Ven\xE2ncio Aires", "RS", -29.6143, -52.1932, "8955"], [4322707, "Vera Cruz", "RS", -29.7184, -52.5152, "8957"], [4322806, "Veran\xF3polis", "RS", -28.9312, -51.5516, "8959"], [4322855, "Vespasiano Corr\xEAa", "RS", -29.0655, -51.8625, "1028"], [4322905, "Viadutos", "RS", -27.5716, -52.0211, "8961"], [4323002, "Viam\xE3o", "RS", -30.0819, -51.0194, "8963"], [4323101, "Vicente Dutra", "RS", -27.1607, -53.4022, "8965"], [4323200, "Victor Graeff", "RS", -28.5632, -52.7495, "8969"], [4323309, "Vila Flores", "RS", -28.8598, -51.5504, "7311"], [4323358, "Vila L\xE2ngaro", "RS", -28.1062, -52.1438, "1030"], [4323408, "Vila Maria", "RS", -28.5359, -52.1486, "7309"], [4323457, "Vila Nova do Sul", "RS", -30.3461, -53.876, "5795"], [4323507, "Vista Alegre", "RS", -27.3686, -53.4919, "7307"], [4323606, "Vista Alegre do Prata", "RS", -28.8052, -51.7947, "7305"], [4323705, "Vista Ga\xFAcha", "RS", -27.2902, -53.6974, "7303"], [4323754, "Vit\xF3ria das Miss\xF5es", "RS", -28.3516, -54.504, "6053"], [4323770, "Westf\xE1lia", "RS", -29.4263, -51.7645, "1176"], [4323804, "Xangri-l\xE1", "RS", -29.8065, -50.0519, "5785"], [4300059, "\xC1gua Santa", "RS", -28.1672, -52.031, "8499"], [4301552, "\xC1urea", "RS", -27.6936, -52.0505, "8487"], [4200051, "Abdon Batista", "SC", -27.6126, -51.0233, "9939"], [4200101, "Abelardo Luz", "SC", -26.5716, -52.3229, "8001"], [4200200, "Agrol\xE2ndia", "SC", -27.4087, -49.822, "8003"], [4200309, "Agron\xF4mica", "SC", -27.2662, -49.708, "8005"], [4200705, "Alfredo Wagner", "SC", -27.7001, -49.3273, "8013"], [4200754, "Alto Bela Vista", "SC", -27.4333, -51.9044, "0886"], [4200804, "Anchieta", "SC", -26.5382, -53.3319, "8015"], [4200903, "Angelina", "SC", -27.5704, -48.9879, "8017"], [4201e3, "Anita Garibaldi", "SC", -27.6897, -51.1271, "8019"], [4201109, "Anit\xE1polis", "SC", -27.9012, -49.1316, "8021"], [4201208, "Ant\xF4nio Carlos", "SC", -27.5191, -48.766, "8023"], [4201257, "Api\xFAna", "SC", -27.0375, -49.3885, "9941"], [4201273, "Arabut\xE3", "SC", -27.1587, -52.1423, "5597"], [4201307, "Araquari", "SC", -26.3754, -48.7188, "8025"], [4201406, "Ararangu\xE1", "SC", -28.9356, -49.4918, "8027"], [4201505, "Armaz\xE9m", "SC", -28.2448, -49.0215, "8029"], [4201604, "Arroio Trinta", "SC", -26.9257, -51.3407, "8031"], [4201653, "Arvoredo", "SC", -27.0748, -52.4543, "5599"], [4201703, "Ascurra", "SC", -26.9548, -49.3783, "8033"], [4201802, "Atalanta", "SC", -27.4219, -49.7789, "8035"], [4201901, "Aurora", "SC", -27.3098, -49.6295, "8037"], [4201950, "Balne\xE1rio Arroio do Silva", "SC", -28.9806, -49.4237, "0888"], [4202057, "Balne\xE1rio Barra do Sul", "SC", -26.4597, -48.6123, "5549"], [4202008, "Balne\xE1rio Cambori\xFA", "SC", -26.9926, -48.6352, "8039"], [4202073, "Balne\xE1rio Gaivota", "SC", -29.1527, -49.5841, "0890"], [4212809, "Balne\xE1rio Pi\xE7arras", "SC", -26.7639, -48.6717, "8251"], [422e4, "Balne\xE1rio Rinc\xE3o", "SC", -28.8314, -49.2352, "1192"], [4202081, "Bandeirante", "SC", -26.7705, -53.6413, "0892"], [4202099, "Barra Bonita", "SC", -26.654, -53.44, "0894"], [4202107, "Barra Velha", "SC", -26.637, -48.6933, "8041"], [4202131, "Bela Vista do Toldo", "SC", -26.2746, -50.4664, "0896"], [4202156, "Belmonte", "SC", -26.843, -53.5758, "5745"], [4202206, "Benedito Novo", "SC", -26.781, -49.3593, "8043"], [4202305, "Bigua\xE7u", "SC", -27.496, -48.6598, "8045"], [4202404, "Blumenau", "SC", -26.9155, -49.0709, "8047"], [4202438, "Bocaina do Sul", "SC", -27.7455, -49.9423, "0898"], [4202503, "Bom Jardim da Serra", "SC", -28.3377, -49.6373, "8389"], [4202537, "Bom Jesus", "SC", -26.7326, -52.3919, "0900"], [4202578, "Bom Jesus do Oeste", "SC", -26.6927, -53.0967, "0902"], [4202602, "Bom Retiro", "SC", -27.799, -49.487, "8049"], [4202453, "Bombinhas", "SC", -27.1382, -48.5146, "5537"], [4202701, "Botuver\xE1", "SC", -27.2007, -49.0689, "8051"], [4202800, "Bra\xE7o do Norte", "SC", -28.2681, -49.1701, "8053"], [4202859, "Bra\xE7o do Trombudo", "SC", -27.3586, -49.8821, "5557"], [4202875, "Brun\xF3polis", "SC", -27.3058, -50.8684, "0904"], [4202909, "Brusque", "SC", -27.0977, -48.9107, "8055"], [4203105, "Caibi", "SC", -27.0741, -53.2458, "8059"], [4203154, "Calmon", "SC", -26.5942, -51.095, "5553"], [4203204, "Cambori\xFA", "SC", -27.0241, -48.6503, "8061"], [4203303, "Campo Alegre", "SC", -26.195, -49.2676, "8063"], [4203402, "Campo Belo do Sul", "SC", -27.8975, -50.7595, "8065"], [4203501, "Campo Er\xEA", "SC", -26.3931, -53.0856, "8067"], [4203600, "Campos Novos", "SC", -27.4002, -51.2276, "8069"], [4203709, "Canelinha", "SC", -27.2616, -48.7658, "8071"], [4203808, "Canoinhas", "SC", -26.1766, -50.395, "8073"], [4203907, "Capinzal", "SC", -27.3473, -51.6057, "8075"], [4203956, "Capivari de Baixo", "SC", -28.4498, -48.9631, "5545"], [4203253, "Cap\xE3o Alto", "SC", -27.9389, -50.5098, "0906"], [4204004, "Catanduvas", "SC", -27.069, -51.6602, "8077"], [4204103, "Caxambu do Sul", "SC", -27.1624, -52.8807, "8079"], [4203006, "Ca\xE7ador", "SC", -26.7757, -51.012, "8057"], [4204152, "Celso Ramos", "SC", -27.6327, -51.335, "9943"], [4204178, "Cerro Negro", "SC", -27.7942, -50.8673, "5567"], [4204194, "Chapad\xE3o do Lageado", "SC", -27.5905, -49.5539, "0908"], [4204202, "Chapec\xF3", "SC", -27.1004, -52.6152, "8081"], [4204251, "Cocal do Sul", "SC", -28.5986, -49.3335, "5543"], [4204301, "Conc\xF3rdia", "SC", -27.2335, -52.026, "8083"], [4204350, "Cordilheira Alta", "SC", -26.9844, -52.6056, "5579"], [4204400, "Coronel Freitas", "SC", -26.9057, -52.7011, "8085"], [4204459, "Coronel Martins", "SC", -26.511, -52.6694, "5735"], [4204558, "Correia Pinto", "SC", -27.5877, -50.3614, "8395"], [4204509, "Corup\xE1", "SC", -26.4246, -49.246, "8087"], [4204608, "Crici\xFAma", "SC", -28.6723, -49.3729, "8089"], [4204707, "Cunha Por\xE3", "SC", -26.895, -53.1662, "8091"], [4204756, "Cunhata\xED", "SC", -26.9709, -53.0895, "0910"], [4204806, "Curitibanos", "SC", -27.2824, -50.5816, "8093"], [4204905, "Descanso", "SC", -26.827, -53.5034, "8095"], [4205001, "Dion\xEDsio Cerqueira", "SC", -26.2648, -53.6351, "8097"], [4205100, "Dona Emma", "SC", -26.981, -49.7261, "8099"], [4205159, "Doutor Pedrinho", "SC", -26.7174, -49.4795, "9945"], [4205175, "Entre Rios", "SC", -26.7225, -52.5585, "0912"], [4205191, "Ermo", "SC", -28.9869, -49.643, "0914"], [4205209, "Erval Velho", "SC", -27.2743, -51.443, "8101"], [4205308, "Faxinal dos Guedes", "SC", -26.8451, -52.2596, "8103"], [4205357, "Flor do Sert\xE3o", "SC", -26.7811, -53.3505, "0916"], [4205407, "Florian\xF3polis", "SC", -27.5945, -48.5477, "8105"], [4205431, "Formosa do Sul", "SC", -26.6453, -52.7946, "5581"], [4205456, "Forquilhinha", "SC", -28.7454, -49.4785, "0973"], [4205506, "Fraiburgo", "SC", -27.0233, -50.92, "8107"], [4205555, "Frei Rog\xE9rio", "SC", -27.175, -50.8076, "0918"], [4205605, "Galv\xE3o", "SC", -26.4549, -52.6875, "8109"], [4205704, "Garopaba", "SC", -28.0275, -48.6192, "8113"], [4205803, "Garuva", "SC", -26.0292, -48.852, "8115"], [4205902, "Gaspar", "SC", -26.9336, -48.9534, "8117"], [4206009, "Governador Celso Ramos", "SC", -27.3172, -48.5576, "8111"], [4206207, "Gravatal", "SC", -28.3208, -49.0427, "8121"], [4206108, "Gr\xE3o Par\xE1", "SC", -28.1809, -49.2252, "8119"], [4206306, "Guabiruba", "SC", -27.0808, -48.9804, "8123"], [4206405, "Guaraciaba", "SC", -26.6042, -53.5243, "8125"], [4206504, "Guaramirim", "SC", -26.4688, -49.0026, "8127"], [4206603, "Guaruj\xE1 do Sul", "SC", -26.3858, -53.5296, "8129"], [4206652, "Guatamb\xFA", "SC", -27.1341, -52.7887, "5583"], [4206702, "Herval d'Oeste", "SC", -27.1903, -51.4917, "8131"], [4206751, "Ibiam", "SC", -27.1847, -51.2352, "0920"], [4206801, "Ibicar\xE9", "SC", -27.0881, -51.3681, "8133"], [4206900, "Ibirama", "SC", -27.0547, -49.5193, "8135"], [4207106, "Ilhota", "SC", -26.9023, -48.8251, "8139"], [4207205, "Imaru\xED", "SC", -28.3339, -48.817, "8141"], [4207304, "Imbituba", "SC", -28.2284, -48.6659, "8143"], [4207403, "Imbuia", "SC", -27.4908, -49.4218, "8145"], [4207502, "Indaial", "SC", -26.8992, -49.2354, "8147"], [4207577, "Iomer\xEA", "SC", -27.0019, -51.2442, "0922"], [4207601, "Ipira", "SC", -27.4038, -51.7758, "8149"], [4207650, "Ipor\xE3 do Oeste", "SC", -26.9854, -53.5355, "9951"], [4207684, "Ipua\xE7u", "SC", -26.635, -52.4556, "5737"], [4207700, "Ipumirim", "SC", -27.0772, -52.1289, "8151"], [4207759, "Iraceminha", "SC", -26.8215, -53.2767, "9953"], [4207809, "Irani", "SC", -27.0287, -51.9012, "8153"], [4207858, "Irati", "SC", -26.6539, -52.8955, "5585"], [4207908, "Irine\xF3polis", "SC", -26.242, -50.7957, "8155"], [4208104, "Itai\xF3polis", "SC", -26.339, -49.9092, "8159"], [4208203, "Itaja\xED", "SC", -26.9101, -48.6705, "8161"], [4208302, "Itapema", "SC", -27.0861, -48.616, "8163"], [4208401, "Itapiranga", "SC", -27.1659, -53.7166, "8165"], [4208450, "Itapo\xE1", "SC", -26.1158, -48.6182, "9985"], [4208500, "Ituporanga", "SC", -27.4101, -49.5963, "8167"], [4208005, "It\xE1", "SC", -27.2907, -52.3212, "8157"], [4207007, "I\xE7ara", "SC", -28.7132, -49.3087, "8137"], [4208609, "Jabor\xE1", "SC", -27.1782, -51.7279, "8169"], [4208708, "Jacinto Machado", "SC", -28.9961, -49.7623, "8171"], [4208807, "Jaguaruna", "SC", -28.6146, -49.0296, "8173"], [4208906, "Jaragu\xE1 do Sul", "SC", -26.4851, -49.0713, "8175"], [4208955, "Jardin\xF3polis", "SC", -26.7191, -52.8625, "5587"], [4209003, "Joa\xE7aba", "SC", -27.1721, -51.5108, "8177"], [4209102, "Joinville", "SC", -26.3045, -48.8487, "8179"], [4209151, "Jos\xE9 Boiteux", "SC", -26.9566, -49.6286, "9957"], [4209177, "Jupi\xE1", "SC", -26.395, -52.7298, "0924"], [4209201, "Lacerd\xF3polis", "SC", -27.2579, -51.5577, "8181"], [4209300, "Lages", "SC", -27.815, -50.3259, "8183"], [4209409, "Laguna", "SC", -28.4843, -48.7772, "8185"], [4209458, "Lajeado Grande", "SC", -26.8576, -52.5648, "5739"], [4209508, "Laurentino", "SC", -27.2173, -49.7331, "8187"], [4209607, "Lauro Muller", "SC", -28.3859, -49.4035, "8189"], [4209706, "Lebon R\xE9gis", "SC", -26.928, -50.6921, "8191"], [4209805, "Leoberto Leal", "SC", -27.5081, -49.2789, "8193"], [4209854, "Lind\xF3ia do Sul", "SC", -27.0545, -52.069, "9961"], [4209904, "Lontras", "SC", -27.1684, -49.535, "8195"], [4210001, "Luiz Alves", "SC", -26.7151, -48.9322, "8197"], [4210035, "Luzerna", "SC", -27.1304, -51.4682, "0926"], [4210050, "Macieira", "SC", -26.8552, -51.3705, "5575"], [4210100, "Mafra", "SC", -26.1159, -49.8086, "8199"], [4210209, "Major Gercino", "SC", -27.4192, -48.9488, "8201"], [4210308, "Major Vieira", "SC", -26.3709, -50.3266, "8203"], [4210407, "Maracaj\xE1", "SC", -28.8463, -49.4605, "8391"], [4210506, "Maravilha", "SC", -26.7665, -53.1737, "8205"], [4210555, "Marema", "SC", -26.8024, -52.6264, "9963"], [4210605, "Massaranduba", "SC", -26.6109, -49.0054, "8207"], [4210704, "Matos Costa", "SC", -26.4709, -51.1501, "8209"], [4210803, "Meleiro", "SC", -28.8244, -49.6378, "8211"], [4210852, "Mirim Doce", "SC", -27.197, -50.0786, "5559"], [4210902, "Modelo", "SC", -26.7729, -53.04, "8213"], [4211009, "Monda\xED", "SC", -27.1008, -53.4032, "8215"], [4211058, "Monte Carlo", "SC", -27.2239, -50.9808, "5561"], [4211108, "Monte Castelo", "SC", -26.461, -50.2327, "8217"], [4211256, "Morro Grande", "SC", -28.8006, -49.7214, "5539"], [4211207, "Morro da Fuma\xE7a", "SC", -28.6511, -49.2169, "8219"], [4211306, "Navegantes", "SC", -26.8943, -48.6546, "8221"], [4211405, "Nova Erechim", "SC", -26.8982, -52.9066, "8223"], [4211454, "Nova Itaberaba", "SC", -26.9428, -52.8141, "5589"], [4211504, "Nova Trento", "SC", -27.278, -48.9298, "8225"], [4211603, "Nova Veneza", "SC", -28.6338, -49.5055, "8227"], [4211652, "Novo Horizonte", "SC", -26.4442, -52.8281, "5591"], [4211702, "Orleans", "SC", -28.3487, -49.2986, "8229"], [4211751, "Otac\xEDlio Costa", "SC", -27.4789, -50.1231, "8397"], [4211801, "Ouro", "SC", -27.3379, -51.6194, "8231"], [4211850, "Ouro Verde", "SC", -26.692, -52.3108, "5741"], [4211876, "Paial", "SC", -27.2541, -52.4975, "0928"], [4211892, "Painel", "SC", -27.9234, -50.0972, "0930"], [4211900, "Palho\xE7a", "SC", -27.6455, -48.6697, "8233"], [4212007, "Palma Sola", "SC", -26.3471, -53.2771, "8235"], [4212056, "Palmeira", "SC", -27.583, -50.1577, "0932"], [4212106, "Palmitos", "SC", -27.0702, -53.1586, "8237"], [4212205, "Papanduva", "SC", -26.3777, -50.1419, "8239"], [4212239, "Para\xEDso", "SC", -26.62, -53.6716, "5747"], [4212254, "Passo de Torres", "SC", -29.3099, -49.722, "5541"], [4212270, "Passos Maia", "SC", -26.7829, -52.0568, "5743"], [4212304, "Paulo Lopes", "SC", -27.9607, -48.6864, "8241"], [4212403, "Pedras Grandes", "SC", -28.4339, -49.1949, "8243"], [4212502, "Penha", "SC", -26.7754, -48.6465, "8245"], [4212601, "Peritiba", "SC", -27.3754, -51.9018, "8247"], [4212650, "Pescaria Brava", "SC", -28.3966, -48.8864, "1194"], [4212700, "Petrol\xE2ndia", "SC", -27.5346, -49.6937, "8249"], [4212908, "Pinhalzinho", "SC", -26.8495, -52.9913, "8253"], [4213005, "Pinheiro Preto", "SC", -27.0483, -51.2243, "8255"], [4213104, "Piratuba", "SC", -27.4242, -51.7668, "8257"], [4213153, "Planalto Alegre", "SC", -27.0704, -52.867, "5593"], [4213203, "Pomerode", "SC", -26.7384, -49.1785, "8259"], [4213302, "Ponte Alta", "SC", -27.4835, -50.3764, "8261"], [4213351, "Ponte Alta do Norte", "SC", -27.1591, -50.4659, "5569"], [4213401, "Ponte Serrada", "SC", -26.8733, -52.0112, "8263"], [4213500, "Porto Belo", "SC", -27.1586, -48.5469, "8265"], [4213609, "Porto Uni\xE3o", "SC", -26.2451, -51.0759, "8267"], [4213708, "Pouso Redondo", "SC", -27.2567, -49.9301, "8269"], [4213807, "Praia Grande", "SC", -29.1918, -49.9525, "8271"], [4213906, "Presidente Castello Branco", "SC", -27.2218, -51.8089, "8273"], [4214003, "Presidente Get\xFAlio", "SC", -27.0474, -49.6246, "8275"], [4214102, "Presidente Nereu", "SC", -27.2768, -49.3889, "8277"], [4214151, "Princesa", "SC", -26.4441, -53.5994, "0934"], [4214201, "Quilombo", "SC", -26.7264, -52.724, "8279"], [4214300, "Rancho Queimado", "SC", -27.6727, -49.0191, "8281"], [4214904, "Rio Fortuna", "SC", -28.1244, -49.1068, "8293"], [4215e3, "Rio Negrinho", "SC", -26.2591, -49.5177, "8295"], [4215059, "Rio Rufino", "SC", -27.8592, -49.7754, "5571"], [4214409, "Rio das Antas", "SC", -26.8946, -51.0674, "8283"], [4214508, "Rio do Campo", "SC", -26.9452, -50.136, "8285"], [4214607, "Rio do Oeste", "SC", -27.1952, -49.7989, "8287"], [4214805, "Rio do Sul", "SC", -27.2156, -49.643, "8291"], [4214706, "Rio dos Cedros", "SC", -26.7398, -49.2718, "8289"], [4215075, "Riqueza", "SC", -27.0653, -53.3265, "5749"], [4215109, "Rodeio", "SC", -26.9243, -49.3649, "8297"], [4215208, "Romel\xE2ndia", "SC", -26.6809, -53.3172, "8299"], [4215307, "Salete", "SC", -26.9798, -49.9988, "8301"], [4215356, "Saltinho", "SC", -26.6049, -53.0578, "0936"], [4215406, "Salto Veloso", "SC", -26.903, -51.4043, "8303"], [4215455, "Sang\xE3o", "SC", -28.6326, -49.1322, "5547"], [4215505, "Santa Cec\xEDlia", "SC", -26.9592, -50.4252, "8305"], [4215554, "Santa Helena", "SC", -26.937, -53.6214, "5751"], [4215604, "Santa Rosa de Lima", "SC", -28.0331, -49.133, "8307"], [4215653, "Santa Rosa do Sul", "SC", -29.1313, -49.7109, "9967"], [4215679, "Santa Terezinha", "SC", -26.7813, -50.009, "5555"], [4215687, "Santa Terezinha do Progresso", "SC", -26.624, -53.1997, "0938"], [4215695, "Santiago do Sul", "SC", -26.6388, -52.6799, "0940"], [4215703, "Santo Amaro da Imperatriz", "SC", -27.6852, -48.7813, "8309"], [4217303, "Saudades", "SC", -26.9317, -53.0021, "8341"], [4217402, "Schroeder", "SC", -26.4116, -49.074, "8343"], [4217501, "Seara", "SC", -27.1564, -52.299, "8345"], [4217550, "Serra Alta", "SC", -26.7229, -53.0409, "9989"], [4217600, "Sider\xF3polis", "SC", -28.5955, -49.4314, "8347"], [4217709, "Sombrio", "SC", -29.108, -49.6328, "8349"], [4217758, "Sul Brasil", "SC", -26.7351, -52.964, "5595"], [4215802, "S\xE3o Bento do Sul", "SC", -26.2495, -49.3831, "8311"], [4215752, "S\xE3o Bernardino", "SC", -26.4739, -52.9687, "0942"], [4215901, "S\xE3o Bonif\xE1cio", "SC", -27.9009, -48.9326, "8313"], [4216008, "S\xE3o Carlos", "SC", -27.0798, -53.0037, "8315"], [4216057, "S\xE3o Cristov\xE3o do Sul", "SC", -27.2666, -50.4388, "5573"], [4216107, "S\xE3o Domingos", "SC", -26.5548, -52.5313, "8317"], [4216206, "S\xE3o Francisco do Sul", "SC", -26.2579, -48.6344, "8319"], [4216503, "S\xE3o Joaquim", "SC", -28.2887, -49.9457, "8325"], [4216602, "S\xE3o Jos\xE9", "SC", -27.6136, -48.6366, "8327"], [4216701, "S\xE3o Jos\xE9 do Cedro", "SC", -26.4561, -53.4955, "8329"], [4216800, "S\xE3o Jos\xE9 do Cerrito", "SC", -27.6602, -50.5733, "8331"], [4216305, "S\xE3o Jo\xE3o Batista", "SC", -27.2772, -48.8474, "8321"], [4216354, "S\xE3o Jo\xE3o do Itaperi\xFA", "SC", -26.6213, -48.7683, "5551"], [4216255, "S\xE3o Jo\xE3o do Oeste", "SC", -27.0984, -53.5977, "5753"], [4216404, "S\xE3o Jo\xE3o do Sul", "SC", -29.2154, -49.8094, "8323"], [4216909, "S\xE3o Louren\xE7o do Oeste", "SC", -26.3557, -52.8498, "8333"], [4217006, "S\xE3o Ludgero", "SC", -28.3144, -49.1806, "8335"], [4217105, "S\xE3o Martinho", "SC", -28.1609, -48.9867, "8337"], [4217154, "S\xE3o Miguel da Boa Vista", "SC", -26.687, -53.2511, "5755"], [4217204, "S\xE3o Miguel do Oeste", "SC", -26.7242, -53.5163, "8339"], [4217253, "S\xE3o Pedro de Alc\xE2ntara", "SC", -27.5665, -48.8048, "0944"], [4217808, "Tai\xF3", "SC", -27.121, -49.9942, "8351"], [4217907, "Tangar\xE1", "SC", -27.0996, -51.2473, "8353"], [4217956, "Tigrinhos", "SC", -26.6876, -53.1545, "0946"], [4218004, "Tijucas", "SC", -27.2354, -48.6322, "8355"], [4218103, "Timb\xE9 do Sul", "SC", -28.8287, -49.842, "8393"], [4218202, "Timb\xF3", "SC", -26.8246, -49.269, "8357"], [4218251, "Timb\xF3 Grande", "SC", -26.6127, -50.6607, "9971"], [4218350, "Treviso", "SC", -28.5097, -49.4634, "0948"], [4218509, "Treze T\xEDlias", "SC", -27.0026, -51.4084, "8363"], [4218400, "Treze de Maio", "SC", -28.5537, -49.1565, "8361"], [4218608, "Trombudo Central", "SC", -27.3033, -49.793, "8365"], [4218301, "Tr\xEAs Barras", "SC", -26.1056, -50.3197, "8359"], [4218707, "Tubar\xE3o", "SC", -28.4713, -49.0144, "8367"], [4218756, "Tun\xE1polis", "SC", -26.9681, -53.6417, "9991"], [4218806, "Turvo", "SC", -28.9272, -49.6831, "8369"], [4218855, "Uni\xE3o do Oeste", "SC", -26.762, -52.8541, "9973"], [4218905, "Urubici", "SC", -28.0157, -49.5925, "8371"], [4218954, "Urupema", "SC", -27.9557, -49.8729, "9975"], [4219002, "Urussanga", "SC", -28.518, -49.3238, "8373"], [4219150, "Vargem", "SC", -27.4867, -50.9724, "5563"], [4219176, "Vargem Bonita", "SC", -27.0055, -51.7402, "5565"], [4219101, "Varge\xE3o", "SC", -26.8621, -52.1549, "8375"], [4219200, "Vidal Ramos", "SC", -27.3886, -49.3593, "8377"], [4219309, "Videira", "SC", -27.0086, -51.1543, "8379"], [4219358, "Vitor Meireles", "SC", -26.8782, -49.8328, "9977"], [4219408, "Witmarsum", "SC", -26.9275, -49.7947, "8381"], [4219507, "Xanxer\xEA", "SC", -26.8747, -52.4036, "8383"], [4219606, "Xavantina", "SC", -27.0667, -52.343, "8385"], [4219705, "Xaxim", "SC", -26.9596, -52.5374, "8387"], [4219853, "Zort\xE9a", "SC", -27.4521, -51.552, "0950"], [4200408, "\xC1gua Doce", "SC", -26.9985, -51.5528, "8007"], [4200556, "\xC1guas Frias", "SC", -26.8794, -52.8568, "5577"], [4200606, "\xC1guas Mornas", "SC", -27.6963, -48.8243, "8011"], [4200507, "\xC1guas de Chapec\xF3", "SC", -27.0754, -52.9808, "8009"], [2800100, "Amparo de S\xE3o Francisco", "SE", -10.1348, -36.935, "3101"], [2800209, "Aquidab\xE3", "SE", -10.278, -37.0148, "3103"], [2800308, "Aracaju", "SE", -10.9091, -37.0677, "3105"], [2800407, "Arau\xE1", "SE", -11.2614, -37.6201, "3107"], [2800506, "Areia Branca", "SE", -10.758, -37.3251, "3109"], [2800605, "Barra dos Coqueiros", "SE", -10.8996, -37.0323, "3111"], [2800670, "Boquim", "SE", -11.1397, -37.6195, "3115"], [2800704, "Brejo Grande", "SE", -10.4297, -36.4611, "3113"], [2801009, "Campo do Brito", "SE", -10.7392, -37.4954, "3119"], [2801108, "Canhoba", "SE", -10.1365, -36.9806, "3121"], [2801207, "Canind\xE9 de S\xE3o Francisco", "SE", -9.6488, -37.7923, "3123"], [2801306, "Capela", "SE", -10.5069, -37.0628, "3125"], [2801405, "Carira", "SE", -10.3524, -37.7002, "3127"], [2801504, "Carm\xF3polis", "SE", -10.6449, -36.9887, "3129"], [2801603, "Cedro de S\xE3o Jo\xE3o", "SE", -10.2534, -36.8856, "3131"], [2801702, "Cristin\xE1polis", "SE", -11.4668, -37.7585, "3133"], [2801900, "Cumbe", "SE", -10.352, -37.1846, "3137"], [2802007, "Divina Pastora", "SE", -10.6782, -37.1506, "3139"], [2802106, "Est\xE2ncia", "SE", -11.2659, -37.4484, "3141"], [2802205, "Feira Nova", "SE", -10.2616, -37.3147, "3143"], [2802304, "Frei Paulo", "SE", -10.5513, -37.5279, "3145"], [2802403, "Gararu", "SE", -9.9722, -37.0869, "3149"], [2802502, "General Maynard", "SE", -10.6835, -36.9838, "3147"], [2802601, "Gracho Cardoso", "SE", -10.2252, -37.2006, "3151"], [2802700, "Ilha das Flores", "SE", -10.4425, -36.5479, "3153"], [2802809, "Indiaroba", "SE", -11.5157, -37.515, "3155"], [2802908, "Itabaiana", "SE", -10.6826, -37.4273, "3157"], [2803005, "Itabaianinha", "SE", -11.2693, -37.7875, "3159"], [2803104, "Itabi", "SE", -10.1248, -37.1056, "3161"], [2803203, "Itaporanga d'Ajuda", "SE", -10.99, -37.3078, "3163"], [2803302, "Japaratuba", "SE", -10.5849, -36.9418, "3165"], [2803401, "Japoat\xE3", "SE", -10.3477, -36.8045, "3167"], [2803500, "Lagarto", "SE", -10.9136, -37.6689, "3169"], [2803609, "Laranjeiras", "SE", -10.7981, -37.1731, "3171"], [2803708, "Macambira", "SE", -10.6619, -37.5413, "3173"], [2803807, "Malhada dos Bois", "SE", -10.3418, -36.9252, "3175"], [2803906, "Malhador", "SE", -10.6649, -37.3004, "3177"], [2804003, "Maruim", "SE", -10.7308, -37.0856, "3179"], [2804102, "Moita Bonita", "SE", -10.5769, -37.3512, "3181"], [2804201, "Monte Alegre de Sergipe", "SE", -10.0256, -37.5616, "3183"], [2804300, "Muribeca", "SE", -10.4271, -36.9588, "3185"], [2804409, "Ne\xF3polis", "SE", -10.3215, -36.585, "3187"], [2804458, "Nossa Senhora Aparecida", "SE", -10.3944, -37.4517, "3135"], [2804508, "Nossa Senhora da Gl\xF3ria", "SE", -10.2158, -37.4211, "3189"], [2804607, "Nossa Senhora das Dores", "SE", -10.4854, -37.1963, "3191"], [2804706, "Nossa Senhora de Lourdes", "SE", -10.0772, -37.0615, "3193"], [2804805, "Nossa Senhora do Socorro", "SE", -10.8468, -37.1231, "3195"], [2804904, "Pacatuba", "SE", -10.4538, -36.6531, "3197"], [2805e3, "Pedra Mole", "SE", -10.6134, -37.6922, "3199"], [2805109, "Pedrinhas", "SE", -11.1902, -37.6775, "3201"], [2805208, "Pinh\xE3o", "SE", -10.5677, -37.7242, "3203"], [2805307, "Pirambu", "SE", -10.7215, -36.8544, "3205"], [2805604, "Porto da Folha", "SE", -9.9163, -37.2842, "3211"], [2805406, "Po\xE7o Redondo", "SE", -9.8062, -37.6833, "3207"], [2805505, "Po\xE7o Verde", "SE", -10.7151, -38.1813, "3209"], [2805703, "Propri\xE1", "SE", -10.2138, -36.8442, "3213"], [2805901, "Riachuelo", "SE", -10.735, -37.1966, "3217"], [2805802, "Riach\xE3o do Dantas", "SE", -11.0729, -37.731, "3215"], [2806008, "Ribeir\xF3polis", "SE", -10.5357, -37.438, "3219"], [2806107, "Ros\xE1rio do Catete", "SE", -10.6904, -37.0357, "3221"], [2806206, "Salgado", "SE", -11.0288, -37.4804, "3223"], [2806305, "Santa Luzia do Itanhy", "SE", -11.3536, -37.4586, "3225"], [2806503, "Santa Rosa de Lima", "SE", -10.6434, -37.1931, "3229"], [2806404, "Santana do S\xE3o Francisco", "SE", -10.2922, -36.6105, "2647"], [2806602, "Santo Amaro das Brotas", "SE", -10.7892, -37.0564, "3231"], [2807105, "Sim\xE3o Dias", "SE", -10.7387, -37.8097, "3241"], [2807204, "Siriri", "SE", -10.5965, -37.1131, "3243"], [2806701, "S\xE3o Crist\xF3v\xE3o", "SE", -11.0084, -37.2044, "3233"], [2806800, "S\xE3o Domingos", "SE", -10.7916, -37.5685, "3235"], [2806909, "S\xE3o Francisco", "SE", -10.3442, -36.8869, "3237"], [2807006, "S\xE3o Miguel do Aleixo", "SE", -10.3847, -37.3836, "3239"], [2807303, "Telha", "SE", -10.2064, -36.8818, "3245"], [2807402, "Tobias Barreto", "SE", -11.1798, -37.9995, "3247"], [2807501, "Tomar do Geru", "SE", -11.3694, -37.8433, "3249"], [2807600, "Umba\xFAba", "SE", -11.3809, -37.6623, "3251"], [3500105, "Adamantina", "SP", -21.682, -51.0737, "6101"], [3500204, "Adolfo", "SP", -21.2325, -49.6451, "6103"], [3500303, "Agua\xED", "SP", -22.0572, -46.9735, "6105"], [3500709, "Agudos", "SP", -22.4694, -48.9863, "6113"], [3500758, "Alambari", "SP", -23.5503, -47.898, "2995"], [3500808, "Alfredo Marcondes", "SP", -21.9527, -51.414, "6115"], [3500907, "Altair", "SP", -20.5242, -49.0571, "6117"], [3501004, "Altin\xF3polis", "SP", -21.0214, -47.3712, "6119"], [3501103, "Alto Alegre", "SP", -21.5811, -50.168, "6121"], [3501152, "Alum\xEDnio", "SP", -23.5306, -47.2546, "3065"], [3501509, "Alvinl\xE2ndia", "SP", -22.4435, -49.7623, "6129"], [3501608, "Americana", "SP", -22.7374, -47.3331, "6131"], [3501905, "Amparo", "SP", -22.7088, -46.772, "6137"], [3501707, "Am\xE9rico Brasiliense", "SP", -21.7288, -48.1147, "6133"], [3501806, "Am\xE9rico de Campos", "SP", -20.2985, -49.7359, "6135"], [3502002, "Anal\xE2ndia", "SP", -22.1289, -47.6619, "6139"], [3502101, "Andradina", "SP", -20.8948, -51.3786, "6141"], [3502200, "Angatuba", "SP", -23.4917, -48.4139, "6143"], [3502309, "Anhembi", "SP", -22.793, -48.1336, "6145"], [3502408, "Anhumas", "SP", -22.2934, -51.3895, "6147"], [3502507, "Aparecida", "SP", -22.8495, -45.2325, "6149"], [3502606, "Aparecida d'Oeste", "SP", -20.4487, -50.8835, "6151"], [3502705, "Apia\xED", "SP", -24.5108, -48.8443, "6153"], [3503e3, "Aramina", "SP", -20.0882, -47.7873, "6159"], [3503109, "Arandu", "SP", -23.1386, -49.0487, "6161"], [3503158, "Arape\xED", "SP", -22.6717, -44.4441, "2991"], [3503208, "Araraquara", "SP", -21.7845, -48.178, "6163"], [3503307, "Araras", "SP", -22.3572, -47.3842, "6165"], [3502754, "Ara\xE7ariguama", "SP", -23.4366, -47.0608, "3067"], [3502804, "Ara\xE7atuba", "SP", -21.2076, -50.4401, "6155"], [3502903, "Ara\xE7oiaba da Serra", "SP", -23.5029, -47.6166, "6157"], [3503356, "Arco-\xCDris", "SP", -21.7728, -50.466, "0790"], [3503406, "Arealva", "SP", -22.031, -48.9135, "6167"], [3503505, "Areias", "SP", -22.5786, -44.6992, "6169"], [3503604, "Arei\xF3polis", "SP", -22.6672, -48.6681, "6171"], [3503703, "Ariranha", "SP", -21.1872, -48.7904, "6173"], [3503802, "Artur Nogueira", "SP", -22.5727, -47.1727, "6175"], [3503901, "Aruj\xE1", "SP", -23.3965, -46.32, "6177"], [3503950, "Asp\xE1sia", "SP", -20.16, -50.728, "2981"], [3504008, "Assis", "SP", -22.66, -50.4183, "6179"], [3504107, "Atibaia", "SP", -23.1171, -46.5563, "6181"], [3504206, "Auriflama", "SP", -20.6836, -50.5572, "6183"], [3504404, "Avanhandava", "SP", -21.4584, -49.9509, "6187"], [3504503, "Avar\xE9", "SP", -23.1067, -48.9251, "6189"], [3504305, "Ava\xED", "SP", -22.1514, -49.3356, "6185"], [3504602, "Bady Bassitt", "SP", -20.9197, -49.4385, "6191"], [3504701, "Balbinos", "SP", -21.8963, -49.3619, "6193"], [3504909, "Bananal", "SP", -22.6819, -44.3281, "6197"], [3505104, "Barbosa", "SP", -21.2657, -49.9518, "6199"], [3505203, "Bariri", "SP", -22.073, -48.7438, "6203"], [3505302, "Barra Bonita", "SP", -22.4909, -48.5583, "6205"], [3505351, "Barra do Chap\xE9u", "SP", -24.4722, -49.0238, "2997"], [3505401, "Barra do Turvo", "SP", -24.759, -48.5013, "6207"], [3505500, "Barretos", "SP", -20.5531, -48.5698, "6209"], [3505609, "Barrinha", "SP", -21.1864, -48.1636, "6211"], [3505708, "Barueri", "SP", -23.5057, -46.879, "6213"], [3505005, "Bar\xE3o de Antonina", "SP", -23.6284, -49.5634, "6201"], [3505807, "Bastos", "SP", -21.921, -50.7357, "6215"], [3505906, "Batatais", "SP", -20.8929, -47.5921, "6217"], [3506003, "Bauru", "SP", -22.3246, -49.0871, "6219"], [3506102, "Bebedouro", "SP", -20.9491, -48.4791, "6221"], [3506201, "Bento de Abreu", "SP", -21.2686, -50.814, "6223"], [3506300, "Bernardino de Campos", "SP", -23.0164, -49.4679, "6225"], [3506359, "Bertioga", "SP", -23.8486, -46.1396, "2965"], [3506409, "Bilac", "SP", -21.404, -50.4746, "6227"], [3506508, "Birigui", "SP", -21.291, -50.3432, "6229"], [3506607, "Biritiba-Mirim", "SP", -23.5698, -46.0407, "6231"], [3506706, "Boa Esperan\xE7a do Sul", "SP", -21.9918, -48.3906, "6233"], [3506805, "Bocaina", "SP", -22.1365, -48.523, "6235"], [3506904, "Bofete", "SP", -23.1055, -48.2582, "6237"], [3507001, "Boituva", "SP", -23.2855, -47.6786, "6239"], [3507100, "Bom Jesus dos Perd\xF5es", "SP", -23.1356, -46.4675, "6241"], [3507159, "Bom Sucesso de Itarar\xE9", "SP", -24.3155, -49.1451, "3059"], [3507308, "Borac\xE9ia", "SP", -22.1926, -48.7808, "6245"], [3507407, "Borborema", "SP", -21.6214, -49.0741, "6247"], [3507456, "Borebi", "SP", -22.5728, -48.9707, "7247"], [3507209, "Bor\xE1", "SP", -22.2696, -50.5409, "6243"], [3507506, "Botucatu", "SP", -22.8837, -48.4437, "6249"], [3507605, "Bragan\xE7a Paulista", "SP", -22.9527, -46.5419, "6251"], [3507704, "Bra\xFAna", "SP", -21.499, -50.3175, "6255"], [3507753, "Brejo Alegre", "SP", -21.1651, -50.1861, "0792"], [3507803, "Brodowski", "SP", -20.9845, -47.6572, "6257"], [3507902, "Brotas", "SP", -22.2795, -48.1251, "6259"], [3508009, "Buri", "SP", -23.7977, -48.5958, "6261"], [3508108, "Buritama", "SP", -21.0661, -50.1475, "6263"], [3508207, "Buritizal", "SP", -20.1911, -47.7096, "6265"], [3504800, "B\xE1lsamo", "SP", -20.7348, -49.5865, "6195"], [3508405, "Cabre\xFAva", "SP", -23.3053, -47.1362, "6269"], [3508306, "Cabr\xE1lia Paulista", "SP", -22.4576, -49.3393, "6267"], [3508603, "Cachoeira Paulista", "SP", -22.6665, -45.0154, "6273"], [3508702, "Caconde", "SP", -21.528, -46.6437, "6275"], [3508801, "Cafel\xE2ndia", "SP", -21.8031, -49.6092, "6277"], [3508900, "Caiabu", "SP", -22.0127, -51.2394, "6279"], [3509007, "Caieiras", "SP", -23.3607, -46.7397, "6281"], [3509106, "Caiu\xE1", "SP", -21.8322, -51.9969, "6283"], [3509205, "Cajamar", "SP", -23.355, -46.8781, "6285"], [3509254, "Cajati", "SP", -24.7324, -48.1223, "2967"], [3509304, "Cajobi", "SP", -20.8773, -48.8063, "6287"], [3509403, "Cajuru", "SP", -21.2749, -47.303, "6289"], [3509452, "Campina do Monte Alegre", "SP", -23.5895, -48.4758, "2999"], [3509502, "Campinas", "SP", -22.9053, -47.0659, "6291"], [3509601, "Campo Limpo Paulista", "SP", -23.2078, -46.7889, "6293"], [3509809, "Campos Novos Paulista", "SP", -22.602, -49.9987, "6297"], [3509700, "Campos do Jord\xE3o", "SP", -22.7296, -45.5833, "6295"], [3509908, "Canan\xE9ia", "SP", -25.0144, -47.9341, "6299"], [3509957, "Canas", "SP", -22.7003, -45.0521, "0794"], [3510153, "Canitar", "SP", -23.004, -49.7839, "2947"], [3510302, "Capela do Alto", "SP", -23.4685, -47.7388, "6307"], [3510401, "Capivari", "SP", -22.9951, -47.5071, "6309"], [3510203, "Cap\xE3o Bonito", "SP", -24.0113, -48.3482, "6305"], [3510500, "Caraguatatuba", "SP", -23.6125, -45.4125, "6311"], [3510609, "Carapicu\xEDba", "SP", -23.5235, -46.8407, "6313"], [3510708, "Cardoso", "SP", -20.08, -49.9183, "6315"], [3510807, "Casa Branca", "SP", -21.7708, -47.0852, "6317"], [3511003, "Castilho", "SP", -20.8689, -51.4884, "6321"], [3511102, "Catanduva", "SP", -21.1314, -48.977, "6323"], [3511201, "Catigu\xE1", "SP", -21.0519, -49.0616, "6325"], [3508504, "Ca\xE7apava", "SP", -23.0992, -45.7076, "6271"], [3511300, "Cedral", "SP", -20.9009, -49.2664, "6327"], [3511409, "Cerqueira C\xE9sar", "SP", -23.038, -49.1655, "6329"], [3511508, "Cerquilho", "SP", -23.1665, -47.7459, "6331"], [3511607, "Ces\xE1rio Lange", "SP", -23.226, -47.9545, "6333"], [3511706, "Charqueada", "SP", -22.5096, -47.7755, "6335"], [3557204, "Chavantes", "SP", -23.0366, -49.7096, "6337"], [3511904, "Clementina", "SP", -21.5604, -50.4525, "6339"], [3512001, "Colina", "SP", -20.7114, -48.5387, "6341"], [3512100, "Col\xF4mbia", "SP", -20.1768, -48.6865, "6343"], [3512209, "Conchal", "SP", -22.3375, -47.1729, "6345"], [3512308, "Conchas", "SP", -23.0154, -48.0134, "6347"], [3512407, "Cordeir\xF3polis", "SP", -22.4778, -47.4519, "6349"], [3512506, "Coroados", "SP", -21.3521, -50.2859, "6351"], [3512605, "Coronel Macedo", "SP", -23.6261, -49.31, "6353"], [3512704, "Corumbata\xED", "SP", -22.2213, -47.6215, "6355"], [3512902, "Cosmorama", "SP", -20.4755, -49.7827, "6359"], [3512803, "Cosm\xF3polis", "SP", -22.6419, -47.1926, "6357"], [3513009, "Cotia", "SP", -23.6022, -46.919, "6361"], [3513108, "Cravinhos", "SP", -21.338, -47.7324, "6363"], [3513207, "Cristais Paulista", "SP", -20.4036, -47.4209, "6365"], [3513405, "Cruzeiro", "SP", -22.5728, -44.969, "6369"], [3513306, "Cruz\xE1lia", "SP", -22.7373, -50.7909, "6367"], [3513504, "Cubat\xE3o", "SP", -23.8911, -46.424, "6371"], [3513603, "Cunha", "SP", -23.0731, -44.9576, "6373"], [3510906, "C\xE1ssia dos Coqueiros", "SP", -21.2801, -47.1643, "6319"], [3510005, "C\xE2ndido Mota", "SP", -22.7471, -50.3873, "6301"], [3510104, "C\xE2ndido Rodrigues", "SP", -21.3275, -48.6327, "6303"], [3513702, "Descalvado", "SP", -21.9002, -47.6181, "6375"], [3513801, "Diadema", "SP", -23.6813, -46.6205, "6377"], [3513850, "Dirce Reis", "SP", -20.4642, -50.6073, "7249"], [3513900, "Divinol\xE2ndia", "SP", -21.6637, -46.7361, "6379"], [3514007, "Dobrada", "SP", -21.5155, -48.3935, "6381"], [3514106, "Dois C\xF3rregos", "SP", -22.3673, -48.3819, "6383"], [3514205, "Dolcin\xF3polis", "SP", -20.124, -50.5149, "6385"], [3514304, "Dourado", "SP", -22.1044, -48.3178, "6387"], [3514403, "Dracena", "SP", -21.4843, -51.535, "6389"], [3514502, "Duartina", "SP", -22.4146, -49.4084, "6391"], [3514601, "Dumont", "SP", -21.2324, -47.9756, "6393"], [3514700, "Echapor\xE3", "SP", -22.4326, -50.2038, "6395"], [3514809, "Eldorado", "SP", -24.5281, -48.1141, "6397"], [3514908, "Elias Fausto", "SP", -23.0428, -47.3682, "6399"], [3514924, "Elisi\xE1rio", "SP", -21.1678, -49.1146, "2975"], [3514957, "Emba\xFAba", "SP", -20.9796, -48.8325, "7251"], [3515004, "Embu das Artes", "SP", -23.6437, -46.8579, "6401"], [3515103, "Embu-Gua\xE7u", "SP", -23.8297, -46.8136, "6403"], [3515129, "Emilian\xF3polis", "SP", -21.8314, -51.4832, "2961"], [3515152, "Engenheiro Coelho", "SP", -22.4836, -47.211, "2949"], [3515186, "Esp\xEDrito Santo do Pinhal", "SP", -22.1909, -46.7477, "6865"], [3515194, "Esp\xEDrito Santo do Turvo", "SP", -22.6925, -49.4341, "7253"], [3557303, "Estiva Gerbi", "SP", -22.2713, -46.9481, "2959"], [3515202, "Estrela d'Oeste", "SP", -20.2875, -50.4049, "6405"], [3515301, "Estrela do Norte", "SP", -22.4859, -51.6632, "6407"], [3515350, "Euclides da Cunha Paulista", "SP", -22.5545, -52.5928, "7255"], [3515400, "Fartura", "SP", -23.3916, -49.5124, "6409"], [3515608, "Fernando Prestes", "SP", -21.2661, -48.6874, "6413"], [3515509, "Fernand\xF3polis", "SP", -20.2806, -50.2471, "6411"], [3515657, "Fern\xE3o", "SP", -22.3607, -49.5187, "0796"], [3515707, "Ferraz de Vasconcelos", "SP", -23.5411, -46.371, "6415"], [3515806, "Flora Rica", "SP", -21.6727, -51.3821, "6417"], [3515905, "Floreal", "SP", -20.6752, -50.1513, "6419"], [3516101, "Flor\xEDnia", "SP", -22.868, -50.6814, "6423"], [3516002, "Fl\xF3rida Paulista", "SP", -21.6127, -51.1724, "6421"], [3516200, "Franca", "SP", -20.5352, -47.4039, "6425"], [3516309, "Francisco Morato", "SP", -23.2792, -46.7448, "6427"], [3516408, "Franco da Rocha", "SP", -23.3229, -46.729, "6429"], [3516507, "Gabriel Monteiro", "SP", -21.5294, -50.5573, "6431"], [3516705, "Gar\xE7a", "SP", -22.2125, -49.6546, "6435"], [3516804, "Gast\xE3o Vidigal", "SP", -20.7948, -50.1912, "6437"], [3516853, "Gavi\xE3o Peixoto", "SP", -21.8367, -48.4957, "0798"], [3516903, "General Salgado", "SP", -20.6485, -50.364, "6439"], [3517e3, "Getulina", "SP", -21.7961, -49.9312, "6441"], [3517109, "Glic\xE9rio", "SP", -21.3812, -50.2123, "6443"], [3517307, "Guaimb\xEA", "SP", -21.9091, -49.8986, "6447"], [3517208, "Guai\xE7ara", "SP", -21.6195, -49.8013, "6445"], [3517604, "Guapiara", "SP", -24.1892, -48.5295, "6453"], [3517505, "Guapia\xE7u", "SP", -20.7959, -49.2172, "6451"], [3517901, "Guaraci", "SP", -20.4977, -48.9391, "6459"], [3518008, "Guarani d'Oeste", "SP", -20.0746, -50.3411, "6461"], [3518107, "Guarant\xE3", "SP", -21.8942, -49.5914, "6463"], [3518206, "Guararapes", "SP", -21.2544, -50.6453, "6465"], [3518305, "Guararema", "SP", -23.4112, -46.0369, "6467"], [3518404, "Guaratinguet\xE1", "SP", -22.8075, -45.1938, "6469"], [3517802, "Guara\xE7a\xED", "SP", -21.0292, -51.2119, "6457"], [3518503, "Guare\xED", "SP", -23.3714, -48.1837, "6471"], [3518602, "Guariba", "SP", -21.3594, -48.2316, "6473"], [3518701, "Guaruj\xE1", "SP", -23.9888, -46.258, "6475"], [3518800, "Guarulhos", "SP", -23.4538, -46.5333, "6477"], [3517703, "Guar\xE1", "SP", -20.4302, -47.8236, "6455"], [3518859, "Guatapar\xE1", "SP", -21.4944, -48.0356, "7257"], [3517406, "Gua\xEDra", "SP", -20.3196, -48.312, "6449"], [3518909, "Guzol\xE2ndia", "SP", -20.6467, -50.6645, "6479"], [3516606, "G\xE1lia", "SP", -22.2918, -49.5504, "6433"], [3519006, "Hercul\xE2ndia", "SP", -22.0038, -50.3907, "6481"], [3519055, "Holambra", "SP", -22.6405, -47.0487, "2953"], [3519071, "Hortol\xE2ndia", "SP", -22.8529, -47.2143, "2951"], [3519105, "Iacanga", "SP", -21.8896, -49.031, "6483"], [3519204, "Iacri", "SP", -21.8572, -50.6932, "6485"], [3519253, "Iaras", "SP", -22.8682, -49.1634, "7259"], [3519303, "Ibat\xE9", "SP", -21.9584, -47.9882, "6487"], [3519501, "Ibirarema", "SP", -22.8185, -50.0739, "6491"], [3519402, "Ibir\xE1", "SP", -21.083, -49.2448, "6489"], [3519600, "Ibitinga", "SP", -21.7562, -48.8319, "6493"], [3519709, "Ibi\xFAna", "SP", -23.6596, -47.223, "6495"], [3519808, "Ic\xE9m", "SP", -20.3391, -49.1915, "6497"], [3519907, "Iep\xEA", "SP", -22.6602, -51.0779, "6499"], [3520103, "Igarapava", "SP", -20.0407, -47.7466, "6503"], [3520202, "Igarat\xE1", "SP", -23.2037, -46.157, "6505"], [3520004, "Igara\xE7u do Tiet\xEA", "SP", -22.509, -48.5597, "6501"], [3520301, "Iguape", "SP", -24.699, -47.5537, "6507"], [3520426, "Ilha Comprida", "SP", -24.7307, -47.5383, "2969"], [3520442, "Ilha Solteira", "SP", -20.4326, -51.3426, "2943"], [3520400, "Ilhabela", "SP", -23.7785, -45.3552, "6509"], [3520509, "Indaiatuba", "SP", -23.0816, -47.2101, "6511"], [3520608, "Indiana", "SP", -22.1738, -51.2555, "6513"], [3520707, "Indiapor\xE3", "SP", -19.979, -50.2909, "6515"], [3520806, "In\xFAbia Paulista", "SP", -21.7695, -50.9633, "6517"], [3520905, "Ipaussu", "SP", -23.0575, -49.6279, "6519"], [3521002, "Iper\xF3", "SP", -23.3513, -47.6927, "6521"], [3521101, "Ipe\xFAna", "SP", -22.4355, -47.7151, "6523"], [3521150, "Ipigu\xE1", "SP", -20.6557, -49.3842, "0800"], [3521200, "Iporanga", "SP", -24.5847, -48.5971, "6525"], [3521309, "Ipu\xE3", "SP", -20.4438, -48.0129, "6527"], [3521408, "Iracem\xE1polis", "SP", -22.5832, -47.523, "6529"], [3521606, "Irapuru", "SP", -21.5684, -51.3472, "6533"], [3521507, "Irapu\xE3", "SP", -21.2768, -49.4164, "6531"], [3521705, "Itaber\xE1", "SP", -23.8638, -49.14, "6535"], [3521903, "Itajobi", "SP", -21.3123, -49.0629, "6539"], [3522e3, "Itaju", "SP", -21.9857, -48.8116, "6541"], [3522109, "Itanha\xE9m", "SP", -24.1736, -46.788, "6543"], [3522208, "Itapecerica da Serra", "SP", -23.7161, -46.8572, "6545"], [3522307, "Itapetininga", "SP", -23.5886, -48.0483, "6547"], [3522406, "Itapeva", "SP", -23.9788, -48.8764, "6549"], [3522505, "Itapevi", "SP", -23.5488, -46.9327, "6551"], [3522604, "Itapira", "SP", -22.4357, -46.8224, "6553"], [3522653, "Itapirapu\xE3 Paulista", "SP", -24.572, -49.1661, "3055"], [3522802, "Itaporanga", "SP", -23.7043, -49.4819, "6557"], [3523008, "Itapura", "SP", -20.6419, -51.5063, "6561"], [3522901, "Itapu\xED", "SP", -22.2324, -48.7197, "6559"], [3523107, "Itaquaquecetuba", "SP", -23.4835, -46.3457, "6563"], [3523206, "Itarar\xE9", "SP", -24.1085, -49.3352, "6565"], [3523305, "Itariri", "SP", -24.2834, -47.1736, "6567"], [3523404, "Itatiba", "SP", -23.0035, -46.8464, "6569"], [3523503, "Itatinga", "SP", -23.1047, -48.6157, "6571"], [3521804, "Ita\xED", "SP", -23.4213, -49.092, "6537"], [3522158, "Ita\xF3ca", "SP", -24.6393, -48.8413, "3053"], [3523602, "Itirapina", "SP", -22.2562, -47.8166, "6573"], [3523701, "Itirapu\xE3", "SP", -20.6416, -47.2194, "6575"], [3523800, "Itobi", "SP", -21.7309, -46.9743, "6577"], [3523909, "Itu", "SP", -23.2544, -47.2927, "6579"], [3524006, "Itupeva", "SP", -23.1526, -47.0593, "6581"], [3524105, "Ituverava", "SP", -20.3355, -47.7902, "6583"], [3522703, "It\xE1polis", "SP", -21.5942, -48.8149, "6555"], [3524204, "Jaborandi", "SP", -20.6884, -48.4112, "6585"], [3524303, "Jaboticabal", "SP", -21.252, -48.3252, "6587"], [3524402, "Jacare\xED", "SP", -23.2983, -45.9658, "6589"], [3524501, "Jaci", "SP", -20.8805, -49.5797, "6591"], [3524600, "Jacupiranga", "SP", -24.6963, -48.0064, "6593"], [3524709, "Jaguari\xFAna", "SP", -22.7037, -46.9851, "6595"], [3524808, "Jales", "SP", -20.2672, -50.5494, "6597"], [3524907, "Jambeiro", "SP", -23.2522, -45.6942, "6599"], [3525003, "Jandira", "SP", -23.5275, -46.9023, "6601"], [3525102, "Jardin\xF3polis", "SP", -21.0176, -47.7606, "6603"], [3525201, "Jarinu", "SP", -23.1039, -46.728, "6605"], [3525300, "Ja\xFA", "SP", -22.2936, -48.5592, "6607"], [3525409, "Jeriquara", "SP", -20.3116, -47.5918, "6609"], [3525508, "Joan\xF3polis", "SP", -22.927, -46.2741, "6611"], [3525706, "Jos\xE9 Bonif\xE1cio", "SP", -21.0551, -49.6892, "6615"], [3525607, "Jo\xE3o Ramalho", "SP", -22.2473, -50.7694, "6613"], [3525854, "Jumirim", "SP", -23.0884, -47.7868, "0802"], [3525904, "Jundia\xED", "SP", -23.1852, -46.8974, "6619"], [3526001, "Junqueir\xF3polis", "SP", -21.5103, -51.4342, "6621"], [3526209, "Juquitiba", "SP", -23.9244, -47.0653, "6625"], [3526100, "Juqui\xE1", "SP", -24.3101, -47.6426, "6623"], [3525805, "J\xFAlio Mesquita", "SP", -22.0112, -49.7873, "6617"], [3526308, "Lagoinha", "SP", -23.0846, -45.1944, "6627"], [3526407, "Laranjal Paulista", "SP", -23.0506, -47.8375, "6629"], [3526605, "Lavrinhas", "SP", -22.57, -44.9024, "6633"], [3526506, "Lav\xEDnia", "SP", -21.1639, -51.0412, "6631"], [3526704, "Leme", "SP", -22.1809, -47.3841, "6635"], [3526803, "Len\xE7\xF3is Paulista", "SP", -22.6027, -48.8037, "6637"], [3526902, "Limeira", "SP", -22.566, -47.397, "6639"], [3527009, "Lind\xF3ia", "SP", -22.5226, -46.65, "6641"], [3527108, "Lins", "SP", -21.6718, -49.7526, "6643"], [3527207, "Lorena", "SP", -22.7334, -45.1197, "6645"], [3527256, "Lourdes", "SP", -20.966, -50.2263, "2937"], [3527306, "Louveira", "SP", -23.0856, -46.9484, "6647"], [3527504, "Lucian\xF3polis", "SP", -22.4294, -49.522, "6651"], [3527405, "Luc\xE9lia", "SP", -21.7182, -51.0215, "6649"], [3527702, "Luizi\xE2nia", "SP", -21.6737, -50.3294, "6655"], [3527801, "Lup\xE9rcio", "SP", -22.4146, -49.818, "6657"], [3527900, "Lut\xE9cia", "SP", -22.3384, -50.394, "6659"], [3527603, "Lu\xEDs Ant\xF4nio", "SP", -21.55, -47.7801, "6653"], [3528007, "Macatuba", "SP", -22.5002, -48.7102, "6661"], [3528106, "Macaubal", "SP", -20.8022, -49.9687, "6663"], [3528205, "Maced\xF4nia", "SP", -20.1444, -50.1973, "6665"], [3528304, "Magda", "SP", -20.6445, -50.2305, "6667"], [3528403, "Mairinque", "SP", -23.5398, -47.185, "6669"], [3528502, "Mairipor\xE3", "SP", -23.3171, -46.5897, "6671"], [3528601, "Manduri", "SP", -23.0056, -49.3202, "6673"], [3528700, "Marab\xE1 Paulista", "SP", -22.1068, -51.9617, "6675"], [3528809, "Maraca\xED", "SP", -22.6149, -50.6713, "6677"], [3528858, "Marapoama", "SP", -21.2587, -49.13, "2977"], [3529104, "Marin\xF3polis", "SP", -20.4389, -50.8254, "6683"], [3528908, "Mari\xE1polis", "SP", -21.7959, -51.1824, "6679"], [3529203, "Martin\xF3polis", "SP", -22.1462, -51.1709, "6685"], [3529005, "Mar\xEDlia", "SP", -22.2171, -49.9501, "6681"], [3529302, "Mat\xE3o", "SP", -21.6025, -48.364, "6687"], [3529401, "Mau\xE1", "SP", -23.6677, -46.4613, "6689"], [3529500, "Mendon\xE7a", "SP", -21.1757, -49.5791, "6691"], [3529609, "Meridiano", "SP", -20.3579, -50.1811, "6693"], [3529658, "Mes\xF3polis", "SP", -19.9684, -50.6326, "2983"], [3529708, "Miguel\xF3polis", "SP", -20.1796, -48.031, "6695"], [3529807, "Mineiros do Tiet\xEA", "SP", -22.412, -48.451, "6697"], [3530003, "Mira Estrela", "SP", -19.9789, -50.139, "6701"], [3529906, "Miracatu", "SP", -24.2766, -47.4625, "6699"], [3530102, "Mirand\xF3polis", "SP", -21.1313, -51.1035, "6703"], [3530201, "Mirante do Paranapanema", "SP", -22.2904, -51.9084, "6705"], [3530300, "Mirassol", "SP", -20.8169, -49.5206, "6707"], [3530409, "Mirassol\xE2ndia", "SP", -20.6179, -49.4617, "6709"], [3530508, "Mococa", "SP", -21.4647, -47.0024, "6711"], [3530706, "Mogi Gua\xE7u", "SP", -22.3675, -46.9428, "6715"], [3530805, "Mogi Mirim", "SP", -22.4332, -46.9532, "6717"], [3530607, "Mogi das Cruzes", "SP", -23.5208, -46.1854, "6713"], [3530904, "Mombuca", "SP", -22.9285, -47.559, "6719"], [3531100, "Mongagu\xE1", "SP", -24.0809, -46.6265, "6723"], [3531209, "Monte Alegre do Sul", "SP", -22.6817, -46.681, "6725"], [3531308, "Monte Alto", "SP", -21.2655, -48.4971, "6727"], [3531407, "Monte Apraz\xEDvel", "SP", -20.768, -49.7184, "6729"], [3531506, "Monte Azul Paulista", "SP", -20.9065, -48.6387, "6731"], [3531605, "Monte Castelo", "SP", -21.2981, -51.5679, "6733"], [3531803, "Monte Mor", "SP", -22.945, -47.3122, "6737"], [3531704, "Monteiro Lobato", "SP", -22.9544, -45.8407, "6735"], [3531001, "Mon\xE7\xF5es", "SP", -20.8509, -50.0975, "6721"], [3531902, "Morro Agudo", "SP", -20.7288, -48.0581, "6739"], [3532009, "Morungaba", "SP", -22.8811, -46.7896, "6741"], [3532058, "Motuca", "SP", -21.5103, -48.1538, "7263"], [3532108, "Murutinga do Sul", "SP", -20.9908, -51.2774, "6743"], [3532157, "Nantes", "SP", -22.6156, -51.24, "0804"], [3532207, "Narandiba", "SP", -22.4057, -51.5274, "6745"], [3532306, "Natividade da Serra", "SP", -23.3707, -45.4468, "6747"], [3532405, "Nazar\xE9 Paulista", "SP", -23.1747, -46.3983, "6749"], [3532504, "Neves Paulista", "SP", -20.843, -49.6358, "6751"], [3532603, "Nhandeara", "SP", -20.6945, -50.0436, "6753"], [3532702, "Nipo\xE3", "SP", -20.9114, -49.7833, "6755"], [3532801, "Nova Alian\xE7a", "SP", -21.0156, -49.4986, "6757"], [3532827, "Nova Campina", "SP", -24.1224, -48.9022, "3061"], [3532843, "Nova Cana\xE3 Paulista", "SP", -20.3836, -50.9483, "2985"], [3532868, "Nova Castilho", "SP", -20.7615, -50.3477, "0806"], [3532900, "Nova Europa", "SP", -21.7765, -48.5705, "6759"], [3533007, "Nova Granada", "SP", -20.5321, -49.3123, "6761"], [3533106, "Nova Guataporanga", "SP", -21.332, -51.6447, "6763"], [3533205, "Nova Independ\xEAncia", "SP", -21.1026, -51.4905, "6765"], [3533304, "Nova Luzit\xE2nia", "SP", -20.856, -50.2617, "6767"], [3533403, "Nova Odessa", "SP", -22.7832, -47.2941, "6769"], [3533254, "Novais", "SP", -20.9893, -48.9141, "2979"], [3533502, "Novo Horizonte", "SP", -21.4651, -49.2234, "6771"], [3533601, "Nuporanga", "SP", -20.7296, -47.7429, "6773"], [3533700, "Ocau\xE7u", "SP", -22.438, -49.922, "6775"], [3533908, "Ol\xEDmpia", "SP", -20.7366, -48.9106, "6779"], [3534005, "Onda Verde", "SP", -20.6042, -49.2929, "6781"], [3534104, "Oriente", "SP", -22.1549, -50.0971, "6783"], [3534203, "Orindi\xFAva", "SP", -20.1861, -49.3464, "6785"], [3534302, "Orl\xE2ndia", "SP", -20.7169, -47.8852, "6787"], [3534401, "Osasco", "SP", -23.5324, -46.7916, "6789"], [3534500, "Oscar Bressane", "SP", -22.3149, -50.2811, "6791"], [3534609, "Osvaldo Cruz", "SP", -21.7968, -50.8793, "6793"], [3534708, "Ourinhos", "SP", -22.9797, -49.8697, "6795"], [3534807, "Ouro Verde", "SP", -21.4872, -51.7024, "6797"], [3534757, "Ouroeste", "SP", -20.0061, -50.3768, "0808"], [3534906, "Pacaembu", "SP", -21.5627, -51.2654, "6799"], [3535002, "Palestina", "SP", -20.39, -49.4309, "6801"], [3535101, "Palmares Paulista", "SP", -21.0854, -48.8037, "6803"], [3535200, "Palmeira d'Oeste", "SP", -20.4148, -50.7632, "6805"], [3535309, "Palmital", "SP", -22.7858, -50.218, "6807"], [3535408, "Panorama", "SP", -21.354, -51.8562, "6809"], [3535507, "Paragua\xE7u Paulista", "SP", -22.4114, -50.5732, "6811"], [3535606, "Paraibuna", "SP", -23.3872, -45.6639, "6813"], [3535804, "Paranapanema", "SP", -23.3862, -48.7214, "6817"], [3535903, "Paranapu\xE3", "SP", -20.1048, -50.5886, "6819"], [3536e3, "Parapu\xE3", "SP", -21.7792, -50.7949, "6821"], [3535705, "Para\xEDso", "SP", -21.0159, -48.7761, "6815"], [3536109, "Pardinho", "SP", -23.0841, -48.3679, "6823"], [3536208, "Pariquera-A\xE7u", "SP", -24.7147, -47.8742, "6825"], [3536257, "Parisi", "SP", -20.3034, -50.0163, "2989"], [3536307, "Patroc\xEDnio Paulista", "SP", -20.6384, -47.2801, "6827"], [3536406, "Paulic\xE9ia", "SP", -21.3153, -51.8321, "6829"], [3536570, "Paulist\xE2nia", "SP", -22.5768, -49.4008, "0810"], [3536604, "Paulo de Faria", "SP", -20.0296, -49.4, "6833"], [3536505, "Paul\xEDnia", "SP", -22.7542, -47.1488, "6831"], [3536703, "Pederneiras", "SP", -22.3511, -48.7781, "6835"], [3536802, "Pedra Bela", "SP", -22.7902, -46.4455, "6837"], [3536901, "Pedran\xF3polis", "SP", -20.2474, -50.1129, "6839"], [3537008, "Pedregulho", "SP", -20.2535, -47.4775, "6841"], [3537107, "Pedreira", "SP", -22.7413, -46.8948, "6843"], [3537156, "Pedrinhas Paulista", "SP", -22.8174, -50.7933, "2963"], [3537206, "Pedro de Toledo", "SP", -24.2764, -47.2354, "6845"], [3537305, "Pen\xE1polis", "SP", -21.4148, -50.0769, "6847"], [3537404, "Pereira Barreto", "SP", -20.6368, -51.1123, "6849"], [3537503, "Pereiras", "SP", -23.0804, -47.972, "6851"], [3537602, "Peru\xEDbe", "SP", -24.312, -47.0012, "6853"], [3537701, "Piacatu", "SP", -21.5921, -50.6003, "6855"], [3537800, "Piedade", "SP", -23.7139, -47.4256, "6857"], [3537909, "Pilar do Sul", "SP", -23.8077, -47.7222, "6859"], [3538006, "Pindamonhangaba", "SP", -22.9246, -45.4613, "6861"], [3538105, "Pindorama", "SP", -21.1853, -48.9086, "6863"], [3538204, "Pinhalzinho", "SP", -22.7811, -46.5897, "6867"], [3538303, "Piquerobi", "SP", -21.8747, -51.7282, "6869"], [3538501, "Piquete", "SP", -22.6069, -45.1869, "6871"], [3538600, "Piracaia", "SP", -23.0525, -46.3594, "6873"], [3538709, "Piracicaba", "SP", -22.7338, -47.6476, "6875"], [3538808, "Piraju", "SP", -23.1981, -49.3803, "6877"], [3538907, "Piraju\xED", "SP", -21.999, -49.4608, "6879"], [3539004, "Pirangi", "SP", -21.0886, -48.6607, "6881"], [3539103, "Pirapora do Bom Jesus", "SP", -23.3965, -46.9991, "6883"], [3539202, "Pirapozinho", "SP", -22.2711, -51.4976, "6885"], [3539301, "Pirassununga", "SP", -21.996, -47.4257, "6887"], [3539400, "Piratininga", "SP", -22.4142, -49.1339, "6889"], [3539509, "Pitangueiras", "SP", -21.0132, -48.221, "6891"], [3539608, "Planalto", "SP", -21.0342, -49.933, "6893"], [3539707, "Platina", "SP", -22.6371, -50.2104, "6895"], [3539905, "Poloni", "SP", -20.7829, -49.8258, "6899"], [3540002, "Pomp\xE9ia", "SP", -22.107, -50.176, "6901"], [3540101, "Ponga\xED", "SP", -21.7396, -49.3604, "6903"], [3540200, "Pontal", "SP", -21.0216, -48.0423, "6905"], [3540259, "Pontalinda", "SP", -20.4396, -50.5258, "2987"], [3540309, "Pontes Gestal", "SP", -20.1727, -49.7064, "6907"], [3540408, "Populina", "SP", -19.9453, -50.538, "6909"], [3540507, "Porangaba", "SP", -23.1761, -48.1195, "6911"], [3540606, "Porto Feliz", "SP", -23.2093, -47.5251, "6913"], [3540705, "Porto Ferreira", "SP", -21.8498, -47.487, "6915"], [3540754, "Potim", "SP", -22.8343, -45.2552, "2993"], [3540804, "Potirendaba", "SP", -21.0428, -49.3815, "6917"], [3539806, "Po\xE1", "SP", -23.5333, -46.3473, "6897"], [3540853, "Pracinha", "SP", -21.8496, -51.0868, "0812"], [3540903, "Prad\xF3polis", "SP", -21.3626, -48.0679, "6919"], [3541e3, "Praia Grande", "SP", -24.0084, -46.4121, "6921"], [3541059, "Prat\xE2nia", "SP", -22.8112, -48.6636, "0814"], [3541109, "Presidente Alves", "SP", -22.0999, -49.4381, "6923"], [3541208, "Presidente Bernardes", "SP", -22.0082, -51.5565, "6925"], [3541307, "Presidente Epit\xE1cio", "SP", -21.7651, -52.1111, "6927"], [3541406, "Presidente Prudente", "SP", -22.1207, -51.3925, "6929"], [3541505, "Presidente Venceslau", "SP", -21.8732, -51.8447, "6931"], [3541604, "Promiss\xE3o", "SP", -21.5356, -49.8599, "6933"], [3541653, "Quadra", "SP", -23.2993, -48.0547, "0816"], [3541703, "Quat\xE1", "SP", -22.2456, -50.6966, "6935"], [3541802, "Queiroz", "SP", -21.7969, -50.2415, "6937"], [3541901, "Queluz", "SP", -22.5312, -44.7781, "6939"], [3542008, "Quintana", "SP", -22.0692, -50.307, "6941"], [3542107, "Rafard", "SP", -23.0105, -47.5318, "6943"], [3542206, "Rancharia", "SP", -22.2269, -50.893, "6945"], [3542305, "Reden\xE7\xE3o da Serra", "SP", -23.2638, -45.5422, "6947"], [3542404, "Regente Feij\xF3", "SP", -22.2181, -51.3055, "6949"], [3542503, "Regin\xF3polis", "SP", -21.8914, -49.2268, "6951"], [3542602, "Registro", "SP", -24.4979, -47.8449, "6953"], [3542701, "Restinga", "SP", -20.6056, -47.4833, "6955"], [3542800, "Ribeira", "SP", -24.6517, -49.0044, "6957"], [3542909, "Ribeir\xE3o Bonito", "SP", -22.0685, -48.182, "6959"], [3543006, "Ribeir\xE3o Branco", "SP", -24.2206, -48.7635, "6961"], [3543105, "Ribeir\xE3o Corrente", "SP", -20.4579, -47.5904, "6963"], [3543253, "Ribeir\xE3o Grande", "SP", -24.1011, -48.3679, "3057"], [3543303, "Ribeir\xE3o Pires", "SP", -23.7067, -46.4058, "6967"], [3543402, "Ribeir\xE3o Preto", "SP", -21.1699, -47.8099, "6969"], [3543204, "Ribeir\xE3o do Sul", "SP", -22.789, -49.933, "6965"], [3543238, "Ribeir\xE3o dos \xCDndios", "SP", -21.8382, -51.6103, "0818"], [3543600, "Rifaina", "SP", -20.0803, -47.4291, "6973"], [3543709, "Rinc\xE3o", "SP", -21.5894, -48.0728, "6975"], [3543808, "Rin\xF3polis", "SP", -21.7284, -50.7239, "6977"], [3543907, "Rio Claro", "SP", -22.3984, -47.5546, "6979"], [3544103, "Rio Grande da Serra", "SP", -23.7437, -46.3971, "6983"], [3544004, "Rio das Pedras", "SP", -22.8417, -47.6047, "6981"], [3544202, "Riol\xE2ndia", "SP", -19.9868, -49.6836, "6985"], [3543501, "Riversul", "SP", -23.829, -49.429, "6971"], [3544251, "Rosana", "SP", -22.5782, -53.0603, "7265"], [3544301, "Roseira", "SP", -22.8938, -45.307, "6987"], [3544509, "Rubin\xE9ia", "SP", -20.1759, -51.007, "6991"], [3544400, "Rubi\xE1cea", "SP", -21.3006, -50.7296, "6989"], [3544608, "Sabino", "SP", -21.4593, -49.5755, "6993"], [3544707, "Sagres", "SP", -21.8823, -50.9594, "6995"], [3544806, "Sales", "SP", -21.3427, -49.4897, "6997"], [3544905, "Sales Oliveira", "SP", -20.7696, -47.8369, "6999"], [3545001, "Sales\xF3polis", "SP", -23.5288, -45.8465, "7001"], [3545100, "Salmour\xE3o", "SP", -21.6267, -50.8614, "7003"], [3545159, "Saltinho", "SP", -22.8442, -47.6754, "5445"], [3545209, "Salto", "SP", -23.1996, -47.2931, "7005"], [3545407, "Salto Grande", "SP", -22.8894, -49.9831, "7009"], [3545308, "Salto de Pirapora", "SP", -23.6474, -47.5743, "7007"], [3545506, "Sandovalina", "SP", -22.4551, -51.7648, "7011"], [3545605, "Santa Ad\xE9lia", "SP", -21.2427, -48.8063, "7013"], [3545704, "Santa Albertina", "SP", -20.0311, -50.7297, "7015"], [3546009, "Santa Branca", "SP", -23.3933, -45.8875, "7021"], [3545803, "Santa B\xE1rbara d'Oeste", "SP", -22.7553, -47.4143, "7017"], [3546108, "Santa Clara d'Oeste", "SP", -20.09, -50.9491, "7023"], [3546207, "Santa Cruz da Concei\xE7\xE3o", "SP", -22.1405, -47.4512, "7025"], [3546256, "Santa Cruz da Esperan\xE7a", "SP", -21.2951, -47.4304, "0820"], [3546306, "Santa Cruz das Palmeiras", "SP", -21.8235, -47.248, "7027"], [3546405, "Santa Cruz do Rio Pardo", "SP", -22.8988, -49.6354, "7029"], [3546504, "Santa Ernestina", "SP", -21.4618, -48.3953, "7031"], [3546603, "Santa F\xE9 do Sul", "SP", -20.2083, -50.932, "7033"], [3546702, "Santa Gertrudes", "SP", -22.4572, -47.5272, "7035"], [3546801, "Santa Isabel", "SP", -23.3172, -46.2237, "7037"], [3546900, "Santa L\xFAcia", "SP", -21.685, -48.0885, "7039"], [3547007, "Santa Maria da Serra", "SP", -22.5661, -48.1593, "7041"], [3547106, "Santa Mercedes", "SP", -21.3495, -51.7564, "7043"], [3547403, "Santa Rita d'Oeste", "SP", -20.1414, -50.8358, "7049"], [3547502, "Santa Rita do Passa Quatro", "SP", -21.7083, -47.478, "7051"], [3547601, "Santa Rosa de Viterbo", "SP", -21.4776, -47.3622, "7053"], [3547650, "Santa Salete", "SP", -20.2429, -50.6887, "0822"], [3547205, "Santana da Ponte Pensa", "SP", -20.2523, -50.8014, "7045"], [3547304, "Santana de Parna\xEDba", "SP", -23.4439, -46.9178, "7047"], [3547700, "Santo Anast\xE1cio", "SP", -21.9747, -51.6527, "7055"], [3547809, "Santo Andr\xE9", "SP", -23.6737, -46.5432, "7057"], [3547908, "Santo Ant\xF4nio da Alegria", "SP", -21.0864, -47.1464, "7059"], [3548005, "Santo Ant\xF4nio de Posse", "SP", -22.6029, -46.9192, "7061"], [3548054, "Santo Ant\xF4nio do Aracangu\xE1", "SP", -20.9331, -50.498, "2939"], [3548104, "Santo Ant\xF4nio do Jardim", "SP", -22.1121, -46.6845, "7063"], [3548203, "Santo Ant\xF4nio do Pinhal", "SP", -22.827, -45.663, "7065"], [3548302, "Santo Expedito", "SP", -21.8467, -51.3929, "7067"], [3548500, "Santos", "SP", -23.9535, -46.335, "7071"], [3548401, "Sant\xF3polis do Aguape\xED", "SP", -21.6376, -50.5044, "7069"], [3551108, "Sarapu\xED", "SP", -23.6397, -47.8249, "7123"], [3551207, "Sarutai\xE1", "SP", -23.2721, -49.4763, "7125"], [3551306, "Sebastian\xF3polis do Sul", "SP", -20.6523, -49.925, "7127"], [3551405, "Serra Azul", "SP", -21.3074, -47.5602, "7129"], [3551603, "Serra Negra", "SP", -22.6139, -46.7033, "7133"], [3551504, "Serrana", "SP", -21.2043, -47.5952, "7131"], [3551702, "Sert\xE3ozinho", "SP", -21.1316, -47.9875, "7135"], [3551801, "Sete Barras", "SP", -24.382, -47.9279, "7137"], [3551900, "Sever\xEDnia", "SP", -20.8108, -48.8054, "7139"], [3552007, "Silveiras", "SP", -22.6638, -44.8522, "7141"], [3552106, "Socorro", "SP", -22.5903, -46.5251, "7143"], [3552205, "Sorocaba", "SP", -23.4969, -47.4451, "7145"], [3552304, "Sud Mennucci", "SP", -20.6872, -50.9238, "7147"], [3552403, "Sumar\xE9", "SP", -22.8204, -47.2728, "7149"], [3552502, "Suzano", "SP", -23.5448, -46.3112, "7151"], [3552551, "Suzan\xE1polis", "SP", -20.4981, -51.0268, "2945"], [3548609, "S\xE3o Bento do Sapuca\xED", "SP", -22.6837, -45.7287, "7073"], [3548708, "S\xE3o Bernardo do Campo", "SP", -23.6914, -46.5646, "7075"], [3548807, "S\xE3o Caetano do Sul", "SP", -23.6229, -46.5548, "7077"], [3548906, "S\xE3o Carlos", "SP", -22.0174, -47.886, "7079"], [3549003, "S\xE3o Francisco", "SP", -20.3623, -50.6952, "7081"], [3549409, "S\xE3o Joaquim da Barra", "SP", -20.5812, -47.8593, "7089"], [3549508, "S\xE3o Jos\xE9 da Bela Vista", "SP", -20.5935, -47.6424, "7091"], [3549607, "S\xE3o Jos\xE9 do Barreiro", "SP", -22.6414, -44.5774, "7093"], [3549706, "S\xE3o Jos\xE9 do Rio Pardo", "SP", -21.5953, -46.8873, "7095"], [3549805, "S\xE3o Jos\xE9 do Rio Preto", "SP", -20.8113, -49.3758, "7097"], [3549904, "S\xE3o Jos\xE9 dos Campos", "SP", -23.1896, -45.8841, "7099"], [3549102, "S\xE3o Jo\xE3o da Boa Vista", "SP", -21.9707, -46.7944, "7083"], [3549201, "S\xE3o Jo\xE3o das Duas Pontes", "SP", -20.3879, -50.3792, "7085"], [3549250, "S\xE3o Jo\xE3o de Iracema", "SP", -20.5111, -50.3561, "2941"], [3549300, "S\xE3o Jo\xE3o do Pau d'Alho", "SP", -21.2662, -51.6672, "7087"], [3549953, "S\xE3o Louren\xE7o da Serra", "SP", -23.8491, -46.9432, "5447"], [3550001, "S\xE3o Luiz do Paraitinga", "SP", -23.222, -45.3109, "7101"], [3550100, "S\xE3o Manuel", "SP", -22.7321, -48.5723, "7103"], [3550209, "S\xE3o Miguel Arcanjo", "SP", -23.8782, -47.9935, "7105"], [3550308, "S\xE3o Paulo", "SP", -23.5329, -46.6395, "7107"], [3550407, "S\xE3o Pedro", "SP", -22.5483, -47.9096, "7109"], [3550506, "S\xE3o Pedro do Turvo", "SP", -22.7453, -49.7428, "7111"], [3550605, "S\xE3o Roque", "SP", -23.5226, -47.1357, "7113"], [3550704, "S\xE3o Sebasti\xE3o", "SP", -23.7951, -45.4143, "7115"], [3550803, "S\xE3o Sebasti\xE3o da Grama", "SP", -21.7041, -46.8208, "7117"], [3550902, "S\xE3o Sim\xE3o", "SP", -21.4732, -47.5518, "7119"], [3551009, "S\xE3o Vicente", "SP", -23.9574, -46.3883, "7121"], [3552601, "Tabapu\xE3", "SP", -20.9602, -49.0307, "7153"], [3552700, "Tabatinga", "SP", -21.7239, -48.6896, "7155"], [3552809, "Tabo\xE3o da Serra", "SP", -23.6019, -46.7526, "7157"], [3552908, "Taciba", "SP", -22.3866, -51.2882, "7159"], [3553005, "Tagua\xED", "SP", -23.4452, -49.4024, "7161"], [3553104, "Taia\xE7u", "SP", -21.1431, -48.5112, "7163"], [3553203, "Tai\xFAva", "SP", -21.1223, -48.4528, "7165"], [3553302, "Tamba\xFA", "SP", -21.7029, -47.2703, "7167"], [3553401, "Tanabi", "SP", -20.6228, -49.6563, "7169"], [3553609, "Tapiratiba", "SP", -21.4713, -46.7448, "7173"], [3553500, "Tapira\xED", "SP", -23.9612, -47.5062, "7171"], [3553658, "Taquaral", "SP", -21.0737, -48.4126, "0824"], [3553708, "Taquaritinga", "SP", -21.4049, -48.5103, "7175"], [3553807, "Taquarituba", "SP", -23.5307, -49.241, "7177"], [3553856, "Taquariva\xED", "SP", -23.9211, -48.6948, "3063"], [3553906, "Tarabai", "SP", -22.3016, -51.5621, "7179"], [3553955, "Tarum\xE3", "SP", -22.7429, -50.5786, "7267"], [3554003, "Tatu\xED", "SP", -23.3487, -47.8461, "7181"], [3554102, "Taubat\xE9", "SP", -23.0104, -45.5593, "7183"], [3554201, "Tejup\xE1", "SP", -23.3425, -49.3722, "7185"], [3554300, "Teodoro Sampaio", "SP", -22.5299, -52.1682, "7187"], [3554409, "Terra Roxa", "SP", -20.787, -48.3314, "7189"], [3554508, "Tiet\xEA", "SP", -23.1101, -47.7164, "7191"], [3554607, "Timburi", "SP", -23.2057, -49.6096, "7193"], [3554656, "Torre de Pedra", "SP", -23.2462, -48.1955, "3227"], [3554706, "Torrinha", "SP", -22.4237, -48.1731, "7195"], [3554755, "Trabiju", "SP", -22.0388, -48.3342, "0826"], [3554805, "Trememb\xE9", "SP", -22.9571, -45.5475, "7197"], [3554904, "Tr\xEAs Fronteiras", "SP", -20.2344, -50.8905, "7199"], [3554953, "Tuiuti", "SP", -22.8193, -46.6937, "2955"], [3555109, "Tupi Paulista", "SP", -21.3825, -51.575, "7203"], [3555e3, "Tup\xE3", "SP", -21.9335, -50.5191, "7201"], [3555208, "Turi\xFAba", "SP", -20.9428, -50.1135, "7205"], [3555307, "Turmalina", "SP", -20.0486, -50.4792, "7207"], [3555356, "Ubarana", "SP", -21.165, -49.7198, "2971"], [3555406, "Ubatuba", "SP", -23.4332, -45.0834, "7209"], [3555505, "Ubirajara", "SP", -22.5272, -49.6613, "7211"], [3555604, "Uchoa", "SP", -20.9511, -49.1713, "7213"], [3555703, "Uni\xE3o Paulista", "SP", -20.8862, -49.9025, "7215"], [3555901, "Uru", "SP", -21.7866, -49.2848, "7219"], [3556008, "Urup\xEAs", "SP", -21.2032, -49.2931, "7221"], [3555802, "Ur\xE2nia", "SP", -20.2455, -50.6455, "7217"], [3556107, "Valentim Gentil", "SP", -20.4217, -50.0889, "7223"], [3556206, "Valinhos", "SP", -22.9698, -46.9974, "7225"], [3556305, "Valpara\xEDso", "SP", -21.2229, -50.8699, "7227"], [3556354, "Vargem", "SP", -22.887, -46.4124, "2957"], [3556453, "Vargem Grande Paulista", "SP", -23.5993, -47.022, "7273"], [3556404, "Vargem Grande do Sul", "SP", -21.8322, -46.8913, "7231"], [3556602, "Vera Cruz", "SP", -22.2183, -49.8207, "7235"], [3556701, "Vinhedo", "SP", -23.0302, -46.9833, "7237"], [3556800, "Viradouro", "SP", -20.8734, -48.293, "7239"], [3556909, "Vista Alegre do Alto", "SP", -21.1692, -48.6284, "7241"], [3556958, "Vit\xF3ria Brasil", "SP", -20.1956, -50.4875, "0828"], [3557006, "Votorantim", "SP", -23.5446, -47.4388, "7243"], [3557105, "Votuporanga", "SP", -20.4237, -49.9781, "7245"], [3556503, "V\xE1rzea Paulista", "SP", -23.2136, -46.8234, "7233"], [3557154, "Zacarias", "SP", -21.0506, -50.0552, "2973"], [3500402, "\xC1guas da Prata", "SP", -21.9319, -46.7176, "6107"], [3500501, "\xC1guas de Lind\xF3ia", "SP", -22.4733, -46.6314, "6109"], [3500550, "\xC1guas de Santa B\xE1rbara", "SP", -22.8812, -49.2421, "7019"], [3500600, "\xC1guas de S\xE3o Pedro", "SP", -22.5977, -47.8734, "6111"], [3501202, "\xC1lvares Florence", "SP", -20.3203, -49.9141, "6123"], [3501301, "\xC1lvares Machado", "SP", -22.0764, -51.4722, "6125"], [3501400, "\xC1lvaro de Carvalho", "SP", -22.0841, -49.719, "6127"], [3533809, "\xD3leo", "SP", -22.9435, -49.3419, "6777"], [1700251, "Abreul\xE2ndia", "TO", -9.621, -49.1518, "0337"], [1700301, "Aguiarn\xF3polis", "TO", -6.5541, -47.4702, "0072"], [1700350, "Alian\xE7a do Tocantins", "TO", -11.3056, -48.9361, "9441"], [1700400, "Almas", "TO", -11.5706, -47.1792, "9207"], [1700707, "Alvorada", "TO", -12.4785, -49.1249, "9213"], [1701002, "Anan\xE1s", "TO", -6.3644, -48.0735, "9219"], [1701051, "Angico", "TO", -6.3918, -47.8611, "0165"], [1701101, "Aparecida do Rio Negro", "TO", -9.9414, -47.9638, "9713"], [1701309, "Aragominas", "TO", -7.1601, -48.5291, "0167"], [1701903, "Araguacema", "TO", -8.8076, -49.5569, "9237"], [1702158, "Araguan\xE3", "TO", -6.5823, -48.6395, "0169"], [1702208, "Araguatins", "TO", -5.6466, -48.1232, "9243"], [1702e3, "Aragua\xE7u", "TO", -12.9289, -49.8231, "9239"], [1702109, "Aragua\xEDna", "TO", -7.1924, -48.2044, "9241"], [1702307, "Arapoema", "TO", -7.6546, -49.0637, "9245"], [1702406, "Arraias", "TO", -12.9287, -46.9359, "9247"], [1702554, "Augustin\xF3polis", "TO", -5.4686, -47.8863, "9685"], [1702703, "Aurora do Tocantins", "TO", -12.7105, -46.4076, "9253"], [1702901, "Axix\xE1 do Tocantins", "TO", -5.6128, -47.7701, "9257"], [1703008, "Baba\xE7ul\xE2ndia", "TO", -7.2092, -47.7613, "9259"], [1703057, "Bandeirantes do Tocantins", "TO", -7.7561, -48.5836, "0074"], [1703073, "Barra do Ouro", "TO", -7.6959, -47.6776, "0076"], [1703107, "Barrol\xE2ndia", "TO", -9.834, -48.7252, "9693"], [1703206, "Bernardo Say\xE3o", "TO", -7.8748, -48.8893, "9695"], [1703305, "Bom Jesus do Tocantins", "TO", -8.9631, -48.165, "0341"], [1703602, "Brasil\xE2ndia do Tocantins", "TO", -8.3892, -48.4822, "0339"], [1703701, "Brejinho de Nazar\xE9", "TO", -11.0058, -48.5683, "9273"], [1703800, "Buriti do Tocantins", "TO", -5.3145, -48.2271, "9715"], [1703826, "Cachoeirinha", "TO", -6.1156, -47.9234, "0171"], [1703842, "Campos Lindos", "TO", -7.9896, -46.8645, "0173"], [1703867, "Cariri do Tocantins", "TO", -11.8881, -49.1609, "0327"], [1703883, "Carmol\xE2ndia", "TO", -7.0326, -48.3978, "0175"], [1703891, "Carrasco Bonito", "TO", -5.3141, -48.0314, "0177"], [1703909, "Caseara", "TO", -9.2761, -49.9521, "9717"], [1704105, "Centen\xE1rio", "TO", -8.961, -47.3304, "0343"], [1705102, "Chapada da Natividade", "TO", -11.6175, -47.7486, "0080"], [1704600, "Chapada de Areia", "TO", -10.1419, -49.1403, "0078"], [1705508, "Colinas do Tocantins", "TO", -8.0576, -48.4757, "9311"], [1716703, "Colm\xE9ia", "TO", -8.7246, -48.7638, "9529"], [1705557, "Combinado", "TO", -12.7917, -46.5388, "9697"], [1705607, "Concei\xE7\xE3o do Tocantins", "TO", -12.2209, -47.2951, "9313"], [1706001, "Couto Magalh\xE3es", "TO", -8.2841, -49.2473, "9321"], [1706100, "Cristal\xE2ndia", "TO", -10.5985, -49.1942, "9323"], [1706258, "Crix\xE1s do Tocantins", "TO", -11.0994, -48.9152, "0082"], [1706506, "Darcin\xF3polis", "TO", -6.7159, -47.7597, "0179"], [1707009, "Dian\xF3polis", "TO", -11.624, -46.8198, "9341"], [1707108, "Divin\xF3polis do Tocantins", "TO", -9.8002, -49.2169, "9719"], [1707207, "Dois Irm\xE3os do Tocantins", "TO", -9.2553, -49.0638, "9345"], [1707306, "Duer\xE9", "TO", -11.3416, -49.2716, "9347"], [1707405, "Esperantina", "TO", -5.3659, -48.5378, "0181"], [1707652, "Figueir\xF3polis", "TO", -12.1312, -49.1748, "9667"], [1707702, "Filad\xE9lfia", "TO", -7.335, -47.4954, "9355"], [1708205, "Formoso do Araguaia", "TO", -11.7976, -49.5316, "9365"], [1708254, "Fortaleza do Taboc\xE3o", "TO", -9.0561, -48.5206, "0345"], [1707553, "F\xE1tima", "TO", -10.7603, -48.9076, "9683"], [1708304, "Goianorte", "TO", -8.7741, -48.9313, "9699"], [1709005, "Goiatins", "TO", -7.7148, -47.3252, "9533"], [1709302, "Guara\xED", "TO", -8.8354, -48.5114, "9627"], [1709500, "Gurupi", "TO", -11.7279, -49.068, "9385"], [1709807, "Ipueiras", "TO", -11.2329, -48.46, "0084"], [1710508, "Itacaj\xE1", "TO", -8.3929, -47.7726, "9405"], [1710706, "Itaguatins", "TO", -5.7727, -47.4864, "9409"], [1710904, "Itapiratins", "TO", -8.3798, -48.1072, "0347"], [1711100, "Itapor\xE3 do Tocantins", "TO", -8.5717, -48.6895, "9417"], [1711506, "Ja\xFA do Tocantins", "TO", -12.6509, -48.589, "0329"], [1711803, "Juarina", "TO", -8.1195, -49.0643, "0349"], [1711902, "Lagoa da Confus\xE3o", "TO", -10.7906, -49.6199, "0367"], [1711951, "Lagoa do Tocantins", "TO", -10.368, -47.538, "0353"], [1712009, "Lajeado", "TO", -9.75, -48.3565, "0351"], [1712157, "Lavandeira", "TO", -12.7847, -46.5099, "0086"], [1712405, "Lizarda", "TO", -9.59, -46.6738, "9569"], [1712454, "Luzin\xF3polis", "TO", -6.1779, -47.8582, "0088"], [1712504, "Marian\xF3polis do Tocantins", "TO", -9.7938, -49.6553, "9711"], [1712702, "Mateiros", "TO", -10.5464, -46.4168, "0317"], [1712801, "Mauril\xE2ndia do Tocantins", "TO", -5.9517, -47.5125, "0183"], [1713205, "Miracema do Tocantins", "TO", -9.5656, -48.393, "9461"], [1713304, "Miranorte", "TO", -9.5291, -48.5922, "9463"], [1713700, "Monte Santo do Tocantins", "TO", -10.0075, -48.9941, "0090"], [1713601, "Monte do Carmo", "TO", -10.7611, -48.1114, "9469"], [1713957, "Muricil\xE2ndia", "TO", -7.1467, -48.6091, "0187"], [1714203, "Natividade", "TO", -11.7034, -47.7223, "9481"], [1714302, "Nazar\xE9", "TO", -6.375, -47.6643, "9483"], [1714880, "Nova Olinda", "TO", -7.6317, -48.4252, "9663"], [1715002, "Nova Rosal\xE2ndia", "TO", -10.5651, -48.9125, "9721"], [1715101, "Novo Acordo", "TO", -9.9706, -47.6785, "9499"], [1715150, "Novo Alegre", "TO", -12.9217, -46.5713, "9703"], [1715259, "Novo Jardim", "TO", -11.826, -46.6325, "0321"], [1715507, "Oliveira de F\xE1tima", "TO", -10.707, -48.9086, "0092"], [1721e3, "Palmas", "TO", -10.24, -48.3558, "9733"], [1715705, "Palmeirante", "TO", -7.8479, -47.9242, "0189"], [1713809, "Palmeiras do Tocantins", "TO", -6.6166, -47.5464, "0185"], [1715754, "Palmeir\xF3polis", "TO", -13.0447, -48.4026, "9649"], [1716208, "Paran\xE3", "TO", -12.6167, -47.8734, "9521"], [1716109, "Para\xEDso do Tocantins", "TO", -10.175, -48.8823, "9519"], [1716307, "Pau D'Arco", "TO", -7.5392, -49.367, "0191"], [1716505, "Pedro Afonso", "TO", -8.9703, -48.1729, "9525"], [1716604, "Peixe", "TO", -12.0254, -48.5395, "9527"], [1716653, "Pequizeiro", "TO", -8.5932, -48.9327, "9705"], [1717008, "Pindorama do Tocantins", "TO", -11.1311, -47.5726, "9537"], [1717206, "Piraqu\xEA", "TO", -6.773, -48.2958, "0355"], [1717503, "Pium", "TO", -10.442, -49.1876, "9547"], [1717800, "Ponte Alta do Bom Jesus", "TO", -12.0853, -46.4825, "9551"], [1717909, "Ponte Alta do Tocantins", "TO", -10.7481, -47.5276, "9553"], [1718006, "Porto Alegre do Tocantins", "TO", -11.618, -47.0621, "9723"], [1718204, "Porto Nacional", "TO", -10.7027, -48.408, "9559"], [1718303, "Praia Norte", "TO", -5.3928, -47.8111, "9725"], [1718402, "Presidente Kennedy", "TO", -8.5406, -48.5062, "9629"], [1718451, "Pugmil", "TO", -10.424, -48.8957, "0094"], [1718501, "Recursol\xE2ndia", "TO", -8.7227, -47.2421, "0357"], [1718550, "Riachinho", "TO", -6.4401, -48.1371, "0193"], [1718758, "Rio Sono", "TO", -9.35, -47.888, "9679"], [1718659, "Rio da Concei\xE7\xE3o", "TO", -11.3949, -46.8847, "0323"], [1718709, "Rio dos Bois", "TO", -9.3443, -48.5245, "0359"], [1718808, "Sampaio", "TO", -5.3542, -47.8782, "9727"], [1718840, "Sandol\xE2ndia", "TO", -12.538, -49.9242, "0331"], [1718865, "Santa F\xE9 do Araguaia", "TO", -7.158, -48.7165, "0195"], [1718881, "Santa Maria do Tocantins", "TO", -8.8046, -47.7887, "0361"], [1718899, "Santa Rita do Tocantins", "TO", -10.8617, -48.9161, "0096"], [1718907, "Santa Rosa do Tocantins", "TO", -11.4474, -48.1216, "9729"], [1719004, "Santa Tereza do Tocantins", "TO", -10.2746, -47.8033, "9731"], [1720002, "Santa Terezinha do Tocantins", "TO", -6.4444, -47.6684, "0098"], [1720655, "Silvan\xF3polis", "TO", -11.1471, -48.1694, "9659"], [1720853, "Sucupira", "TO", -11.993, -48.9685, "0335"], [1720101, "S\xE3o Bento do Tocantins", "TO", -6.0258, -47.9012, "0197"], [1720150, "S\xE3o F\xE9lix do Tocantins", "TO", -10.1615, -46.6618, "0363"], [1720200, "S\xE3o Miguel do Tocantins", "TO", -5.563, -47.5743, "0199"], [1720259, "S\xE3o Salvador do Tocantins", "TO", -12.7458, -48.2352, "0333"], [1720309, "S\xE3o Sebasti\xE3o do Tocantins", "TO", -5.2613, -48.2021, "9603"], [1720499, "S\xE3o Val\xE9rio", "TO", -11.9743, -48.2353, "9691"], [1720804, "S\xEDtio Novo do Tocantins", "TO", -5.6012, -47.6381, "9613"], [1720903, "Taguatinga", "TO", -12.4026, -46.437, "9615"], [1720937, "Taipas do Tocantins", "TO", -12.1873, -46.9797, "0325"], [1720978, "Talism\xE3", "TO", -12.7949, -49.0896, "0100"], [1721208, "Tocantin\xF3polis", "TO", -6.3245, -47.4224, "9621"], [1721109, "Tocant\xEDnia", "TO", -9.5632, -48.3741, "9619"], [1721257, "Tupirama", "TO", -8.9717, -48.1883, "0102"], [1721307, "Tupiratins", "TO", -8.3939, -48.1277, "0365"], [1722081, "Wanderl\xE2ndia", "TO", -6.8527, -47.9601, "9665"], [1722107, "Xambio\xE1", "TO", -6.4141, -48.532, "9643"]];
 
 // server/lib/radar/geo.ts
-var MUNICIPIOS = municipios_default.map(([ibge, nome, uf, lat, lon, siafi]) => ({
+var MUNICIPIOS = municipios_default.map(([ibge, nome, uf2, lat, lon, siafi]) => ({
   ibge,
   nome,
-  uf,
+  uf: uf2,
   lat,
   lon,
   siafi
@@ -340039,10 +340080,10 @@ function municipioByIbge(ibge) {
 function normalizeName(s4) {
   return s4.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[-'’‘`´.]/g, " ").replace(/\s+/g, " ").trim();
 }
-function searchMunicipios(query, uf, limit = 15) {
+function searchMunicipios(query, uf2, limit = 15) {
   const q = normalizeName(query);
   if (!q) return [];
-  const pool = uf ? MUNICIPIOS.filter((m4) => m4.uf === uf) : MUNICIPIOS;
+  const pool = uf2 ? MUNICIPIOS.filter((m4) => m4.uf === uf2) : MUNICIPIOS;
   const starts = [];
   const contains = [];
   for (const m4 of pool) {
@@ -340069,8 +340110,8 @@ function municipiosWithinRadius(origin, radiusKm) {
   return out.sort((a5, b3) => a5.distanceKm - b3.distanceKm);
 }
 var byNomeUf = new Map(MUNICIPIOS.map((m4) => [`${m4.uf}|${normalizeName(m4.nome)}`, m4]));
-function municipioByNomeUf(nome, uf) {
-  const u4 = uf.trim().toUpperCase();
+function municipioByNomeUf(nome, uf2) {
+  const u4 = uf2.trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(u4)) return void 0;
   return byNomeUf.get(`${u4}|${normalizeName(nome)}`);
 }
@@ -340081,10 +340122,10 @@ function parseCidadeUf(texto3) {
   if (!texto3) return null;
   const partes = texto3.split(" - ").map((p4) => p4.trim()).filter(Boolean);
   if (partes.length < 2) return null;
-  const uf = partes[partes.length - 1].toUpperCase();
+  const uf2 = partes[partes.length - 1].toUpperCase();
   const cidade = partes[partes.length - 2];
-  if (!/^[A-Z]{2}$/.test(uf) || !cidade) return null;
-  return { cidade, uf };
+  if (!/^[A-Z]{2}$/.test(uf2) || !cidade) return null;
+  return { cidade, uf: uf2 };
 }
 var soDigitos3 = (s4) => (s4 ?? "").replace(/\D/g, "");
 function consolidarCarteira(entradas, origin, radiusKm) {
@@ -340223,11 +340264,11 @@ function toRadarLeadActivity(row) {
     discarded: row.discardedAt ? { at: row.discardedAt.toISOString(), byName: row.discardedByName ?? "", reason, note: row.discardNote } : null
   };
 }
-function taskTitle(companyName, municipioNome, uf) {
-  return `${companyName} - ${municipioNome} - ${uf}`;
+function taskTitle(companyName, municipioNome, uf2) {
+  return `${companyName} - ${municipioNome} - ${uf2}`;
 }
-function taskDescription(municipioNome, uf) {
-  return `${municipioNome} - ${uf}`;
+function taskDescription(municipioNome, uf2) {
+  return `${municipioNome} - ${uf2}`;
 }
 function brDate(isoYmd) {
   const [y4, m4, d3] = isoYmd.split("-");
@@ -340760,7 +340801,7 @@ var prospectingRadarRouter = router({
   // Autocomplete da cidade da carga. Sempre devolve o código IBGE: há nomes
   // repetidos entre estados (Barracão existe no PR e no RS).
   municipalities: protectedProcedure.input(external_exports.object({ q: external_exports.string().trim().min(1).max(60), uf: UF.optional() })).query(
-    ({ input }) => searchMunicipios(input.q, input.uf).map(({ ibge, nome, uf }) => ({ ibge, nome, uf }))
+    ({ input }) => searchMunicipios(input.q, input.uf).map(({ ibge, nome, uf: uf2 }) => ({ ibge, nome, uf: uf2 }))
   ),
   // Situação da base de empresas (painel do topo): data da importação, quantidade por UF e robô.
   baseStatus: protectedProcedure.query(async () => {
@@ -341316,7 +341357,7 @@ var prospectingRadarRouter = router({
     if (!origin) throw new TRPCError({ code: "NOT_FOUND", message: "Munic\xEDpio de origem n\xE3o encontrado" });
     const municipio = municipioByIbge(establishment.municipioIbge);
     const municipioNome = municipio?.nome ?? "";
-    const uf = municipio?.uf ?? establishment.uf;
+    const uf2 = municipio?.uf ?? establishment.uf;
     const phones = establishmentPhones(establishment);
     const phonesBrutos = [.../* @__PURE__ */ new Set([
       ...input.phoneDigits ? [input.phoneDigits.replace(/\D/g, "")] : [],
@@ -341376,8 +341417,8 @@ var prospectingRadarRouter = router({
     });
     const insertRes = await db.execute(conditionalRadarTaskInsert({
       userId: ctx.user.id,
-      title: taskTitle(companyName, municipioNome, uf),
-      description: taskDescription(municipioNome, uf),
+      title: taskTitle(companyName, municipioNome, uf2),
+      description: taskDescription(municipioNome, uf2),
       notes,
       email: email ?? null,
       tag: RADAR_TAG,
@@ -341715,13 +341756,13 @@ var itemGenerico = (rotulo) => (o4) => {
   if (qtd2) usados.add(qtd2.chave);
   const cart = primeiro2(o4, ["CARTORIO", "NOME_CARTORIO"]);
   const cidade = primeiro2(o4, ["CIDADE", "MUNICIPIO"]);
-  const uf = primeiro2(o4, ["UF", "ESTADO"]);
-  const cidadeUf2 = cidade && uf ? `${cidade.valor}/${uf.valor}` : cidade?.valor ?? uf?.valor ?? null;
+  const uf2 = primeiro2(o4, ["UF", "ESTADO"]);
+  const cidadeUf2 = cidade && uf2 ? `${cidade.valor}/${uf2.valor}` : cidade?.valor ?? uf2?.valor ?? null;
   const partes = [cart?.valor, cidadeUf2].filter((x2) => !!x2);
   let local = null;
   if (partes.length) {
     local = partes.join(" \u2014 ");
-    for (const x2 of [cart, cidade, uf]) if (x2) usados.add(x2.chave);
+    for (const x2 of [cart, cidade, uf2]) if (x2) usados.add(x2.chave);
   } else {
     const alt = primeiro2(o4, ["ORIGEM", "COMARCA", "VARA"]);
     if (alt) {
@@ -341746,10 +341787,10 @@ var itemAcao = (o4) => {
   const acao = primeiro2(o4, ["ACAO", "TIPO_ACAO", "NATUREZA", "ASSUNTO"]);
   if (acao) usados.add(acao.chave);
   const foro = primeiro2(o4, ["FORO", "COMARCA", "CIDADE", "MUNICIPIO"]);
-  const uf = primeiro2(o4, ["UF", "ESTADO"]);
+  const uf2 = primeiro2(o4, ["UF", "ESTADO"]);
   const vara = primeiro2(o4, ["VARA", "JUIZO"]);
-  for (const x2 of [foro, uf, vara]) if (x2) usados.add(x2.chave);
-  const foroUf = foro && uf ? `${foro.valor}/${uf.valor}` : foro?.valor ?? uf?.valor ?? null;
+  for (const x2 of [foro, uf2, vara]) if (x2) usados.add(x2.chave);
+  const foroUf = foro && uf2 ? `${foro.valor}/${uf2.valor}` : foro?.valor ?? uf2?.valor ?? null;
   const proc = primeiro2(o4, ["PROCESSO", "NUMERO_PROCESSO", "NUM_PROCESSO"]);
   if (proc) usados.add(proc.chave);
   return {
@@ -343148,14 +343189,14 @@ var Pagina = class {
    * Desenha a tabela. `detalhes[i]` é uma linha de texto menor sob a linha i (campos extras da fonte).
    * Com `limitar`, para ao atingir o teto de páginas e devolve quantas linhas deixou de desenhar.
    */
-  tabela(colunas2, linhas3, opts2 = {}) {
+  tabela(colunas3, linhas3, opts2 = {}) {
     const { doc } = this;
     const PAD = opts2.compacta ? 2 : 3;
     const tam = opts2.compacta ? 8 : 8;
     const tamCab = opts2.compacta ? 7 : 7.5;
-    const total = colunas2.reduce((a5, c4) => a5 + c4.largura, 0);
+    const total = colunas3.reduce((a5, c4) => a5 + c4.largura, 0);
     const escala = LARG / total;
-    const cols = colunas2.map((c4) => ({ ...c4, largura: c4.largura * escala }));
+    const cols = colunas3.map((c4) => ({ ...c4, largura: c4.largura * escala }));
     const cabecalho = () => {
       doc.font("Helvetica-Bold").fontSize(tamCab);
       const titulos = cols.map((c4) => quebrarLongas(doc, limparTexto(c4.titulo), c4.largura - PAD * 2));
@@ -343307,14 +343348,14 @@ function secaoSocios(p4, r5) {
   if (!r5.socios.length) return;
   p4.titulo("S\xF3cios e administradores");
   const tem = (f4) => r5.socios.some(f4);
-  const colunas2 = [
+  const colunas3 = [
     { titulo: "Nome", largura: 175, cel: (s4) => ({ texto: txt2(s4.nome) }) },
     { titulo: "CPF/CNPJ", largura: 95, cel: (s4) => ({ texto: s4.documento ? mascararDocumento(s4.documento) : "" }) }
   ];
-  if (tem((s4) => !!s4.cargo)) colunas2.push({ titulo: "Cargo", largura: 110, cel: (s4) => ({ texto: s4.cargo ?? "" }) });
-  if (tem((s4) => !!s4.entrada)) colunas2.push({ titulo: "Entrada", largura: 62, cel: (s4) => ({ texto: s4.entrada ? dataBR(s4.entrada) : "" }) });
-  if (tem((s4) => s4.participacao !== null)) colunas2.push({ titulo: "Particip.", largura: 55, alinhar: "right", cel: (s4) => ({ texto: s4.participacao !== null ? pct(s4.participacao) : "" }) });
-  p4.tabela(colunas2.map(({ titulo, largura, alinhar }) => ({ titulo, largura, alinhar })), r5.socios.map((s4) => colunas2.map((c4) => c4.cel(s4))));
+  if (tem((s4) => !!s4.cargo)) colunas3.push({ titulo: "Cargo", largura: 110, cel: (s4) => ({ texto: s4.cargo ?? "" }) });
+  if (tem((s4) => !!s4.entrada)) colunas3.push({ titulo: "Entrada", largura: 62, cel: (s4) => ({ texto: s4.entrada ? dataBR(s4.entrada) : "" }) });
+  if (tem((s4) => s4.participacao !== null)) colunas3.push({ titulo: "Particip.", largura: 55, alinhar: "right", cel: (s4) => ({ texto: s4.participacao !== null ? pct(s4.participacao) : "" }) });
+  p4.tabela(colunas3.map(({ titulo, largura, alinhar }) => ({ titulo, largura, alinhar })), r5.socios.map((s4) => colunas3.map((c4) => c4.cel(s4))));
 }
 var PRIORIDADE_EVENTO = (k3) => /ltima compra/i.test(k3) ? 0 : /maior fatura/i.test(k3) ? 1 : /maior cr[ée]dito/i.test(k3) ? 2 : 3;
 function secaoComportamento(p4, r5, bruto, desenhar, titulo = "Comportamento comercial") {
@@ -343488,24 +343529,24 @@ function detalhesDoGrupo(p4, g3, nome, remover, agora, opts2 = {}) {
   if (comuns.length) p4.paragrafo("Em todas as ocorr\xEAncias \u2014 " + comuns.map(([ch, v4]) => `${ch}: ${v4}`).join("   |   "), { cor: CINZA, tam: 7.5 });
   const tem = (f4) => linhas3.some((l4) => f4(l4) !== "");
   const temProcesso = tem((l4) => l4.processo);
-  const colunas2 = [];
-  if (tem((l4) => l4.data)) colunas2.push({ titulo: "Data", largura: 54, cel: (l4) => ({ texto: l4.data }) });
-  if (tem((l4) => l4.desc)) colunas2.push({ titulo: opts2.tituloDescricao ?? "Descri\xE7\xE3o", largura: temProcesso ? 120 : 140, cel: (l4) => ({ texto: l4.desc }) });
-  if (tem((l4) => l4.credor)) colunas2.push({ titulo: "Credor", largura: 110, cel: (l4) => ({ texto: l4.credor }) });
-  if (tem((l4) => l4.local)) colunas2.push({ titulo: opts2.tituloLocal ?? "Origem / local", largura: temProcesso ? 115 : 125, cel: (l4) => ({ texto: l4.local }) });
-  if (tem((l4) => l4.processo)) colunas2.push({
+  const colunas3 = [];
+  if (tem((l4) => l4.data)) colunas3.push({ titulo: "Data", largura: 54, cel: (l4) => ({ texto: l4.data }) });
+  if (tem((l4) => l4.desc)) colunas3.push({ titulo: opts2.tituloDescricao ?? "Descri\xE7\xE3o", largura: temProcesso ? 120 : 140, cel: (l4) => ({ texto: l4.desc }) });
+  if (tem((l4) => l4.credor)) colunas3.push({ titulo: "Credor", largura: 110, cel: (l4) => ({ texto: l4.credor }) });
+  if (tem((l4) => l4.local)) colunas3.push({ titulo: opts2.tituloLocal ?? "Origem / local", largura: temProcesso ? 115 : 125, cel: (l4) => ({ texto: l4.local }) });
+  if (tem((l4) => l4.processo)) colunas3.push({
     titulo: "Processo",
     largura: 140,
     // o número do processo não pode quebrar no meio
     cel: (l4) => ({ texto: l4.processo })
   });
-  if (tem((l4) => l4.obs)) colunas2.push({ titulo: "Estudar com calma", largura: 70, cel: (l4) => ({ texto: l4.obs, cor: l4.obs ? "#B45309" : CINZA }) });
-  if (tem((l4) => l4.fonte)) colunas2.push({ titulo: "Fonte", largura: 78, cel: (l4) => ({ texto: l4.fonte }) });
-  if (tem((l4) => l4.valor)) colunas2.push({ titulo: "Valor", largura: 70, alinhar: "right", cel: (l4) => ({ texto: l4.valor }) });
-  if (!colunas2.length) return;
+  if (tem((l4) => l4.obs)) colunas3.push({ titulo: "Estudar com calma", largura: 70, cel: (l4) => ({ texto: l4.obs, cor: l4.obs ? "#B45309" : CINZA }) });
+  if (tem((l4) => l4.fonte)) colunas3.push({ titulo: "Fonte", largura: 78, cel: (l4) => ({ texto: l4.fonte }) });
+  if (tem((l4) => l4.valor)) colunas3.push({ titulo: "Valor", largura: 70, alinhar: "right", cel: (l4) => ({ texto: l4.valor }) });
+  if (!colunas3.length) return;
   p4.tabela(
-    colunas2.map(({ titulo, largura, alinhar }) => ({ titulo, largura, alinhar })),
-    linhas3.map((l4) => colunas2.map((c4) => c4.cel(l4))),
+    colunas3.map(({ titulo, largura, alinhar }) => ({ titulo, largura, alinhar })),
+    linhas3.map((l4) => colunas3.map((c4) => c4.cel(l4))),
     { detalhes: linhas3.map((l4) => l4.extras.length ? l4.extras.map(([ch, v4]) => `${ch}: ${v4}`).join("   |   ") : void 0) }
   );
 }
@@ -343672,14 +343713,14 @@ function cartaoDeScore(p4, s4, x2, y4, w2) {
 function painelDeDecisao(p4, c4) {
   painelVeredito(p4, c4.veredito, c4.motivos);
   const n5 = c4.scores.length;
-  const colunas2 = n5 <= 3 ? n5 : 2;
+  const colunas3 = n5 <= 3 ? n5 : 2;
   const gap = 8;
-  const w2 = (LARG - gap * (colunas2 - 1)) / colunas2;
+  const w2 = (LARG - gap * (colunas3 - 1)) / colunas3;
   p4.garantir(ALTURA_CARTAO + 70);
   p4.titulo("Scores informados pelas fontes");
-  for (let i4 = 0; i4 < n5; i4 += colunas2) {
+  for (let i4 = 0; i4 < n5; i4 += colunas3) {
     p4.garantir(ALTURA_CARTAO + 6);
-    c4.scores.slice(i4, i4 + colunas2).forEach((s4, j) => cartaoDeScore(p4, s4, MX + j * (w2 + gap), p4.y, w2));
+    c4.scores.slice(i4, i4 + colunas3).forEach((s4, j) => cartaoDeScore(p4, s4, MX + j * (w2 + gap), p4.y, w2));
     p4.y += ALTURA_CARTAO + 6;
   }
   p4.paragrafo("Scores informados pelas fontes; n\xE3o calculados pela Sal Vita. Cada fonte usa um modelo diferente: n\xE3o s\xE3o somados nem combinados.", { cor: CINZA, tam: 7.5 });
@@ -343950,9 +343991,9 @@ function secaoConsultas(p4, r5, bruto) {
   }
   if (r5.consultasRecentes.length) {
     const comQtd = r5.consultasRecentes.some((c4) => c4.quantidade > 1);
-    const colunas2 = [{ titulo: "Data", largura: 70 }, { titulo: "Consultante", largura: comQtd ? 360 : 445 }];
-    if (comQtd) colunas2.push({ titulo: "Quantidade", largura: 85, alinhar: "right" });
-    p4.tabela(colunas2, r5.consultasRecentes.map((c4) => [{ texto: dataBR(c4.data) }, { texto: txt2(c4.consultante) }, ...comQtd ? [{ texto: String(c4.quantidade) }] : []]));
+    const colunas3 = [{ titulo: "Data", largura: 70 }, { titulo: "Consultante", largura: comQtd ? 360 : 445 }];
+    if (comQtd) colunas3.push({ titulo: "Quantidade", largura: 85, alinhar: "right" });
+    p4.tabela(colunas3, r5.consultasRecentes.map((c4) => [{ texto: dataBR(c4.data) }, { texto: txt2(c4.consultante) }, ...comQtd ? [{ texto: String(c4.quantidade) }] : []]));
   }
   if (segmentos.length) {
     p4.garantir(40 + segmentos.length * 15);
@@ -345436,14 +345477,14 @@ function montarPromptConferencia(plano, conversas) {
     cliente: c4.primeiroNome || "cliente",
     mensagens: c4.mensagens.map((m4) => ({ de: m4.de, texto: m4.texto, ...m4.quando ? { quando: m4.quando } : {} }))
   }));
-  const condicoes2 = [
+  const condicoes3 = [
     `assunto: ${JSON.stringify(plano.assunto)}`,
     plano.quemFalouPorUltimo && plano.quemFalouPorUltimo !== "tanto_faz" ? `quem_falou_por_ultimo: ${plano.quemFalouPorUltimo}` : "",
     plano.respondeu === true ? "o_cliente_respondeu: sim" : plano.respondeu === false ? "o_cliente_respondeu: nao" : ""
   ].filter(Boolean);
   return [
     { role: "system", content: REGRAS_CONFERIR },
-    { role: "user", content: `${condicoes2.join("\n")}
+    { role: "user", content: `${condicoes3.join("\n")}
 CONVERSAS:
 ${JSON.stringify(payload)}` }
   ];
@@ -346370,13 +346411,13 @@ var zapContatosRouter = router({
     const telefones = dedup(refs.flatMap((r5) => r5.telefone ? [r5.telefone] : []));
     const semTelefone = dedup(refs.filter((r5) => !r5.telefone).map((r5) => r5.nomeHash));
     const comTelefone = dedup(refs.filter((r5) => r5.telefone).map((r5) => r5.nomeHash));
-    const condicoes2 = [
+    const condicoes3 = [
       ...telefones.length > 0 ? [inArray(zapOptOuts.telefone, telefones)] : [],
       ...comTelefone.length > 0 ? [and(inArray(zapOptOuts.nomeHash, comTelefone), sql`${zapOptOuts.telefone} IS NULL`)] : [],
       ...semTelefone.length > 0 ? [inArray(zapOptOuts.nomeHash, semTelefone)] : []
     ];
-    if (condicoes2.length === 0) return { removidos: 0 };
-    const alvo = await db.select({ id: zapOptOuts.id, chave: zapOptOuts.chave, telefone: zapOptOuts.telefone, nomeHash: zapOptOuts.nomeHash, userId: zapOptOuts.userId }).from(zapOptOuts).where(or2(...condicoes2)).limit(LIMITE_LINHAS_CONSULTA);
+    if (condicoes3.length === 0) return { removidos: 0 };
+    const alvo = await db.select({ id: zapOptOuts.id, chave: zapOptOuts.chave, telefone: zapOptOuts.telefone, nomeHash: zapOptOuts.nomeHash, userId: zapOptOuts.userId }).from(zapOptOuts).where(or2(...condicoes3)).limit(LIMITE_LINHAS_CONSULTA);
     if (alvo.length === 0) return { removidos: 0 };
     if (!podeRemoverOptOut(ctx.user.role, ctx.user.id, alvo)) {
       throw new TRPCError({ code: "FORBIDDEN", message: MSG_OPT_OUT_PROTEGIDO });
@@ -346893,8 +346934,8 @@ function dataConversa(informada, agora) {
   if (!dataOk(informada)) return null;
   return informada.getTime() > agora.getTime() + ENVIO_TOLERANCIA_FUTURO_MS ? agora : informada;
 }
-var ufValida = (uf) => {
-  const u4 = (uf ?? "").trim().toUpperCase();
+var ufValida = (uf2) => {
+  const u4 = (uf2 ?? "").trim().toUpperCase();
   return /^[A-Z]{2}$/.test(u4) ? u4 : null;
 };
 function lerNotas(bruto) {
@@ -347033,8 +347074,8 @@ function planejarSincronia(itens, existentes, ctx) {
     if (conversa && (!prop.ultimaConversaEm || conversa.getTime() > prop.ultimaConversaEm.getTime())) prop.ultimaConversaEm = conversa;
     const cidade = item.cidade?.trim();
     if (cidade) prop.cidade = cidade;
-    const uf = ufValida(item.uf);
-    if (uf) prop.uf = uf;
+    const uf2 = ufValida(item.uf);
+    if (uf2) prop.uf = uf2;
     if (item.taskId === null) prop.taskId = null;
     else if (item.taskId !== void 0) {
       if (ctx.tarefas.has(item.taskId)) prop.taskId = item.taskId;
@@ -347726,6 +347767,437 @@ var zapCarteiraRouter = router({
       ])
     );
     return { csv, total: r5.itens.length, truncado: r5.total >= LIMITE_EXPORTACAO, comprasParciais: r5.parcial };
+  })
+});
+
+// server/routers/zapAtividade.ts
+init_drizzle_orm();
+init_trpc();
+init_db2();
+init_schema2();
+
+// server/lib/zapAtividade.ts
+init_zod();
+init_dist();
+var CAMPOS_ATIVIDADE = ["contatosFeitos", "contatosClientes", "agendamentos", "leadsCriados", "fasesMovidas", "mensagensEnviadas"];
+var MAX_DIAS_POR_ENVIO = 31;
+var MAX_DIAS_PASSADO = 31;
+var TOLERANCIA_FUTURO_DIAS = 1;
+var MAX_DIAS_PAINEL = 92;
+var MAX_CONTADOR = 5e3;
+var MAX_MENSAGENS2 = 5e4;
+var DIA_MS = 864e5;
+var FORTALEZA_MS = -3 * 36e5;
+function dataValida2(s4) {
+  const m4 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s4);
+  if (!m4) return false;
+  const d3 = new Date(Date.UTC(Number(m4[1]), Number(m4[2]) - 1, Number(m4[3])));
+  return d3.getUTCFullYear() === Number(m4[1]) && d3.getUTCMonth() === Number(m4[2]) - 1 && d3.getUTCDate() === Number(m4[3]);
+}
+var diaMs = (s4) => Date.parse(`${s4}T00:00:00Z`);
+var diaDeFortaleza = (agora) => new Date(agora.getTime() + FORTALEZA_MS).toISOString().slice(0, 10);
+var somarDias2 = (s4, n5) => new Date(diaMs(s4) + n5 * DIA_MS).toISOString().slice(0, 10);
+var diferencaDias = (de, ate) => Math.round((diaMs(ate) - diaMs(de)) / DIA_MS);
+var dataIso = external_exports.string().refine(dataValida2, "data inv\xE1lida (use AAAA-MM-DD)");
+var contador2 = external_exports.number().int().min(0).max(MAX_CONTADOR);
+var diaAtividadeInput = external_exports.object({
+  data: dataIso,
+  contatosFeitos: contador2,
+  contatosClientes: contador2,
+  agendamentos: contador2,
+  leadsCriados: contador2,
+  fasesMovidas: contador2,
+  mensagensEnviadas: external_exports.number().int().min(0).max(MAX_MENSAGENS2)
+}).strict();
+var registrarAtividadeInput = external_exports.object({
+  dias: external_exports.array(diaAtividadeInput).min(1).max(MAX_DIAS_POR_ENVIO),
+  versaoExtensao: external_exports.string().max(20).optional()
+}).strict();
+var painelAtividadeInput = external_exports.object({ de: dataIso, ate: dataIso }).strict();
+function validarDias(dias, agora) {
+  const hoje = diaDeFortaleza(agora);
+  const max2 = somarDias2(hoje, TOLERANCIA_FUTURO_DIAS);
+  const min2 = somarDias2(hoje, -MAX_DIAS_PASSADO);
+  const vistos = /* @__PURE__ */ new Set();
+  for (const { data: data2 } of dias) {
+    if (vistos.has(data2)) throw new TRPCError({ code: "BAD_REQUEST", message: `Data repetida no envio: ${data2}.` });
+    vistos.add(data2);
+    if (data2 > max2) throw new TRPCError({ code: "BAD_REQUEST", message: `Data no futuro: ${data2}.` });
+    if (data2 < min2) throw new TRPCError({ code: "BAD_REQUEST", message: `Data com mais de ${MAX_DIAS_PASSADO} dias: ${data2}.` });
+  }
+}
+function validarPeriodo(de, ate) {
+  const n5 = diferencaDias(de, ate);
+  if (n5 < 0) throw new TRPCError({ code: "BAD_REQUEST", message: "A data inicial \xE9 depois da final." });
+  if (n5 + 1 > MAX_DIAS_PAINEL) throw new TRPCError({ code: "BAD_REQUEST", message: `O per\xEDodo pode ter no m\xE1ximo ${MAX_DIAS_PAINEL} dias.` });
+}
+var totaisZerados = () => ({ contatosFeitos: 0, contatosClientes: 0, agendamentos: 0, leadsCriados: 0, fasesMovidas: 0, mensagensEnviadas: 0 });
+var diaTeveAtividade = (t5) => CAMPOS_ATIVIDADE.some((c4) => t5[c4] > 0);
+function montarPainel(pessoas, linhas3) {
+  const porUsuario = /* @__PURE__ */ new Map();
+  for (const l4 of linhas3) {
+    const lista3 = porUsuario.get(l4.userId);
+    if (lista3) lista3.push(l4);
+    else porUsuario.set(l4.userId, [l4]);
+  }
+  const itens = pessoas.map((p4) => {
+    const proprias = (porUsuario.get(p4.userId) ?? []).slice().sort((a5, b3) => a5.data.localeCompare(b3.data));
+    const totais = totaisZerados();
+    let ultimo = null;
+    for (const l4 of proprias) {
+      for (const c4 of CAMPOS_ATIVIDADE) totais[c4] += l4[c4];
+      if (!ultimo || l4.atualizadoEm.getTime() > ultimo.getTime()) ultimo = l4.atualizadoEm;
+    }
+    return {
+      userId: p4.userId,
+      nome: p4.nome,
+      totais,
+      diasAtivos: proprias.filter(diaTeveAtividade).length,
+      ultimoEnvio: ultimo,
+      porDia: proprias.map((l4) => ({
+        data: l4.data,
+        contatosFeitos: l4.contatosFeitos,
+        contatosClientes: l4.contatosClientes,
+        agendamentos: l4.agendamentos,
+        leadsCriados: l4.leadsCriados,
+        fasesMovidas: l4.fasesMovidas,
+        mensagensEnviadas: l4.mensagensEnviadas
+      }))
+    };
+  });
+  return itens.sort((a5, b3) => b3.totais.contatosFeitos - a5.totais.contatosFeitos || a5.nome.localeCompare(b3.nome, "pt-BR"));
+}
+
+// server/routers/zapAtividade.ts
+var zapAtividadeRouter = router({
+  /** Qualquer usuário logado grava a PRÓPRIA atividade (userId vem da sessão, nunca da entrada). Upsert idempotente com GREATEST por campo. */
+  registrar: protectedProcedure.input(registrarAtividadeInput).mutation(async ({ ctx, input }) => {
+    const agora = /* @__PURE__ */ new Date();
+    validarDias(input.dias, agora);
+    const versao = input.versaoExtensao?.trim() || null;
+    await db.insert(zapAtividadeDiaria).values(input.dias.map((d3) => ({ userId: ctx.user.id, ...d3, versaoExtensao: versao, atualizadoEm: agora }))).onConflictDoUpdate({
+      target: [zapAtividadeDiaria.userId, zapAtividadeDiaria.data],
+      set: {
+        contatosFeitos: sql`GREATEST(${zapAtividadeDiaria.contatosFeitos}, EXCLUDED.contatos_feitos)`,
+        contatosClientes: sql`GREATEST(${zapAtividadeDiaria.contatosClientes}, EXCLUDED.contatos_clientes)`,
+        agendamentos: sql`GREATEST(${zapAtividadeDiaria.agendamentos}, EXCLUDED.agendamentos)`,
+        leadsCriados: sql`GREATEST(${zapAtividadeDiaria.leadsCriados}, EXCLUDED.leads_criados)`,
+        fasesMovidas: sql`GREATEST(${zapAtividadeDiaria.fasesMovidas}, EXCLUDED.fases_movidas)`,
+        mensagensEnviadas: sql`GREATEST(${zapAtividadeDiaria.mensagensEnviadas}, EXCLUDED.mensagens_enviadas)`,
+        versaoExtensao: sql`COALESCE(EXCLUDED.versao_extensao, ${zapAtividadeDiaria.versaoExtensao})`,
+        atualizadoEm: sql`now()`
+      }
+    });
+    return { ok: true, gravados: input.dias.length };
+  }),
+  /** Admin/gerente: totais por atendente no período, incluindo quem não usou (zeros). Período de no máximo 92 dias. */
+  painel: staffProcedure.input(painelAtividadeInput).query(async ({ input }) => {
+    validarPeriodo(input.de, input.ate);
+    const linhas3 = await db.select({
+      userId: zapAtividadeDiaria.userId,
+      data: zapAtividadeDiaria.data,
+      contatosFeitos: zapAtividadeDiaria.contatosFeitos,
+      contatosClientes: zapAtividadeDiaria.contatosClientes,
+      agendamentos: zapAtividadeDiaria.agendamentos,
+      leadsCriados: zapAtividadeDiaria.leadsCriados,
+      fasesMovidas: zapAtividadeDiaria.fasesMovidas,
+      mensagensEnviadas: zapAtividadeDiaria.mensagensEnviadas,
+      atualizadoEm: zapAtividadeDiaria.atualizadoEm
+    }).from(zapAtividadeDiaria).where(and(gte(zapAtividadeDiaria.data, input.de), lte(zapAtividadeDiaria.data, input.ate))).orderBy(asc(zapAtividadeDiaria.data)).limit(2e4);
+    const comRegistro = [...new Set(linhas3.map((l4) => l4.userId))];
+    const ativos = await db.select({ userId: users.id, nome: users.name }).from(users).leftJoin(sellers, eq(sellers.userId, users.id)).where(comRegistro.length > 0 ? or2(eq(sellers.status, "active"), inArray(users.id, comRegistro)) : eq(sellers.status, "active")).orderBy(asc(users.name)).limit(500);
+    const pessoas = [...new Map(ativos.map((p4) => [p4.userId, p4])).values()];
+    return { porAtendente: montarPainel(pessoas, linhas3) };
+  })
+});
+
+// server/routers/zapTransporte.ts
+init_drizzle_orm();
+init_dist();
+init_trpc();
+init_db2();
+init_schema2();
+
+// server/lib/zapTransporte.ts
+init_zod();
+
+// shared/csvSeguro.ts
+var COMECA_COMO_FORMULA = /^[=+\-@\t\r]/;
+var PARECE_NUMERO = /^[+-]?\d[\d.,\s()-]*$/;
+function neutralizarFormulaCsv(valor2) {
+  const s4 = valor2 == null ? "" : String(valor2);
+  if (COMECA_COMO_FORMULA.test(s4) && !PARECE_NUMERO.test(s4)) return `'${s4}`;
+  return s4;
+}
+
+// server/lib/zapTransporte.ts
+var TIPOS_TRANSPORTE = ["motorista", "transportadora"];
+var REGIOES_UF = {
+  N: ["AC", "AM", "AP", "PA", "RO", "RR", "TO"],
+  NE: ["AL", "BA", "CE", "MA", "PB", "PE", "PI", "RN", "SE"],
+  CO: ["DF", "GO", "MS", "MT"],
+  SE: ["ES", "MG", "RJ", "SP"],
+  S: ["PR", "RS", "SC"]
+};
+var REGIOES = Object.keys(REGIOES_UF);
+var TODAS_UFS = REGIOES.flatMap((r5) => REGIOES_UF[r5]);
+var ufValida2 = (s4) => TODAS_UFS.includes(s4);
+var ufsDaRegiao = (r5) => REGIOES_UF[r5];
+var LIMITE_LOTE_TRANSPORTE = 200;
+var LIMITE_LISTA_PADRAO = 50;
+var LIMITE_LISTA_MAX = 100;
+var LIMITE_EXPORTACAO_TRANSPORTE = 2e4;
+var uf = external_exports.string().refine(ufValida2, "UF inv\xE1lida");
+var regioesUf = external_exports.array(uf).max(27);
+var itemSincronizarInput = external_exports.object({
+  nomeHash: external_exports.string().min(1).max(128),
+  telefone: external_exports.string().regex(/^\d{10,15}$/, "telefone: s\xF3 d\xEDgitos, 10 a 15").optional(),
+  nome: external_exports.string().trim().min(1).max(200),
+  nomeLimpo: external_exports.string().trim().max(120).optional(),
+  tipo: external_exports.enum(TIPOS_TRANSPORTE),
+  cidade: external_exports.string().trim().max(80).optional(),
+  uf: uf.optional(),
+  regioes: regioesUf,
+  notas: external_exports.string().max(2e3).optional(),
+  origem: external_exports.enum(["nome", "manual"])
+}).strict();
+var sincronizarTransporteInput = external_exports.object({ itens: external_exports.array(itemSincronizarInput).min(1).max(LIMITE_LOTE_TRANSPORTE) }).strict();
+var filtrosShape = {
+  tipo: external_exports.enum(TIPOS_TRANSPORTE).optional(),
+  uf: uf.optional(),
+  regiao: external_exports.enum(["N", "NE", "CO", "SE", "S"]).optional(),
+  interesse: uf.optional(),
+  busca: external_exports.string().trim().max(80).optional()
+};
+var listarTransporteInput = external_exports.object({ ...filtrosShape, cursor: external_exports.number().int().min(0).max(1e6).optional(), limite: external_exports.number().int().min(1).max(LIMITE_LISTA_MAX).optional() }).strict();
+var exportarTransporteInput = external_exports.object(filtrosShape).strict().optional();
+var textoOuNulo2 = (max2) => external_exports.string().trim().max(max2).nullable().optional();
+var editarTransporteInput = external_exports.object({
+  id: external_exports.number().int().positive(),
+  tipo: external_exports.enum(TIPOS_TRANSPORTE).optional(),
+  nomeLimpo: textoOuNulo2(120),
+  cidade: textoOuNulo2(80),
+  uf: uf.nullable().optional(),
+  regioes: regioesUf.optional(),
+  notas: textoOuNulo2(2e3)
+}).strict();
+var removerTransporteInput = external_exports.object({ id: external_exports.number().int().positive() }).strict();
+function normalizarRegioes(lista3) {
+  const set = new Set(lista3);
+  return TODAS_UFS.filter((u4) => set.has(u4));
+}
+var podeEditarTransporte = (ator, criadoPor) => ator.papel === "admin" || ator.papel === "manager" || criadoPor !== null && criadoPor === ator.id;
+var vazioParaNulo = (s4) => s4 && s4.trim() ? s4.trim() : null;
+var telefoneCanonico = (bruto) => chaveTelefone(bruto);
+function acharExistente(ref, linhas3) {
+  if (ref.telefone) {
+    const porTelefone = linhas3.find((l4) => l4.telefone === ref.telefone);
+    if (porTelefone) return porTelefone;
+  }
+  return linhas3.find((l4) => mesmoContato(ref, l4));
+}
+function planejarSincronia2(itens, existentes) {
+  const inserir = [];
+  const mudancas = /* @__PURE__ */ new Map();
+  const novos = [];
+  for (const it of itens) {
+    const ref = { telefone: telefoneCanonico(it.telefone), nomeHash: it.nomeHash };
+    const regioes = normalizarRegioes(it.regioes);
+    const ja = acharExistente(ref, existentes);
+    if (ja) {
+      const m4 = mudancas.get(ja.id) ?? {};
+      const protegerTipo = ja.origem === "manual" && it.origem === "nome";
+      m4.nome = it.nome;
+      if (it.nomeLimpo !== void 0 && vazioParaNulo(it.nomeLimpo)) m4.nomeLimpo = vazioParaNulo(it.nomeLimpo);
+      if (!protegerTipo) {
+        m4.tipo = it.tipo;
+        m4.origem = it.origem;
+      }
+      if (it.cidade !== void 0 && vazioParaNulo(it.cidade)) m4.cidade = vazioParaNulo(it.cidade);
+      if (it.uf) m4.uf = it.uf;
+      if (ref.telefone && !ja.telefone) m4.telefone = ref.telefone;
+      if (!ja.editadoNoCrmEm) {
+        if (regioes.length > 0) m4.regioes = regioes;
+        if (it.notas !== void 0 && vazioParaNulo(it.notas)) m4.notas = it.notas.trim();
+      }
+      mudancas.set(ja.id, m4);
+      continue;
+    }
+    const igualNoLote = novos.find((n5) => mesmoContato(n5, ref));
+    const dados = {
+      nomeHash: it.nomeHash,
+      telefone: ref.telefone,
+      nome: it.nome,
+      nomeLimpo: vazioParaNulo(it.nomeLimpo),
+      tipo: it.tipo,
+      cidade: vazioParaNulo(it.cidade),
+      uf: it.uf ?? null,
+      regioes,
+      notas: vazioParaNulo(it.notas),
+      origem: it.origem
+    };
+    if (igualNoLote) {
+      const alvo = igualNoLote.item;
+      Object.assign(alvo, { ...dados, telefone: dados.telefone ?? alvo.telefone, regioes: dados.regioes.length > 0 ? dados.regioes : alvo.regioes });
+      igualNoLote.telefone = alvo.telefone;
+    } else {
+      novos.push({ telefone: ref.telefone, nomeHash: it.nomeHash, item: dados });
+    }
+  }
+  for (const n5 of novos) inserir.push(n5.item);
+  return { inserir, atualizar: [...mudancas.entries()].map(([id2, mudanca]) => ({ id: id2, mudanca })) };
+}
+function telefoneParaWhatsappTransporte(tel) {
+  const d3 = (tel ?? "").replace(/\D/g, "");
+  if (!d3) return null;
+  const m4 = /^55(\d{2})([6-9]\d{7})$/.exec(d3);
+  return m4 ? `55${m4[1]}9${m4[2]}` : d3;
+}
+var CABECALHO_CSV_TRANSPORTE = ["Nome", "Nome limpo", "Tipo", "Telefone", "Cidade", "UF", "Regi\xF5es de interesse", "Notas", "Cadastrado por", "Atualizado em"];
+function celula(valor2) {
+  const s4 = neutralizarFormulaCsv(valor2);
+  return /[;"\r\n]/.test(s4) ? `"${s4.replace(/"/g, '""')}"` : s4;
+}
+function montarCsvTransporte(linhas3) {
+  return `\uFEFF${[CABECALHO_CSV_TRANSPORTE, ...linhas3].map((l4) => l4.map(celula).join(";")).join("\r\n")}\r
+`;
+}
+
+// server/routers/zapTransporte.ts
+var T = zapTransportadores;
+function condicoes2(f4, semUf = false) {
+  const c4 = [];
+  if (f4.tipo) c4.push(eq(T.tipo, f4.tipo));
+  if (!semUf && f4.uf) c4.push(eq(T.uf, f4.uf));
+  if (!semUf && f4.regiao) c4.push(inArray(T.uf, [...ufsDaRegiao(f4.regiao)]));
+  if (f4.interesse) c4.push(sql`${T.regioes} @> ARRAY[${f4.interesse}]::text[]`);
+  const q = f4.busca?.trim();
+  if (q) {
+    const like2 = `%${escaparLike(q)}%`;
+    const digitos2 = q.replace(/\D/g, "");
+    const alvos = [ilike(T.nome, like2), ilike(T.nomeLimpo, like2), ilike(T.cidade, like2)];
+    if (digitos2.length >= 4) alvos.push(ilike(T.telefone, `%${digitos2}%`));
+    c4.push(or2(...alvos));
+  }
+  return c4;
+}
+var colunas2 = {
+  id: T.id,
+  nome: T.nome,
+  nomeLimpo: T.nomeLimpo,
+  telefone: T.telefone,
+  tipo: T.tipo,
+  cidade: T.cidade,
+  uf: T.uf,
+  regioes: T.regioes,
+  notas: T.notas,
+  origem: T.origem,
+  criadoPor: T.criadoPor,
+  criadoPorNome: users.name,
+  atualizadoEm: T.atualizadoEm
+};
+var zapTransporteRouter = router({
+  /** A extensão envia o que detectou pelo nome ou o que o atendente marcou. Upsert; nunca apaga. */
+  sincronizar: protectedProcedure.input(sincronizarTransporteInput).mutation(async ({ ctx, input }) => {
+    const telefones = [...new Set(input.itens.map((i4) => telefoneCanonico(i4.telefone)).filter((t5) => !!t5))];
+    const hashes = [...new Set(input.itens.map((i4) => i4.nomeHash))];
+    const alvos = [inArray(T.nomeHash, hashes)];
+    if (telefones.length > 0) alvos.push(inArray(T.telefone, telefones));
+    const existentes = await db.select({
+      id: T.id,
+      nomeHash: T.nomeHash,
+      telefone: T.telefone,
+      nome: T.nome,
+      nomeLimpo: T.nomeLimpo,
+      tipo: T.tipo,
+      cidade: T.cidade,
+      uf: T.uf,
+      regioes: T.regioes,
+      notas: T.notas,
+      origem: T.origem,
+      editadoNoCrmEm: T.editadoNoCrmEm
+    }).from(T).where(or2(...alvos)).limit(2e3);
+    const plano = planejarSincronia2(input.itens, existentes);
+    let criados = 0;
+    if (plano.inserir.length > 0) {
+      const r5 = await db.insert(T).values(plano.inserir.map((n5) => ({ ...n5, criadoPor: ctx.user.id }))).onConflictDoNothing().returning({ id: T.id });
+      criados = r5.length;
+    }
+    await Promise.all(
+      plano.atualizar.map((a5) => db.update(T).set({ ...a5.mudanca, atualizadoEm: /* @__PURE__ */ new Date() }).where(eq(T.id, a5.id)))
+    );
+    return { ok: true, criados, atualizados: plano.atualizar.length };
+  }),
+  /** Todo usuário logado vê a base inteira (é base da empresa). */
+  listar: protectedProcedure.input(listarTransporteInput).query(async ({ ctx, input }) => {
+    const limite = input.limite ?? LIMITE_LISTA_PADRAO;
+    const inicio = input.cursor ?? 0;
+    const ator = { id: ctx.user.id, papel: ctx.user.role };
+    const where = and(...condicoes2(input));
+    const [linhas3, [total], porUf] = await Promise.all([
+      db.select(colunas2).from(T).leftJoin(users, eq(users.id, T.criadoPor)).where(where).orderBy(asc(sql`lower(coalesce(${T.nomeLimpo}, ${T.nome}))`), asc(T.id)).limit(limite + 1).offset(inicio),
+      db.select({ n: sql`count(*)::int` }).from(T).where(where),
+      db.select({ uf: T.uf, n: sql`count(*)::int` }).from(T).where(and(isNotNull(T.uf), ...condicoes2(input, true))).groupBy(T.uf)
+    ]);
+    const pagina = linhas3.slice(0, limite);
+    const contagemPorUf = {};
+    for (const r5 of porUf) if (r5.uf) contagemPorUf[r5.uf] = r5.n;
+    return {
+      itens: pagina.map((l4) => ({
+        id: l4.id,
+        nome: l4.nome,
+        nomeLimpo: l4.nomeLimpo,
+        telefone: l4.telefone,
+        telefoneWhatsapp: telefoneParaWhatsappTransporte(l4.telefone),
+        tipo: l4.tipo,
+        cidade: l4.cidade,
+        uf: l4.uf,
+        regioes: l4.regioes,
+        notas: l4.notas,
+        origem: l4.origem,
+        criadoPorNome: l4.criadoPorNome ?? null,
+        atualizadoEm: l4.atualizadoEm,
+        podeEditar: podeEditarTransporte(ator, l4.criadoPor)
+      })),
+      proximo: linhas3.length > limite ? inicio + limite : null,
+      total: total?.n ?? 0,
+      contagemPorUf
+    };
+  }),
+  /** Staff ou quem criou o registro. Grava `editadoNoCrmEm`: a partir daí a extensão não sobrescreve regiões nem notas. */
+  editar: protectedProcedure.input(editarTransporteInput).mutation(async ({ ctx, input }) => {
+    const [linha] = await db.select({ id: T.id, criadoPor: T.criadoPor }).from(T).where(eq(T.id, input.id)).limit(1);
+    if (!linha) throw new TRPCError({ code: "NOT_FOUND", message: "Registro n\xE3o encontrado." });
+    if (!podeEditarTransporte({ id: ctx.user.id, papel: ctx.user.role }, linha.criadoPor)) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "S\xF3 o admin, o gerente ou quem cadastrou pode editar." });
+    }
+    const vazio3 = (s4) => s4 === void 0 ? void 0 : s4 && s4.trim() ? s4.trim() : null;
+    const mudanca = {
+      tipo: input.tipo,
+      nomeLimpo: vazio3(input.nomeLimpo),
+      cidade: vazio3(input.cidade),
+      uf: input.uf,
+      regioes: input.regioes ? normalizarRegioes(input.regioes) : void 0,
+      notas: vazio3(input.notas)
+    };
+    if (Object.values(mudanca).every((v4) => v4 === void 0)) throw new TRPCError({ code: "BAD_REQUEST", message: "Nada para alterar." });
+    const agora = /* @__PURE__ */ new Date();
+    await db.update(T).set({ ...mudanca, editadoNoCrmEm: agora, atualizadoEm: agora }).where(eq(T.id, input.id));
+    return { ok: true };
+  }),
+  /** Só staff apaga a linha. */
+  remover: staffProcedure.input(removerTransporteInput).mutation(async ({ input }) => {
+    const r5 = await db.delete(T).where(eq(T.id, input.id)).returning({ id: T.id });
+    if (r5.length === 0) throw new TRPCError({ code: "NOT_FOUND", message: "Registro n\xE3o encontrado." });
+    return { ok: true };
+  }),
+  /** Staff: exporta (com os filtros aplicados) em CSV UTF-8 com BOM, separador ponto e vírgula. Até 20.000 linhas. */
+  exportarCsv: staffProcedure.input(exportarTransporteInput).query(async ({ input }) => {
+    const linhas3 = await db.select(colunas2).from(T).leftJoin(users, eq(users.id, T.criadoPor)).where(and(...condicoes2(input ?? {}))).orderBy(asc(sql`lower(coalesce(${T.nomeLimpo}, ${T.nome}))`), asc(T.id)).limit(LIMITE_EXPORTACAO_TRANSPORTE);
+    const csv = montarCsvTransporte(
+      linhas3.map((l4) => [l4.nome, l4.nomeLimpo, l4.tipo, l4.telefone, l4.cidade, l4.uf, l4.regioes.join(", "), l4.notas, l4.criadoPorNome, formatarDataHoraBR(l4.atualizadoEm)])
+    );
+    return { csv, total: linhas3.length, truncado: linhas3.length >= LIMITE_EXPORTACAO_TRANSPORTE };
   })
 });
 
@@ -352197,9 +352669,9 @@ async function listarLote(loteId) {
     }))
   };
 }
-function cidadeUf(cidade, uf) {
-  if (cidade && uf) return `${cidade} - ${uf}`;
-  return uf ?? cidade ?? null;
+function cidadeUf(cidade, uf2) {
+  if (cidade && uf2) return `${cidade} - ${uf2}`;
+  return uf2 ?? cidade ?? null;
 }
 async function aprovarLote(loteId, por2) {
   const [lote] = await ordersDb.select().from(salesBatches).where(eq(salesBatches.id, loteId)).limit(1);
@@ -353541,7 +354013,7 @@ async function verificarSemanticaIa(texto3) {
   if (typeof j.violacao !== "boolean") throw new Error("verificador: sa\xEDda inv\xE1lida");
   return { violacao: j.violacao, motivo: typeof j.motivo === "string" ? j.motivo : "" };
 }
-var DIA_MS = 864e5;
+var DIA_MS2 = 864e5;
 var ts3 = (d3) => sql`${d3.toISOString()}::timestamp`;
 var mensagensDoVisitanteSql = (visitorHash, desde) => sql`(
   SELECT coalesce(sum(v.message_count), 0) FROM sales_agent_conversations v
@@ -353551,13 +354023,13 @@ async function contarMensagem(conversaId, visitorHash, agente, agora) {
   const r5 = await ordersDb.execute(sql`
     UPDATE sales_agent_conversations SET message_count = message_count + 1, last_at = ${ts3(agora)}
     WHERE id = ${conversaId} AND message_count < ${agente.maxMensagensPorConversa}
-      AND ${mensagensDoVisitanteSql(visitorHash, new Date(agora.getTime() - DIA_MS))} < ${limiteVisitanteDia(agente)}
+      AND ${mensagensDoVisitanteSql(visitorHash, new Date(agora.getTime() - DIA_MS2))} < ${limiteVisitanteDia(agente)}
     RETURNING message_count
   `);
   return r5.rows[0]?.message_count ?? null;
 }
 async function criarConversaComCota(conversaId, visitorHash, agente, agora) {
-  const desde = new Date(agora.getTime() - DIA_MS);
+  const desde = new Date(agora.getTime() - DIA_MS2);
   const r5 = await ordersDb.execute(sql`
     INSERT INTO sales_agent_conversations (id, visitor_hash, status, message_count, started_at, last_at, expires_at)
     SELECT ${conversaId}, ${visitorHash}, 'open', 1, ${ts3(agora)}, ${ts3(agora)}, ${ts3(expiraEm(agora))}
@@ -353896,6 +354368,9 @@ var appRouter = router({
   zapFunil: zapFunilRouter,
   // Carteira do Vita Zap: etiquetas comerciais, notas e vínculo com lead do contato, e a tela do admin (03/12/2026).
   zapCarteira: zapCarteiraRouter,
+  // Atividade diária dos atendentes e base de transportadoras/motoristas (contrato 0786, 08/12/2026).
+  zapAtividade: zapAtividadeRouter,
+  zapTransporte: zapTransporteRouter,
   // Backup automático da extensão Vita Zap (cópias gzip por atendente; 2x/dia, sem cron).
   zapBackup: zapBackupRouter,
   // Sal Vita Sales AI (loja Premium, venda B2B da caixa de 10 kg). Namespaces próprios:
@@ -354282,6 +354757,47 @@ async function ensureZapBackup() {
   `;
   await sql4`CREATE UNIQUE INDEX IF NOT EXISTS zap_backup_limite_pk ON zap_backup_limite(user_id, dia)`;
 }
+async function ensureZapAtividadeTransporte() {
+  await sql4`
+    CREATE TABLE IF NOT EXISTS zap_atividade_diaria (
+      id                 SERIAL PRIMARY KEY,
+      user_id            INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      data               DATE NOT NULL,
+      contatos_feitos    INTEGER NOT NULL DEFAULT 0,
+      contatos_clientes  INTEGER NOT NULL DEFAULT 0,
+      agendamentos       INTEGER NOT NULL DEFAULT 0,
+      leads_criados      INTEGER NOT NULL DEFAULT 0,
+      fases_movidas      INTEGER NOT NULL DEFAULT 0,
+      mensagens_enviadas INTEGER NOT NULL DEFAULT 0,
+      versao_extensao    VARCHAR(20),
+      atualizado_em      TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+  `;
+  await sql4`CREATE UNIQUE INDEX IF NOT EXISTS zap_atividade_diaria_user_data_uq ON zap_atividade_diaria(user_id, data)`;
+  await sql4`
+    CREATE TABLE IF NOT EXISTS zap_transportadores (
+      id                SERIAL PRIMARY KEY,
+      nome_hash         VARCHAR(128) NOT NULL,
+      telefone          VARCHAR(15),
+      nome              VARCHAR(200) NOT NULL,
+      nome_limpo        VARCHAR(120),
+      tipo              VARCHAR(20) NOT NULL,
+      cidade            VARCHAR(80),
+      uf                CHAR(2),
+      regioes           TEXT[] NOT NULL DEFAULT '{}',
+      notas             TEXT,
+      origem            VARCHAR(10) NOT NULL,
+      criado_por        INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      criado_em         TIMESTAMPTZ NOT NULL DEFAULT now(),
+      atualizado_em     TIMESTAMPTZ NOT NULL DEFAULT now(),
+      editado_no_crm_em TIMESTAMPTZ
+    )
+  `;
+  await sql4`CREATE INDEX IF NOT EXISTS zap_transportadores_telefone_idx ON zap_transportadores(telefone)`;
+  await sql4`CREATE INDEX IF NOT EXISTS zap_transportadores_nome_hash_idx ON zap_transportadores(nome_hash)`;
+  await sql4`CREATE INDEX IF NOT EXISTS zap_transportadores_uf_idx ON zap_transportadores(uf)`;
+  await sql4`CREATE UNIQUE INDEX IF NOT EXISTS zap_transportadores_telefone_uq ON zap_transportadores(telefone) WHERE telefone IS NOT NULL`;
+}
 async function ensureAuthAttempts() {
   await sql4`
     CREATE TABLE IF NOT EXISTS auth_attempts (
@@ -354325,7 +354841,9 @@ async function ensureRecentSchema() {
                  AND column_name = 'origem') = 1 AS zap_funil_ok,
           to_regclass('public.zap_backups') IS NOT NULL
           AND to_regclass('public.zap_backup_partes') IS NOT NULL
-          AND to_regclass('public.zap_backup_limite') IS NOT NULL AS zap_backup_ok`,
+          AND to_regclass('public.zap_backup_limite') IS NOT NULL AS zap_backup_ok,
+          to_regclass('public.zap_atividade_diaria') IS NOT NULL
+          AND to_regclass('public.zap_transportadores') IS NOT NULL AS zap_atv_ok`,
     sql4`SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'smbi_robot_state'`,
     sql4`SELECT column_name FROM information_schema.columns
@@ -354493,8 +355011,10 @@ async function ensureRecentSchema() {
   if (!funilOk) await ensureZapFunil();
   const zapBackupOk = reg[0]?.zap_backup_ok === true;
   if (!zapBackupOk) await ensureZapBackup();
+  const zapAtvOk = reg[0]?.zap_atv_ok === true;
+  if (!zapAtvOk) await ensureZapAtividadeTransporte();
 }
-var SCHEMA_VERSION = "2026-12-03b";
+var SCHEMA_VERSION = "2026-12-08a";
 async function ensureTablesExist() {
   try {
     await ensureRecentSchema();
@@ -355260,6 +355780,7 @@ async function ensureTablesExist() {
   await ensureAuthAttempts();
   await ensureZapFunil();
   await ensureZapBackup();
+  await ensureZapAtividadeTransporte();
   await bootstrapInitialAdminSafe();
   try {
     await sql4`CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT)`;
@@ -358903,14 +359424,14 @@ app.post("/api/smbi/pedidos/:id/retorno", smbiApiLimiter, import_express3.defaul
       return;
     }
     if (Object.keys(patch).length > 0) {
-      const condicoes2 = [
+      const condicoes3 = [
         eq(fatOrders.id, id2),
         ...patch.smbiMovsaiId ? [or2(isNull2(fatOrders.smbiMovsaiId), eq(fatOrders.smbiMovsaiId, patch.smbiMovsaiId))] : [],
         // Pedido com empresa: o próprio UPDATE confere empresa, solicitação e token (retorno concorrente não passa).
         ...!v22.legado && existing.smbiEmpresaCnpj && existing.smbiSolicitacaoId ? [eq(fatOrders.smbiEmpresaCnpj, existing.smbiEmpresaCnpj), eq(fatOrders.smbiSolicitacaoId, existing.smbiSolicitacaoId)] : [],
         ...v22.exigirToken && typeof reservaHeader === "string" ? [eq(fatOrders.smbiReservaToken, reservaHeader)] : []
       ];
-      const where = and(...condicoes2);
+      const where = and(...condicoes3);
       const encerra = patch.smbiMovsaiId !== void 0 || patch.smbiEstado !== void 0;
       const set = encerra ? { ...patch, smbiReservaToken: null, smbiReservadoAte: null } : patch;
       const updated = await db.update(fatOrders).set(set).where(where).returning({ id: fatOrders.id });

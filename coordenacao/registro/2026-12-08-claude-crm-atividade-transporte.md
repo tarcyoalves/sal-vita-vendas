@@ -2,8 +2,8 @@
 
 - **Agente:** claude
 - **Início:** 2026-12-08
-- **Fim:** <preencha ao concluir>
-- **Status:** em andamento
+- **Fim:** 2026-12-08
+- **Status:** parcial (na branch, aguardando revisão e publicação em main pelo dono)
 - **Branch:** `claude/crm-atividade-transporte`
 
 ## Objetivo
@@ -25,7 +25,30 @@ Implementar no CRM o contrato 0786 com a extensão Vita Zap: (A) atividade diár
 
 ## Progresso
 
-- [ ] schema + migração
-- [ ] routers e lib
-- [ ] telas e menu
-- [ ] testes e portões
+- [x] schema + migração (SCHEMA_VERSION 2026-12-08a)
+- [x] routers e lib
+- [x] telas e menu
+- [x] testes e portões
+
+## Resultado
+
+Routers `zapAtividade` (registrar, painel) e `zapTransporte` (sincronizar, listar, editar, remover, exportarCsv) conforme o contrato 0786.
+Telas `/admin/produtividade-vitazap` (admin/gerente) e `/transportadoras` (todo usuário logado), com itens no menu.
+
+## Commits
+
+Na branch `claude/crm-atividade-transporte` (ainda não em main).
+
+## Verificado
+
+- `npm run check` sem erros; `npm test` 2849 testes passando (inclui `schema-migrations`); `npm run build:client` e `npm run build:api` sem erro.
+
+## Não verificado / pendente
+
+- Nada rodou contra banco Neon real (SQL do upsert com GREATEST e filtros só conferido como texto SQL nos testes).
+- Telas não foram abertas no navegador nem em 375 px.
+- Depois do deploy, procurar `[migrate:build]` no log da Vercel.
+
+## Armadilhas encontradas
+
+- `SE` é sigla de Sergipe (UF) e da região Sudeste: o filtro `regiao` usa a sigla da região, `uf`/`interesse` usam a UF.

@@ -1,4 +1,4 @@
-import { pgTable, serial, text, integer, bigint, boolean, timestamp, numeric, jsonb, doublePrecision, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, serial, text, integer, bigint, boolean, timestamp, numeric, jsonb, doublePrecision, uniqueIndex, date, varchar, char, index } from 'drizzle-orm/pg-core';
 import type { SmbiEspelhoFiscal, SmbiVinculoResultado } from '../../shared/smbiEstados';
 import type { RelatorioCredito } from '../../shared/credito';
 import type { CadastroContatos, CadastroDivergencia, CadastroSnapshotV1 } from '../../shared/smbiCadastro';
@@ -1433,3 +1433,43 @@ export const salesRadarEmailReceita = pgTable('sales_radar_email_receita', {
   sourceRelease: text('source_release').notNull(),
   verificadoEm: timestamp('verificado_em').defaultNow().notNull(),
 });
+
+// ── Vita Zap: atividade diária do atendente (08/12/2026, contrato 0786). A extensão manda o TOTAL do dia; o servidor guarda o MAIOR
+// valor por campo (idempotente, dois computadores não se apagam). `data` = dia no fuso de Fortaleza (AAAA-MM-DD). Sem texto de mensagem.
+export const zapAtividadeDiaria = pgTable('zap_atividade_diaria', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  data: date('data', { mode: 'string' }).notNull(),
+  contatosFeitos: integer('contatos_feitos').notNull().default(0),
+  contatosClientes: integer('contatos_clientes').notNull().default(0),
+  agendamentos: integer('agendamentos').notNull().default(0),
+  leadsCriados: integer('leads_criados').notNull().default(0),
+  fasesMovidas: integer('fases_movidas').notNull().default(0),
+  mensagensEnviadas: integer('mensagens_enviadas').notNull().default(0),
+  versaoExtensao: varchar('versao_extensao', { length: 20 }),
+  atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({ userDataUq: uniqueIndex('zap_atividade_diaria_user_data_uq').on(t.userId, t.data) }));
+
+// ── Vita Zap: base única de transportadoras e motoristas (08/12/2026, contrato 0786). Compartilhada por todos os usuários logados.
+// Identidade: telefone canônico (com 55, só dígitos) quando houver; senão nome_hash. Nunca se apaga por sincronização.
+export const zapTransportadores = pgTable('zap_transportadores', {
+  id: serial('id').primaryKey(),
+  nomeHash: varchar('nome_hash', { length: 128 }).notNull(),
+  telefone: varchar('telefone', { length: 15 }),
+  nome: varchar('nome', { length: 200 }).notNull(),
+  nomeLimpo: varchar('nome_limpo', { length: 120 }),
+  tipo: varchar('tipo', { length: 20 }).notNull(), // motorista | transportadora
+  cidade: varchar('cidade', { length: 80 }),
+  uf: char('uf', { length: 2 }),
+  regioes: text('regioes').array().notNull().default([]),
+  notas: text('notas'),
+  origem: varchar('origem', { length: 10 }).notNull(), // nome | manual
+  criadoPor: integer('criado_por').references(() => users.id, { onDelete: 'set null' }),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
+  atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).defaultNow().notNull(),
+  editadoNoCrmEm: timestamp('editado_no_crm_em', { withTimezone: true }),
+}, (t) => ({
+  telefoneIdx: index('zap_transportadores_telefone_idx').on(t.telefone),
+  nomeHashIdx: index('zap_transportadores_nome_hash_idx').on(t.nomeHash),
+  ufIdx: index('zap_transportadores_uf_idx').on(t.uf),
+}));

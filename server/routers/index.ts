@@ -24,6 +24,8 @@ import { zapCrmRouter } from './zapCrm';
 import { zapContatosRouter } from './zapContatos';
 import { zapFunilRouter } from './zapFunil';
 import { zapCarteiraRouter } from './zapCarteira';
+import { zapAtividadeRouter } from './zapAtividade';
+import { zapTransporteRouter } from './zapTransporte';
 import { zapBackupRouter } from './zapBackup';
 import { salesRouter } from './sales';
 import { salesAgentRouter } from './salesAgent';
@@ -60,6 +62,9 @@ export const appRouter = router({
   zapFunil: zapFunilRouter,
   // Carteira do Vita Zap: etiquetas comerciais, notas e vínculo com lead do contato, e a tela do admin (03/12/2026).
   zapCarteira: zapCarteiraRouter,
+  // Atividade diária dos atendentes e base de transportadoras/motoristas (contrato 0786, 08/12/2026).
+  zapAtividade: zapAtividadeRouter,
+  zapTransporte: zapTransporteRouter,
   // Backup automático da extensão Vita Zap (cópias gzip por atendente; 2x/dia, sem cron).
   zapBackup: zapBackupRouter,
   // Sal Vita Sales AI (loja Premium, venda B2B da caixa de 10 kg). Namespaces próprios:

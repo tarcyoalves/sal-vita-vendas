@@ -24,6 +24,7 @@ import {
   ShieldCheck,
   MessageCircle,
   Contact,
+  Activity,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -120,6 +121,20 @@ const NAV_ITEMS: NavItem[] = [
     group: "Recursos",
   },
   {
+    label: "Produtividade WhatsApp",
+    path: "/admin/produtividade-vitazap",
+    icon: <Activity size={16} />,
+    roles: ["admin", "manager"],
+    group: "Recursos",
+  },
+  {
+    label: "Transportadoras",
+    path: "/transportadoras",
+    icon: <Truck size={16} />,
+    roles: ["admin", "manager", "user"],
+    group: "Recursos",
+  },
+  {
     label: "Assistente IA",
     icon: <Bot size={16} />,
     roles: ["admin"],
@@ -211,6 +226,8 @@ const PAGE_TITLES: Record<string, string> = {
   "/documentos": "Documentos & Fichas Técnicas",
   "/vita-zap": "Vita Zap",
   "/admin/carteira-vitazap": "Carteira Vita Zap",
+  "/admin/produtividade-vitazap": "Produtividade no WhatsApp",
+  "/transportadoras": "Transportadoras e motoristas",
   "/ai-chat": "Chat IA",
   "/ai-settings": "Configurações IA",
   "/knowledge-base": "Base de Conhecimento",
