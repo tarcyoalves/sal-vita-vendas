@@ -31,9 +31,22 @@ const SUBTITULO_DE_GRUPO = /\b(participantes?|participants?|membros?|members?)\b
 const SUBTITULO_DE_PRESENCA = /visto|last seen|online|digitando|typing|gravando|recording|hoje|today|ontem|yesterday|dispon[ií]vel|available/i;
 
 /** A mensagem é MINHA? Sinais positivos: data-id "true_", classe message-out ou ícone de status (✓/✓✓/relógio). */
+/** Rótulo do ícone de status que SÓ mensagem enviada tem (WhatsApp de 12/2026, retrato real: `span[aria-label=" Lida "]`). */
+const PADRAO_STATUS_ENVIADA = /^(lida|entregue|enviada|pendente|read|delivered|sent|pending)$/i;
+
+function temRotuloDeStatus(el: HTMLElement): boolean {
+  for (const s of el.querySelectorAll<HTMLElement>('[aria-label]')) {
+    if (dentroDe(s, 'citacao')) continue; // a citação dentro da mensagem não diz quem mandou ESTA
+    if (PADRAO_STATUS_ENVIADA.test(limparMarcas(s.getAttribute('aria-label') ?? '').trim())) return true;
+  }
+  return false;
+}
+
 export function mensagemEhMinha(el: HTMLElement): boolean {
   if ((el.getAttribute('data-id') ?? '').startsWith('true_')) return true;
   if (dentroDe(el, 'mensagemMinhaClasse') || existeAlgum(el, 'mensagemMinhaClasse')) return true;
+  if (existeAlgum(el, 'caudaMinhaMensagem')) return true;
+  if (temRotuloDeStatus(el)) return true;
   return existeAlgum(el, 'iconeMinhaMensagem');
 }
 

@@ -98,6 +98,9 @@ export const SELETORES = {
   /** Mensagem minha pela classe estável do WhatsApp (message-out); as recebidas são message-in. */
   mensagemMinhaClasse: ['.message-out'],
 
+  /** "Cauda" do balão da PRIMEIRA mensagem enviada de um bloco (WhatsApp de 12/2026, retrato real). A recebida tem "tail-in". */
+  caudaMinhaMensagem: ['[data-icon="tail-out"]', '[data-testid="tail-out"]'],
+
   /** Mensagem recebida pela classe do WhatsApp (message-in). Contas novas não têm: há outros sinais. */
   mensagemRecebidaClasse: ['.message-in'],
 
