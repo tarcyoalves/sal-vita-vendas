@@ -157,7 +157,8 @@ export function planejarSincronia(itens: ReadonlyArray<ItemSincronizar>, existen
       if (!protegerTipo) { m.tipo = it.tipo; m.origem = it.origem; }
       if (it.cidade !== undefined && vazioParaNulo(it.cidade)) m.cidade = vazioParaNulo(it.cidade);
       if (it.uf) m.uf = it.uf;
-      if (ref.telefone && !ja.telefone) m.telefone = ref.telefone;
+      // Só ganha o telefone se nenhum OUTRO registro já o tiver (o índice único recusaria o lote inteiro).
+      if (ref.telefone && !ja.telefone && !existentes.some((e) => e.id !== ja.id && e.telefone === ref.telefone)) m.telefone = ref.telefone;
       if (!ja.editadoNoCrmEm) {
         if (regioes.length > 0) m.regioes = regioes;
         if (it.notas !== undefined && vazioParaNulo(it.notas)) m.notas = it.notas.trim();

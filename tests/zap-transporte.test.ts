@@ -119,6 +119,13 @@ describe('planejarSincronia (upsert, nunca apaga)', () => {
     expect(segundo.inserir).toHaveLength(0);
     expect(segundo.atualizar).toHaveLength(1);
   });
+  it('nunca dá a um registro um telefone que já é de OUTRO registro (o índice único recusaria o lote inteiro)', () => {
+    const existentes = [linha({ id: 1, nomeHash: 'h-juliano', telefone: null }), linha({ id: 2, nomeHash: 'h-outro', telefone: '557999990001' })];
+    const p = planejarSincronia([item({ nomeHash: 'h-juliano', telefone: '5579999990001' })], existentes);
+    const comTelefone = p.atualizar.filter((a) => a.mudanca.telefone === '557999990001');
+    expect(comTelefone.every((a) => a.id === 2)).toBe(true);
+    expect(p.inserir.filter((n) => n.telefone === '557999990001')).toHaveLength(0);
+  });
   it('regiões vazias não apagam as já gravadas; preenchidas atualizam', () => {
     expect(planejarSincronia([item({ regioes: [] })], [linha({ regioes: ['SP'] })]).atualizar[0].mudanca.regioes).toBeUndefined();
     expect(planejarSincronia([item({ regioes: ['BA', 'SE'] })], [linha()]).atualizar[0].mudanca.regioes).toEqual(['BA', 'SE']);

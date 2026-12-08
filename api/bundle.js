@@ -348015,7 +348015,7 @@ function planejarSincronia2(itens, existentes) {
       }
       if (it.cidade !== void 0 && vazioParaNulo(it.cidade)) m4.cidade = vazioParaNulo(it.cidade);
       if (it.uf) m4.uf = it.uf;
-      if (ref.telefone && !ja.telefone) m4.telefone = ref.telefone;
+      if (ref.telefone && !ja.telefone && !existentes.some((e4) => e4.id !== ja.id && e4.telefone === ref.telefone)) m4.telefone = ref.telefone;
       if (!ja.editadoNoCrmEm) {
         if (regioes.length > 0) m4.regioes = regioes;
         if (it.notas !== void 0 && vazioParaNulo(it.notas)) m4.notas = it.notas.trim();
