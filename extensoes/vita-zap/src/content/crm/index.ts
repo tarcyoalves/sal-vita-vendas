@@ -39,6 +39,8 @@ import { BarraSuperior, iniciaisDe, type ContaTopo } from './barra-superior';
 import { abrirAjuda, abrirAjustesFiltro, abrirMenuConta, abrirNovaAba, type ContextoAbas } from './painel-abas';
 import { Cabecalho } from './cabecalho';
 import { Estado } from './estado';
+import { alinharContatoComLead } from '../../shared/alinhar-etiquetas';
+import type { LeadCrm } from '../../shared/crm-remoto';
 import { aplicarFiltroNaLista } from './filtro-lista';
 import { ListaPropria } from './lista-propria';
 import { abrirMenuRespostas, BotaoRespostas } from './painel-respostas';
@@ -182,6 +184,36 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
     );
   }
 
+  /**
+   * 0.7.90: contato e lead com as mesmas etiquetas de CLIENTE (só adiciona; interna nunca vai ao lead; uma vez por par contato+lead). Acontece ao abrir a faixa de
+   * um contato com lead e ao vincular um lead; sem relógio. O catálogo do CRM vem do cache do serviço (1 h).
+   */
+  function alinharEtiquetas(ref: RefContato, lead: LeadCrm, chave: string): void {
+    if (!leads || !podeContar) return;
+    const idDoContato = acharContato(estado.dados, ref)?.id;
+    const refComId = idDoContato ? { ...ref, contatoId: idDoContato } : ref;
+    void alinharContatoComLead(
+      {
+        dados: () => estado.dados,
+        repo: { garantirEtiquetaDoCrm: (t) => estado.fazer((r) => r.garantirEtiquetaDoCrm(t)), alternarEtiqueta: (rf, id) => estado.fazer((r) => r.alternarEtiqueta(rf, id)) },
+        leads,
+        arm: armazem,
+      },
+      refComId,
+      lead,
+      async () => {
+        const c = await leads.catalogoTags();
+        return c.ok ? c.tags : null;
+      },
+    )
+      .then((r) => {
+        if (encerrado) return;
+        if (r.lead && leadCache.chave === chave) leadCache.estado = { tipo: 'lead', lead: r.lead, desatualizado: false, pendentes: 0 };
+        if (r.paraOLead + r.paraOContato > 0) ciclo();
+      })
+      .catch(() => undefined);
+  }
+
   function buscarLead(ref: RefContato, chave: string): void {
     if (!leads) return;
     leadCache.em = Date.now();
@@ -195,6 +227,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
         (e) => {
           if (leadCache.chave !== chave) return;
           leadCache.estado = e.tipo === 'sugerido' && telefoneAuto.recusado(ref) ? { tipo: 'nao-encontrado', semTelefone: false } : e;
+          if (e.tipo === 'lead') alinharEtiquetas(ref, e.lead, chave);
         },
         (e: unknown) => {
           if (leadCache.chave === chave) leadCache.estado = { tipo: 'erro', erro: { tipo: 'rede', mensagem: e instanceof Error && e.message ? e.message : 'A extensão não respondeu.' } };
@@ -243,6 +276,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
       aplicar: (lead, pendente) => {
         const atual = leadCache.estado?.tipo === 'lead' ? leadCache.estado.pendentes : 0;
         leadCache.estado = { tipo: 'lead', lead, desatualizado: false, pendentes: pendente ? atual + 1 : 0 };
+        alinharEtiquetas(ref, lead, leadCache.chave); // 0.7.90: lead acabou de ser vinculado (qualquer caminho): contato e lead ficam com as mesmas etiquetas de cliente
         lerAcompanhando('cache'); // a ação pode ter posto/tirado o lead da lista (leitura local, sem rede)
         ciclo();
       },
@@ -297,7 +331,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
         ciclo();
       },
     };
-    faixa.atualizar(header, leadCache.estado, agora, acoes, textoResponsavelDoContato(ref));
+    faixa.atualizar(header, leadCache.estado, agora, acoes, textoResponsavelDoContato(ref), telefoneAuto.motivoDaEspera());
   }
 
   /** Mantém os botões do cabeçalho da conversa aberta (e fecha o painel se a conversa mudou). */

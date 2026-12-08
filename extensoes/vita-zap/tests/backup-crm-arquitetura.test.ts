@@ -129,7 +129,7 @@ describe('o que não pode vazar', () => {
 
   it('o manifesto: versão 0.7.77, só as permissões de sempre (alarms e downloads já existiam) e nenhum host novo', () => {
     const m = JSON.parse(readFileSync(join(RAIZ, 'public/manifest.json'), 'utf8')) as { version: string; permissions: string[]; host_permissions: string[] };
-    expect(m.version).toBe('0.7.89');
+    expect(m.version).toBe('0.7.90');
     expect([...m.permissions].sort()).toEqual(['alarms', 'downloads', 'notifications', 'scripting', 'sidePanel', 'storage']);
     expect(m.host_permissions).toEqual(['https://web.whatsapp.com/*', 'https://lembretes.salvitarn.com.br/*']);
     expect(JSON.stringify(m)).not.toContain('localhost');

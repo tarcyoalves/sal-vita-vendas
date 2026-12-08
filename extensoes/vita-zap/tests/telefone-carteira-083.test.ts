@@ -52,7 +52,7 @@ describe('o lead que a faixa mostra chega à Carteira', () => {
     expect(taskIdDoContato({ id: 'x', nome: NOME }, vinculos())).toBeNull();
     const r = await enviarCarteira(dep(), 'teste');
     expect(r).toMatchObject({ ok: true, enviados: 1 });
-    expect(itens()[0]).toMatchObject({ taskId: 77, telefone: '551193755815', etiquetas: [1] });
+    expect(itens()[0]).toMatchObject({ taskId: 77, telefone: '551193755815', etiquetas: expect.arrayContaining([1]) }); // 0.7.90: tags do lead que o contato não tinha também vêm para ele
     expect(gravadoPorNome(chrome, NOME)).toMatchObject({ telefone: '5511993755815', telefoneOrigem: 'lead' });
   });
 

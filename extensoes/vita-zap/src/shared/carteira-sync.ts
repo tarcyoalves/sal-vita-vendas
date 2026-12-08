@@ -31,10 +31,11 @@ import { repoDoFunil, subirPendentes } from './funil-sync';
 import type { SituacaoCarteiraAntiga } from './duplicados';
 import type { ArmazemChaves, LeadsCRM } from './leads';
 import { normalizarFilaDeRemocao, type RemocaoPendente } from './remocao-carteira';
+import { alinharEmLote } from './alinhar-etiquetas';
 import { enviarExtras, repoDosExtras, versaoDaExtensao } from './zap-extras';
 import type { RepositorioContatos } from './repositorio';
 
-export type RepoCarteira = RepositorioContatos & ArmazemChaves & Pick<LeadsCRM, 'conta' | 'carteiraDisponivel' | 'carteiraSincronizar' | 'carteiraListar' | 'catalogoTags'> & Partial<Pick<LeadsCRM, 'carteiraRemover'>>;
+export type RepoCarteira = RepositorioContatos & ArmazemChaves & Pick<LeadsCRM, 'conta' | 'carteiraDisponivel' | 'carteiraSincronizar' | 'carteiraListar' | 'catalogoTags'> & Partial<Pick<LeadsCRM, 'carteiraRemover' | 'alterarEtiquetas'>>;
 
 export interface DepsCarteira {
   repo: RepoCarteira;
@@ -175,6 +176,13 @@ export function aoCarteiraEnviada(fn: () => void): () => void {
  * confirmada do contato; o que recusa guarda o motivo e não se insiste. Antes sobe a fase pelo funil (mesma porta). Sem login ou com o CRM fora do ar:
  * nada se perde (a pendência é a diferença contra a foto).
  */
+/** 0.7.90: ver `alinharEmLote`. Sem o método `alterarEtiquetas` no repositório (testes antigos) não faz nada. Falha aqui nunca impede o envio. */
+async function alinharEtiquetasDosLeads(repo: RepoCarteira, vinculos: Record<string, number> | undefined): Promise<void> {
+  if (typeof repo.alterarEtiquetas !== 'function' || typeof repo.garantirEtiquetaDoCrm !== 'function' || typeof repo.alternarEtiqueta !== 'function') return;
+  const r = repo as RepoCarteira & Pick<LeadsCRM, 'alterarEtiquetas'>;
+  await alinharEmLote({ repo: r, leads: r, arm: r, carregar: (c) => r.carregar(c), catalogoTags: (o) => r.catalogoTags(o) }, vinculos).catch(() => 0);
+}
+
 export async function enviarCarteira(d: DepsCarteira, motivo: string): Promise<ResultadoEnvioCarteira> {
   const r = await emSerie(() => enviarAgora(d, motivo));
   if (r.ok) for (const f of [...ganchosPosEnvio]) { try { f(); } catch { /* o gancho nunca afeta a Carteira */ } }
@@ -195,6 +203,7 @@ async function enviarAgora(d: DepsCarteira, motivo: string): Promise<ResultadoEn
   try {
     vinculos = await vinculosDe(d.repo);
     await guardarTelefonesDosLeads(d.repo, vinculos); // 0.7.83: o lead vinculado sabe o telefone que o contato ainda não tem
+    await alinharEtiquetasDosLeads(d.repo, vinculos); // 0.7.90: etiqueta de cliente marcada antes do vínculo chega ao lead (só adiciona; até 30 contatos por envio)
     dados = await d.repo.carregar(['contatos', 'etiquetas']);
   } catch (e) {
     return { ...SEM_ENVIO, ok: false, motivo: mensagemDe(e), tipo: 'local' };

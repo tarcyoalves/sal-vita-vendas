@@ -5,7 +5,12 @@
 export type DonoDaTrava = 'campanha' | 'followup' | 'reativacao' | 'pedido' | 'manual' | 'conferencia' | 'triagem' | 'autoteste' | 'telefones';
 
 let dono: DonoDaTrava | null = null;
+/** 0.7.90: no intervalo entre contatos da campanha, o instante (epoch ms) até o qual o WhatsApp está livre para uma leitura curta (só leitura do número). null = não está no intervalo. */
+let livreAte: number | null = null;
 const ouvintes = new Set<() => void>();
+/** 0.7.90: enquanto alguém segura a trava, avisa os ouvintes a cada minuto (o espelho no WhatsApp renova a data; sem renovação ele ignora a trava depois de 10 min). */
+export const BATIDA_DA_TRAVA_MS = 60_000;
+let batida: ReturnType<typeof setInterval> | null = null;
 
 function avisar(): void {
   for (const fn of ouvintes) fn();
@@ -20,14 +25,29 @@ export function tentarTravar(quem: DonoDaTrava): boolean {
   if (dono !== null && dono !== quem) return false;
   if (dono !== quem) {
     dono = quem;
+    batida = setInterval(avisar, BATIDA_DA_TRAVA_MS);
     avisar();
   }
   return true;
 }
 
+export function livreAteDoIntervalo(): number | null {
+  return livreAte;
+}
+
+/** Publicado pelo Executor ao entrar na espera do intervalo (instante do próximo contato menos a margem) e limpo (null) ao sair dela, pausar ou parar. */
+export function definirLivreAte(ate: number | null): void {
+  if (livreAte === ate) return;
+  livreAte = ate;
+  avisar();
+}
+
 export function liberar(quem: DonoDaTrava): void {
   if (dono !== quem) return;
   dono = null;
+  livreAte = null;
+  if (batida) clearInterval(batida);
+  batida = null;
   avisar();
 }
 

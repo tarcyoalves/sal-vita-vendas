@@ -316,15 +316,16 @@ describe('painel do cliente: etiquetas do CRM e locais, com marcação múltipla
     (popover().querySelector('input[aria-label="Buscar etiquetas"]') as HTMLInputElement).value = '';
     (popover().querySelector('input[aria-label="Buscar etiquetas"]') as HTMLInputElement).dispatchEvent(new Event('input'));
     caixa('Quente').click();
-    await vi.waitFor(() => expect(chips()).toEqual(['Quente']));
+    // 0.7.90: "Cliente Ativo" já estava no lead e no catálogo do CRM: o alinhamento a trouxe para o contato.
+    await vi.waitFor(() => expect(chips().sort()).toEqual(['Cliente Ativo', 'Quente']));
     caixa('Reativar').click();
-    await vi.waitFor(() => expect(chips().sort()).toEqual(['Quente', 'Reativar']));
+    await vi.waitFor(() => expect(chips().sort()).toEqual(['Cliente Ativo', 'Quente', 'Reativar']));
     const locais = etiquetasLocais();
     expect(locais.find((e) => e.nome === 'Quente')).toMatchObject({ crmId: 3, cor: '#ef4444' });
     expect(ana()?.etiquetas.sort()).toEqual(locais.map((e) => e.id).sort());
     expect(marcada('Quente') && marcada('Reativar')).toBe(true);
     caixa('Quente').click();
-    await vi.waitFor(() => expect(chips()).toEqual(['Reativar']));
+    await vi.waitFor(() => expect(chips().sort()).toEqual(['Cliente Ativo', 'Reativar']));
   });
 
   it('SEM lead vinculado: fica no contato local e NADA é mandado ao CRM', async () => {
@@ -380,7 +381,7 @@ describe('painel do cliente: etiquetas do CRM e locais, com marcação múltipla
     crmFalso.forcarStatus = 500;
     caixa('Quente').click();
     await vi.waitFor(() => expect(textoPopover()).toContain('Pendente de envio ao CRM: 1 etiqueta'));
-    expect(chips()).toEqual(['Quente']); // continua marcada aqui
+    expect(chips().sort()).toEqual(['Cliente Ativo', 'Quente']); // continua marcada aqui (e a do lead, trazida pelo alinhamento da 0.7.90)
     expect(ana()?.etiquetasPendentes).toEqual({ adicionar: ['Quente'], remover: [] });
     expect(crmFalso.tasks[0].tags).toEqual(['Cliente Ativo']);
     crmFalso.forcarStatus = null;
@@ -445,10 +446,10 @@ describe('painel do cliente: etiquetas do CRM e locais, com marcação múltipla
     const c = contato('Ana Souza Cliente', { telefone: '5584999990000', etiquetas: ['l1'] });
     await iniciar(true, { 'vz.etiquetas': [etq('l1', 'Quente (antigo)', '#111111', 3)], 'vz.contatos': porId(c) });
     abrirPainelCliente();
-    await vi.waitFor(() => expect(etiquetasLocais()[0]?.nome).toBe('Quente'));
-    expect(etiquetasLocais()).toHaveLength(1);
-    expect(ana()?.etiquetas).toEqual(['l1']);
-    await vi.waitFor(() => expect(chips()).toEqual(['Quente']));
+    await vi.waitFor(() => expect(etiquetasLocais().find((e) => e.id === 'l1')?.nome).toBe('Quente'));
+    expect(etiquetasLocais().filter((e) => e.nome === 'Quente')).toHaveLength(1); // continua uma só (a "Cliente Ativo" do lead veio do alinhamento da 0.7.90)
+    expect(ana()?.etiquetas).toContain('l1');
+    await vi.waitFor(() => expect(chips().sort()).toEqual(['Cliente Ativo', 'Quente']));
   });
 });
 

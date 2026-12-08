@@ -12,6 +12,8 @@
 //            da linha (fase + etiquetas), com o nome inteiro no title. Nunca cobre texto.
 // A faixa começa na coluna do texto (esquerda do nome) e reserva a direita (contador de não lidas e alfinete). Nunca é mais larga que isso.
 
+import { encontrar } from '../selectors';
+
 /** Medidas da linha em px, relativas ao canto superior esquerdo dela. `null` = sem medida (linha oculta ou sem layout). */
 export interface MedidasLinha {
   altura: number;
@@ -81,5 +83,14 @@ export function medirLinha(el: HTMLElement): MedidasLinha | null {
     baixo = Math.max(baixo, b.bottom - r.top);
     esq = Math.min(esq, b.left - r.left);
   }
+  // 0.7.90: a prévia do WhatsApp real nem sempre tem texto (só o "✓✓" e emojis em <img>, ou ainda nem foi desenhada): medir só pelos textos fazia a faixa
+  // cair por cima dela. A borda de baixo da LINHA DA PRÉVIA ([data-testid="cell-frame-secondary"]) manda. Linha do WhatsApp real (tem o cartão) sem a prévia
+  // desenhada ou sem layout: sem medida confiável (textoBaixo null = faixa lateral, que não cobre nada) até a próxima leitura.
+  const previa = encontrar(el, 'previaDaLinha');
+  if (previa && !previa.closest('[data-vita-zap-linha]')) {
+    const b = previa.getBoundingClientRect();
+    if (b.height > 0 && b.width > 0) baixo = Math.max(baixo, b.bottom - r.top);
+    else baixo = -Infinity;
+  } else if (encontrar(el, 'cartaoDaLinha')) baixo = -Infinity;
   return { altura: r.height, largura: r.width, textoBaixo: Number.isFinite(baixo) ? baixo : null, textoEsq: Number.isFinite(esq) ? esq : null };
 }

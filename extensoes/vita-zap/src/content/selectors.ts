@@ -24,6 +24,12 @@ export const SELETORES = {
   /** Uma linha da lista de conversas (ou de resultados da busca). */
   linhaConversa: ['[role="listitem"]', '[role="row"]'],
 
+  /** 0.7.90: a linha da prévia da mensagem (✓✓, texto, emojis, contador) dentro da linha; a faixa dos selos é medida pela borda de baixo dela. */
+  previaDaLinha: ['[data-testid="cell-frame-secondary"]'],
+
+  /** 0.7.90: o cartão de uma linha do WhatsApp real (nome em cima, prévia embaixo). Se existe e a prévia ainda não foi desenhada, a linha não tem medida confiável. */
+  cartaoDaLinha: ['[data-testid="cell-frame-container"]'],
+
   /** Nome da conversa dentro da linha: o primeiro span com title. */
   tituloLinha: ['span[dir="auto"][title]', 'span[title]'],
 

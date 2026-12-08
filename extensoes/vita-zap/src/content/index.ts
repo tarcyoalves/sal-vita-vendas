@@ -5,7 +5,7 @@
 
 import type { EventoConteudo, PedidoConteudo, RespostaConteudo } from '../shared/mensagens';
 import { abrirConversaPorTelefoneSemRecarregar } from './abrir-por-telefone';
-import { marcarOcupado } from './ocupacao';
+import { esperarFimDaLeitura, marcarOcupado } from './ocupacao';
 import { diagnosticarRodape } from './envio-humano';
 import { lerTelefoneDaConversa } from './buscar-telefone';
 import { abrirEColar, colarAnexo, consultarEnvio, lerConversa, limparCaixa, pararObservacao, registrarBatimento } from './execucao';
@@ -93,6 +93,8 @@ async function tratar(pedido: PedidoConteudo): Promise<RespostaConteudo> {
     case 'colarAnexo':
       return colarAnexo(pedido.nome, pedido.arquivo, pedido.indice, pedido.envioAutomatico === true, emitir);
     case 'abrirEColar':
+      // 0.7.90: se a leitura automática do número (Dados do contato) está em curso, ela termina antes de abrir o próximo contato (teto de 8 s).
+      await esperarFimDaLeitura(TETO_ESPERA_LEITURA_MS);
       return abrirEColar(pedido.nome, pedido.texto, (texto, textoConfere) =>
         emitir({ tipo: 'vitaZap:envioDetectado', nome: pedido.nome, texto, textoConfere }),
         pedido.envioAutomatico,
@@ -101,6 +103,9 @@ async function tratar(pedido: PedidoConteudo): Promise<RespostaConteudo> {
       );
   }
 }
+
+/** Quanto o pedido abrirEColar espera uma leitura automática do número em curso. */
+const TETO_ESPERA_LEITURA_MS = 8000;
 
 if (!jaCarregado) chrome.runtime.onMessage.addListener((mensagem: PedidoConteudo, remetente, responder: (r: RespostaConteudo) => void) => {
   if (remetente.id !== chrome.runtime.id) return false;

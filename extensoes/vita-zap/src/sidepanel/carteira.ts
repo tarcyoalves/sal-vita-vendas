@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { CHAVES_CRM } from '../shared/crm-remoto';
 import { enviarCarteira, repoDaCarteira, sincronizarCarteira } from '../shared/carteira-sync';
 import type { ArmazemChaves } from '../shared/leads';
-import { assinarTrava, donoDaTrava } from './trava-whatsapp';
+import { assinarTrava, donoDaTrava, livreAteDoIntervalo } from './trava-whatsapp';
 
 /** Ao abrir o painel (depois de conectar ao CRM): pendentes + puxar. Sem login ou sem a Carteira no servidor: nenhuma chamada. */
 export function useCarteiraAoAbrir(repo: unknown, pronto: boolean): void {
@@ -28,7 +28,8 @@ export function useTravaDoPainelParaOWhatsapp(repo: Pick<ArmazemChaves, 'gravarC
   useEffect(() => {
     const espelhar = (): void => {
       const dono = donoDaTrava();
-      void repo.gravarChave(CHAVES_CRM.travaPainel, dono ? { dono, em: Date.now() } : null).catch(() => undefined);
+      const livreAte = livreAteDoIntervalo();
+      void repo.gravarChave(CHAVES_CRM.travaPainel, dono ? { dono, em: Date.now(), ...(livreAte != null ? { livreAte } : {}) } : null).catch(() => undefined);
     };
     const parar = assinarTrava(espelhar);
     const aoFechar = (): void => void repo.gravarChave(CHAVES_CRM.travaPainel, null).catch(() => undefined);

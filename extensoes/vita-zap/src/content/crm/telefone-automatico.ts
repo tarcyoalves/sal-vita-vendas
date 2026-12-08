@@ -12,8 +12,8 @@ import { acharContato } from '../../shared/crm-contatos';
 import { CHAVES_CRM } from '../../shared/crm-remoto';
 import type { RefContato } from '../../shared/crm-tipos';
 import type { ArmazemChaves } from '../../shared/leads';
-import { marcarFalha, marcarLeitura, marcarNaoVincular, marcarSucesso, normalizarMapaTelefone, podeAbrirDados, vinculaSemPerguntar, type LeituraDados, type MapaTelefoneLido, type MotivoLeitura } from '../../shared/telefone-auto';
-import { operacaoLongaEmAndamento, painelSegurandoWhatsapp } from '../ocupacao';
+import { decidirLeituraAutomatica, marcarFalha, marcarLeitura, marcarNaoVincular, marcarSucesso, normalizarMapaTelefone, podeAbrirDados, TEXTO_MOTIVO_ESPERA, vinculaSemPerguntar, type DecisaoLeitura, type LeituraDados, type MapaTelefoneLido, type MotivoLeitura, type TravaPainelLida } from '../../shared/telefone-auto';
+import { lerTravaDoPainel, marcarLendoDados, operacaoEmAndamentoAgora, terminouUltimaOperacaoEm } from '../ocupacao';
 import { encontrar } from '../selectors';
 import type { Estado } from './estado';
 
@@ -31,6 +31,8 @@ export interface DepsTelefoneAuto {
 const DIGITACAO_RECENTE_MS = 5000;
 /** Quanto a conversa precisa estar aberta antes de ler (as mensagens e o cabeçalho levam um instante para aparecer). */
 export const ESPERA_PADRAO_MS = 1200;
+/** A trava do painel é relida no máximo a cada tanto (só quando há uma conversa sem número aberta; sem relógio novo: pega carona no ciclo que já existe). */
+const RELER_TRAVA_MS = 5000;
 
 export class TelefoneAutomatico {
   private chaveAtual = '';
@@ -38,6 +40,11 @@ export class TelefoneAutomatico {
   private lendo = false;
   private readonly feitos = new Set<string>();
   private mapa: MapaTelefoneLido = {};
+  private trava: TravaPainelLida | null = null;
+  private travaLidaEm = -Infinity;
+  private lendoTrava = false;
+  private refAtual: RefContato | null = null;
+  private motivo: string | null = null;
   private ultimaTecla = 0;
   private readonly aoTecla = (): void => {
     this.ultimaTecla = this.d.agora();
@@ -96,8 +103,15 @@ export class TelefoneAutomatico {
    * há nada a fazer. Sem número, tenta os Dados do contato (uma vez por conversa aberta, e no máximo 1 vez a cada 7 dias por contato).
    */
   atualizar(ref: RefContato | null): void {
+    this.avaliar(ref, false);
+  }
+
+  /** `assincrono`: veio de uma leitura que acabou fora do ciclo; se o motivo mudou, manda redesenhar (no ciclo normal a faixa é desenhada logo depois). */
+  private avaliar(ref: RefContato | null, assincrono: boolean): void {
+    this.refAtual = ref;
     if (!ref) {
       this.chaveAtual = '';
+      this.definirMotivo(null, assincrono);
       return;
     }
     const chave = chaveDaConversa(ref.nome);
@@ -105,22 +119,72 @@ export class TelefoneAutomatico {
       this.chaveAtual = chave;
       this.abertaEm = this.d.agora();
     }
-    if (ref.telefone || this.lendo || this.feitos.has(chave)) return;
+    if (ref.telefone || this.lendo || this.feitos.has(chave)) {
+      this.definirMotivo(null, assincrono);
+      return;
+    }
     if (this.d.agora() - this.abertaEm < (this.d.esperaMs ?? ESPERA_PADRAO_MS)) return;
     // 0.7.85 (pedido do dono): toda conversa INDIVIDUAL aberta tem o número lido logo ao abrir, não só a de cliente. Grupo é recusado em
     // lerDadosDoContato (ícone de grupo e painel de grupo). O número fica na memória deste computador; só vai ao CRM se o contato estiver na Carteira.
-    if (operacaoLongaEmAndamento(this.d.agora()) || this.digitando() || !podeAbrirDados(this.mapa, chave, this.d.agora())) return;
+    this.reler();
+    const d = this.decidir(chave, this.trava);
+    this.definirMotivo(d.ler ? null : TEXTO_MOTIVO_ESPERA[d.motivo], assincrono);
+    if (!d.ler) return;
     this.lendo = true;
     void this.lerOsDados(ref, chave).finally(() => {
       this.lendo = false;
+      // Mostra o motivo (já tentei / esperando a campanha...) logo depois da tentativa, sem esperar o próximo ciclo.
+      if (this.refAtual && chaveDaConversa(this.refAtual.nome) === chave) this.avaliar(this.refAtual, true);
     });
   }
 
-  private async lerOsDados(ref: RefContato, chave: string): Promise<void> {
+  /** 0.7.90: por que a leitura automática do número NÃO aconteceu nesta conversa (texto curto para a faixa), ou null. Só devolve o que já foi decidido no ciclo. */
+  motivoDaEspera(): string | null {
+    return this.motivo;
+  }
+
+  private decidir(chave: string, trava: TravaPainelLida | null): DecisaoLeitura {
+    const agora = this.d.agora();
+    return decidirLeituraAutomatica({
+      agora,
+      digitando: this.digitando(),
+      podeAbrir: podeAbrirDados(this.mapa, chave, agora),
+      ultimaFoiSucesso: this.mapa[chave]?.ok === true,
+      emAndamento: operacaoEmAndamentoAgora(),
+      terminouEm: terminouUltimaOperacaoEm(),
+      trava,
+    });
+  }
+
+  private definirMotivo(m: string | null, redesenhar: boolean): void {
+    if (m === this.motivo) return;
+    this.motivo = m;
+    if (redesenhar) this.d.aoMudar();
+  }
+
+  /** Relê a trava do painel (no máximo a cada 5 s) e reavalia quando ela chega. Depois da primeira leitura a decisão deste ciclo já usa a trava guardada. */
+  private reler(): void {
     const arm = this.armazem();
-    if (arm && (await painelSegurandoWhatsapp((k) => arm.lerChave(k), this.d.agora()))) return;
-    // Pode ter começado a digitar ou a conversa pode ter mudado enquanto lia a trava.
-    if (this.digitando() || operacaoLongaEmAndamento(this.d.agora()) || this.chaveAtual !== chave) return;
+    if (!arm || this.lendoTrava || this.d.agora() - this.travaLidaEm < RELER_TRAVA_MS) return;
+    this.lendoTrava = true;
+    void lerTravaDoPainel((k) => arm.lerChave(k))
+      .then((t) => {
+        this.trava = t;
+        this.travaLidaEm = this.d.agora();
+      })
+      .finally(() => {
+        this.lendoTrava = false;
+        if (this.refAtual) this.avaliar(this.refAtual, true);
+      });
+  }
+
+  private async lerOsDados(ref: RefContato, chave: string): Promise<void> {
+    // Trava recém-lida (não a guardada): pode ter mudado desde o último ciclo. Também pode ter começado a digitar ou a conversa pode ter mudado.
+    const arm = this.armazem();
+    const trava = arm ? await lerTravaDoPainel((k) => arm.lerChave(k)) : null;
+    this.trava = trava;
+    this.travaLidaEm = this.d.agora();
+    if (this.chaveAtual !== chave || !this.decidir(chave, trava).ler) return;
     // Anota ANTES de abrir, já como FALHA: se algo travar no meio, só espera 1 dia (0.7.83: antes eram 7 dias, e uma leitura que não achava o número
     // bloqueava o contato por uma semana sem ninguém saber).
     this.feitos.add(chave);
@@ -128,6 +192,7 @@ export class TelefoneAutomatico {
     this.guardar();
     let motivo: MotivoLeitura = 'sem-numero';
     let achou = false;
+    marcarLendoDados(true); // o Executor espera isto acabar antes de abrir o próximo contato
     try {
       const r = await this.d.lerDados(); // guarda o número na memória de telefones (e no contato, se ele já existe)
       if (typeof r === 'string') achou = true;
@@ -137,6 +202,8 @@ export class TelefoneAutomatico {
       }
     } catch {
       motivo = 'painel-nao-abriu';
+    } finally {
+      marcarLendoDados(false);
     }
     if (achou) {
       this.mapa = marcarSucesso(this.mapa, chave, this.d.agora()); // leitura boa vale 7 dias

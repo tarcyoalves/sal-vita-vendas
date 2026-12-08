@@ -49,6 +49,8 @@ import type { EventoConteudo, PedidoConteudo, RespostaConteudo } from '../shared
 import { type BaseDaDecisao, conferirAntesDeEnviar } from '../shared/reler-antes';
 import { contarEnviosHoje, podeAbrirProximo, sortearIntervaloSeg } from '../shared/politica';
 import type { ResultadoTrava } from '../shared/trava-agendamento';
+import { MARGEM_DO_PROXIMO_MS } from '../shared/telefone-auto';
+import { definirLivreAte } from './trava-whatsapp';
 
 export interface DependenciasExecutor {
   db: Banco;
@@ -241,6 +243,8 @@ export class Executor {
 
   private publicar(parcial: Partial<EstadoExecutor>): void {
     this.estado = { ...this.estado, ...parcial };
+    // 0.7.90: a espera do intervalo libera o WhatsApp para a leitura (só leitura) do número da conversa aberta até 15 s antes do próximo contato; qualquer outra fase (abrindo, pausada, concluída) limpa.
+    if (parcial.fase !== undefined) definirLivreAte(parcial.fase === 'intervalo' && this.estado.liberaEm != null ? this.estado.liberaEm - MARGEM_DO_PROXIMO_MS : null);
     for (const fn of this.ouvintes) fn(this.estado);
   }
 

@@ -68,12 +68,12 @@ export function anotarLinha(el: HTMLElement, selo: SeloDaLinha | null, chaveConv
   }
   const chave = `${chaveConversa}|${selo.idade ?? ''}|${selo.aoDispensar ? 'd' : ''}|${selo.fase ?? ''}|${(selo.etiquetas ?? []).map((e) => `${e.nome}:${e.cor}`).join(',')}|${selo.maisEtiquetas ?? 0}`;
   if (reg && reg.host.host.isConnected && reg.chave === chave) {
-    if (!reg.medido) {
-      const m = medirLinha(el);
-      if (m != null && m.textoBaixo != null) {
-        reg.medido = true;
-        reg.geometria = aplicarGeometria(reg, calcularFaixa(m, reg.interativo));
-      }
+    // 0.7.90: mede de novo A CADA ciclo (já existente; só lê o layout e só escreve se a geometria mudou): a prévia pode ter sido desenhada depois do selo, ou a
+    // linha pode ter mudado de conteúdo/tamanho. Sem layout (linha oculta) não mexe em nada.
+    const m = medirLinha(el);
+    if (m != null) {
+      reg.medido = m.textoBaixo != null;
+      reg.geometria = aplicarGeometria(reg, calcularFaixa(m, reg.interativo));
     }
     return;
   }

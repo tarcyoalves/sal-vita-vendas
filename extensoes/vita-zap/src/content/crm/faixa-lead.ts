@@ -57,7 +57,7 @@ export class FaixaLead {
   }
 
   /** `estado` null (ou sem-login sem erro) = sem faixa. `header` null = nenhuma conversa aberta. */
-  atualizar(header: HTMLElement | null, estado: EstadoLead | null, agora: Date, acoes: AcoesFaixa, responsavel: string | null = null): void {
+  atualizar(header: HTMLElement | null, estado: EstadoLead | null, agora: Date, acoes: AcoesFaixa, responsavel: string | null = null, motivoLeitura: string | null = null): void {
     if (!header || !estado || (estado.tipo === 'sem-login' && !estado.erro)) {
       this.remover();
       return;
@@ -68,17 +68,17 @@ export class FaixaLead {
     }
     sincronizarTema(this.h.host);
     // Os tempos relativos ("amanhã 09:00") dependem do dia: entram na chave de redesenho.
-    const chave = JSON.stringify([estado, estado.tipo === 'lead' && estado.lead.lembreteEm ? formatarVencimento(estado.lead.lembreteEm, agora) : '', responsavel]);
+    const chave = JSON.stringify([estado, estado.tipo === 'lead' && estado.lead.lembreteEm ? formatarVencimento(estado.lead.lembreteEm, agora) : '', responsavel, estado.tipo === 'nao-encontrado' && estado.semTelefone ? motivoLeitura : null]);
     if (chave === this.chaveRender) return;
     this.chaveRender = chave;
-    this.h.conteudo.replaceChildren(this.montar(estado, agora, acoes, responsavel));
+    this.h.conteudo.replaceChildren(this.montar(estado, agora, acoes, responsavel, motivoLeitura));
   }
 
   private botao(rotulo: string, aoClicar: (a: HTMLElement) => void, classe = 'btn'): HTMLButtonElement {
     return h('button', { class: classe, type: 'button', onclick: (e) => aoClicar(e.currentTarget as HTMLElement) }, rotulo);
   }
 
-  private montar(estado: EstadoLead, agora: Date, a: AcoesFaixa, responsavel: string | null): HTMLElement {
+  private montar(estado: EstadoLead, agora: Date, a: AcoesFaixa, responsavel: string | null, motivoLeitura: string | null = null): HTMLElement {
     const faixa = h('div', { class: 'faixa' });
     if (estado.tipo === 'sem-login' || estado.tipo === 'erro') {
       const erro = estado.erro;
@@ -89,6 +89,7 @@ export class FaixaLead {
     if (estado.tipo === 'nao-encontrado') {
       faixa.append(
         h('span', { class: 'dica' }, estado.semTelefone ? 'Sem lead no CRM (não achei o telefone desta conversa).' : 'Sem lead no CRM com este telefone.'),
+        ...(estado.semTelefone && motivoLeitura ? [h('span', { class: 'dica', 'data-motivo-leitura': '' }, motivoLeitura)] : []),
         ...(estado.semTelefone && a.lerTelefone ? [this.botao('Ler telefone desta conversa', a.lerTelefone)] : []),
         this.botao('Vincular a um lead', a.vincular),
         this.botao('Criar lead', a.criar, 'btn pri'),
@@ -112,7 +113,7 @@ export class FaixaLead {
     return this.montarLead(faixa, estado.lead, estado, agora, a, responsavel);
   }
 
-  private montarLead(faixa: HTMLElement, lead: LeadCrm, estado: Extract<EstadoLead, { tipo: 'lead' }>, agora: Date, a: AcoesFaixa, responsavel: string | null): HTMLElement {
+  private montarLead(faixa: HTMLElement, lead: LeadCrm, estado: Extract<EstadoLead, { tipo: 'lead' }>, agora: Date, a: AcoesFaixa, responsavel: string | null, motivoLeitura: string | null = null): HTMLElement {
     const acompanhando = lead.etiquetas.includes(ETIQUETA_ACOMPANHAR);
     const etiquetas = lead.etiquetas.filter((t) => t !== ETIQUETA_ACOMPANHAR); // o selo "Em acompanhamento" já a representa
     const linha1 = h('div', { class: 'faixa-linha' });

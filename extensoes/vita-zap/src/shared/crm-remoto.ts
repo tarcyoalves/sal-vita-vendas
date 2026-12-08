@@ -80,8 +80,10 @@ export const CHAVES_CRM = {
   carteiraRemover: 'vz.crm.carteiraRemover',
   /** Telefone lido do WhatsApp por conversa (chave → quando abriu os Dados do contato), para não repetir em 7 dias. */
   telefoneLido: 'vz.crm.telefoneLido',
-  /** O painel está usando o WhatsApp (campanha, follow-up, reativação, conferência, triagem...)? { dono, em } ou null. Vale 2 h (painel que fechou no meio). */
+  /** O painel está usando o WhatsApp (campanha, follow-up, reativação, conferência, triagem...)? { dono, em, livreAte? } ou null. O painel renova `em` a cada minuto; o WhatsApp ignora trava sem renovação há mais de 10 min. */
   travaPainel: 'vz.crm.travaPainel',
+  /** 0.7.90: pares contato+lead cujas etiquetas já foram alinhadas (contato -> id do lead). */
+  etiquetasAlinhadas: 'vz.crm.etiquetasAlinhadas',
 } as const;
 
 /** Etiqueta do CRM dos clientes prestes a fechar que não podem ser esquecidos (botão "Acompanhar"). */
