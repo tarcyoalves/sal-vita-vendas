@@ -16,6 +16,7 @@ import { hojeNoFuso } from './datas';
 import {
   absorverNomes,
   adotarUsuarioTransporte,
+  desfazerNaoTransporte,
   confirmarEnvioTransporte,
   contarPendentesTransporte,
   definirPalavras,
@@ -85,6 +86,7 @@ const mudarTransporte = (repo: ArmazemSerial, fn: (e: EstadoTransporte) => Estad
   mudarChave<EstadoTransporte>(repo, CHAVE_TRANSPORTE, (b) => fn(normalizarEstadoTransporte(b)));
 
 export const marcarTransporteNoRepo = (repo: ArmazemSerial, ref: FonteDeNome, marca: MarcaManual, agora: number = Date.now()): Promise<EstadoTransporte> => mudarTransporte(repo, (e) => marcarComoTransporte(e, ref, marca, agora));
+export const desfazerNaoTransporteNoRepo = (repo: ArmazemSerial, nomeHash: string): Promise<EstadoTransporte> => mudarTransporte(repo, (e) => desfazerNaoTransporte(e, nomeHash));
 export const naoEhTransporteNoRepo = (repo: ArmazemSerial, ref: FonteDeNome): Promise<EstadoTransporte> => mudarTransporte(repo, (e) => marcarComoNaoTransporte(e, ref));
 export const editarTransporteNoRepo = (repo: ArmazemSerial, nomeHash: string, edicao: EdicaoTransporte, agora: number = Date.now()): Promise<EstadoTransporte> => mudarTransporte(repo, (e) => editarTransportador(e, nomeHash, edicao, agora));
 export const definirPalavrasNoRepo = (repo: ArmazemSerial, palavras: PalavrasTransporte | null): Promise<EstadoTransporte> => mudarTransporte(repo, (e) => definirPalavras(e, palavras));

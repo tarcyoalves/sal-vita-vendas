@@ -16,6 +16,7 @@ export const LOTE_TRANSPORTE = 200;
 export const REVALIDAR_TRANSPORTE_INDISPONIVEL_MS = 24 * 60 * 60_000;
 /** Teto da lista local (proteção do armazenamento). */
 export const MAX_TRANSPORTADORES = 5000;
+const MAX_RETIRADOS = 1000;
 
 export type OrigemTransporte = 'nome' | 'manual';
 
@@ -34,6 +35,8 @@ export interface Transportador {
   regioes: string[];
   notas?: string;
   origem: OrigemTransporte;
+  /** 0.7.91: a palavra da lista que fez a detecção pelo nome ("MOTO"); ausente em quem foi marcado à mão ou veio de antes. Fica só aqui: não vai ao CRM. */
+  detectadoPor?: string;
   /** O atendente mudou tipo, cidade, UF ou regiões à mão: a detecção pelo nome não sobrescreve mais. */
   editadoEm?: number;
   atualizadoEm: number;
@@ -49,6 +52,8 @@ export interface EstadoTransporte {
   itens: Record<string, Transportador>;
   /** Hashes de nome que o atendente disse "Não é transporte". */
   excluidos: string[];
+  /** 0.7.91: quem foi retirado ("Não é transporte"), por hash do nome, para a visão "Retirados" e o "Desfazer". Opcional (estado antigo não tem). */
+  retirados?: Record<string, Transportador>;
   /** O que o CRM já confirmou, por hash do nome (assinatura do que foi enviado). */
   fotos: Record<string, string>;
   enviadoEm: number | null;
@@ -93,6 +98,7 @@ function normalizarItem(bruto: unknown): Transportador | null {
     regioes: sanearUfs(o.regioes),
     ...(texto(o.notas, 2000) ? { notas: texto(o.notas, 2000)! } : {}),
     origem: o.origem === 'manual' ? 'manual' : 'nome',
+    ...(texto(o.detectadoPor, 30) ? { detectadoPor: texto(o.detectadoPor, 30)! } : {}),
     ...(typeof o.editadoEm === 'number' && Number.isFinite(o.editadoEm) ? { editadoEm: o.editadoEm } : {}),
     atualizadoEm: typeof o.atualizadoEm === 'number' && Number.isFinite(o.atualizadoEm) ? o.atualizadoEm : 0,
   };
@@ -109,11 +115,18 @@ export function normalizarEstadoTransporte(bruto: unknown): EstadoTransporte {
   }
   const fotos: Record<string, string> = {};
   if (typeof o.fotos === 'object' && o.fotos !== null) for (const [k, v] of Object.entries(o.fotos as Record<string, unknown>)) if (typeof v === 'string' && k in itens) fotos[k] = v;
+  const retirados: Record<string, Transportador> = {};
+  const listaRetirados = typeof o.retirados === 'object' && o.retirados !== null ? Object.values(o.retirados as Record<string, unknown>) : [];
+  for (const b of listaRetirados.slice(0, MAX_RETIRADOS)) {
+    const i = normalizarItem(b);
+    if (i) retirados[i.nomeHash] = i;
+  }
   return {
     versao: 1,
     usuarioId: typeof o.usuarioId === 'number' && Number.isFinite(o.usuarioId) ? o.usuarioId : null,
     palavras: o.palavras == null ? null : normalizarPalavras(o.palavras),
     itens,
+    ...(Object.keys(retirados).length > 0 ? { retirados } : {}),
     excluidos: [...new Set((Array.isArray(o.excluidos) ? o.excluidos : []).filter((x): x is string => typeof x === 'string' && x !== ''))].slice(0, MAX_TRANSPORTADORES),
     fotos,
     enviadoEm: typeof o.enviadoEm === 'number' && Number.isFinite(o.enviadoEm) ? o.enviadoEm : null,
@@ -174,6 +187,7 @@ export function absorverNomes(e: EstadoTransporte, fontes: readonly FonteDeNome[
       regioes: existente && existente.regioes.length > 0 ? existente.regioes : d.uf ? [d.uf] : [],
       ...(existente?.notas ? { notas: existente.notas } : {}),
       origem: 'nome',
+      ...(d.palavra ? { detectadoPor: d.palavra } : {}),
       atualizadoEm: agora,
     };
     if (existente && igual(existente, { ...novo, atualizadoEm: existente.atualizadoEm })) continue;
@@ -221,14 +235,25 @@ export function marcarComoTransporte(e: EstadoTransporte, ref: FonteDeNome, marc
   return { ...e, itens: { ...e.itens, [nomeHash]: item }, excluidos: e.excluidos.filter((h) => h !== nomeHash) };
 }
 
-/** "Não é transporte": sai da lista local e não volta sozinho. O que já está no CRM continua lá (só um administrador remove). */
+/**
+ * "Não é transporte" (popover do contato e botão "Retirar" da aba Transportes): sai da lista local e não volta sozinho. O que já está no CRM continua
+ * lá (só staff remove). 0.7.91: o item fica guardado em `retirados` para a visão "Retirados" e o "Desfazer".
+ */
 export function marcarComoNaoTransporte(e: EstadoTransporte, ref: FonteDeNome): EstadoTransporte {
   const nome = (ref.nome ?? '').replace(/\s+/g, ' ').trim();
   if (nome === '') return e;
   const nomeHash = hashDoNome(nome);
   const { [nomeHash]: _fora, ...itens } = e.itens;
   const { [nomeHash]: _foto, ...fotos } = e.fotos;
-  return { ...e, itens, fotos, excluidos: e.excluidos.includes(nomeHash) ? e.excluidos : [...e.excluidos, nomeHash] };
+  const retirados = _fora && (nomeHash in (e.retirados ?? {}) || Object.keys(e.retirados ?? {}).length < MAX_RETIRADOS) ? { ...(e.retirados ?? {}), [nomeHash]: _fora } : e.retirados;
+  return { ...e, itens, fotos, ...(retirados ? { retirados } : {}), excluidos: e.excluidos.includes(nomeHash) ? e.excluidos : [...e.excluidos, nomeHash] };
+}
+
+/** 0.7.91: "Desfazer" do retirado: volta para a lista local (e para o próximo envio ao CRM) e deixa de ser excluído. Sem o registro guardado, só tira da exclusão. */
+export function desfazerNaoTransporte(e: EstadoTransporte, nomeHash: string): EstadoTransporte {
+  const { [nomeHash]: volta, ...retirados } = e.retirados ?? {};
+  const itens = volta && !(nomeHash in e.itens) ? { ...e.itens, [nomeHash]: volta } : e.itens;
+  return { ...e, itens, excluidos: e.excluidos.filter((h) => h !== nomeHash), ...(Object.keys(retirados).length > 0 ? { retirados } : { retirados: undefined }) };
 }
 
 export interface EdicaoTransporte {
@@ -282,9 +307,10 @@ export function adotarUsuarioTransporte(e: EstadoTransporte, usuarioId: number):
 export function mesclarTransporte(atual: EstadoTransporte, vindo: EstadoTransporte, modo: 'mesclar' | 'substituir'): EstadoTransporte {
   if (modo === 'substituir') return { ...vindo, usuarioId: atual.usuarioId ?? vindo.usuarioId, fotos: {}, enviadoEm: null, tentouEm: null };
   const excluidos = [...new Set([...atual.excluidos, ...vindo.excluidos])];
+  const retirados = { ...(vindo.retirados ?? {}), ...(atual.retirados ?? {}) };
   const itens = { ...atual.itens };
   for (const [h, i] of Object.entries(vindo.itens)) if (!(h in itens) && !excluidos.includes(h) && Object.keys(itens).length < MAX_TRANSPORTADORES) itens[h] = i;
-  return { ...atual, palavras: atual.palavras ?? vindo.palavras, itens, excluidos, fotos: Object.fromEntries(Object.entries(atual.fotos).filter(([h]) => h in itens)) };
+  return { ...atual, palavras: atual.palavras ?? vindo.palavras, itens, excluidos, ...(Object.keys(retirados).length > 0 ? { retirados } : {}), fotos: Object.fromEntries(Object.entries(atual.fotos).filter(([h]) => h in itens)) };
 }
 
 // ── O que vai ao CRM ────────────────────────────────────────────────────────

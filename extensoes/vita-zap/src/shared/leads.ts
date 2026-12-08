@@ -205,6 +205,8 @@ export interface LeadsCRM {
   transporteSincronizar(itens: ItemTransporteNoFio[], motivo: string): Promise<ResultadoFunil<{ criados: number; atualizados: number }>>;
   /** UMA página da base da empresa. Só por clique. */
   transporteListar(p: PedidoListarTransporte, motivo: string): Promise<ResultadoFunil<{ pagina: PaginaTransporte }>>;
+  /** 0.7.91: tira UM registro da base da empresa. Só staff (admin/gerente); os demais recebem `tipo: 'proibido'`. Só por clique. */
+  transporteRemover(id: number, motivo: string): Promise<ResultadoFunil<{ removido: true }>>;
 
   // "Pedir à IA" e orientações do dono (v0.7.57). Nada aqui envia mensagem de WhatsApp.
   /** Passo 1: o pedido em português vira um plano (zapIa.interpretarPedido). Não lê conversa nenhuma. */
@@ -247,7 +249,7 @@ export const METODOS_LEADS = [
   'funilListar', 'funilSalvar', 'funilTransferir', 'funilAtendentes', 'funilHistorico',
   'carteiraDisponivel', 'carteiraCriarEtiqueta', 'carteiraSincronizar', 'carteiraListar', 'carteiraRemover', 'leadsPorTelefone',
   'backupCrmEnviarParte', 'backupCrmListar', 'backupCrmBaixarParte',
-  'atividadeDisponivel', 'atividadeRegistrar', 'transporteDisponivel', 'transporteSincronizar', 'transporteListar',
+  'atividadeDisponivel', 'atividadeRegistrar', 'transporteDisponivel', 'transporteSincronizar', 'transporteListar', 'transporteRemover',
 ] as const satisfies ReadonlyArray<keyof LeadsCRM>;
 
 export function ehLeadsCRM(r: unknown): r is LeadsCRM {

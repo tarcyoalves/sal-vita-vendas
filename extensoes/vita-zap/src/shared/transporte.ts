@@ -67,13 +67,16 @@ function palavrasDoNome(nome: string): string[] {
   return nome.split(/[^\p{L}\p{N}]+/u).filter((p) => p !== '');
 }
 
-function bate(palavra: string, lista: readonly string[]): boolean {
+/** A palavra da lista que bate com a palavra do nome (ex.: "MOTO"), ou null. */
+function quemBate(palavra: string, lista: readonly string[]): string | null {
   const p = semAcentoMaiusculo(palavra);
   for (const item of lista) {
-    if (item.endsWith('*') ? p.startsWith(item.slice(0, -1)) : p === item) return true;
+    if (item.endsWith('*') ? p.startsWith(item.slice(0, -1)) : p === item) return item;
   }
-  return false;
+  return null;
 }
+
+const bate = (palavra: string, lista: readonly string[]): boolean => quemBate(palavra, lista) != null;
 
 const PEQUENAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
 
@@ -102,6 +105,8 @@ export interface TransporteDetectado {
   uf?: string;
   /** A UF veio do nome (true) ou do DDD do telefone (false). */
   ufDoNome: boolean;
+  /** 0.7.91: a palavra da lista (aba Dados) que fez a detecção, como está na lista ("MOTO", "TRANSP"). */
+  palavra: string;
 }
 
 export interface OpcoesDeteccao {
@@ -120,10 +125,16 @@ export function detectarTransporte(nome: string, opcoes: OpcoesDeteccao = {}): T
   if (toks.length === 0) return null;
   let idxTipo = -1;
   let tipo: TipoTransporte | null = null;
+  let palavraQueBateu = '';
   for (let i = 0; i < toks.length && tipo == null; i += 1) {
-    if (bate(toks[i]!, palavras.motorista)) tipo = 'motorista';
-    else if (bate(toks[i]!, palavras.transportadora)) tipo = 'transportadora';
-    if (tipo) idxTipo = i;
+    const m = quemBate(toks[i]!, palavras.motorista);
+    const t = m == null ? quemBate(toks[i]!, palavras.transportadora) : null;
+    if (m != null) tipo = 'motorista';
+    else if (t != null) tipo = 'transportadora';
+    if (tipo) {
+      idxTipo = i;
+      palavraQueBateu = (m ?? t)!;
+    }
   }
   if (!tipo) return null;
 
@@ -158,6 +169,7 @@ export function detectarTransporte(nome: string, opcoes: OpcoesDeteccao = {}): T
     ...(cidadePartes.length > 0 ? { cidade: capitalizar(cidadePartes).slice(0, 80) } : {}),
     ...(uf ? { uf } : {}),
     ufDoNome: ufNoNome != null,
+    palavra: palavraQueBateu,
   };
 }
 

@@ -158,5 +158,13 @@ export function tratarTransporte(x: ExtrasFalso, caminho: string, dados: unknown
       contagemPorUf,
     });
   }
+  if (caminho === 'zapTransporte.remover') {
+    x.transporte.chamadas.push({ remover: d });
+    if (ator.papel !== 'admin' && ator.papel !== 'manager') return { ok: false, status: 403, code: 'FORBIDDEN', message: 'Acesso restrito' };
+    const i = x.transporte.linhas.findIndex((l) => l.id === d.id);
+    if (i < 0) return { ok: false, status: 404, code: 'NOT_FOUND', message: 'Registro não encontrado.' };
+    x.transporte.linhas.splice(i, 1);
+    return ok({ ok: true });
+  }
   return { ok: false, status: 404, code: 'NOT_FOUND', message: `procedure ${caminho} desconhecida` };
 }

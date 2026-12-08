@@ -1666,3 +1666,9 @@ Decisão do dono: guardar uma cópia dos dados de cada atendente **no CRM**, soz
 - **Tamanho real:** os números acima vêm de dados sintéticos; o tamanho das cópias dos atendentes reais não foi medido.
 - **Fim de semana e feriado:** as janelas valem todos os dias (não há regra de expediente); se o Chrome estiver aberto no domingo, o CRM recebe uma gravação por janela.
 - O `chrome.alarms` do Chrome pode atrasar um alarme (computador em suspensão): a recuperação cobre, mas o horário exato de 11:45 e 17:45 não é garantido.
+
+### 3.24 Lista negra na aba Clientes e "Retirar" na aba Transportes (v0.7.91)
+
+- Aba Clientes: cada cartão tem "Bloquear envios". A escolha abre com "Nunca mais (lista negra)" em primeiro lugar e os prazos de 30, 60 e 90 dias ou até uma data como alternativas; antes de gravar, uma confirmação diz que o contato não recebe campanha, follow-up nem reativação de nenhum atendente. Grava pelo mesmo caminho do "Não enviar mais" (aqui e na equipe/CRM). O cartão bloqueado mostra o selo "Bloqueado: nunca enviar" (ou "Pausado até DD/MM") e o botão vira "Desbloquear", que desfaz aqui e no CRM (se o CRM estiver fora, a mensagem diz o que ficou pendente).
+- Filtro "Bloqueados (N)": mostra TODOS os registros de "não enviar mais" vigentes (também quem não aparece como cliente), com prazo, motivo, origem, quando e "Desbloquear".
+- Aba Transportes: "Retirar (não é transporte)" em cada item (mesma exclusão do popover; o contato não volta na varredura), o nome completo do WhatsApp e a palavra que fez a detecção em cada item, visão "Retirados (N)" com "Desfazer". Admin e gerente também retiram da base da empresa no CRM (uma chamada, só no clique); os demais recebem o aviso de que só o admin retira lá.

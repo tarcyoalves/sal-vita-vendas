@@ -1122,6 +1122,10 @@ export class ServicoCrm implements LeadsCRM {
     return this.exclusivo(`transporte: ler a base da empresa (${motivo})`, async () => this.anotarRouter(CHAVES_CRM.transporteDisp, transporte.MOTIVO_SEM_TRANSPORTE, await transporte.listar(this.apoioFunil(), p)));
   }
 
+  transporteRemover(id: number, motivo: string): Promise<funil.ResultadoFunil<{ removido: true }>> {
+    return this.exclusivo(`transporte: retirar da base da empresa (${motivo})`, async () => this.anotarRouter(CHAVES_CRM.transporteDisp, transporte.MOTIVO_SEM_TRANSPORTE, await transporte.remover(this.apoioFunil(), id)));
+  }
+
   carteiraCriarEtiqueta(p: { nome: string; cor?: string }): Promise<funil.ResultadoFunil<{ etiqueta: carteira.EtiquetaCriada }>> {
     return this.exclusivo('carteira: criar etiqueta de cliente (ação do usuário)', async () => this.anotarCarteira(await carteira.criarEtiqueta(this.apoioFunil(), p)));
   }

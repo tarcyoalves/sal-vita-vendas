@@ -345,7 +345,7 @@ export function App() {
         {aba === 'lembretes' && <Lembretes crm={crm} />}
         {aba === 'acompanhar' && <Acompanhar crm={crm} acompanhando={acompanhando} />}
         {aba === 'transportes' && <Transportes crm={crm} aoCampanha={(modo) => { setListaExterna({ nonce: Date.now(), modo }); setAba('previa'); }} />}
-        {aba === 'clientes' && <Clientes crm={crm} faseInicial={faseClientes} />}
+        {aba === 'clientes' && <Clientes crm={crm} faseInicial={faseClientes} db={db} equipe={equipe} aoMudar={recarregar} />}
         {aba === 'funil' && <Funil crm={crm} db={db} etapaInicial={etapaFunil} />}
         {aba === 'varredura' && <Varredura db={db} dados={dados} aoMudar={recarregar} aoContinuar={() => setAba('previa')} crm={crm} irParaHoje={() => setAba('hoje')} />}
         {aba === 'previa' && (

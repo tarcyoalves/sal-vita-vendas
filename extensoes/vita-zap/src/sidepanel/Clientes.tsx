@@ -2,14 +2,22 @@
 // Busca e ordenação ("mais tempo sem contato" é o padrão). Os dados vêm do que a extensão viu na
 // lista do WhatsApp Web e do que você anotou lá; nada sai deste navegador.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { desmarcarNaoEnviar, listarNaoEnviarTodos, marcarNaoEnviar, type Banco } from '../shared/banco';
+import { bloqueioVigente, ehDefinitivo, motivoDoBloqueio, novoNaoEnviar, rotuloDoPrazo, seloDoBloqueio, textoConfirmarBloqueio, type EscolhaBloqueio } from '../shared/bloqueio';
+import { ROTULO_ORIGEM_OPT_OUT } from '../shared/equipe';
+import type { NaoEnviar } from '../shared/exportar';
+import { chaveContato, normalizarTexto } from '../shared/nomes';
 import { agruparPorAba, grupoDaEtiqueta } from '../shared/grupos-etiqueta';
 import { abrirConversaNoWhatsApp } from '../shared/crm-acoes';
 import { montarClientes, ORDENS, type OrdemClientes } from '../shared/crm-clientes';
 import { formatarVencimento } from '../shared/crm-lembretes';
 import { CORES_ETIQUETA, corDaFase, FASES, rotuloDaFase, type Fase } from '../shared/crm-tipos';
 import type { CrmPainel } from './crm';
+import { EscolherBloqueio } from './EscolherBloqueio';
+import { useVersaoEquipe, type EquipeDoPainel } from './equipe';
 import { Repetidos } from './Repetidos';
+import { SeloOptOut } from './SeloOptOut';
 
 const POR_PAGINA = 80;
 
@@ -115,7 +123,16 @@ function GerenciarEtiquetas({ crm }: { crm: CrmPainel }) {
   );
 }
 
-export function Clientes({ crm, faseInicial }: { crm: CrmPainel; faseInicial?: Fase | null }) {
+interface PropsClientes {
+  crm: CrmPainel;
+  faseInicial?: Fase | null;
+  /** 0.7.91: com o banco local, a aba oferece "Bloquear envios" (lista negra) e a lista dos bloqueados. */
+  db?: Banco | null;
+  equipe?: EquipeDoPainel | null;
+  aoMudar?: () => void | Promise<void>;
+}
+
+export function Clientes({ crm, faseInicial, db = null, equipe = null, aoMudar }: PropsClientes) {
   const [busca, setBusca] = useState('');
   const [ordem, setOrdem] = useState<OrdemClientes>('semContato');
   const [fase, setFase] = useState<Fase | ''>(faseInicial ?? '');
@@ -123,6 +140,57 @@ export function Clientes({ crm, faseInicial }: { crm: CrmPainel; faseInicial?: F
   const [soComDados, setSoComDados] = useState(false);
   const [limite, setLimite] = useState(POR_PAGINA);
   const [msg, setMsg] = useState<string | null>(null);
+  // 0.7.91: lista negra ("Não enviar mais"): todos os registros vigentes, tenham ou não cartão nesta aba.
+  const [bloqueios, setBloqueios] = useState<NaoEnviar[]>([]);
+  const [soBloqueados, setSoBloqueados] = useState(false);
+  const [escolhendo, setEscolhendo] = useState<{ chave: string; nome: string } | null>(null);
+  const [msgBloqueio, setMsgBloqueio] = useState<string | null>(null);
+  const versaoEquipe = useVersaoEquipe();
+  async function recarregarBloqueios() {
+    if (db) setBloqueios((await listarNaoEnviarTodos(db)).filter((n) => bloqueioVigente(n, new Date())));
+  }
+  useEffect(() => {
+    let vivo = true;
+    if (db) {
+      void listarNaoEnviarTodos(db).then((l) => {
+        if (vivo) setBloqueios(l.filter((n) => bloqueioVigente(n, new Date())));
+      });
+    }
+    return () => {
+      vivo = false;
+    };
+  }, [db, versaoEquipe]);
+  const bloqueioPorChave = useMemo(() => new Map(bloqueios.map((n) => [n.chave, n])), [bloqueios]);
+  const bloqueadosVisiveis = useMemo(() => {
+    const q = normalizarTexto(busca);
+    return bloqueios.filter((n) => !q || normalizarTexto(n.nome).includes(q)).sort((a, b) => b.desde.localeCompare(a.desde));
+  }, [bloqueios, busca]);
+
+  async function bloquear(alvo: { chave: string; nome: string }, escolha: EscolhaBloqueio) {
+    if (!db) return;
+    const agora = new Date();
+    if (!window.confirm(textoConfirmarBloqueio(alvo.nome, escolha, agora))) return;
+    await marcarNaoEnviar(db, novoNaoEnviar({ chave: alvo.chave, nome: alvo.nome, motivo: 'bloqueado na aba Clientes', origem: 'manual' }, escolha, agora));
+    setEscolhendo(null);
+    setMsgBloqueio(`${alvo.nome} foi bloqueado${escolha.prazo.tipo === 'definitivo' ? ' para sempre (lista negra)' : ' por prazo (só neste computador)'}.`);
+    await recarregarBloqueios();
+    await aoMudar?.();
+  }
+
+  async function desbloquear(n: NaoEnviar) {
+    if (!db) return;
+    if (!window.confirm(`Desbloquear "${n.nome}"? Ele volta a poder receber campanha, follow-up e reativação${ehDefinitivo(n) ? ' (aqui e no CRM)' : ''}.`)) return;
+    let mensagem: string;
+    if (equipe) {
+      mensagem = (await equipe.desmarcar(n.chave)).mensagem;
+    } else {
+      await desmarcarNaoEnviar(db, n.chave);
+      mensagem = `${n.nome} saiu da lista "Não enviar mais" neste computador.`;
+    }
+    setMsgBloqueio(mensagem);
+    await recarregarBloqueios();
+    await aoMudar?.();
+  }
 
   const linhas = useMemo(
     () => (crm.dados ? montarClientes(crm.dados, crm.agora, { busca, ordem, fase: fase || null, etiquetaId: etiquetaId || null, soComDados, apenasClientes: true }) : []),
@@ -211,6 +279,11 @@ export function Clientes({ crm, faseInicial }: { crm: CrmPainel; faseInicial?: F
         </div>
 
         <div className="filtros-rodape">
+          {db && (
+            <button type="button" className={`pequeno${soBloqueados ? ' primario' : ''}`} aria-pressed={soBloqueados} data-filtro-bloqueados onClick={() => setSoBloqueados(!soBloqueados)}>
+              Bloqueados ({bloqueios.length})
+            </button>
+          )}
           <label className="check" style={{ margin: 0 }}>
             <input type="checkbox" checked={soComDados} onChange={(e) => setSoComDados(e.target.checked)} />
             <span>Só quem tem fase, etiqueta, nota ou lembrete</span>
@@ -231,12 +304,46 @@ export function Clientes({ crm, faseInicial }: { crm: CrmPainel; faseInicial?: F
 
       {msg && <p className="erro">{msg}</p>}
 
-      {linhas.length === 0 ? (
+      {msgBloqueio && <p className="info" role="status">{msgBloqueio}</p>}
+
+      {db && soBloqueados ? (
+        <div className="cartao" data-lista-negra>
+          <h3>Bloqueados ({bloqueadosVisiveis.length})</h3>
+          <p className="ajuda">Quem não recebe campanha, follow-up nem reativação. Definitivo vale para a equipe; pausa com prazo vale só neste computador.</p>
+          {bloqueadosVisiveis.length === 0 && <p className="ajuda">Ninguém bloqueado{busca ? ' com essa busca' : ''}.</p>}
+          <ul className="lista" style={{ maxHeight: 'none' }}>
+            {bloqueadosVisiveis.map((n) => (
+              <li key={n.chave} data-bloqueado={n.chave}>
+                <div className="lista-topo">
+                  <span>
+                    <b>{n.nome}</b> <span className="etq" style={{ background: '#6b1f1f' }}>{seloDoBloqueio(n)}</span>
+                    <br />
+                    <small>Prazo: {rotuloDoPrazo(n, new Date())} · {motivoDoBloqueio(n)}</small>
+                    <br />
+                    <small>Marcado em {new Date(n.desde).toLocaleDateString('pt-BR')}{n.origem ? ` · ${ROTULO_ORIGEM_OPT_OUT[n.origem]}` : ''} · {n.motivo}</small>
+                    {ehDefinitivo(n) && (
+                      <>
+                        <br />
+                        <small><SeloOptOut n={n} equipe={equipe} aoMudar={recarregarBloqueios} /></small>
+                      </>
+                    )}
+                  </span>
+                  <button type="button" className="pequeno" onClick={() => void desbloquear(n)}>
+                    Desbloquear
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : linhas.length === 0 ? (
         <div className="cartao">{vistas === 0 && Object.keys(dados.contatos).length === 0 ? 'Abra o WhatsApp Web: os clientes aparecem conforme a lista de conversas carrega.' : 'Nenhum cliente com esses filtros.'}</div>
       ) : (
         <ul className="lista" style={{ maxHeight: 'none' }}>
           {linhas.slice(0, limite).map((c) => {
             const inicial = (c.nome.trim().charAt(0) || '?').toUpperCase();
+            const chaveBloqueio = chaveContato(c.nome);
+            const bloqueio = bloqueioPorChave.get(chaveBloqueio);
             return (
               <li key={c.id} className="cliente-item">
                 <div className="cliente-topo">
@@ -248,6 +355,11 @@ export function Clientes({ crm, faseInicial }: { crm: CrmPainel; faseInicial?: F
                     Abrir
                   </button>
                 </div>
+                {bloqueio && (
+                  <div className="cliente-etiquetas">
+                    <span className="etq" data-selo-bloqueio style={{ background: '#6b1f1f' }}>{seloDoBloqueio(bloqueio)}</span>
+                  </div>
+                )}
                 <div className="cliente-etiquetas">
                   {c.fase && (
                     <span className="etq etq-fase" style={{ background: corDaFase(c.fase) }}>
@@ -280,6 +392,29 @@ export function Clientes({ crm, faseInicial }: { crm: CrmPainel; faseInicial?: F
                     </span>
                   )}
                 </div>
+                {db && (
+                  <div className="botoes" style={{ marginTop: 4 }}>
+                    {bloqueio ? (
+                      <button type="button" className="pequeno" onClick={() => void desbloquear(bloqueio)}>
+                        Desbloquear
+                      </button>
+                    ) : (
+                      <button type="button" className="pequeno" data-bloquear onClick={() => setEscolhendo({ chave: chaveBloqueio, nome: c.nome })}>
+                        Bloquear envios
+                      </button>
+                    )}
+                  </div>
+                )}
+                {escolhendo?.chave === chaveBloqueio && (
+                  <EscolherBloqueio
+                    titulo="Bloquear envios"
+                    alvo={`${c.nome}: não recebe campanha, follow-up nem reativação, de nenhum atendente.`}
+                    listaNegra
+                    rotuloConfirmar="Bloquear"
+                    aoConfirmar={(e) => bloquear(escolhendo, e)}
+                    aoCancelar={() => setEscolhendo(null)}
+                  />
+                )}
               </li>
             );
           })}

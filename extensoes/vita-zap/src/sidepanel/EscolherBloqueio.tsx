@@ -24,13 +24,15 @@ interface Props {
   /** Valor inicial (edição). */
   inicial?: EscolhaBloqueio;
   rotuloConfirmar?: string;
+  /** 0.7.91 (aba Clientes): "Nunca mais (lista negra)" vem primeiro e em destaque. */
+  listaNegra?: boolean;
 }
 
 function opcaoDe(p: PrazoEscolhido): Opcao {
   return p.tipo === 'definitivo' ? 'definitivo' : p.tipo === 'dias' ? (String(p.dias) as Opcao) : 'data';
 }
 
-export function EscolherBloqueio({ titulo, alvo, aoConfirmar, aoCancelar, inicial = ESCOLHA_DEFINITIVA, rotuloConfirmar = 'Confirmar' }: Props) {
+export function EscolherBloqueio({ titulo, alvo, aoConfirmar, aoCancelar, inicial = ESCOLHA_DEFINITIVA, rotuloConfirmar = 'Confirmar', listaNegra = false }: Props) {
   const [opcao, setOpcao] = useState<Opcao>(opcaoDe(inicial.prazo));
   const [data, setData] = useState(inicial.prazo.tipo === 'data' ? inicial.prazo.data : '');
   const [obs, setObs] = useState(inicial.obs ?? '');
@@ -49,9 +51,9 @@ export function EscolherBloqueio({ titulo, alvo, aoConfirmar, aoCancelar, inicia
       <label>
         Prazo
         <select value={opcao} onChange={(e) => setOpcao(e.target.value as Opcao)}>
-          {(['30', '60', '90', 'data', 'definitivo'] as const).map((o) => (
+          {(listaNegra ? (['definitivo', '30', '60', '90', 'data'] as const) : (['30', '60', '90', 'data', 'definitivo'] as const)).map((o) => (
             <option key={o} value={o}>
-              {ROTULO_OPCAO[o]}
+              {listaNegra && o === 'definitivo' ? 'Nunca mais (lista negra)' : ROTULO_OPCAO[o]}
             </option>
           ))}
         </select>

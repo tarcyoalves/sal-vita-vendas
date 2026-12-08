@@ -114,3 +114,12 @@ export async function listar(ap: ApoioFunil, p: PedidoListarTransporte): Promise
   const pagina = paginaDoServidor(r.valor);
   return pagina ? { ok: true, pagina } : RESPOSTA_ESTRANHA('listar a base de transportadoras');
 }
+
+/** 0.7.91: tira UM registro da base da empresa (zapTransporte.remover, só staff: o servidor recusa os demais com FORBIDDEN). Só por clique. */
+export async function remover(ap: ApoioFunil, id: number): Promise<ResultadoFunil<{ removido: true }>> {
+  if (!(await ap.usuario())) return SEM_LOGIN;
+  const r = await ap.chamar(() => ap.alterar<unknown>('zapTransporte.remover', { id }));
+  if (!r.ok) return falha(r.erro);
+  const o = (typeof r.valor === 'object' && r.valor !== null ? r.valor : {}) as Record<string, unknown>;
+  return o.ok === true ? { ok: true, removido: true } : RESPOSTA_ESTRANHA('retirar da base de transportadoras');
+}

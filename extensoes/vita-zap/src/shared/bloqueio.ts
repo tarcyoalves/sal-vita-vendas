@@ -135,3 +135,16 @@ export function editarNaoEnviar(n: NaoEnviar, escolha: EscolhaBloqueio, agora: D
   if (ehPausa(novo) || (ehPausa(n) && virouDefinitivo)) delete novo.crm;
   return { novo, afrouxa: ehDefinitivo(n) && !virouDefinitivo };
 }
+
+/** 0.7.91: selo do cartão da aba Clientes: "Bloqueado: nunca enviar" ou "Pausado até 15/01". */
+export function seloDoBloqueio(n: Pick<NaoEnviar, 'ate'>): string {
+  return ehDefinitivo(n) ? 'Bloqueado: nunca enviar' : `Pausado até ${dataLimite(n).slice(0, 5)}`;
+}
+
+/** 0.7.91: texto da confirmação antes de gravar o bloqueio pela aba Clientes. */
+export function textoConfirmarBloqueio(nome: string, escolha: EscolhaBloqueio, agora: Date): string {
+  const o = `${nome} não vai receber nenhuma campanha, follow-up nem reativação, de nenhum atendente`;
+  if (escolha.prazo.tipo === 'definitivo') return `${o}. Você pode desbloquear depois. Confirma?`;
+  const ate = dataLimite(camposDaEscolha(escolha, agora));
+  return `${o}, até ${ate} (pausa só neste computador). Depois dessa data volta a ser avaliado sozinho. Confirma?`;
+}
