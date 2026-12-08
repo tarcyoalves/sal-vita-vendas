@@ -63,7 +63,7 @@ export function Execucao({ db, dados, campanhaId, aoEscolher, aoMudar, crm }: Pr
               trava: trava?.executor,
               // Equipe (0.7.60): "não enviar mais" e contato recente de qualquer atendente; depois do envio avisa a equipe.
               equipe: equipe?.executor,
-              aoEnviar: equipe?.aoEnviar,
+              aoEnviar: equipe?.aoEnviar, aposConcluir: equipe?.aposConcluir,
             },
             campanhaInicial,
           )

@@ -73,7 +73,15 @@ export interface DependenciasExecutor {
   equipe?: (item: ItemCampanha, campanha: Campanha, limiteDias: number) => Promise<ResultadoEquipe>;
   /** Depois de cada envio confirmado: avisa a equipe (melhor esforço; o registro local já está gravado). */
   aoEnviar?: (item: ItemCampanha, campanha: Campanha, enviadoEm: string) => void | Promise<void>;
+  /**
+   * 0.7.89: depois que o contato ficou COMPLETO (texto e anexos), com a conversa dele ainda aberta e antes do intervalo para o próximo: lê o número dele
+   * (só leitura; abre e fecha "Dados do contato"). Melhor esforço com teto de tempo: nunca segura a campanha nem a faz falhar.
+   */
+  aposConcluir?: (item: ItemCampanha, campanha: Campanha) => Promise<void>;
 }
+
+/** Teto de tempo da leitura do número depois de cada contato (a campanha segue mesmo se a leitura travar). */
+export const TETO_APOS_CONCLUIR_MS = 15_000;
 
 /** Envio manual: depois de uma falha do CRM, por quanto tempo os próximos contatos nem tentam o CRM (vão direto para "aguardando"). */
 export const JANELA_CRM_FORA_MS = 15_000;
@@ -368,7 +376,22 @@ export class Executor {
       intervaloAtualSeg: sortearIntervaloSeg(cfg, this.deps.aleatorio),
     });
     this.publicar({ itemAtual: null });
+    await this.depoisDeConcluir(item, c);
     await this.avancar();
+  }
+
+  /** 0.7.89: leitura do número do contato que acabou de ser concluído (ver `aposConcluir`). Nunca lança e nunca passa do teto. */
+  private async depoisDeConcluir(item: ItemCampanha, c: Campanha): Promise<void> {
+    if (!this.deps.aposConcluir || !this.ativo) return;
+    let pararDeEsperar: () => void = () => undefined;
+    const teto = new Promise<void>((ok) => {
+      pararDeEsperar = this.deps.agendar(ok, TETO_APOS_CONCLUIR_MS);
+    });
+    try {
+      await Promise.race([this.deps.aposConcluir(item, c).catch(() => undefined), teto]);
+    } finally {
+      pararDeEsperar();
+    }
   }
 
   // ── Anexos (0.7.65) ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -430,6 +453,7 @@ export class Executor {
         intervaloAtualSeg: sortearIntervaloSeg(cfg, this.deps.aleatorio),
       });
       this.publicar({ itemAtual: null });
+      await this.depoisDeConcluir(item, c);
       await this.avancar();
       return;
     }

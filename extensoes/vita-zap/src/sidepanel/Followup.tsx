@@ -175,7 +175,7 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
     let vivo = true;
     void motor.campanhaEmVoo().then(async (c) => {
       if (!c || !vivo) return;
-      const ex = new Executor({ db, pedir, agora: () => new Date(), aleatorio: Math.random, agendar: (fn, ms) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); }, obterEnvioAutomatico: () => true, trava: trava?.executor, equipe: equipe?.executor, aoEnviar: equipe?.aoEnviar }, c);
+      const ex = new Executor({ db, pedir, agora: () => new Date(), aleatorio: Math.random, agendar: (fn, ms) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); }, obterEnvioAutomatico: () => true, trava: trava?.executor, equipe: equipe?.executor, aoEnviar: equipe?.aoEnviar, aposConcluir: equipe?.aposConcluir }, c);
       ex.setEnvioAutomatico(true);
       const ok = await ex.reconciliar();
       await motor.aplicarCampanha(ex.atual.campanha);
@@ -223,7 +223,7 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
           obterEnvioAutomatico: () => true,
           trava: trava?.executor,
           equipe: equipe?.executor,
-          aoEnviar: equipe?.aoEnviar,
+          aoEnviar: equipe?.aoEnviar, aposConcluir: equipe?.aposConcluir,
         },
         campanha,
       );
