@@ -2,8 +2,8 @@
 
 - **Agente:** claude
 - **Início:** 2026-12-08 BRT
-- **Fim:** <preencha ao concluir>
-- **Status:** em andamento
+- **Fim:** 2026-12-08
+- **Status:** concluído
 - **Branch:** `claude/magical-fermi-wrdxjy` (extensão; não se mescla com `main`)
 
 ## Objetivo
@@ -23,8 +23,14 @@ diagnóstico (retrato e relatório de falha) mostrar a prévia sem depender de p
 
 ## Progresso
 
-- [ ] teste que reproduz o print (falha antes)
-- [ ] região ampliada + ícones novos, travas mantidas
-- [ ] diálogo "Descartar" só após o X da extensão
-- [ ] retrato e relatório com a prévia
-- [ ] versão, build, zip, commit e push
+- [x] teste que reproduz o print (falha antes)
+- [x] região ampliada + ícones novos, travas mantidas
+- [x] diálogo "Descartar" só após o X da extensão
+- [x] retrato e relatório com a prévia
+- [x] versão, build, zip, commit e push
+
+---
+
+## Resultado
+
+Região da prévia ampliada até a faixa do botão Enviar, ícones de enviar novos (ancorados, sem casar "schedule-send"), diálogo "Deseja descartar a seleção?" tratado só depois do X da extensão, relatório de falha e retrato com a prévia. Não validado no WhatsApp real.

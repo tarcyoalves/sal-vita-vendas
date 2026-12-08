@@ -124,6 +124,9 @@ export const SELETORES = {
   /** Mídia dentro de uma bolha de mensagem (miniatura, vídeo, ícone de documento/PDF): o anexo apareceu na conversa (0.7.65). */
   midiaEmMensagem: ['img', 'video', 'canvas', '[data-icon*="doc" i]', '[data-icon*="pdf" i]', '[data-icon*="file" i]'],
 
+  /** Diálogo de confirmação "Deseja descartar a seleção?" que o X da prévia de mídia abre (12/2026, 0.7.92). Só se mexe nele logo depois do X da própria extensão. */
+  dialogoDescartar: ['[role="dialog"]', '[role="alertdialog"]', '[data-animate-modal-popup="true"]', '[data-testid="popup-contents"]'],
+
   avisoWhatsApp: ['[role="alertdialog"]', '[role="dialog"]', '[data-animate-modal-popup="true"]', '[role="alert"]', '[data-testid="popup-contents"]'],
 
   // ── CRM (barra de abas, lembretes, notas, respostas rápidas) ─────────────────
@@ -216,6 +219,10 @@ export const TITULOS_ICONE: Partial<Record<ChaveSeletor, RegExp>> = {
   microfone: /^(wds-)?(ic-)?(ptt|mic|keyboard-voice)\b/i,
   botaoFecharPainel: /^(wds-)?(ic-)?(x|x-alt|close|clear)$/i,
 };
+
+/** Título do diálogo e rótulo do botão de "descartar a seleção" (já sem acento e em minúsculas). Só estes textos exatos. */
+export const TITULO_DIALOGO_DESCARTAR = /^(deseja )?descartar (a )?(selecao|selecoes|midia)\??$|^discard (the )?(selection|media)\??$/;
+export const ROTULOS_DESCARTAR = new Set(['descartar', 'discard']);
 
 function svgPorTitulo(raiz: ParentNode, chave: ChaveSeletor): HTMLElement | null {
   const rx = TITULOS_ICONE[chave];

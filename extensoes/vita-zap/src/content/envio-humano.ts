@@ -1,4 +1,6 @@
 import { textoComEmoji } from './dom';
+import { idDeInterface, rotuloSeguro } from './rotulo-seguro';
+import { ROTULOS_DESCARTAR, SELETORES, TITULO_DIALOGO_DESCARTAR } from './selectors';
 
 // Módulo do envio automático OPCIONAL (desligado por padrão; ativado a pedido do dono).
 //
@@ -22,6 +24,18 @@ export function sortearPausaHumana(minMs = 2200, maxMs = 3800): number {
 
 const ROTULOS_BOTAO = new Set(['enviar', 'send', 'enviar mensagem', 'send message', 'enviar mensagem de texto', 'send text message']);
 const ICONES_BOTAO = new Set(['send', 'wds-ic-send-filled', 'wds-ic-send', 'send-light', 'send-dark', 'enviar']);
+
+/**
+ * Ícone de ENVIAR pelo nome (0.7.92): "send", "ic-send", "wds-ic-send-filled", "send-outlined"... Ancorado dos dois lados de propósito:
+ * "schedule-send", "send-clock", "send-later" (programar) NÃO casam. A lista negativa e a ambiguidade continuam valendo depois.
+ */
+export const ICONE_ENVIAR = /^(wds-)?(ic-)?send(-filled|-outlined|-refreshed|-rtl|-ltr|-light|-dark)*$/i;
+
+/** Ícone de Enviar: o conjunto antigo ou o padrão novo (0.7.92: "ic-send-filled", "send-outlined"...; "schedule-send" não casa). */
+function ehIconeEnviar(nome: string): boolean {
+  const n = nome.trim().toLowerCase();
+  return ICONES_BOTAO.has(n) || ICONE_ENVIAR.test(n);
+}
 
 function ehRotuloEnviar(label: string): boolean {
   const l = label.trim().toLowerCase();
@@ -61,7 +75,7 @@ function normalizar(s: string): string {
  * agendar/agendada, schedule(d), later, depois, clock/relógio, timer, alarm, calendar/calendário, menu, more/mais opções,
  * dropdown, chevron, down.
  */
-const NEGATIVA = /programa|agenda|schedul|later|depois|clock|relogio|timer|alarm|calendar|calendario|menu|more|mais opcoes|dropdown|chevron|down/;
+const NEGATIVA = /programa|agenda|schedul|later|depois|tarde|clock|relogio|timer|alarm|calendar|calendario|menu|more|mais opcoes|dropdown|chevron|down/;
 
 /** Rótulos/ícones/ids/títulos de um elemento (só ele, sem descendentes). Nunca o texto de mensagem. */
 function marcasDoElemento(el: Element): string[] {
@@ -139,13 +153,13 @@ function analisarEscopo(escopo: Element, liberado: boolean): AnaliseBotaoEnviar 
     if (ehRotuloEnviar(el.getAttribute('aria-label') ?? '')) brutos.push({ b: botaoDe(el) ?? el, alvo: el });
   }
   for (const ic of escopo.querySelectorAll<HTMLElement>('[data-icon]')) {
-    if (ICONES_BOTAO.has((ic.getAttribute('data-icon') ?? '').trim().toLowerCase())) {
+    if (ehIconeEnviar(ic.getAttribute('data-icon') ?? '')) {
       const b = botaoDe(ic);
       if (b) brutos.push({ b, alvo: ic });
     }
   }
   for (const t of escopo.querySelectorAll('svg > title')) {
-    if (ICONES_BOTAO.has((t.textContent ?? '').trim().toLowerCase())) {
+    if (ehIconeEnviar(t.textContent ?? '')) {
       const b = botaoDe(t);
       if (b) brutos.push({ b, alvo: t });
     }
@@ -196,6 +210,44 @@ function temEnviarOuFechar(el: Element): boolean {
   return a.botao !== null || a.ambiguo || acharFechar(el as HTMLElement) !== null;
 }
 
+/** Pai que ainda pode fazer parte da prévia: nunca o corpo da página, nunca algo que contenha o rodapé normal ou a lista de conversas. */
+function paiPermitido(el: HTMLElement): HTMLElement | null {
+  const pai = el.parentElement;
+  if (!pai || pai.tagName === 'BODY' || pai.tagName === 'HTML' || pai.querySelector(REGIAO_PROIBIDA) || pai.closest(REGIAO_PROIBIDA)) return null;
+  return pai;
+}
+
+/**
+ * 0.7.92: a prévia de 12/2026 tem o X na barra do topo, a legenda no meio e o verde de enviar numa FAIXA de baixo. A região achada pelo testid
+ * ou pela legenda pode não incluir essa faixa. Sobe (até 10 níveis, nunca além de paiPermitido) até o primeiro ancestral em que há um botão
+ * Enviar ou mais de um candidato (ambiguidade conta: quem decide é analisarEscopo, com toda a lista negativa). Sem achar Enviar, devolve a primeira região que inclua o X (ou `inicio`).
+ */
+function ampliarAteEnviar(inicio: HTMLElement): HTMLElement {
+  let atual: HTMLElement = inicio;
+  let comFechar: HTMLElement | null = null;
+  for (let n = 0; n <= 10; n += 1) {
+    const r = analisarEscopo(atual, true);
+    if (r.botao !== null || r.ambiguo) return atual;
+    if (!comFechar && acharFechar(atual) !== null) comFechar = atual;
+    const pai = paiPermitido(atual);
+    if (!pai) break;
+    atual = pai;
+  }
+  // Nenhum Enviar reconhecido: ao menos a região que inclui o X dela (o fechamento e a conferência do arquivo precisam da prévia inteira).
+  return comFechar ?? inicio;
+}
+
+/** A região mais ampla permitida acima de `inicio` (só para o diagnóstico listar os botões quando nenhum Enviar foi achado). */
+function regiaoMaisAmpla(inicio: HTMLElement): HTMLElement {
+  let atual: HTMLElement = inicio;
+  for (let n = 0; n < 10; n += 1) {
+    const pai = paiPermitido(atual);
+    if (!pai) break;
+    atual = pai;
+  }
+  return atual;
+}
+
 /**
  * Acha a prévia de mídia aberta, ou null. Sem seletor fixo confiável: parte da caixa de legenda (um contenteditable FORA do rodapé e
  * da lista de conversas) e sobe até o menor ancestral que tenha um botão Enviar/Fechar; depois amplia até 3 níveis sem engolir o
@@ -204,7 +256,7 @@ function temEnviarOuFechar(el: Element): boolean {
 export function localizarPrevia(raiz: ParentNode = document): HTMLElement | null {
   for (const sel of SELETORES_PREVIA) {
     for (const el of raiz.querySelectorAll<HTMLElement>(sel)) {
-      if (!el.closest(FORA_DA_PREVIA) && !el.querySelector('#main footer')) return el;
+      if (!el.closest(FORA_DA_PREVIA) && !el.querySelector('#main footer')) return ampliarAteEnviar(el);
     }
   }
   const ancoras = raiz.querySelectorAll<HTMLElement>('[contenteditable="true"]');
@@ -214,6 +266,8 @@ export function localizarPrevia(raiz: ParentNode = document): HTMLElement | null
     for (let n = 0; a && n < 10; n += 1, a = a.parentElement) {
       if (a.querySelector(REGIAO_PROIBIDA)) break;
       if (!temEnviarOuFechar(a)) continue;
+      const comEnviar = ampliarAteEnviar(a);
+      if (comEnviar !== a) return comEnviar;
       let regiao: HTMLElement = a;
       for (let k = 0; k < 3; k += 1) {
         const pai: HTMLElement | null = regiao.parentElement;
@@ -230,7 +284,13 @@ export function localizarPrevia(raiz: ParentNode = document): HTMLElement | null
 function analisarPrevia(raiz: ParentNode): AnaliseBotaoEnviar & { previa: HTMLElement | null } {
   const previa = localizarPrevia(raiz);
   if (!previa) return { botao: null, ambiguo: false, botoes: [], previa: null };
-  return { ...analisarEscopo(previa, true), previa };
+  const a = analisarEscopo(previa, true);
+  // Sem Enviar: o diagnóstico lista os botões da região mais ampla permitida (fora da extensão), para o próximo suporte não depender de print.
+  if (a.botao === null && !a.ambiguo) {
+    const ampla = analisarEscopo(regiaoMaisAmpla(previa), true);
+    return { ...a, botoes: ampla.botoes.length > a.botoes.length ? ampla.botoes : a.botoes, previa };
+  }
+  return { ...a, previa };
 }
 
 export interface ArquivoDaPrevia {
@@ -277,7 +337,31 @@ export async function fecharPreviaDeMidia(raiz: ParentNode = document): Promise<
     fechar.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
   }
   await new Promise((resolve) => setTimeout(resolve, 400));
+  // 0.7.92: o X de uma prévia com arquivo abre "Deseja descartar a seleção?". Só aqui, só logo depois do X da própria extensão, só o botão "Descartar".
+  const descartar = acharDescartar(raiz);
+  if (descartar) {
+    try {
+      descartar.click();
+    } catch {
+      descartar.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
   return localizarPrevia(raiz) === null;
+}
+
+/** O botão "Descartar" do diálogo "Deseja descartar a seleção?" (título e rótulo conferidos pelo texto exato), ou null. Nunca "Cancelar". */
+function acharDescartar(raiz: ParentNode): HTMLElement | null {
+  const achados: HTMLElement[] = [];
+  for (const d of raiz.querySelectorAll<HTMLElement>(SELETORES.dialogoDescartar.join(','))) {
+    if (d.closest('[data-vita-zap]')) continue;
+    const botoes = Array.from(d.querySelectorAll<HTMLElement>('button, [role="button"]'));
+    const titulo = normalizar(Array.from(d.querySelectorAll('h1,h2,h3,[role="heading"],div,span,p')).filter((e) => e.children.length === 0).map((e) => e.textContent ?? '').find((t) => TITULO_DIALOGO_DESCARTAR.test(normalizar(t))) ?? '');
+    if (!TITULO_DIALOGO_DESCARTAR.test(titulo)) continue;
+    const alvos = botoes.filter((b) => ROTULOS_DESCARTAR.has(normalizar(b.textContent ?? '')));
+    if (alvos.length === 1) achados.push(alvos[0]);
+  }
+  return achados.length === 1 ? achados[0] : null;
 }
 
 /**
@@ -288,6 +372,20 @@ export async function fecharPreviaDeMidia(raiz: ParentNode = document): Promise<
  */
 export function encontrarBotaoEnviar(raiz: ParentNode = document): HTMLElement | null {
   return analisarRodape(raiz).botao;
+}
+
+const marcaSegura = (v: string): string => (idDeInterface(v) ? v : rotuloSeguro(v));
+
+/** Resumo curto e sem dados pessoais dos botões (rótulo só se for palavra de interface; ícones/ids só se parecem nomes de interface). */
+function resumoDosBotoes(botoes: DiagnosticoBotao[]): string {
+  return botoes
+    .slice(0, 24)
+    .map((b) => {
+      const ids = [...new Set([...b.svgTitle, ...b.dataIcon, ...b.dataTestid])].slice(0, 3).map(marcaSegura).join('+');
+      const sit = b.situacao.startsWith('negativa:') ? `descartado:${marcaSegura(b.situacao.slice(9))}` : b.situacao === 'nao_parece_enviar' ? 'não é enviar' : b.situacao;
+      return `${b.ariaLabel ? (ehRotuloEnviar(b.ariaLabel) ? b.ariaLabel : rotuloSeguro(b.ariaLabel)) : '-'}/${ids || '-'}=>${sit}`;
+    })
+    .join('; ');
 }
 
 function linhasDe(botoes: DiagnosticoBotao[], prefixo = 'botão'): string[] {
@@ -456,7 +554,7 @@ export async function enviarHumano(raiz: ParentNode = document, opcoes: OpcoesEn
     return {
       ok: false,
       codigo: 'botao_enviar_ausente',
-      motivo: emPrevia ? 'Não achei o botão Enviar na prévia de mídia. Não cliquei em nada.' : 'Não achei o botão Enviar no rodapé da conversa (com a caixa preenchida). Não cliquei em nada.',
+      motivo: emPrevia ? `Não achei o botão Enviar na prévia de mídia. Não cliquei em nada. Vi ${analise.botoes.length} botões na região da prévia${analise.botoes.length ? ` (rótulo/ícone=>situação): ${resumoDosBotoes(analise.botoes)}` : ''}.` : 'Não achei o botão Enviar no rodapé da conversa (com a caixa preenchida). Não cliquei em nada.',
     };
   }
   const vetoDoClique = await clicarBotaoEnviarHumano(botao, opcoes.reconferir);

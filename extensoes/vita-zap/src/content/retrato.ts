@@ -7,6 +7,10 @@ import { encontrar, encontrarTodos } from './selectors';
 import { linhasDaLista } from './lista';
 import { painelDeDadosDoContato } from './crm/dados-do-contato';
 import { telefoneSoDoTexto } from '../shared/telefone';
+import { localizarPrevia } from './envio-humano';
+import { idDeInterface, rotuloSeguro, textoAnonimo } from './rotulo-seguro';
+
+export { textoAnonimo };
 
 export const VERSAO_RETRATO = 1;
 const MAX_NOS = 4000;
@@ -14,33 +18,11 @@ const MAX_NOS = 4000;
 /** Atributos de estrutura que podem sair (o valor passa por `valorSeguro`). `title` só sai como "[txt:N]". */
 const ATRIBUTOS = ['role', 'aria-label', 'data-testid', 'data-icon', 'data-id', 'data-tab', 'dir', 'contenteditable', 'aria-selected', 'type', 'tabindex'];
 
-/** Palavras de interface do WhatsApp que podem ficar num aria-label. Qualquer outra palavra (nome de pessoa, texto) apaga o rótulo inteiro. */
-const VOCABULARIO = new Set(
-  `pesquisar ou começar uma nova conversa mensagem de voz lista conversas conversa não lida lidas lido mensagens anexar emoji emojis fechar menu mais opções
-  programar digite caixa texto perfil foto status ligar vídeo chamada buscar na pesquisa dados do contato grupo comunidade arquivadas arquivada favoritas todas filtrar
-  responder encaminhar reagir apagar copiar fixar abrir voltar cancelar confirmar sim ok atalhos configurações sair novo nova chat gif adesivos figurinhas documento
-  câmera galeria contato enquete evento rolar para baixo cima ir início fim search new message voice list unread read attach close more options type a
-  chats archived status calls settings profile photo video call group community media search-results`
-    .split(/\s+/)
-    .filter(Boolean),
-);
-
-const semAcento = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const VOCAB_SEM_ACENTO = new Set([...VOCABULARIO].map(semAcento));
-
 /** 0.7.83: texto que é SÓ um telefone ("+55 84 99999-0000") sai com a forma e os dígitos viram 0 ("[fone:+00 00 00000-0000]"): o suporte vê o formato, nunca o número. */
 function formaDeTelefone(t: string): string | null {
   return telefoneSoDoTexto(t) ? `[fone:${t.replace(/\d/g, '0').replace(/[^+0\s().-]/g, 'x')}]` : null;
 }
 
-export const textoAnonimo = (n: number): string => `[txt:${n}]`;
-
-/** aria-label: dígitos viram 0; só fica se TODAS as palavras são de interface. */
-function rotuloSeguro(v: string): string {
-  const palavras = semAcento(v).split(/[^a-z]+/).filter(Boolean);
-  if (palavras.length > 0 && palavras.every((p) => VOCAB_SEM_ACENTO.has(p))) return v.replace(/\d/g, '0');
-  return textoAnonimo(v.length);
-}
 
 /** data-id ("true_5584999990000@c.us_3EB0AB12"): só a forma. Mantém true/false e o domínio (c.us, g.us...); o resto vira 0/x do mesmo tamanho. */
 function idSeguro(v: string): string {
@@ -96,7 +78,9 @@ function serializar(el: Element, contador: { n: number }): NoRetrato | null {
         continue;
       }
       if (ftag === 'title' && tag === 'svg') {
-        filhos.push({ t: 'title', c: [textoAnonimo((f.textContent ?? '').length)] });
+        // 0.7.92: o nome do ícone ("wds-ic-send-filled") sai quando tem forma de nome de interface; qualquer outro texto vira [txt:N].
+        const nomeIcone = (f.textContent ?? '').trim();
+        filhos.push({ t: 'title', c: [idDeInterface(nomeIcone) ? nomeIcone : textoAnonimo((f.textContent ?? '').length)] });
         continue;
       }
       const n = serializar(f as Element, contador);
@@ -109,7 +93,7 @@ function serializar(el: Element, contador: { n: number }): NoRetrato | null {
 
 const um = (el: Element | null | undefined, c: { n: number }): NoRetrato | null => (el ? serializar(el, c) : null);
 
-/** O retrato: lista (20 linhas), cabeçalho, rodapé, trecho de mensagens, busca com resultados e gaveta de dados, se abertos. */
+/** O retrato: lista (20 linhas), cabeçalho, rodapé, trecho de mensagens, busca com resultados, gaveta de dados e prévia de mídia, se abertos. */
 export function gerarRetrato(versaoExtensao: string, agora: Date = new Date()): Record<string, unknown> {
   const c = { n: 0 };
   const caixaBusca = encontrar(document, 'caixaBusca');
@@ -131,6 +115,8 @@ export function gerarRetrato(versaoExtensao: string, agora: Date = new Date()): 
     rodape: um(painel?.querySelector('footer') ?? encontrar(document, 'caixaMensagem')?.closest('footer'), c),
     mensagens: msgs,
     gaveta: um(gaveta, c),
+    // 0.7.92: a prévia de mídia (foto/PDF colado), quando aberta, com a região ampliada até a faixa do botão Enviar.
+    previaDeMidia: um(localizarPrevia(document), c),
     nos: c.n,
   };
 }

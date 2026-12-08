@@ -15,11 +15,19 @@ export type ModoPrevia =
   | 'abre_programar' // o clique no botão (rotulado Enviar) abre "Programar mensagem"
   | 'sem_arquivo' // a prévia abre mas não mostra o arquivo (sem miniatura, sem nome)
   | 'sem_x' // sem botão de fechar
-  | 'nao_abre'; // colar não abre prévia
+  | 'nao_abre' // colar não abre prévia
+  // 12/2026 (print do dono): barra de edição no topo, caixa de legenda, faixa de baixo com miniatura, "+", RELÓGIO (programar) e o verde de enviar.
+  // O X abre o diálogo "Deseja descartar a seleção?". Jeitos de o verde se apresentar (a causa real não se sabe sem o retrato):
+  | 'nova_testid' // o contêiner da legenda (media-caption-container) NÃO inclui a faixa de baixo; verde com aria-label "Enviar"
+  | 'nova_icone' // sem testid; verde SEM rótulo, só o ícone "ic-send-filled" (fora de ICONES_BOTAO antes da 0.7.92)
+  | 'nova_rotulo' // com testid; verde é um div role=button com aria-label "Enviar" e ícone sem nome conhecido
+  | 'nova_ambigua'; // sem testid; dois verdes distintos (o WhatsApp mudou): não pode clicar
 
 export interface AnexoFalso {
   colados: File[];
   cliques: { enviar: number; programar: number; fechar: number };
+  /** Diálogo "Deseja descartar a seleção?" (só nos modos nova_*). */
+  descartes: { descartar: number; cancelar: number };
   previa(): HTMLElement | null;
   /** O atendente aperta o botão de enviar DA PRÉVIA (envio manual). */
   atendenteEnvia(): void;
@@ -48,6 +56,7 @@ export function instalarAnexoFalso(_f: EnvioFalso, modo: ModoPrevia = 'normal'):
   const estado: AnexoFalso = {
     colados: [],
     cliques: { enviar: 0, programar: 0, fechar: 0 },
+    descartes: { descartar: 0, cancelar: 0 },
     previa: () => document.getElementById('previa'),
     dialogoProgramar: () => document.getElementById('dlg-programar'),
     atendenteEnvia: () => document.querySelector<HTMLElement>('#previa [data-k="enviar"]')?.click(),
@@ -55,8 +64,62 @@ export function instalarAnexoFalso(_f: EnvioFalso, modo: ModoPrevia = 'normal'):
   };
   let n = 1;
 
+  function ferramenta(rotulo: string, icone: string): string {
+    return `<button aria-label="${rotulo}" data-k="ferramenta"><svg><title>${icone}</title></svg></button>`;
+  }
+
+  /** A prévia de 12/2026 como no print do dono (ver ModoPrevia). Só estrutura; sem dados reais. */
+  function abrirPreviaNova(): void {
+    const barra =
+      '<div data-k="barra"><button aria-label="Fechar" data-k="fechar"><svg><title>wds-ic-close</title></svg></button>' +
+      [['Desfazer', 'wds-ic-undo'], ['Refazer', 'wds-ic-redo'], ['Girar', 'wds-ic-rotate'], ['Varinha', 'wds-ic-magic-wand'], ['Lápis', 'wds-ic-pencil'], ['Texto', 'wds-ic-text-aa'], ['Recortar', 'wds-ic-crop'], ['Desfoque', 'wds-ic-blur'], ['Emoji', 'wds-ic-emoji'], ['Figurinha', 'wds-ic-sticker'], ['HD', 'wds-ic-hd']]
+        .map(([r, i]) => ferramenta(r, i))
+        .join('') +
+      '</div>';
+    const copiarBaixar = ferramenta('Copiar', 'wds-ic-copy') + ferramenta('Baixar', 'wds-ic-download');
+    const imagem = '<div class="miniatura"><img src="blob:fake-miniatura" alt=""></div>';
+    const testid = modo === 'nova_testid' || modo === 'nova_rotulo' ? ' data-testid="media-caption-container"' : '';
+    const legenda = `<div${testid}><div contenteditable="true" aria-label="Adicione uma legenda"></div><button aria-label="Emoji" data-k="ferramenta"><svg><title>wds-ic-emoji</title></svg></button><button aria-label="Visualização única" data-k="ferramenta"><svg><title>wds-ic-view-once</title></svg></button></div>`;
+    const relogio = '<button aria-label="Programar mensagem" data-k="programar"><svg><title>wds-ic-schedule-send</title></svg></button>';
+    const verde =
+      modo === 'nova_icone'
+        ? '<button data-k="enviar"><svg><title>ic-send-filled</title></svg></button>'
+        : modo === 'nova_rotulo'
+          ? '<div role="button" tabindex="0" aria-label="Enviar" data-k="enviar"><svg><title>wds-ic-arrow-forward-filled</title></svg></div>'
+          : modo === 'nova_ambigua'
+            ? '<button aria-label="Enviar" data-k="enviar"><svg><title>wds-ic-send-filled</title></svg></button><div role="button" data-k="enviar2"><svg><title>ic-send</title></svg></div>'
+            : '<button aria-label="Enviar" data-k="enviar"><svg><title>wds-ic-send-filled</title></svg></button>';
+    const faixa = `<div data-k="faixa"><img src="blob:fake-faixa" alt=""><button aria-label="Adicionar" data-k="mais"><svg><title>wds-ic-add</title></svg></button>${relogio}${verde}</div>`;
+    app.insertAdjacentHTML('beforeend', `<div id="previa"><div>${barra}${copiarBaixar}</div>${imagem}<div>${legenda}</div>${faixa}</div>`);
+    document.getElementById('previa')!.addEventListener('click', (ev) => {
+      const k = (ev.target as HTMLElement).closest('button, [role="button"]')?.getAttribute('data-k');
+      if (k === 'fechar') {
+        estado.cliques.fechar += 1;
+        app.insertAdjacentHTML('beforeend', '<div role="dialog" id="dlg-descartar"><div>Deseja descartar a seleção?</div><button data-k="cancelar-dlg">Cancelar</button><button data-k="descartar-dlg">Descartar</button></div>');
+        document.getElementById('dlg-descartar')!.addEventListener('click', (e2) => {
+          const k2 = (e2.target as HTMLElement).closest('button')?.getAttribute('data-k');
+          if (k2 === 'descartar-dlg') {
+            estado.descartes.descartar += 1;
+            document.getElementById('dlg-descartar')?.remove();
+            document.getElementById('previa')?.remove();
+          } else if (k2 === 'cancelar-dlg') {
+            estado.descartes.cancelar += 1;
+            document.getElementById('dlg-descartar')?.remove();
+          }
+        });
+      } else if (k === 'programar') {
+        estado.cliques.programar += 1;
+      } else if (k === 'enviar' || k === 'enviar2') {
+        estado.cliques.enviar += 1;
+        document.getElementById('previa')?.remove();
+        document.getElementById('conversa')!.insertAdjacentHTML('beforeend', `<div data-id="true_MIDIA${n++}" class="message-out"><img src="blob:fake-bolha" alt=""></div>`);
+      }
+    });
+  }
+
   function abrirPrevia(arquivo: File): void {
     if (modo === 'nao_abre') return;
+    if (modo.startsWith('nova_')) return abrirPreviaNova();
     const imagem = arquivo.type.startsWith('image/');
     const conteudo =
       modo === 'sem_arquivo'
