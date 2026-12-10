@@ -74,13 +74,13 @@ describe('as regras novas são puras e os testes não importam o servidor', () =
 describe('versão, manifesto e rotinas', () => {
   it('0.7.78, com as mesmas permissões e os mesmos domínios de antes (o filtro de compra não pede nada novo)', () => {
     const m = JSON.parse(bruto('public/manifest.json')) as { version: string; host_permissions: string[]; permissions: string[] };
-    expect(m.version).toBe('0.7.92');
+    expect(m.version).toBe('0.7.93');
     expect(m.host_permissions).toEqual(['https://web.whatsapp.com/*', 'https://lembretes.salvitarn.com.br/*']);
     expect(JSON.stringify(m)).not.toMatch(/localhost/);
-    expect(JSON.parse(bruto('package.json')).version).toBe('0.7.92');
+    expect(JSON.parse(bruto('package.json')).version).toBe('0.7.93');
     const lock = JSON.parse(bruto('package-lock.json')) as { version: string; packages: Record<string, { version: string }> };
-    expect(lock.version).toBe('0.7.92');
-    expect(lock.packages[''].version).toBe('0.7.92');
+    expect(lock.version).toBe('0.7.93');
+    expect(lock.packages[''].version).toBe('0.7.93');
   });
 
   beforeEach(() => localStorage.clear());

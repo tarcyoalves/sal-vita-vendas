@@ -220,9 +220,10 @@ describe('contato registrado: os envios daqui sobem com o tipo certo', () => {
   });
 });
 
-describe('quem a equipe contatou (para a prévia, o follow-up e a reativação)', () => {
-  it('atualizarContatados guarda o último contato de qualquer atendente por chave, com cache de 5 min', async () => {
-    crm.equipe.envios.push({ chave: 'n:x', telefone: null, nomeHash: hashDoNome('Ana'), tipo: 'campanha', enviadoEm: new Date(agora - 3 * 86_400_000), userId: 3 });
+describe('quem o próprio atendente contatou em outro computador (0.7.93: outro atendente não bloqueia)', () => {
+  it('atualizarContatados guarda só o último contato do PRÓPRIO usuário (userId 7), ignorando outro atendente (userId 3), com cache de 5 min', async () => {
+    crm.equipe.envios.push({ chave: 'n:x', telefone: null, nomeHash: hashDoNome('Ana'), tipo: 'campanha', enviadoEm: new Date(agora - 3 * 86_400_000), userId: 7 });
+    crm.equipe.envios.push({ chave: 'n:y', telefone: null, nomeHash: hashDoNome('Bia'), tipo: 'campanha', enviadoEm: new Date(agora - 2 * 86_400_000), userId: 3 });
     const r = await atualizarContatados(d, [{ nome: 'Ana', chave: 'ana' }, { nome: 'Bia', chave: 'bia' }]);
     expect(r).toEqual({ ok: true });
     expect(contatadoPelaEquipe().get('ana')).toBe(new Date(agora - 3 * 86_400_000).toISOString());
@@ -236,7 +237,7 @@ describe('quem a equipe contatou (para a prévia, o follow-up e a reativação)'
   });
 
   it('CRM fora do ar: devolve o motivo, marca indisponível e não apaga o que já se sabia', async () => {
-    crm.equipe.envios.push({ chave: 'n:x', telefone: null, nomeHash: hashDoNome('Ana'), tipo: 'campanha', enviadoEm: new Date(agora - 86_400_000), userId: 3 });
+    crm.equipe.envios.push({ chave: 'n:x', telefone: null, nomeHash: hashDoNome('Ana'), tipo: 'campanha', enviadoEm: new Date(agora - 86_400_000), userId: 7 });
     await atualizarContatados(d, [{ nome: 'Ana', chave: 'ana' }]);
     crm.semRede = true;
     const r = await atualizarContatados(d, [{ nome: 'Ana', chave: 'ana' }], { forcar: true });
@@ -267,15 +268,21 @@ describe('conferência antes de cada envio (o Executor chama)', () => {
     expect((await listarNaoEnviar(db)).map((x) => x.chave)).toEqual(['ana']);
   });
 
-  it('contatado há menos do mínimo por OUTRO atendente: pula, com o motivo', async () => {
-    crm.equipe.envios.push({ chave: 'n:x', telefone: null, nomeHash: hashDoNome('Ana'), tipo: 'cobranca', enviadoEm: new Date(agora - 5 * 86_400_000), userId: 3 });
+  it('contatado há menos do mínimo por OUTRO atendente: LIVRE (0.7.93 — decisão do dono)', async () => {
+    crm.equipe.envios.push({ chave: 'n:x', telefone: null, nomeHash: hashDoNome('Ana'), tipo: 'cobranca', enviadoEm: new Date(agora - 2 * 86_400_000), userId: 3 });
     const r = await conferirEquipeAntesDeEnviar(d, item('Ana'), 14);
-    expect(r).toMatchObject({ tipo: 'bloqueado', status: 'pulado' });
-    expect(r.tipo === 'bloqueado' && r.motivo).toBe('contatado há 5 dia(s) por outro atendente (cobrança; mínimo 14)');
+    expect(r).toEqual({ tipo: 'livre' });
   });
 
-  it('contatado há MAIS do mínimo: livre (o limite é o do contato: follow-up 5 dias, campanha 14)', async () => {
-    crm.equipe.envios.push({ chave: 'n:x', telefone: null, nomeHash: hashDoNome('Ana'), tipo: 'campanha', enviadoEm: new Date(agora - 8 * 86_400_000), userId: 3 });
+  it('contatado há menos do mínimo pelo PRÓPRIO usuário em outro computador: pula, com o motivo', async () => {
+    crm.equipe.envios.push({ chave: 'n:x', telefone: null, nomeHash: hashDoNome('Ana'), tipo: 'cobranca', enviadoEm: new Date(agora - 5 * 86_400_000), userId: 7 });
+    const r = await conferirEquipeAntesDeEnviar(d, item('Ana'), 14);
+    expect(r).toMatchObject({ tipo: 'bloqueado', status: 'pulado' });
+    expect(r.tipo === 'bloqueado' && r.motivo).toBe('contatado há 5 dia(s) por você em outro computador (cobrança; mínimo 14)');
+  });
+
+  it('contatado há MAIS do mínimo pelo próprio usuário: livre (o limite é o do contato: follow-up 5 dias, campanha 14)', async () => {
+    crm.equipe.envios.push({ chave: 'n:x', telefone: null, nomeHash: hashDoNome('Ana'), tipo: 'campanha', enviadoEm: new Date(agora - 8 * 86_400_000), userId: 7 });
     expect((await conferirEquipeAntesDeEnviar(d, item('Ana'), 14)).tipo).toBe('bloqueado');
     expect((await conferirEquipeAntesDeEnviar(d, item('Ana'), 5)).tipo).toBe('livre');
   });

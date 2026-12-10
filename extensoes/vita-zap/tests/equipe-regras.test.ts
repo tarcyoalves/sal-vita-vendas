@@ -160,12 +160,13 @@ describe('contato registrado: o mais recente, o motivo e o tipo', () => {
     expect(maisRecenteIso('y', undefined)).toBe('y');
     expect(maisRecenteIso(undefined, undefined)).toBeUndefined();
   });
-  it('o motivo diz há quantos dias, por quem e o tipo; passou do limite, não bloqueia', () => {
-    const c = { em: '2026-11-12T10:00:00.000Z', tipo: 'cobranca' as const, meu: false };
-    expect(motivoContatoDaEquipe(c, AGORA, 14)).toBe('contatado há 6 dia(s) por outro atendente (cobrança; mínimo 14)');
-    expect(motivoContatoDaEquipe({ ...c, meu: true }, AGORA, 14)).toContain('por você em outro computador');
-    expect(motivoContatoDaEquipe(c, AGORA, 6)).toBeNull();
-    expect(motivoContatoDaEquipe(c, AGORA, 7)).not.toBeNull();
+  it('o motivo diz há quantos dias e o tipo só para envio do PRÓPRIO usuário (outro computador); envio de outro atendente não bloqueia (0.7.93)', () => {
+    const outro = { em: '2026-11-12T10:00:00.000Z', tipo: 'cobranca' as const, meu: false };
+    const meu = { ...outro, meu: true };
+    expect(motivoContatoDaEquipe(outro, AGORA, 14)).toBeNull();
+    expect(motivoContatoDaEquipe(meu, AGORA, 14)).toBe('contatado há 6 dia(s) por você em outro computador (cobrança; mínimo 14)');
+    expect(motivoContatoDaEquipe(meu, AGORA, 6)).toBeNull();
+    expect(motivoContatoDaEquipe(meu, AGORA, 7)).not.toBeNull();
   });
   it('origem pelo motivo (registros antigos) e tipo pelo tipo da campanha', () => {
     expect(origemDoMotivo('pediu para sair (lido pela IA)')).toBe('ia');

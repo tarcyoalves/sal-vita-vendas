@@ -27,7 +27,7 @@ import {
   LOTE_CONSULTA,
   VALIDADE_EQUIPE_MS,
   hashDoNome,
-  maisRecenteDaEquipe,
+  maisRecenteMeuNaEquipe,
   motivoContatoDaEquipe,
   origemDoMotivo,
   planejarOptOuts,
@@ -89,9 +89,9 @@ function mudou(): void {
   for (const fn of [...ouvintes]) fn();
 }
 
-/** Último contato registrado pela EQUIPE (qualquer atendente) por chave local, ISO. Vazio até a primeira consulta. */
+/** Último contato registrado pelo PRÓPRIO atendente em outro computador (`meu === true`), por chave local, ISO. Envio de outro atendente não entra (0.7.93). */
 export function contatadoPelaEquipe(): ReadonlyMap<string, string> {
-  return new Map([...estado.contatados].map(([k, v]) => [k, v.em] as const));
+  return new Map([...estado.contatados].filter(([, v]) => v.meu).map(([k, v]) => [k, v.em] as const));
 }
 
 export const indisponibilidadeDaEquipe = (): string | null => estado.indisponivel;
@@ -327,7 +327,7 @@ export async function atualizarContatados(d: DependenciasEquipe, contatos: Reado
       return { ok: false, motivo: r.motivo };
     }
     fatiaAlvo.forEach((c, k) => {
-      const m = maisRecenteDaEquipe(r.porContato[k] ?? []);
+      const m = maisRecenteMeuNaEquipe(r.porContato[k] ?? []);
       if (m) estado.contatados.set(c.chave, m);
       else estado.contatados.delete(c.chave);
       estado.consultadoEm.set(c.chave, agora);
@@ -373,7 +373,7 @@ export async function conferirEquipeAntesDeEnviar(d: DependenciasEquipe, item: P
       await marcarNaoEnviar(d.db, { chave: item.chave, nome: item.nome, desde: d.agora().toISOString(), motivo: 'marcado no CRM por outro atendente ou computador', origem: opt.origem, crm: true }, { semAvisar: true });
       return { tipo: 'bloqueado', status: 'nao_enviar', motivo: 'marcado "Não enviar mais" (por outro atendente ou computador)' };
     }
-    const m = maisRecenteDaEquipe(r.porContato[0] ?? []);
+    const m = maisRecenteMeuNaEquipe(r.porContato[0] ?? []);
     if (m) {
       estado.contatados.set(item.chave, m);
       const motivo = motivoContatoDaEquipe(m, d.agora(), limiteDias);

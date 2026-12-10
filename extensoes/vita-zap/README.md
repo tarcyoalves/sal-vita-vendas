@@ -1681,3 +1681,10 @@ Decisão do dono: guardar uma cópia dos dados de cada atendente **no CRM**, soz
 - **Diálogo "Deseja descartar a seleção?":** só dentro de `fecharPreviaDeMidia`, logo depois do X da própria extensão, com título e botão "Descartar" conferidos pelo texto exato (seletor em `selectors.ts`). Nunca "Cancelar"; fora desse caminho ninguém mexe no diálogo.
 - **Diagnóstico:** o relatório `botao_enviar_ausente` da prévia diz quantos botões viu e o rótulo/ícone/situação de cada um (rótulo só se for palavra de interface; ícones só com forma de nome de interface). O retrato do WhatsApp traz `previaDeMidia` (estrutura anônima; nome dos ícones svg quando têm forma de nome de interface).
 - **Testes:** `tests/previa-nova-092.test.ts` (WhatsApp falso com a prévia do print em três apresentações do verde). **Não validado:** o WhatsApp real (a causa exata no real só se prova com o retrato 0.7.92 se falhar de novo).
+
+### 3.26 Trava de campanha só para envios próprios e telefone na Prévia (v0.7.93)
+
+- **Decisão do dono (admin):** o intervalo mínimo de 14 dias entre campanhas agora vale **só para os envios do próprio atendente** (neste computador ou em outro computador seu, `meu === true`). Envios feitos por **outro atendente** (`meu === false`) não bloqueiam mais a Prévia, o Follow-up, a Reativação nem o Executor (`maisRecenteMeuNaEquipe` e `motivoContatoDaEquipe` em `src/shared/equipe.ts`, `src/sidepanel/sincronia-equipe.ts` e `src/shared/filtros.ts`).
+- **O que continua protegido:** envios do próprio atendente (14 dias), "Não enviar mais" (opt-out da equipe e local) e trava de agendamento futuro no CRM.
+- **Prévia (`Previa.tsx`):** `precisaTelefone` agora também considera contatos marcados com `saiuDoWhatsapp`, para que clientes mais antigos com telefone conhecido não sejam barrados quando Região e Última compra estão vazios (ex.: Reativação 30d+).
+- **Testes:** `tests/trava-propria-093.test.ts` e ajustes em `tests/equipe-regras.test.ts`, `tests/equipe-sincronia.test.ts` e `tests/equipe-filtros.test.ts`.

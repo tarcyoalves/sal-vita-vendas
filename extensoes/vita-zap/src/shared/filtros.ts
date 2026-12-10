@@ -342,7 +342,7 @@ function avaliarSemFiltroDeMensagemMinha(c: ContatoVarrido, filtros: Filtros, ct
     const limite = diasSemRepetir(filtros);
     if (dias < limite) {
       const deOutro = envioEquipe != null && ultimoEnvio === envioEquipe && ultimoEnvio !== envioLocal;
-      return { situacao: 'excluido', motivo: `recebeu campanha há ${dias} dia(s) ${deOutro ? 'de outro atendente ou computador ' : ''}(mínimo ${limite})` };
+      return { situacao: 'excluido', motivo: `recebeu campanha há ${dias} dia(s) ${deOutro ? 'em outro computador seu ' : ''}(mínimo ${limite})` };
     }
   }
 

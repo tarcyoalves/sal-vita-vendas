@@ -14,10 +14,10 @@ function contato(nome: string, p: Partial<ContatoVarrido> = {}): ContatoVarrido 
 }
 const ctx = (extra: Record<string, unknown> = {}) => ({ agora: AGORA, naoEnviar: new Set<string>(), ultimoEnvioPorChave: new Map<string, string>(), ...extra });
 
-describe('prévia: o contato da equipe entra no intervalo mínimo entre campanhas (14 dias)', () => {
-  it('outro atendente falou com o contato há 5 dias: excluído, com o motivo', () => {
+describe('prévia: envio em outro computador seu entra no intervalo mínimo entre campanhas (14 dias)', () => {
+  it('você enviou em outro computador há 5 dias: excluído, com o motivo', () => {
     const d = avaliarContato(contato('Ana'), FILTROS_PADRAO, ctx({ contatadoPelaEquipePorChave: new Map([['ana', dias(5)]]) }));
-    expect(d).toEqual({ situacao: 'excluido', motivo: 'recebeu campanha há 5 dia(s) de outro atendente ou computador (mínimo 14)' });
+    expect(d).toEqual({ situacao: 'excluido', motivo: 'recebeu campanha há 5 dia(s) em outro computador seu (mínimo 14)' });
   });
   it('há mais de 14 dias: segue elegível', () => {
     expect(avaliarContato(contato('Ana'), FILTROS_PADRAO, ctx({ contatadoPelaEquipePorChave: new Map([['ana', dias(20)]]) })).situacao).toBe('incluido');

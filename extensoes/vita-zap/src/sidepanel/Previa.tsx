@@ -9,6 +9,7 @@ import { formatarDataBr, lerDataIso, hojeNoFuso, somarDias, diferencaDias } from
 import { agruparForaPorOutraRegra, conferirContatos, exigeConfirmacao, resumoDaVarredura } from '../shared/conferir-contato';
 import { filtrosDaCampanhaPorEtiqueta, nomeDaCampanhaPorEtiqueta, type ModoEtiqueta } from '../shared/campanha-etiqueta';
 import { aplicarFiltros, type ContatoAvaliado, ehMotivoAConferir, ehMotivoSemMensagemMinha, type Filtros, MOTIVO_SEM_MENSAGEM_MINHA, MOTIVO_SINAL_DESCONHECIDO, temRegistroDoAtendente, ultimoEnvioPorChave } from '../shared/filtros';
+import { saiuDoWhatsapp } from '../shared/memoria-contato';
 import { LIMITE_CONFERENCIA, mapaConversasMinhas, type ConversaMinha } from '../shared/conversa-minha';
 import { separarTermos } from '../shared/nomes';
 import { lerRegiao } from '../shared/regiao';
@@ -303,8 +304,8 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     }),
     [cacheCompras, statusCompras, grupoMapa, campanhaEscolhida, campanhaMapa],
   );
-  // Telefone por contato: também para o filtro de compra (casa só por telefone).
-  const precisaTelefone = regiaoItens.length > 0 || extras.compraTipo !== '';
+  // Telefone por contato: para região, última compra e contatos que saíram do WhatsApp Web (0.7.93).
+  const precisaTelefone = regiaoItens.length > 0 || extras.compraTipo !== '' || dados.contatos.some(saiuDoWhatsapp);
   const fontesProntas = (!precisaGrupos || grupoMapa != null) && (!campanhaEscolhida || campanhaMapa?.id === campanhaEscolhida.id);
 
   // Telefone conhecido por contato (CRM da extensão), só para o filtro de região. Sem região, nem calcula.

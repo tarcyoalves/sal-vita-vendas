@@ -273,6 +273,14 @@ export function maisRecenteDaEquipe(itens: ReadonlyArray<ContatadoEquipe>): Cont
   return melhor ? { em: new Date(melhor.enviadoEm).toISOString(), tipo: melhor.tipo, meu: melhor.meu } : null;
 }
 
+/**
+ * 0.7.93 (decisão do dono): só os envios do PRÓPRIO atendente (neste ou em outro computador seu) entram no intervalo
+ * mínimo entre campanhas; envios de outro atendente não bloqueiam.
+ */
+export function maisRecenteMeuNaEquipe(itens: ReadonlyArray<ContatadoEquipe>): ContatoDaEquipe | null {
+  return maisRecenteDaEquipe(itens.filter((x) => x.meu));
+}
+
 /** O mais recente entre o envio local e o contato registrado pela equipe (ISO). */
 export function maisRecenteIso(a: string | undefined, b: string | undefined): string | undefined {
   if (a == null) return b;
@@ -282,12 +290,15 @@ export function maisRecenteIso(a: string | undefined, b: string | undefined): st
 
 export const ROTULO_TIPO_ENVIO: Record<TipoEnvioEquipe, string> = { campanha: 'campanha', cobranca: 'cobrança', reativacao: 'reativação', pedido: 'pedido' };
 
-/** "contatado há N dia(s) por outro atendente" quando abaixo do limite; senão null. Mesmo critério de dias do filtro local (dia do calendário em Fortaleza). */
+/**
+ * "contatado há N dia(s) por você em outro computador" quando abaixo do limite; senão null.
+ * 0.7.93 (decisão do dono): contato feito por OUTRO atendente (`meu === false`) não bloqueia.
+ */
 export function motivoContatoDaEquipe(c: ContatoDaEquipe, agora: Date, limiteDias: number): string | null {
+  if (!c.meu) return null;
   const dias = diferencaDias(hojeNoFuso(agora), hojeNoFuso(new Date(c.em)));
   if (dias >= limiteDias) return null;
-  const quem = c.meu ? 'por você em outro computador' : 'por outro atendente';
-  return `contatado há ${dias} dia(s) ${quem} (${ROTULO_TIPO_ENVIO[c.tipo]}; mínimo ${limiteDias})`;
+  return `contatado há ${dias} dia(s) por você em outro computador (${ROTULO_TIPO_ENVIO[c.tipo]}; mínimo ${limiteDias})`;
 }
 
 /** Tipo do envio a registrar no CRM, pela campanha que o fez. */
