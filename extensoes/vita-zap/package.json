@@ -1,6 +1,6 @@
 {
   "name": "vita-zap",
-  "version": "0.7.93",
+  "version": "0.7.94",
   "private": true,
   "description": "Vita Zap: copiloto comercial no WhatsApp Web (CRM, funil, campanhas e IA assistida). Projeto separado do CRM.",
   "type": "module",

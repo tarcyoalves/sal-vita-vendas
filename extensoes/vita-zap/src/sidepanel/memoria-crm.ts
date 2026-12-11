@@ -1,14 +1,16 @@
 // Ponte entre a memória do contato (IndexedDB, varredura) e o CRM local da extensão (0.7.82). Nada aqui abre conversa, envia mensagem ou fala com a
 // rede: só grava no armazenamento local o que a extensão JÁ leu.
 
-import { listarContatos, mudarEstadoRetornos, type Banco } from '../shared/banco';
+import { listarContatos, mudarEstadoRetornos, salvarContatos, type Banco } from '../shared/banco';
 import type { MensagemLida } from '../shared/mensagens';
 import { chaveContato } from '../shared/nomes';
 import { detectarRetornoNasMensagens, registrarSugestao } from '../shared/retorno-sugerido';
-import { acharContato } from '../shared/crm-contatos';
+import { acharContato, acharNoIndice, criarIndice } from '../shared/crm-contatos';
 import { instanteNoFuso } from '../shared/crm-lembretes';
-import { ehContatoCliente } from '../shared/crm-regras';
+import { chaveDaConversa, ehContatoCliente } from '../shared/crm-regras';
+import type { DadosCrm } from '../shared/crm-tipos';
 import type { RepositorioContatos } from '../shared/repositorio';
+import { hojeNoFuso, type DataIso } from '../shared/datas';
 import { saiuDoWhatsapp } from '../shared/memoria-contato';
 import { chaveDoTelefone, normalizarTelefone } from '../shared/telefone';
 
@@ -80,4 +82,54 @@ export async function guardarSugestaoDeRetorno(db: Banco, nome: string, mensagen
   if (!achado) return false;
   await mudarEstadoRetornos(db, (e) => registrarSugestao(e, { chave: chaveContato(nome), nome, ...achado }, agora.getTime()));
   return true;
+}
+
+const DATA_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Sincronia local bidirecional (0.7.94): traz para contatos sem data no IndexedDB as datas já conhecidas em `vz.conversas` ou
+ * `vz.contatos` (trazidas da Carteira/Funil do CRM). Sem rede e sem alterar contatos que já têm data WhatsApp mais recente.
+ */
+export async function trazerDatasDoCrmParaMemoria(
+  db: Banco,
+  crmDados: DadosCrm | null | undefined,
+  agora: Date = new Date(),
+): Promise<number> {
+  if (!crmDados) return 0;
+  const existentes = await listarContatos(db);
+  if (existentes.length === 0) return 0;
+  const indice = criarIndice(crmDados);
+  const atualizados = [];
+
+  for (const c of existentes) {
+    if (c.pareceGrupo || c.soNumero) continue;
+    const conv = crmDados.conversas[chaveDaConversa(c.nome)] ?? crmDados.conversas[c.chave];
+    const dataConv: DataIso | null =
+      conv?.dataMsg && DATA_ISO_RE.test(conv.dataMsg)
+        ? conv.dataMsg
+        : conv?.rotuloData
+          ? hojeNoFuso(new Date(conv.vistaEm))
+          : null;
+    const contatoCrm = acharNoIndice(indice, { nome: c.nome });
+    const dataCrm: DataIso | null =
+      contatoCrm?.ultimoContatoEm != null && Number.isFinite(contatoCrm.ultimoContatoEm) && contatoCrm.ultimoContatoEm > 0
+        ? hojeNoFuso(new Date(contatoCrm.ultimoContatoEm))
+        : null;
+
+    const melhor = [dataConv, dataCrm].filter((d): d is DataIso => d != null && DATA_ISO_RE.test(d)).sort().at(-1) ?? null;
+    if (!melhor) continue;
+    if (c.temConversa && c.ultimaConversa && c.ultimaConversa >= melhor) continue;
+
+    atualizados.push({
+      ...c,
+      temConversa: true,
+      ultimaConversa: melhor,
+      rotuloData: c.rotuloData ?? melhor,
+      ...(dataConv ? {} : { saiuDoWhatsappEm: c.saiuDoWhatsappEm ?? agora.toISOString() }),
+    });
+  }
+
+  if (atualizados.length === 0) return 0;
+  await salvarContatos(db, atualizados, { listaCompleta: false, agora });
+  return atualizados.length;
 }

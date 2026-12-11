@@ -1688,3 +1688,10 @@ Decisão do dono: guardar uma cópia dos dados de cada atendente **no CRM**, soz
 - **O que continua protegido:** envios do próprio atendente (14 dias), "Não enviar mais" (opt-out da equipe e local) e trava de agendamento futuro no CRM.
 - **Prévia (`Previa.tsx`):** `precisaTelefone` agora também considera contatos marcados com `saiuDoWhatsapp`, para que clientes mais antigos com telefone conhecido não sejam barrados quando Região e Última compra estão vazios (ex.: Reativação 30d+).
 - **Testes:** `tests/trava-propria-093.test.ts` e ajustes em `tests/equipe-regras.test.ts`, `tests/equipe-sincronia.test.ts` e `tests/equipe-filtros.test.ts`.
+
+### 3.27 Memória comercial no CRM, rolagem resiliente e 7 categorias na Reativação 30d+ (v0.7.94)
+
+- **Rolagem e varredura resilientes:** `src/content/crm/rolagem.ts` (`MAX_TENTATIVAS_PARADA = 3`) e `src/content/varredura.ts` (espera progressiva até 4 tentativas e verificação explícita de `chegouAoFim`) passam a tolerar carregamento lento da lista virtualizada do WhatsApp Web antes de encerrar.
+- **Memória comercial local (`src/shared/memoria-comercial.ts` e `src/sidepanel/memoria-crm.ts`):** `construirMapaMemoriaCrm` consolida datas e histórico comercial entre CRM (`vz.conversas` / `vz.contatos`), última compra e envios de campanha; `trazerDatasDoCrmParaMemoria` hidrata o IndexedDB local durante a varredura (`src/sidepanel/Varredura.tsx`); `extrairMetadadosExportacaoWhatsapp` extrai metadados de data sem armazenar conteúdo de mensagens (LGPD).
+- **7 categorias e filtros (`src/shared/filtros.ts` e `src/sidepanel/Previa.tsx`):** contatos sem conversa visível no WhatsApp Web (`!c.temConversa`) mas com data na memória do CRM entram na avaliação de data e ordenação; `classificarCategoriaReativacao` e `resumirCategoriasReativacao` alimentam o resumo de 7 categorias (`[data-resumo-categorias]`); `agendaExcluidos` respeita nome e região (`atendeNomeERegiao`) e as pré-checagens de trava/equipe filtram números avulsos e grupos (`!c.soNumero && !c.pareceGrupo`).
+- **Testes:** `tests/memoria-reativacao-094.test.ts`.

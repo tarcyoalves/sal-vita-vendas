@@ -7,7 +7,7 @@ import { gravarPausaVarredura } from './crm';
 import { useEffect, useRef, useState } from 'react';
 import { limparContatos, salvarContatos, type Banco } from '../shared/banco';
 import { linhasParaContatos } from '../shared/contatos';
-import { guardarTelefoneDoContato, levarDatasDeQuemSaiuParaOCrm } from './memoria-crm';
+import { guardarTelefoneDoContato, levarDatasDeQuemSaiuParaOCrm, trazerDatasDoCrmParaMemoria } from './memoria-crm';
 import { saiuDoWhatsapp, temMemoriaDeConversa } from '../shared/memoria-contato';
 import { ehEventoConteudo } from '../shared/mensagens';
 import type { DadosLocais } from './App';
@@ -96,7 +96,10 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
       // apareceu saiu do WhatsApp Web.
       const listaInteira = termo.trim() === '' && varreduraCompleta(r.avisos ?? []);
       await salvarContatos(db, contatos, { listaCompleta: listaInteira, agora });
-      if (crm) await levarDatasDeQuemSaiuParaOCrm(db, crm);
+      if (crm) {
+        await levarDatasDeQuemSaiuParaOCrm(db, crm);
+        await trazerDatasDoCrmParaMemoria(db, crm.dados, agora);
+      }
       // 0.7.86: os nomes da varredura (inclui a seção "Contatos" da busca) passam pela regra de transportadoras e motoristas; o que mudou sobe ao CRM junto.
       if (crm) {
         const extras = repoDosExtras(crm.repo);

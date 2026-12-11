@@ -79,12 +79,12 @@ export async function varrerLista(termo: string, aoProgredir: (lidas: number, un
 
     if (Math.abs(rolavel.scrollTop - antes) < 2) {
       tentativasSemMover += 1;
-      // Dá tempo de o WhatsApp Web carregar o próximo lote assíncrono
-      await esperar(1000);
+      // Dá tempo progressivo de o WhatsApp Web carregar o próximo lote assíncrono
+      await esperar(1000 + tentativasSemMover * 500);
       rolavel.scrollTop = rolavel.scrollHeight;
-      if (tentativasSemMover >= 3) {
-        chegouAoFim = true;
-        break; // fim real da lista
+      if (tentativasSemMover >= 4) {
+        chegouAoFim = rolavel.scrollTop + rolavel.clientHeight >= rolavel.scrollHeight - 20;
+        break;
       }
     } else {
       tentativasSemMover = 0;

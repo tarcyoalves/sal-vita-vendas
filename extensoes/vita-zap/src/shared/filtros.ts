@@ -2,6 +2,7 @@
 
 import { maisRecenteIso } from './equipe';
 import { DIAS_SEM_REPETIR } from './constantes';
+import type { RegistroMemoriaCrm } from './memoria-comercial';
 
 /** A reativação respeita o mesmo piso entre campanhas da política (quem recebeu campanha há menos disso não entra). */
 export const DIAS_SEM_REPETIR_PADRAO_REATIVACAO = DIAS_SEM_REPETIR;
@@ -116,6 +117,8 @@ export interface ContextoFiltro {
   /** 0.7.78: situação de cada contato na campanha escolhida (relatório da campanha). Ausente/null = campanha não achada. */
   resultadoCampanhaPorChave?: ReadonlyMap<string, SituacaoRelatorio> | null;
   nomeDaCampanha?: string;
+  /** 0.7.94: data comercial conhecida fora do WhatsApp Web (vz.conversas, CRM, compras, envios) para contatos sem conversa visível. */
+  memoriaCrmPorChave?: ReadonlyMap<string, RegistroMemoriaCrm>;
 }
 
 export type Situacao = 'incluido' | 'excluido' | 'revisar';
@@ -322,14 +325,18 @@ function avaliarSemFiltroDeMensagemMinha(c: ContatoVarrido, filtros: Filtros, ct
   }
   if (c.soNumero) return { situacao: 'excluido', motivo: 'não salvo na agenda (aparece só o número)' };
   if (c.pareceGrupo) return { situacao: 'excluido', motivo: 'grupo ou lista de transmissão' };
-  if (!filtros.incluirSemConversa && !c.temConversa) return { situacao: 'excluido', motivo: 'sem conversa anterior' };
+  const memCrm = !c.temConversa ? ctx.memoriaCrmPorChave?.get(c.chave) : undefined;
+  const temHistoricoEfetivo = c.temConversa || memCrm != null;
+  const ultimaConversaEfetiva = c.ultimaConversa ?? memCrm?.data ?? null;
+  if (!filtros.incluirSemConversa && !temHistoricoEfetivo) return { situacao: 'excluido', motivo: 'sem conversa anterior' };
 
   const motivoNome = motivoDeNomeReprovado(c, filtros);
   if (motivoNome) return { situacao: 'excluido', motivo: motivoNome };
   const inteira = filtros.palavraInteira === true;
+  const telConhecido = ctx.telefonePorChave?.get(c.chave);
   // 0.7.82: conversa que saiu do WhatsApp Web conta como contato com conversa (na data guardada), mas só vira destinatário se a extensão sabe o telefone:
   // sem ele a execução não tem como abrir a conversa certa com segurança.
-  if (saiuDoWhatsapp(c) && !ctx.telefonePorChave?.get(c.chave)) return { situacao: 'excluido', motivo: MOTIVO_SAIU_SEM_TELEFONE };
+  if (saiuDoWhatsapp(c) && !telConhecido) return { situacao: 'excluido', motivo: MOTIVO_SAIU_SEM_TELEFONE };
 
   const regiao = avaliarRegiao(c, nome, filtros, ctx);
   if (regiao.situacao === 'excluido') return { situacao: 'excluido', motivo: regiao.motivo };
@@ -375,15 +382,19 @@ function avaliarSemFiltroDeMensagemMinha(c: ContatoVarrido, filtros: Filtros, ct
   }
 
   // 0.7.78: grupo da Triagem, campanha anterior, última compra e faixa de dias sem conversa.
-  const extras = avaliarExtras(c, filtros, {
-    agora: ctx.agora,
-    telefonePorChave: ctx.telefonePorChave,
-    compras: ctx.compras,
-    semCompras: ctx.semCompras,
-    grupoPorChave: ctx.grupoTriagemPorChave,
-    resultadoCampanhaPorChave: ctx.resultadoCampanhaPorChave,
-    nomeDaCampanha: ctx.nomeDaCampanha,
-  });
+  const extras = avaliarExtras(
+    { ...c, ultimaConversa: ultimaConversaEfetiva, temConversa: temHistoricoEfetivo },
+    filtros,
+    {
+      agora: ctx.agora,
+      telefonePorChave: ctx.telefonePorChave,
+      compras: ctx.compras,
+      semCompras: ctx.semCompras,
+      grupoPorChave: ctx.grupoTriagemPorChave,
+      resultadoCampanhaPorChave: ctx.resultadoCampanhaPorChave,
+      nomeDaCampanha: ctx.nomeDaCampanha,
+    },
+  );
   if (extras.excluir) return { situacao: 'excluido', motivo: extras.excluir };
 
   const usaData = filtros.ultimaConversaAntesDe != null || filtros.ultimaConversaDepoisDe != null;
@@ -393,8 +404,8 @@ function avaliarSemFiltroDeMensagemMinha(c: ContatoVarrido, filtros: Filtros, ct
   partes.push(...extras.partes);
 
   if (usaData) {
-    if (c.ultimaConversa == null) {
-      if (!c.temConversa) {
+    if (ultimaConversaEfetiva == null) {
+      if (!temHistoricoEfetivo) {
         if (!filtros.incluirSemConversa) {
           return { situacao: 'excluido', motivo: 'sem conversa anterior (agenda)' };
         }
@@ -402,21 +413,29 @@ function avaliarSemFiltroDeMensagemMinha(c: ContatoVarrido, filtros: Filtros, ct
       }
       return { situacao: 'revisar', motivo: `data da última conversa incerta (${c.revisarData ?? 'sem data'})` };
     }
-    if (filtros.ultimaConversaAntesDe && !(diferencaDias(c.ultimaConversa, filtros.ultimaConversaAntesDe) <= 0)) {
+    if (filtros.ultimaConversaAntesDe && !(diferencaDias(ultimaConversaEfetiva, filtros.ultimaConversaAntesDe) <= 0)) {
       return {
         situacao: 'excluido',
         motivo: `última conversa posterior a ${formatarDataBr(filtros.ultimaConversaAntesDe)}`,
       };
     }
-    if (filtros.ultimaConversaDepoisDe && !(diferencaDias(c.ultimaConversa, filtros.ultimaConversaDepoisDe) >= 0)) {
+    if (filtros.ultimaConversaDepoisDe && !(diferencaDias(ultimaConversaEfetiva, filtros.ultimaConversaDepoisDe) >= 0)) {
       return {
         situacao: 'excluido',
         motivo: `última conversa anterior a ${formatarDataBr(filtros.ultimaConversaDepoisDe)}`,
       };
     }
-    partes.push(`última conversa ${formatarDataBr(c.ultimaConversa)}`);
-  } else if (c.ultimaConversa) {
-    partes.push(`última conversa ${formatarDataBr(c.ultimaConversa)}`);
+    partes.push(
+      memCrm
+        ? `histórico parcial (${memCrm.rotulo} ${formatarDataBr(memCrm.data)})`
+        : `última conversa ${formatarDataBr(ultimaConversaEfetiva)}`,
+    );
+  } else if (ultimaConversaEfetiva) {
+    partes.push(
+      memCrm
+        ? `histórico parcial (${memCrm.rotulo} ${formatarDataBr(memCrm.data)})`
+        : `última conversa ${formatarDataBr(ultimaConversaEfetiva)}`,
+    );
   }
 
   const tagsContato = ctx.tagsPorChave?.get(c.chave);
@@ -443,6 +462,13 @@ function avaliarSemFiltroDeMensagemMinha(c: ContatoVarrido, filtros: Filtros, ct
   // Grupo com foto não tem o ícone padrão: só a prévia "Fulano: texto" denuncia. Nunca entra sozinho.
   if (c.possivelGrupo) return { situacao: 'revisar', motivo: MOTIVO_POSSIVEL_GRUPO };
 
+  if (memCrm && !telConhecido) {
+    return {
+      situacao: 'revisar',
+      motivo: `histórico parcial (${memCrm.rotulo} ${formatarDataBr(memCrm.data)}) — sem telefone salvo para abrir fora da lista`,
+    };
+  }
+
   return { situacao: 'incluido', motivo: partes.length ? partes.join('; ') : 'contato salvo com conversa' };
 }
 
@@ -461,8 +487,8 @@ export function aplicarFiltros(contatos: ContatoVarrido[], filtros: Filtros, ctx
       if (diffSituacao !== 0) return diffSituacao;
 
       // 2. Ordem por data da última conversa decrescente (mais recente primeiro: 10/09, 09/09, 08/09, etc.)
-      const dataA = a.contato.ultimaConversa ?? '';
-      const dataB = b.contato.ultimaConversa ?? '';
+      const dataA = a.contato.ultimaConversa ?? ctx.memoriaCrmPorChave?.get(a.contato.chave)?.data ?? '';
+      const dataB = b.contato.ultimaConversa ?? ctx.memoriaCrmPorChave?.get(b.contato.chave)?.data ?? '';
       if (dataA && dataB && dataA !== dataB) {
         return dataB.localeCompare(dataA);
       }

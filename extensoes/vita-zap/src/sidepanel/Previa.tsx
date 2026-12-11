@@ -8,7 +8,8 @@ import { DIAS_SEM_REPETIR, MARCADOR_PRIMEIRO_NOME, MAX_VARIACOES } from '../shar
 import { formatarDataBr, lerDataIso, hojeNoFuso, somarDias, diferencaDias } from '../shared/datas';
 import { agruparForaPorOutraRegra, conferirContatos, exigeConfirmacao, resumoDaVarredura } from '../shared/conferir-contato';
 import { filtrosDaCampanhaPorEtiqueta, nomeDaCampanhaPorEtiqueta, type ModoEtiqueta } from '../shared/campanha-etiqueta';
-import { aplicarFiltros, type ContatoAvaliado, ehMotivoAConferir, ehMotivoSemMensagemMinha, type Filtros, MOTIVO_SEM_MENSAGEM_MINHA, MOTIVO_SINAL_DESCONHECIDO, temRegistroDoAtendente, ultimoEnvioPorChave } from '../shared/filtros';
+import { aplicarFiltros, atendeNomeERegiao, type ContatoAvaliado, ehMotivoAConferir, ehMotivoSemMensagemMinha, type Filtros, MOTIVO_SEM_MENSAGEM_MINHA, MOTIVO_SINAL_DESCONHECIDO, temRegistroDoAtendente, ultimoEnvioPorChave } from '../shared/filtros';
+import { construirMapaMemoriaCrm, resumirCategoriasReativacao } from '../shared/memoria-comercial';
 import { saiuDoWhatsapp } from '../shared/memoria-contato';
 import { LIMITE_CONFERENCIA, mapaConversasMinhas, type ConversaMinha } from '../shared/conversa-minha';
 import { separarTermos } from '../shared/nomes';
@@ -304,14 +305,24 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     }),
     [cacheCompras, statusCompras, grupoMapa, campanhaEscolhida, campanhaMapa],
   );
-  // Telefone por contato: para região, última compra e contatos que saíram do WhatsApp Web (0.7.93).
-  const precisaTelefone = regiaoItens.length > 0 || extras.compraTipo !== '' || dados.contatos.some(saiuDoWhatsapp);
+  // Telefone por contato: para região, última compra, memória comercial CRM e contatos que saíram do WhatsApp Web (0.7.94).
+  const precisaTelefone = regiaoItens.length > 0 || extras.compraTipo !== '' || dados.contatos.some((c) => !c.temConversa || saiuDoWhatsapp(c));
   const fontesProntas = (!precisaGrupos || grupoMapa != null) && (!campanhaEscolhida || campanhaMapa?.id === campanhaEscolhida.id);
 
-  // Telefone conhecido por contato (CRM da extensão), só para o filtro de região. Sem região, nem calcula.
+  // Telefone conhecido por contato (CRM da extensão).
   const telefonePorChave = useMemo(
     () => (precisaTelefone ? telefonesConhecidosPorChave(crm?.dados, dados.contatos) : undefined),
     [precisaTelefone, crm?.dados, dados.contatos],
+  );
+  const memoriaCrmPorChave = useMemo(
+    () =>
+      construirMapaMemoriaCrm(dados.contatos, {
+        crmDados: crm?.dados,
+        compras: cacheCompras?.mapa ?? null,
+        telefonePorChave,
+        envios: dados.envios,
+      }),
+    [dados.contatos, dados.envios, crm?.dados, cacheCompras?.mapa, telefonePorChave],
   );
 
   // Equipe (0.7.60): "não enviar mais" de qualquer atendente (vai para a lista local) e contato recente de qualquer atendente.
@@ -334,18 +345,19 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
         telefonePorChave,
         conversaMinhaPorChave,
         leadNoCrmPorChave,
+        memoriaCrmPorChave,
         ...ctxExtras,
       }),
-    [dados, filtros, tagsPorChave, fasePorChave, aguardandoPorChave, comRegistroDoAtendente, daEquipe, telefonePorChave, conversaMinhaPorChave, leadNoCrmPorChave, ctxExtras],
+    [dados, filtros, tagsPorChave, fasePorChave, aguardandoPorChave, comRegistroDoAtendente, daEquipe, telefonePorChave, conversaMinhaPorChave, leadNoCrmPorChave, memoriaCrmPorChave, ctxExtras],
   );
 
   // Trava de agendamento (0.7.56): quem tem agendamento futuro no CRM NÃO entra na campanha (o agendamento prevalece).
-  // Uma consulta ao CRM por varredura (cache de 5 min no serviço); o Executor confere de novo antes de abrir cada contato.
+  // Inclui também contatos sem conversa visível para evitar furo de pré-checagem ao incluí-los na prévia (0.7.94).
   const trava = useTrava(db, crm);
   const [travas, setTravas] = useState<ReadonlyMap<string, ResultadoTrava>>(() => new Map());
   useEffect(() => {
     if (!trava) return;
-    const alvo = dados.contatos.filter((c) => c.temConversa && !c.soNumero && !c.pareceGrupo).map((c) => ({ nome: c.nome, chave: c.chave }));
+    const alvo = dados.contatos.filter((c) => !c.soNumero && !c.pareceGrupo).map((c) => ({ nome: c.nome, chave: c.chave }));
     if (alvo.length === 0) {
       setTravas(new Map());
       return;
@@ -363,7 +375,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
   aoMudarRef.current = aoMudar;
   useEffect(() => {
     if (!equipe) return;
-    const alvo = dados.contatos.filter((c) => c.temConversa && !c.soNumero && !c.pareceGrupo).map((c) => ({ nome: c.nome, chave: c.chave }));
+    const alvo = dados.contatos.filter((c) => !c.soNumero && !c.pareceGrupo).map((c) => ({ nome: c.nome, chave: c.chave }));
     let vivo = true;
     void equipe.preparar(alvo).then((r) => {
       if (vivo && r.mudouLista) void aoMudarRef.current?.();
@@ -546,8 +558,17 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
   const conferindo = progressoConf != null || autoConf.rodando;
   const bloqueadoConf = donoConf && donoConf !== 'conferencia' ? ROTULO_DONO[donoConf] : null;
   const agendaExcluidos = useMemo(
-    () => excluidos.filter((a) => a.decisao.motivo.includes('agenda') || a.decisao.motivo === 'sem conversa anterior'),
-    [excluidos],
+    () =>
+      excluidos.filter(
+        (a) =>
+          (a.decisao.motivo.includes('agenda') || a.decisao.motivo === 'sem conversa anterior') &&
+          atendeNomeERegiao(a.contato, filtros, { telefonePorChave }),
+      ),
+    [excluidos, filtros, telefonePorChave],
+  );
+  const resumo7Categorias = useMemo(
+    () => resumirCategoriasReativacao(avaliados, { memoriaCrmPorChave }),
+    [avaliados, memoriaCrmPorChave],
   );
   const itensMarcados = useMemo(() => (itens ?? []).filter((i) => i.marcado !== false), [itens]);
 
@@ -561,6 +582,12 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     if (filtros.ultimaCompra) {
       const cache = await consultarCompras(false);
       if (cache && cache !== cacheCompras) {
+        const memAtual = construirMapaMemoriaCrm(dados.contatos, {
+          crmDados: crm?.dados,
+          compras: cache.mapa,
+          telefonePorChave,
+          envios: dados.envios,
+        });
         const av = comTrava(
           aplicarFiltros(dados.contatos, filtros, {
             agora: new Date(),
@@ -574,6 +601,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
             telefonePorChave,
             conversaMinhaPorChave,
             leadNoCrmPorChave,
+            memoriaCrmPorChave: memAtual,
             ...ctxExtras,
             compras: cache.mapa,
           }),
@@ -672,6 +700,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
       aguardandoPorChave,
       comRegistroDoAtendente,
       telefonePorChave,
+      memoriaCrmPorChave,
     }));
     const contatosInc = av.filter((x) => x.decisao.situacao === 'incluido').map((x) => x.contato);
     const contatosRev = av.filter((x) => x.decisao.situacao === 'revisar' && !x.contato.duplicado).map((x) => x.contato);
@@ -763,6 +792,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
       telefonePorChave,
       conversaMinhaPorChave,
       leadNoCrmPorChave,
+      memoriaCrmPorChave,
       ...ctxExtras,
     }));
     const contatosInc = av.filter((x) => x.decisao.situacao === 'incluido').map((x) => x.contato);
@@ -1394,7 +1424,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
         {agendaExcluidos.length > 0 && !incluirSemConversa && (
           <div style={{ background: '#e0f2fe', border: '1px solid #7dd3fc', borderRadius: 6, padding: '10px 12px', margin: '10px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <div style={{ fontSize: 13, color: '#0369a1' }}>
-              <strong>💡 Dica:</strong> Você tem <b>{agendaExcluidos.length}</b> contatos salvos da agenda que estão de fora por não terem data recente no WhatsApp.
+              <strong>Histórico desconhecido:</strong> Você tem <b>{agendaExcluidos.length}</b> contato(s) com o filtro atual sem data visível no WhatsApp Web nem no CRM (não significa que nunca foram atendidos).
             </div>
             <button
               type="button"
@@ -1404,6 +1434,17 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
             >
               + Incluir {agendaExcluidos.length} contatos da agenda
             </button>
+          </div>
+        )}
+        {(antesDe !== '' || depoisDe !== '' || rotinaAtivaId != null) && (
+          <div data-resumo-categorias style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '8px 10px', margin: '8px 0', fontSize: 12, color: '#334155' }}>
+            <strong>Classificação da base (7 categorias):</strong>{' '}
+            <span>{resumo7Categorias.elegiveisConfirmado} confirmado(s) no WhatsApp</span> ·{' '}
+            <span>{resumo7Categorias.elegiveisParcial} resgatado(s) pelo CRM</span> ·{' '}
+            <span>{resumo7Categorias.historicoDesconhecido} histórico desconhecido</span> ·{' '}
+            <span>{resumo7Categorias.nuncaContatado} nunca contatado(s)</span> ·{' '}
+            <span>{resumo7Categorias.interacaoRecente} recente(s)/agendado(s)/cooldown</span> ·{' '}
+            <span>{resumo7Categorias.bloqueadoOptOut} opt-out</span>
           </div>
         )}
         <button
