@@ -430,6 +430,66 @@ async function ensureZapAtividadeTransporte() {
   await sql`CREATE UNIQUE INDEX IF NOT EXISTS zap_transportadores_telefone_uq ON zap_transportadores(telefone) WHERE telefone IS NOT NULL`;
 }
 
+/** Vita Zap Memória Comercial Permanente (LGPD: apenas metadados, sem corpo de mensagem). */
+async function ensureZapMemoria() {
+  await sql`
+    CREATE TABLE IF NOT EXISTS memoria_comercial (
+      id                       SERIAL PRIMARY KEY,
+      user_id                  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      chave_canonica           TEXT NOT NULL,
+      telefone_e164            TEXT,
+      nome_exibicao            TEXT,
+      nome_normalizado         TEXT,
+      task_id                  INTEGER,
+      atendente_responsavel_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      ultima_interacao_em      TIMESTAMPTZ,
+      ultima_enviada_em        TIMESTAMPTZ,
+      ultima_recebida_em       TIMESTAMPTZ,
+      ultima_campanha_em       TIMESTAMPTZ,
+      ultima_compra_em         TIMESTAMPTZ,
+      proximo_agendamento_em   TIMESTAMPTZ,
+      opt_out_global           BOOLEAN NOT NULL DEFAULT false,
+      nivel_historico          TEXT NOT NULL DEFAULT 'desconhecido',
+      origem_principal         TEXT NOT NULL DEFAULT 'sistema',
+      confiabilidade           INTEGER NOT NULL DEFAULT 0,
+      sincronizado_em          TIMESTAMPTZ NOT NULL DEFAULT now(),
+      retencao_ate             TIMESTAMPTZ,
+      criado_em                TIMESTAMPTZ NOT NULL DEFAULT now(),
+      atualizado_em            TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+  `;
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS memoria_comercial_user_chave_uq ON memoria_comercial(user_id, chave_canonica)`;
+  await sql`CREATE INDEX IF NOT EXISTS memoria_comercial_telefone_idx ON memoria_comercial(telefone_e164)`;
+  await sql`CREATE INDEX IF NOT EXISTS memoria_comercial_user_interacao_idx ON memoria_comercial(user_id, ultima_interacao_em)`;
+  await sql`CREATE INDEX IF NOT EXISTS memoria_comercial_task_idx ON memoria_comercial(task_id)`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS memoria_comercial_eventos (
+      id              SERIAL PRIMARY KEY,
+      memoria_id      INTEGER NOT NULL REFERENCES memoria_comercial(id) ON DELETE CASCADE,
+      tipo_evento     TEXT NOT NULL,
+      atendente_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      origem          TEXT NOT NULL,
+      ocorreu_em      TIMESTAMPTZ NOT NULL,
+      resumo_objetivo TEXT,
+      criado_em       TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS memoria_comercial_eventos_memoria_ocorreu_idx ON memoria_comercial_eventos(memoria_id, ocorreu_em)`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS memoria_comercial_auditoria (
+      id             SERIAL PRIMARY KEY,
+      memoria_id     INTEGER NOT NULL REFERENCES memoria_comercial(id) ON DELETE CASCADE,
+      campo_alterado TEXT NOT NULL,
+      valor_anterior TEXT,
+      valor_novo     TEXT,
+      origem         TEXT NOT NULL,
+      usuario_id     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      alterado_em    TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS memoria_comercial_auditoria_memoria_alterado_idx ON memoria_comercial_auditoria(memoria_id, alterado_em)`;
+}
+
 /** Contador de tentativas de login compartilhado entre instâncias (23/11/2026, lote 2 de revisão). Só tabela nova (aditivo). */
 async function ensureAuthAttempts() {
   await sql`
@@ -477,7 +537,10 @@ async function ensureRecentSchema() {
           AND to_regclass('public.zap_backup_partes') IS NOT NULL
           AND to_regclass('public.zap_backup_limite') IS NOT NULL AS zap_backup_ok,
           to_regclass('public.zap_atividade_diaria') IS NOT NULL
-          AND to_regclass('public.zap_transportadores') IS NOT NULL AS zap_atv_ok`,
+          AND to_regclass('public.zap_transportadores') IS NOT NULL AS zap_atv_ok,
+          to_regclass('public.memoria_comercial') IS NOT NULL
+          AND to_regclass('public.memoria_comercial_eventos') IS NOT NULL
+          AND to_regclass('public.memoria_comercial_auditoria') IS NOT NULL AS zap_memoria_ok`,
     sql`SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'smbi_robot_state'`,
     sql`SELECT column_name FROM information_schema.columns
@@ -671,11 +734,15 @@ async function ensureRecentSchema() {
   // Atividade diária do Vita Zap e base de transportadoras (rede de segurança; a migração longa também as cria).
   const zapAtvOk = (reg as unknown as Array<{ zap_atv_ok: boolean }>)[0]?.zap_atv_ok === true;
   if (!zapAtvOk) await ensureZapAtividadeTransporte();
+
+  // Memória comercial permanente do Vita Zap (rede de segurança; a migração longa também a cria).
+  const zapMemoriaOk = (reg as unknown as Array<{ zap_memoria_ok: boolean }>)[0]?.zap_memoria_ok === true;
+  if (!zapMemoriaOk) await ensureZapMemoria();
 }
 
 // Bump this whenever the migrations below change to force exactly one re-run
 // across all serverless instances. Format: date + optional suffix.
-const SCHEMA_VERSION = '2026-12-08a';
+const SCHEMA_VERSION = '2026-12-11a';
 
 export async function ensureTablesExist() {
   // Antes de tudo (e antes do caminho rápido): garante o que foi criado por último.
@@ -1580,6 +1647,7 @@ export async function ensureTablesExist() {
   await ensureZapFunil();
   await ensureZapBackup();
   await ensureZapAtividadeTransporte();
+  await ensureZapMemoria();
 
   // Depois do DDL: em banco novo a tabela `users` só existe a partir daqui, e
   // o fast path acima nunca roda na primeira inicialização. Se o bootstrap

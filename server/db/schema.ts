@@ -1473,3 +1473,62 @@ export const zapTransportadores = pgTable('zap_transportadores', {
   nomeHashIdx: index('zap_transportadores_nome_hash_idx').on(t.nomeHash),
   ufIdx: index('zap_transportadores_uf_idx').on(t.uf),
 }));
+
+// ── Vita Zap: Memória Comercial Permanente (LGPD-minimizada: zero corpo de mensagem) ──────────────
+// Armazena apenas metadados temporais, vínculos comerciais, nível de histórico e auditoria de alterações.
+// Chave canônica: `tel:<digits>` quando há telefone válido, ou `nome_hash:<sha256>` quando não há.
+export const memoriaComercial = pgTable('memoria_comercial', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  chaveCanonica: text('chave_canonica').notNull(),
+  telefoneE164: text('telefone_e164'),
+  nomeExibicao: text('nome_exibicao'),
+  nomeNormalizado: text('nome_normalizado'),
+  taskId: integer('task_id'),
+  atendenteResponsavelId: integer('atendente_responsavel_id').references(() => users.id, { onDelete: 'set null' }),
+  ultimaInteracaoEm: timestamp('ultima_interacao_em', { withTimezone: true }),
+  ultimaEnviadaEm: timestamp('ultima_enviada_em', { withTimezone: true }),
+  ultimaRecebidaEm: timestamp('ultima_recebida_em', { withTimezone: true }),
+  ultimaCampanhaEm: timestamp('ultima_campanha_em', { withTimezone: true }),
+  ultimaCompraEm: timestamp('ultima_compra_em', { withTimezone: true }),
+  proximoAgendamentoEm: timestamp('proximo_agendamento_em', { withTimezone: true }),
+  optOutGlobal: boolean('opt_out_global').notNull().default(false),
+  nivelHistorico: text('nivel_historico').notNull().default('desconhecido'), // confirmado | parcial | desconhecido | nunca_contatado
+  origemPrincipal: text('origem_principal').notNull().default('sistema'),
+  confiabilidade: integer('confiabilidade').notNull().default(0),
+  sincronizadoEm: timestamp('sincronizado_em', { withTimezone: true }).defaultNow().notNull(),
+  retencaoAte: timestamp('retencao_ate', { withTimezone: true }),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
+  atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  userChaveUq: uniqueIndex('memoria_comercial_user_chave_uq').on(t.userId, t.chaveCanonica),
+  telefoneIdx: index('memoria_comercial_telefone_idx').on(t.telefoneE164),
+  userInteracaoIdx: index('memoria_comercial_user_interacao_idx').on(t.userId, t.ultimaInteracaoEm),
+  taskIdx: index('memoria_comercial_task_idx').on(t.taskId),
+}));
+
+export const memoriaComercialEventos = pgTable('memoria_comercial_eventos', {
+  id: serial('id').primaryKey(),
+  memoriaId: integer('memoria_id').notNull().references(() => memoriaComercial.id, { onDelete: 'cascade' }),
+  tipoEvento: text('tipo_evento').notNull(),
+  atendenteId: integer('atendente_id').references(() => users.id, { onDelete: 'set null' }),
+  origem: text('origem').notNull(),
+  ocorreuEm: timestamp('ocorreu_em', { withTimezone: true }).notNull(),
+  resumoObjetivo: text('resumo_objetivo'),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  memoriaOcorreuIdx: index('memoria_comercial_eventos_memoria_ocorreu_idx').on(t.memoriaId, t.ocorreuEm),
+}));
+
+export const memoriaComercialAuditoria = pgTable('memoria_comercial_auditoria', {
+  id: serial('id').primaryKey(),
+  memoriaId: integer('memoria_id').notNull().references(() => memoriaComercial.id, { onDelete: 'cascade' }),
+  campoAlterado: text('campo_alterado').notNull(),
+  valorAnterior: text('valor_anterior'),
+  valorNovo: text('valor_novo'),
+  origem: text('origem').notNull(),
+  usuarioId: integer('usuario_id').references(() => users.id, { onDelete: 'set null' }),
+  alteradoEm: timestamp('alterado_em', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  memoriaAlteradoIdx: index('memoria_comercial_auditoria_memoria_alterado_idx').on(t.memoriaId, t.alteradoEm),
+}));

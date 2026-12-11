@@ -1,7 +1,7 @@
 {
   "server/db/migrate.ts": {
-    "version": "2026-12-08a",
-    "hash": "32dd8224f96bc6eedfd5a316b151d942ee840ee1dc649346b081258e4faac221"
+    "version": "2026-12-11a",
+    "hash": "6bc39d31060f19e7922f8fbb49bfc06efcb0f29f86ef20338ebf4aacfd4d9ec9"
   },
   "server/db/ordersMigrate.ts": {
     "version": "orders-2026-11-23a",

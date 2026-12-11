@@ -23,6 +23,8 @@ export const AMBOS: Schemas = { crm: true, loja: true };
 
 export const uniao = (a: Schemas, b: Schemas): Schemas => ({ crm: a.crm || b.crm, loja: a.loja || b.loja });
 
+/** Namespaces tRPC explicitamente do CRM (SO_CRM, além do fallback padrão para procedures do CRM). */
+const PREFIXOS_CRM_EXPLICITOS = ['zapmemoria.'];
 /** Namespaces tRPC da loja (ordersDb). Mantenha em sincronia com PREMIUM_PREFIXES (premiumSession.ts). */
 const PREFIXOS_LOJA = ['shipping.', 'recovery.', 'b2b.', 'premiumemailmarketing.', 'sales.', 'salesagent.', 'salespublic.'];
 /** premiumAuth.* não usa banco, EXCETO `login`: o contador de tentativas compartilhado vive no banco da loja. */
@@ -69,6 +71,7 @@ export function schemasDoTrpc(procs: string[], sessaoCrm = false): Schemas {
   for (const p of procs) {
     if (p === LOGIN_DA_LOJA) { r = uniao(r, SO_LOJA); continue; }
     if (p.startsWith(PREFIXO_SEM_BANCO)) continue;
+    if (PREFIXOS_CRM_EXPLICITOS.some(pre => p.startsWith(pre))) { r = uniao(r, SO_CRM); continue; }
     if (PREFIXOS_LOJA.some(pre => p.startsWith(pre))) {
       r = uniao(r, SO_LOJA);
       // Staff do CRM usando o painel da loja: createContext carrega o usuário no banco do CRM.
