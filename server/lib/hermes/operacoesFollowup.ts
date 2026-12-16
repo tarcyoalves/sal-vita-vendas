@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { linhasDoResultado } from '../recoveryTrack';
 import { arrayTexto, atendentesAtivos, atualizarNotas, emOptOut, trava, userIdDe, type RespostaHermes } from './operacoes';
-import { TAG_HERMES, TAG_TAREFA, escolherAtendente, mesclarTags, toneladasDosItens, type Atendente } from './puro';
+import { TAG_HERMES, TAG_TAREFA, escolherAtendente, mesclarTags, modoAtendente, toneladasDosItens, type Atendente } from './puro';
 import {
   DIAS_TENTATIVA, MAX_ITENS_FOLLOWUP, NOTA_SIMULACAO, PREFIXO_TAG_PERDA, decidirResultado, dentroDaJanela, resumoCurto,
   simulacaoFollowup, tentativaDevida, type ItemFollowup, type ResultadoBody,
@@ -137,7 +137,7 @@ export async function postGerarTarefas(limite: number | undefined, agora: Date =
     const dono = linhasDoResultado(await db.execute(sql`
       SELECT assigned_to FROM tasks WHERE cnpj = ${c.doc} AND NOT ('hermes-tarefa' = ANY(tags)) AND COALESCE(assigned_to, '') <> ''
       ORDER BY updated_at DESC LIMIT 1`))[0]?.assigned_to as string | undefined;
-    const atendente = escolherAtendente(dono ?? null, ativos ??= await atendentesAtivos());
+    const atendente = escolherAtendente(dono ?? null, ativos ??= await atendentesAtivos(), Math.random, modoAtendente());
     const nota = `[${agora.toISOString()}] hermes/${c.tipo}: ${c.titulo}${atendente ? ` (atendente: ${atendente.nome}${dono ? '' : ', fila aleatória'})` : ''}`;
     const [, ins] = await db.batch([
       db.execute(trava(`hermes-recompra:${c.chave}`)),

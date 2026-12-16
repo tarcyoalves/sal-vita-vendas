@@ -357843,23 +357843,53 @@ function toneladasDosItens(itens) {
   }
   return kg / 1e3;
 }
-function escolherAtendente(atual, ativos, sorteio = Math.random) {
+var MODO_ATENDENTE_ENV = "HERMES_ATENDENTE_MODO";
+var modoAtendente = (env = process.env) => (env[MODO_ATENDENTE_ENV] ?? "").trim().toLowerCase() === "fila" ? "fila" : "dono";
+function escolherAtendente(atual, ativos, sorteio = Math.random, modo = "fila") {
   const a5 = (atual ?? "").trim();
   if (a5) return ativos.find((x2) => x2.nome.trim().toLowerCase() === a5.toLowerCase()) ?? { nome: a5, userId: 0 };
-  if (ativos.length === 0) return null;
+  if (modo === "dono" || ativos.length === 0) return null;
   const i4 = Math.floor(sorteio() * ativos.length);
   return ativos[Math.min(ativos.length - 1, Math.max(0, i4))];
 }
+var semAcento5 = (v4) => v4.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+function resolverAtendenteDono(digitado, ativos) {
+  const alvo = semAcento5(digitado);
+  if (!alvo) return { ok: false, motivo: "atendente_nao_encontrado" };
+  const completos = ativos.filter((x2) => semAcento5(x2.nome) === alvo);
+  const achados = completos.length ? completos : ativos.filter((x2) => semAcento5(x2.nome).split(" ")[0] === alvo);
+  if (achados.length === 1) return { ok: true, atendente: achados[0] };
+  return { ok: false, motivo: achados.length > 1 ? "atendente_ambiguo" : "atendente_nao_encontrado" };
+}
+var atendenteBodySchema = external_exports.object({
+  telefone: telefone3,
+  atendente: external_exports.string().trim().min(1).max(80)
+}).strict();
 function idsDaFila(env) {
   return [...new Set((env ?? "").split(/[,;\s]+/).map(Number).filter((n5) => Number.isInteger(n5) && n5 > 0))];
 }
 var ORIGEM_HERMES = "WhatsApp comercial (Hermes)";
 var linhaOrigem = (agora, atendente) => `[${agora.toISOString()}] hermes/origem: lead do ${ORIGEM_HERMES}; atendente pela fila aleat\xF3ria: ${atendente}`;
+var linhaAtendenteDono = (agora, atendente) => `[${agora.toISOString()}] hermes/origem: atendente definido pelo dono em ${agora.toISOString().slice(0, 10)}: ${atendente}`;
 
 // server/lib/hermes/operacoes.ts
 init_drizzle_orm();
 init_db2();
 init_logSafe();
+
+// server/lib/hermes/atendente.ts
+async function definirAtendente(b3, arm, agora = /* @__PURE__ */ new Date()) {
+  const lead = await arm.achar(b3.telefone);
+  if (!lead) return { http: 404, corpo: { ok: false, motivo: "lead_nao_encontrado" } };
+  const ativos = await arm.ativos();
+  const esc = resolverAtendenteDono(b3.atendente, ativos);
+  if (!esc.ok) return { http: 422, corpo: { ok: false, motivo: esc.motivo, opcoes: ativos.map((a5) => a5.nome) } };
+  const tarefas = await arm.aplicar(lead, esc.atendente, b3.telefone);
+  await arm.nota(lead.id, linhaAtendenteDono(agora, esc.atendente.nome));
+  return { http: 200, corpo: { ok: true, atendente: esc.atendente.nome, lead_id: lead.id, tarefas_atualizadas: tarefas } };
+}
+
+// server/lib/hermes/operacoes.ts
 var crmUserId = () => {
   const n5 = Number(process.env.HERMES_COMERCIAL_CRM_USER_ID);
   return Number.isInteger(n5) && n5 >= 0 ? n5 : 0;
@@ -357942,8 +357972,8 @@ async function atualizarNotas(id2, linha, extra) {
   }
   throw new Error("notas em disputa");
 }
-async function atendentesAtivos() {
-  const ids = idsDaFila(process.env.HERMES_FILA_ATENDENTES);
+async function atendentesAtivos(aplicarFila = true) {
+  const ids = aplicarFila ? idsDaFila(process.env.HERMES_FILA_ATENDENTES) : [];
   const filtro = ids.length ? sql` AND id IN (${sql.join(ids.map((i4) => sql`${i4}`), sql`, `)})` : sql``;
   const r5 = await db.execute(sql`SELECT name, user_id FROM sellers WHERE status = 'active'${filtro} ORDER BY id`);
   return linhasDoResultado(r5).map((x2) => ({ nome: String(x2.name), userId: Number(x2.user_id) || 0 }));
@@ -357953,12 +357983,12 @@ async function garantirAtendente(id2, agora) {
   const ler = async () => linhasDoResultado(await db.execute(sql`SELECT assigned_to FROM tasks WHERE id = ${id2}`))[0]?.assigned_to ?? null;
   const atual = await ler();
   const ativos = await atendentesAtivos();
-  const esc = escolherAtendente(atual, ativos);
+  const esc = escolherAtendente(atual, ativos, Math.random, modoAtendente());
   if (!esc || (atual ?? "").trim()) return esc;
   const u4 = await db.execute(sql`
     UPDATE tasks SET assigned_to = ${esc.nome}, user_id = ${userIdDe(esc)}::integer, updated_at = now()
     WHERE id = ${id2} AND COALESCE(assigned_to, '') = '' RETURNING id`);
-  if (linhasDoResultado(u4).length === 0) return escolherAtendente(await ler(), ativos);
+  if (linhasDoResultado(u4).length === 0) return escolherAtendente(await ler(), ativos, Math.random, modoAtendente());
   await atualizarNotas(id2, linhaOrigem(agora, esc.nome), null);
   return esc;
 }
@@ -358115,6 +358145,32 @@ async function getLead(telefone4) {
 }
 async function getTags() {
   return { http: 200, corpo: { ok: true, tags: (await catalogoDeTags()).filter((t5) => t5.toLowerCase() !== TAG_TAREFA) } };
+}
+function sqlTarefasAbertasDoContato(variantes, cnpj) {
+  const porFone = variantes.length > 0 ? sql`${SO_DIGITOS} IN (${lista3(variantes)})` : sql`FALSE`;
+  const porCnpj = cnpj ? sql`cnpj = ${cnpj}` : sql`FALSE`;
+  return sql`status = 'pending' AND 'hermes-tarefa' = ANY(tags) AND (${porFone} OR ${porCnpj})`;
+}
+var armazemDb = {
+  achar: async (telefone4) => {
+    const ex = await acharLead(phoneVariants(telefone4), null);
+    return ex ? { id: ex.id, cnpj: ex.cnpj } : null;
+  },
+  ativos: () => atendentesAtivos(false),
+  aplicar: async (lead, a5, telefone4) => {
+    const [, tarefas] = await db.batch([
+      db.execute(sql`UPDATE tasks SET assigned_to = ${a5.nome}, user_id = ${userIdDe(a5)}::integer, updated_at = now() WHERE id = ${lead.id}`),
+      db.execute(sql`
+        UPDATE tasks SET assigned_to = ${a5.nome}, user_id = ${userIdDe(a5)}::integer, updated_at = now()
+        WHERE ${sqlTarefasAbertasDoContato(phoneVariants(telefone4), lead.cnpj)} RETURNING id`)
+    ]);
+    return linhasDoResultado(tarefas).length;
+  },
+  nota: (id2, linha) => atualizarNotas(id2, linha, null)
+};
+var postAtendente = (b3) => definirAtendente(b3, armazemDb);
+async function getAtendentes() {
+  return { http: 200, corpo: { ok: true, atendentes: await atendentesAtivos(false) } };
 }
 
 // server/lib/hermes/operacoesFollowup.ts
@@ -358400,7 +358456,7 @@ async function postGerarTarefas(limite, agora = /* @__PURE__ */ new Date()) {
     const dono = linhasDoResultado(await db.execute(sql`
       SELECT assigned_to FROM tasks WHERE cnpj = ${c4.doc} AND NOT ('hermes-tarefa' = ANY(tags)) AND COALESCE(assigned_to, '') <> ''
       ORDER BY updated_at DESC LIMIT 1`))[0]?.assigned_to;
-    const atendente = escolherAtendente(dono ?? null, ativos ??= await atendentesAtivos());
+    const atendente = escolherAtendente(dono ?? null, ativos ??= await atendentesAtivos(), Math.random, modoAtendente());
     const nota = `[${agora.toISOString()}] hermes/${c4.tipo}: ${c4.titulo}${atendente ? ` (atendente: ${atendente.nome}${dono ? "" : ", fila aleat\xF3ria"})` : ""}`;
     const [, ins] = await db.batch([
       db.execute(trava(`hermes-recompra:${c4.chave}`)),
@@ -358485,6 +358541,11 @@ function registerHermesRoutes(app2, deps) {
     return getLead(tel);
   }));
   app2.get("/api/hermes/tags", leitura, portao, handler2("GET tags", () => getTags()));
+  app2.get("/api/hermes/atendentes", leitura, portao, handler2("GET atendentes", () => getAtendentes()));
+  app2.post("/api/hermes/atendente", escrita, corpo2, portao, handler2("POST atendente", async (req) => {
+    const v4 = validarCorpo(atendenteBodySchema, req.body);
+    return v4.ok ? postAtendente(v4.dados) : v4;
+  }));
   app2.get("/api/hermes/followups", leitura, portao, handler2("GET followups", () => getFollowups()));
   app2.post("/api/hermes/followups/:id/resultado", escrita, corpo2, portao, handler2("POST followup resultado", async (req) => {
     const id2 = idDaRota(req.params.id);

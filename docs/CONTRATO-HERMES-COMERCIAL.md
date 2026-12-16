@@ -11,12 +11,24 @@ Código: `server/hermesRoutes.ts`, `server/lib/hermes/puro.ts` (regras puras) e 
 - Opcional: `HERMES_COMERCIAL_CRM_USER_ID` = id do usuário do CRM que "é dono" das linhas criadas (padrão 0; não é segredo).
 - Nenhum e-mail é enviado diretamente pela ponte (só os gatilhos da sequência, abaixo).
 
-## Atendente (fila única aleatória, decisão do dono em 16/12/2026)
-- Lead que **já tem atendente** (`assigned_to`) continua com ele, inclusive cliente antigo com vendedor de fora do cadastro.
-- Lead **sem atendente**: sorteio entre os vendedores ativos (`sellers.status = 'active'`); `HERMES_FILA_ATENDENTES` (ids de `sellers` separados por vírgula, opcional) restringe a fila. Grava `assigned_to` = nome e `user_id` = login do vendedor (se houver), só se o campo ainda estiver vazio (sem corrida).
-- O lead recebe a nota `hermes/origem: lead do WhatsApp comercial (Hermes); atendente pela fila aleatória: <nome>`.
-- Toda tarefa (`/tarefa`, recompra/reativação) **nasce no atendente do lead** e traz `origem: WhatsApp comercial (Hermes)` na nota. Recompra procura o atendente pelo CNPJ; sem ninguém, sorteia.
-- Respostas de `/lead` e `/tarefa` trazem `atendente` (nome ou null). Fila vazia = sem responsável, como antes.
+## Atendente (o dono define; sem sorteio — decisão do dono em 16/12/2026)
+- Env `HERMES_ATENDENTE_MODO`: `dono` (**padrão**, ausente ou qualquer valor diferente de `fila`) ou `fila` (sorteio antigo, mantido só como opção).
+- **Modo `dono`**: lead e tarefas criados pelo Hermes (`/lead`, `/tarefa`, recompra/reativação) nascem **sem atendente** (`assigned_to` vazio, `user_id` = `HERMES_COMERCIAL_CRM_USER_ID`). Lead que **já tem atendente** (`assigned_to`) continua com ele, inclusive cliente antigo com vendedor de fora do cadastro; suas tarefas nascem nele. Recompra/reativação procura o atendente pelo CNPJ; sem ninguém, fica vazio (não sorteia).
+- O dono escolhe com `POST /api/hermes/atendente` (abaixo) e vê as opções em `GET /api/hermes/atendentes`.
+- **Modo `fila`** (comportamento anterior): lead sem atendente sorteia entre os vendedores ativos (`sellers.status = 'active'`); `HERMES_FILA_ATENDENTES` (ids de `sellers` separados por vírgula, opcional) restringe a fila; grava `assigned_to` só se ainda estiver vazio e escreve a nota `hermes/origem: lead do WhatsApp comercial (Hermes); atendente pela fila aleatória: <nome>`.
+- Toda tarefa traz `origem: WhatsApp comercial (Hermes)` na nota. Respostas de `/lead` e `/tarefa` trazem `atendente` (nome ou null).
+- Onde aparece sem atendente: o admin vê todas as tarefas (`tasks.list`), com o filtro "Sem atendente" em Tarefas; atendente comum só vê o que é dele (`assigned_to` ou `user_id`), então a linha sem atendente só aparece para ele se `HERMES_COMERCIAL_CRM_USER_ID` for o id dele.
+
+### GET /api/hermes/atendentes
+Vendedores ativos (`sellers.status = 'active'`; ignora `HERMES_FILA_ATENDENTES`). Resposta 200: `{ok:true, atendentes:[{nome, userId}]}` (`userId` 0 = vendedor sem login).
+
+### POST /api/hermes/atendente
+Corpo: `{telefone, atendente}`. `telefone` = dígitos com DDI 55; `atendente` = nome digitado pelo dono (comparação sem acento nem caixa; aceita só o primeiro nome se for único entre os ativos).
+Efeito: define `assigned_to`/`user_id` do lead desse telefone **e** das tarefas **abertas** (`status = 'pending'`) do Hermes (`hermes-tarefa`) desse contato, por telefone ou pelo CNPJ do lead; tarefas concluídas/canceladas não mudam. **Pode trocar** atendente já definido (decisão do dono; não usa o CAS do sorteio). Grava no lead a nota `hermes/origem: atendente definido pelo dono em <AAAA-MM-DD>: <nome>`.
+- 200 `{ok:true, atendente, lead_id, tarefas_atualizadas}`
+- 404 `{ok:false, motivo:'lead_nao_encontrado'}`
+- 422 `{ok:false, motivo:'atendente_ambiguo'|'atendente_nao_encontrado', opcoes:[nomes ativos]}`
+- 400 corpo inválido; 401/503 como as demais rotas.
 
 ## Rotas
 Lead = linha de `tasks`. Telefone casa por `phoneVariants` (com/sem 9, com/sem 55); depois por CNPJ. Nunca cria 2º lead para o mesmo número (INSERT condicional sob `pg_advisory_xact_lock`).

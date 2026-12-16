@@ -83,6 +83,7 @@ describe('rotas F3/F4 (follow-up e vendas)', () => {
   const novas: [string, string, unknown][] = [
     ['GET', '/api/hermes/followups', undefined], ['POST', '/api/hermes/followups/1/resultado', { tentativa: 1, enviado: true }],
     ['GET', '/api/hermes/vendas/relatorio', undefined], ['POST', '/api/hermes/vendas/gerar-tarefas', {}],
+    ['GET', '/api/hermes/atendentes', undefined], ['POST', '/api/hermes/atendente', { telefone: '5584999990000', atendente: 'Ana' }],
   ];
   it('sem segredo configurado → 503; segredo errado ou ausente → 401; kill-switch → 503; nada toca o schema', async () => {
     for (const [m, c, corpo] of novas) {
@@ -99,7 +100,7 @@ describe('rotas F3/F4 (follow-up e vendas)', () => {
   });
   it('corpo > 4 KB nos POST → 413', async () => {
     process.env.HERMES_COMERCIAL_SECRET = SEGREDO;
-    for (const c of ['/api/hermes/followups/1/resultado', '/api/hermes/vendas/gerar-tarefas']) {
+    for (const c of ['/api/hermes/followups/1/resultado', '/api/hermes/vendas/gerar-tarefas', '/api/hermes/atendente']) {
       expect((await chamar('POST', c, { auth: `Bearer ${SEGREDO}`, corpo: { x: 'x'.repeat(5000) } })).status).toBe(413);
     }
   });
@@ -107,9 +108,10 @@ describe('rotas F3/F4 (follow-up e vendas)', () => {
 describe('código-fonte', () => {
   const fonte = readFileSync(join(raiz, 'server/hermesRoutes.ts'), 'utf8');
   const rotas = [...fonte.matchAll(/\bapp\.(get|post)\(\s*'([^']+)'([^\n]*)/g)].map((m) => ({ metodo: m[1].toUpperCase(), caminho: m[2], resto: m[3] }));
-  it('as 9 rotas do contrato, todas com regra de schema do CRM', () => {
+  it('as 11 rotas do contrato, todas com regra de schema do CRM', () => {
     expect(rotas.map((r) => `${r.metodo} ${r.caminho}`)).toEqual([
       'POST /api/hermes/lead', 'POST /api/hermes/tarefa', 'POST /api/hermes/interacao', 'GET /api/hermes/lead', 'GET /api/hermes/tags',
+      'GET /api/hermes/atendentes', 'POST /api/hermes/atendente',
       'GET /api/hermes/followups', 'POST /api/hermes/followups/:id/resultado', 'GET /api/hermes/vendas/relatorio', 'POST /api/hermes/vendas/gerar-tarefas',
     ]);
     for (const r of rotas) {

@@ -7,8 +7,8 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { getClientIp } from './lib/clientIp';
 import { safeErr } from './lib/logSafe';
 import { corpoExcedeLimite, decidirAutenticacao, idDaRota, tamanhoJson, validarCorpo } from './lib/sales/rotasPuro';
-import { DESLIGADO_ENV, LIMITE_CORPO_HERMES, SEGREDO_ENV, interacaoBodySchema, leadBodySchema, tarefaBodySchema } from './lib/hermes/puro';
-import { getLead, getTags, postInteracao, postLead, postTarefa, type RespostaHermes } from './lib/hermes/operacoes';
+import { DESLIGADO_ENV, LIMITE_CORPO_HERMES, SEGREDO_ENV, atendenteBodySchema, interacaoBodySchema, leadBodySchema, tarefaBodySchema } from './lib/hermes/puro';
+import { getAtendentes, getLead, getTags, postAtendente, postInteracao, postLead, postTarefa, type RespostaHermes } from './lib/hermes/operacoes';
 import { getFollowups, getRelatorioVendas, postGerarTarefas, postResultadoFollowup } from './lib/hermes/operacoesFollowup';
 import { resultadoBodySchema } from './lib/hermes/followup';
 import { gerarTarefasBodySchema } from './lib/hermes/vendas';
@@ -83,6 +83,12 @@ export function registerHermesRoutes(app: Express, deps: HermesRoutesDeps): void
   }));
 
   app.get('/api/hermes/tags', leitura, portao, handler('GET tags', () => getTags()));
+  // O dono escolhe o atendente (sem sorteio): lista dos ativos e definição por telefone.
+  app.get('/api/hermes/atendentes', leitura, portao, handler('GET atendentes', () => getAtendentes()));
+  app.post('/api/hermes/atendente', escrita, corpo, portao, handler('POST atendente', async (req) => {
+    const v = validarCorpo(atendenteBodySchema, req.body);
+    return v.ok ? postAtendente(v.dados) : v;
+  }));
   // F3 follow-up (o CRM só informa quem acompanhar; quem envia é o Hermes) e F4 inteligência de vendas.
   app.get('/api/hermes/followups', leitura, portao, handler('GET followups', () => getFollowups()));
   app.post('/api/hermes/followups/:id/resultado', escrita, corpo, portao, handler('POST followup resultado', async (req) => {

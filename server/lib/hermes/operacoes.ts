@@ -9,10 +9,11 @@ import { phoneVariants } from '../whatsappLead';
 import { chaveTelefone } from '../zapContatos';
 import { safeErr } from '../logSafe';
 import { linhasDoResultado } from '../recoveryTrack';
+import { definirAtendente, type ArmazemAtendente } from './atendente';
 import {
   ORIGEM_HERMES, TAG_HERMES, TAG_TAREFA, anexarNota, chaveIdempotencia, cnpjValido, decidirEmail, escolherAtendente,
-  idsDaFila, linhaEmail, linhaInteracao, linhaOrigem, mesclarTags, notasDoLead, planejarTarefa, toneladasDosItens, validarTags,
-  type Atendente, type InteracaoBody, type LeadBody, type TarefaBody,
+  idsDaFila, linhaAtendenteDono, linhaEmail, linhaInteracao, linhaOrigem, modoAtendente, mesclarTags, notasDoLead, planejarTarefa, toneladasDosItens, validarTags,
+  type Atendente, type AtendenteBody, type InteracaoBody, type LeadBody, type TarefaBody,
 } from './puro';
 
 export interface RespostaHermes { http: number; corpo: Record<string, unknown> }
@@ -113,8 +114,8 @@ export async function atualizarNotas(id: number, linha: string, extra: SQL | nul
 }
 
 /** Vendedores ativos da fila única (opcionalmente restrita por `HERMES_FILA_ATENDENTES`). */
-export async function atendentesAtivos(): Promise<Atendente[]> {
-  const ids = idsDaFila(process.env.HERMES_FILA_ATENDENTES);
+export async function atendentesAtivos(aplicarFila = true): Promise<Atendente[]> {
+  const ids = aplicarFila ? idsDaFila(process.env.HERMES_FILA_ATENDENTES) : [];
   const filtro = ids.length ? sql` AND id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})` : sql``;
   const r = await db.execute(sql`SELECT name, user_id FROM sellers WHERE status = 'active'${filtro} ORDER BY id`);
   return linhasDoResultado(r).map((x) => ({ nome: String(x.name), userId: Number(x.user_id) || 0 }));
@@ -123,17 +124,17 @@ export async function atendentesAtivos(): Promise<Atendente[]> {
 /** user_id da linha: o do atendente quando ele tem login; senão o dono padrão da ponte. */
 export const userIdDe = (a: Atendente | null): number => (a && a.userId > 0 ? a.userId : crmUserId());
 
-/** Lead com atendente mantém o dele; sem atendente, sorteia na fila e grava só se ainda estiver vazio (CAS). */
+/** Lead com atendente mantém o dele; sem atendente: modo `fila` sorteia e grava só se ainda estiver vazio (CAS); modo `dono` não sorteia (null). */
 async function garantirAtendente(id: number, agora: Date): Promise<Atendente | null> {
   const ler = async () => ((linhasDoResultado(await db.execute(sql`SELECT assigned_to FROM tasks WHERE id = ${id}`))[0]?.assigned_to as string | null) ?? null);
   const atual = await ler();
   const ativos = await atendentesAtivos();
-  const esc = escolherAtendente(atual, ativos);
+  const esc = escolherAtendente(atual, ativos, Math.random, modoAtendente());
   if (!esc || (atual ?? '').trim()) return esc;
   const u = await db.execute(sql`
     UPDATE tasks SET assigned_to = ${esc.nome}, user_id = ${userIdDe(esc)}::integer, updated_at = now()
     WHERE id = ${id} AND COALESCE(assigned_to, '') = '' RETURNING id`);
-  if (linhasDoResultado(u).length === 0) return escolherAtendente(await ler(), ativos);
+  if (linhasDoResultado(u).length === 0) return escolherAtendente(await ler(), ativos, Math.random, modoAtendente());
   await atualizarNotas(id, linhaOrigem(agora, esc.nome), null);
   return esc;
 }
@@ -304,4 +305,37 @@ export async function getLead(telefone: string): Promise<RespostaHermes> {
 
 export async function getTags(): Promise<RespostaHermes> {
   return { http: 200, corpo: { ok: true, tags: (await catalogoDeTags()).filter((t) => t.toLowerCase() !== TAG_TAREFA) } };
+}
+
+// ── Atendente definido pelo dono ──────────────────────────────────────────────
+
+/** Tarefas ABERTAS (pending) do Hermes desse contato: pelo telefone (/tarefa) ou pelo CNPJ do lead (recompra/reativação). */
+export function sqlTarefasAbertasDoContato(variantes: string[], cnpj: string | null): SQL {
+  const porFone = variantes.length > 0 ? sql`${SO_DIGITOS} IN (${lista(variantes)})` : sql`FALSE`;
+  const porCnpj = cnpj ? sql`cnpj = ${cnpj}` : sql`FALSE`;
+  return sql`status = 'pending' AND 'hermes-tarefa' = ANY(tags) AND (${porFone} OR ${porCnpj})`;
+}
+
+const armazemDb: ArmazemAtendente = {
+  achar: async (telefone) => {
+    const ex = await acharLead(phoneVariants(telefone), null);
+    return ex ? { id: ex.id, cnpj: ex.cnpj } : null;
+  },
+  ativos: () => atendentesAtivos(false),
+  aplicar: async (lead, a, telefone) => {
+    const [, tarefas] = await db.batch([
+      db.execute(sql`UPDATE tasks SET assigned_to = ${a.nome}, user_id = ${userIdDe(a)}::integer, updated_at = now() WHERE id = ${lead.id}`),
+      db.execute(sql`
+        UPDATE tasks SET assigned_to = ${a.nome}, user_id = ${userIdDe(a)}::integer, updated_at = now()
+        WHERE ${sqlTarefasAbertasDoContato(phoneVariants(telefone), lead.cnpj)} RETURNING id`),
+    ]);
+    return linhasDoResultado(tarefas).length;
+  },
+  nota: (id, linha) => atualizarNotas(id, linha, null),
+};
+
+export const postAtendente = (b: AtendenteBody): Promise<RespostaHermes> => definirAtendente(b, armazemDb);
+
+export async function getAtendentes(): Promise<RespostaHermes> {
+  return { http: 200, corpo: { ok: true, atendentes: await atendentesAtivos(false) } };
 }
