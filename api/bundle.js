@@ -342007,8 +342007,8 @@ function empresaComplementos(emp) {
       if (ehObjeto(x2)) return [textoDe(x2, ["CNAE", "CODIGO"]), textoDe(x2, ["DESCRICAO", "ATIVIDADE"])].filter(Boolean).join("-");
       return typeof x2 === "string" || typeof x2 === "number" ? String(x2).trim() : "";
     }).filter(Boolean);
-    const unicos2 = [...new Set(cnaes)];
-    if (unicos2.length) out.cnaesSecundarios = unicos2;
+    const unicos3 = [...new Set(cnaes)];
+    if (unicos3.length) out.cnaesSecundarios = unicos3;
   }
   const atuacao = Object.keys(emp).find((k3) => /^TEMPO.*ATUA/.test(semAcento2(k3)));
   if (atuacao && txt(emp[atuacao])) out.tempoAtuacao = txt(emp[atuacao]);
@@ -343295,11 +343295,11 @@ function descricaoLimpa(d3, remover) {
   return s4 ? maiuscula12(s4) : "";
 }
 var norm3 = (t5) => limparTexto(t5).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-function idadeDe(de, ate) {
+function idadeDe(de, ate2) {
   if (!de) return "";
   const d3 = new Date(de);
   if (!Number.isFinite(d3.getTime())) return "";
-  const meses = Math.floor((ate.getTime() - d3.getTime()) / (30.44 * 864e5));
+  const meses = Math.floor((ate2.getTime() - d3.getTime()) / (30.44 * 864e5));
   if (meses < 0) return "";
   if (meses < 12) return `${meses} ${meses === 1 ? "m\xEAs" : "meses"}`;
   const anos = Math.floor(meses / 12);
@@ -347777,6 +347777,81 @@ var zapCarteiraRouter = router({
   })
 });
 
+// server/routers/zapFrete.ts
+init_drizzle_orm();
+init_trpc();
+init_db2();
+init_schema2();
+
+// shared/zapFrete.ts
+init_zod();
+var CHAVE_FRETE = "vitazap.frete";
+var LIMITE_PRAZOS = 10;
+var LIMITE_ADICIONAIS = 6;
+var LIMITE_EMBALAGENS = 10;
+var LIMITE_PESO_KG = 5e3;
+var ate = (casas) => (n5) => Math.abs(Math.round(n5 * 10 ** casas) - n5 * 10 ** casas) < 1e-6;
+var idCampo = external_exports.string().trim().min(1).max(20);
+var rotuloCampo2 = external_exports.string().trim().min(1).max(40);
+var prazoSchema = external_exports.object({
+  id: idCampo,
+  rotulo: rotuloCampo2,
+  fator: external_exports.number().gt(0).max(1).refine(ate(4), "Use no m\xE1ximo 4 casas decimais")
+}).strict();
+var adicionalSchema = external_exports.object({
+  id: idCampo,
+  rotulo: rotuloCampo2,
+  valorPorTonelada: external_exports.number().min(0).refine(ate(2), "Use no m\xE1ximo 2 casas decimais")
+}).strict();
+var embalagemSchema = external_exports.object({
+  id: idCampo,
+  rotulo: rotuloCampo2,
+  pesoKg: external_exports.number().gt(0).max(LIMITE_PESO_KG)
+}).strict();
+var unicos2 = (xs2) => new Set(xs2.map((x2) => x2.id)).size === xs2.length;
+var tabelaFreteInput = external_exports.object({
+  prazos: external_exports.array(prazoSchema).min(1).max(LIMITE_PRAZOS),
+  prazoPadrao: idCampo,
+  adicionais: external_exports.array(adicionalSchema).min(1).max(LIMITE_ADICIONAIS),
+  embalagens: external_exports.array(embalagemSchema).min(1).max(LIMITE_EMBALAGENS)
+}).strict().superRefine((t5, ctx) => {
+  if (!unicos2(t5.prazos)) ctx.addIssue({ code: "custom", path: ["prazos"], message: "H\xE1 prazos repetidos" });
+  if (!unicos2(t5.adicionais)) ctx.addIssue({ code: "custom", path: ["adicionais"], message: "H\xE1 cen\xE1rios repetidos" });
+  if (!unicos2(t5.embalagens)) ctx.addIssue({ code: "custom", path: ["embalagens"], message: "H\xE1 embalagens repetidas" });
+  if (!t5.prazos.some((p4) => p4.id === t5.prazoPadrao)) ctx.addIssue({ code: "custom", path: ["prazoPadrao"], message: "O prazo padr\xE3o precisa ser um dos prazos" });
+});
+var tabelaFreteSchema = external_exports.object({
+  prazos: external_exports.array(prazoSchema),
+  prazoPadrao: external_exports.string(),
+  adicionais: external_exports.array(adicionalSchema),
+  embalagens: external_exports.array(embalagemSchema),
+  atualizadoEm: external_exports.string(),
+  atualizadoPor: external_exports.string().nullable()
+});
+
+// server/routers/zapFrete.ts
+async function lerTabelaFrete() {
+  const [linha] = await db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, CHAVE_FRETE));
+  if (!linha) return null;
+  try {
+    const r5 = tabelaFreteSchema.safeParse(JSON.parse(linha.value));
+    return r5.success ? r5.data : null;
+  } catch {
+    return null;
+  }
+}
+var zapFreteRouter = router({
+  /** Qualquer usuário logado. null = o admin ainda não cadastrou a tabela. */
+  obter: protectedProcedure.query(async () => lerTabelaFrete()),
+  /** Admin/gerente: grava a tabela inteira (upsert). Quem e quando salvou o servidor preenche. */
+  salvar: staffProcedure.input(tabelaFreteInput).mutation(async ({ ctx, input }) => {
+    const tabela = { ...input, atualizadoEm: (/* @__PURE__ */ new Date()).toISOString(), atualizadoPor: ctx.user.name ?? null };
+    const valor2 = JSON.stringify(tabela);
+    await db.insert(appSettings).values({ key: CHAVE_FRETE, value: valor2, updatedAt: /* @__PURE__ */ new Date() }).onConflictDoUpdate({ target: appSettings.key, set: { value: valor2, updatedAt: /* @__PURE__ */ new Date() } });
+    return tabela;
+  })
+});
+
 // server/routers/zapAtividade.ts
 init_drizzle_orm();
 init_trpc();
@@ -347804,7 +347879,7 @@ function dataValida2(s4) {
 var diaMs = (s4) => Date.parse(`${s4}T00:00:00Z`);
 var diaDeFortaleza = (agora) => new Date(agora.getTime() + FORTALEZA_MS).toISOString().slice(0, 10);
 var somarDias2 = (s4, n5) => new Date(diaMs(s4) + n5 * DIA_MS).toISOString().slice(0, 10);
-var diferencaDias = (de, ate) => Math.round((diaMs(ate) - diaMs(de)) / DIA_MS);
+var diferencaDias = (de, ate2) => Math.round((diaMs(ate2) - diaMs(de)) / DIA_MS);
 var dataIso = external_exports.string().refine(dataValida2, "data inv\xE1lida (use AAAA-MM-DD)");
 var contador2 = external_exports.number().int().min(0).max(MAX_CONTADOR);
 var diaAtividadeInput = external_exports.object({
@@ -347833,8 +347908,8 @@ function validarDias(dias, agora) {
     if (data2 < min2) throw new TRPCError({ code: "BAD_REQUEST", message: `Data com mais de ${MAX_DIAS_PASSADO} dias: ${data2}.` });
   }
 }
-function validarPeriodo(de, ate) {
-  const n5 = diferencaDias(de, ate);
+function validarPeriodo(de, ate2) {
+  const n5 = diferencaDias(de, ate2);
   if (n5 < 0) throw new TRPCError({ code: "BAD_REQUEST", message: "A data inicial \xE9 depois da final." });
   if (n5 + 1 > MAX_DIAS_PAINEL) throw new TRPCError({ code: "BAD_REQUEST", message: `O per\xEDodo pode ter no m\xE1ximo ${MAX_DIAS_PAINEL} dias.` });
 }
@@ -350217,10 +350292,10 @@ function tipoDeAtor(por2) {
 }
 var DIA_RE = /^\d{4}-\d{2}-\d{2}$/;
 var RELATORIO_MAX_DIAS = 366;
-function intervaloRelatorio(de, ate) {
-  if (!DIA_RE.test(de) || !DIA_RE.test(ate)) return { ok: false, erro: "use datas YYYY-MM-DD" };
+function intervaloRelatorio(de, ate2) {
+  if (!DIA_RE.test(de) || !DIA_RE.test(ate2)) return { ok: false, erro: "use datas YYYY-MM-DD" };
   const inicio = /* @__PURE__ */ new Date(`${de}T00:00:00.000-03:00`);
-  const fim = /* @__PURE__ */ new Date(`${ate}T23:59:59.999-03:00`);
+  const fim = /* @__PURE__ */ new Date(`${ate2}T23:59:59.999-03:00`);
   if (!Number.isFinite(inicio.getTime()) || !Number.isFinite(fim.getTime())) return { ok: false, erro: "data inv\xE1lida" };
   if (inicio.getTime() > fim.getTime()) return { ok: false, erro: '"de" depois de "ate"' };
   if ((fim.getTime() - inicio.getTime()) / 864e5 > RELATORIO_MAX_DIAS) return { ok: false, erro: `per\xEDodo maior que ${RELATORIO_MAX_DIAS} dias` };
@@ -351821,9 +351896,9 @@ async function saidaCrm(ctx) {
     r5.avisos.push(`${pendentes} tarefa(s) para o CRM seriam processadas`);
     return;
   }
-  const ate = new Date(agora.getTime() + 5 * 6e4);
+  const ate2 = new Date(agora.getTime() + 5 * 6e4);
   const claim = await ordersDb.execute(sql`
-    UPDATE sales_sync_ops SET status = 'processing', claimed_until = ${iso(ate)}::timestamp, attempts = attempts + 1, updated_at = now()
+    UPDATE sales_sync_ops SET status = 'processing', claimed_until = ${iso(ate2)}::timestamp, attempts = attempts + 1, updated_at = now()
     WHERE id IN (
       SELECT id FROM sales_sync_ops
       WHERE kind = 'criar_tarefa_crm'
@@ -352192,7 +352267,7 @@ async function reservar(body) {
   if (f4.ids.length === 0) return ok2({ mensagens: [] });
   const tokens2 = Array.from({ length: n5 }, () => novoToken());
   const porHash = new Map(tokens2.map((t5) => [hashToken(t5), t5]));
-  const ate = new Date(agora.getTime() + s4.limites.reservaMinutos * 6e4);
+  const ate2 = new Date(agora.getTime() + s4.limites.reservaMinutos * 6e4);
   const exigeAprovacao = s4.modo === "REVIEW";
   const r5 = await ordersDb.execute(sql`
     WITH alvo AS MATERIALIZED (
@@ -352216,7 +352291,7 @@ async function reservar(body) {
       SELECT t.hash, t.rn FROM unnest(ARRAY[${listaSql([...porHash.keys()])}]::text[]) WITH ORDINALITY AS t(hash, rn)
     )
     UPDATE sales_messages m SET
-      status = 'RESERVED', reserved_by = ${body.executor}, reserved_until = ${iso(ate)}::timestamp,
+      status = 'RESERVED', reserved_by = ${body.executor}, reserved_until = ${iso(ate2)}::timestamp,
       reservation_token_hash = tok.hash, fence = m.fence + 1, updated_at = now()
     FROM numerado JOIN tok ON tok.rn = numerado.rn
     WHERE m.id = numerado.id
@@ -352224,7 +352299,7 @@ async function reservar(body) {
   `);
   const mensagens = r5.rows.flatMap((row) => {
     const reservaToken = porHash.get(row.hash);
-    return reservaToken ? [{ messageId: row.id, fence: row.fence, reservaToken, reservadaAte: ate.toISOString() }] : [];
+    return reservaToken ? [{ messageId: row.id, fence: row.fence, reservaToken, reservadaAte: ate2.toISOString() }] : [];
   });
   return ok2({ mensagens });
 }
@@ -354375,6 +354450,8 @@ var appRouter = router({
   zapFunil: zapFunilRouter,
   // Carteira do Vita Zap: etiquetas comerciais, notas e vínculo com lead do contato, e a tela do admin (03/12/2026).
   zapCarteira: zapCarteiraRouter,
+  // Tabela de frete do Vita Zap (app_settings, chave vitazap.frete): admin cadastra, extensão consulta.
+  zapFrete: zapFreteRouter,
   // Atividade diária dos atendentes e base de transportadoras/motoristas (contrato 0786, 08/12/2026).
   zapAtividade: zapAtividadeRouter,
   zapTransporte: zapTransporteRouter,
@@ -357581,10 +357658,10 @@ function registerSalesRoutes(app2, deps) {
   }));
   app2.get("/api/sales/relatorio", leitura, portao("leitura"), handler("GET relatorio", async (req) => {
     const de = typeof req.query.de === "string" ? req.query.de : "";
-    const ate = typeof req.query.ate === "string" ? req.query.ate : "";
-    const i4 = intervaloRelatorio(de, ate);
+    const ate2 = typeof req.query.ate === "string" ? req.query.ate : "";
+    const i4 = intervaloRelatorio(de, ate2);
     if (!i4.ok) return { http: 400, corpo: { error: i4.erro } };
-    return { http: 200, corpo: await relatorio({ de, ate }) };
+    return { http: 200, corpo: await relatorio({ de, ate: ate2 }) };
   }));
   app2.post("/api/sales/propostas", propostas, tetoDeCorpo(LIMITE_CORPO.proposta), portao("propostas"), handler("POST propostas", async (req) => {
     const v4 = validarCorpo(propostaBodySchema, req.body);

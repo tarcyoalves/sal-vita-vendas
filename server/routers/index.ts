@@ -24,6 +24,7 @@ import { zapCrmRouter } from './zapCrm';
 import { zapContatosRouter } from './zapContatos';
 import { zapFunilRouter } from './zapFunil';
 import { zapCarteiraRouter } from './zapCarteira';
+import { zapFreteRouter } from './zapFrete';
 import { zapAtividadeRouter } from './zapAtividade';
 import { zapTransporteRouter } from './zapTransporte';
 import { zapBackupRouter } from './zapBackup';
@@ -62,6 +63,8 @@ export const appRouter = router({
   zapFunil: zapFunilRouter,
   // Carteira do Vita Zap: etiquetas comerciais, notas e vínculo com lead do contato, e a tela do admin (03/12/2026).
   zapCarteira: zapCarteiraRouter,
+  // Tabela de frete do Vita Zap (app_settings, chave vitazap.frete): admin cadastra, extensão consulta.
+  zapFrete: zapFreteRouter,
   // Atividade diária dos atendentes e base de transportadoras/motoristas (contrato 0786, 08/12/2026).
   zapAtividade: zapAtividadeRouter,
   zapTransporte: zapTransporteRouter,

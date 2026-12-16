@@ -25,6 +25,7 @@ import {
   MessageCircle,
   Contact,
   Activity,
+  Calculator,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -118,6 +119,13 @@ const NAV_ITEMS: NavItem[] = [
     path: "/admin/carteira-vitazap",
     icon: <Contact size={16} />,
     roles: ["admin", "manager", "user"],
+    group: "Recursos",
+  },
+  {
+    label: "Frete do Vita Zap",
+    path: "/admin/frete-vitazap",
+    icon: <Calculator size={16} />,
+    roles: ["admin", "manager"],
     group: "Recursos",
   },
   {
@@ -226,6 +234,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/documentos": "Documentos & Fichas Técnicas",
   "/vita-zap": "Vita Zap",
   "/admin/carteira-vitazap": "Carteira Vita Zap",
+  "/admin/frete-vitazap": "Tabela de frete do Vita Zap",
   "/admin/produtividade-vitazap": "Produtividade no WhatsApp",
   "/transportadoras": "Transportadoras e motoristas",
   "/ai-chat": "Chat IA",
