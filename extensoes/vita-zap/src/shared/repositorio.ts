@@ -78,6 +78,8 @@ export interface RepositorioContatos {
   aplicarPuxadaCarteira(entradas: EntradaCarteira[], catalogo: ReadonlyArray<TagDoCrm>, vinculos: Record<string, number> | undefined): Promise<ResumoPuxada>;
   /** 0.7.83: o telefone do lead vinculado vai para o contato sem telefone (origem 'lead'). Devolve quantos guardou. Nunca sobrescreve nem repete número de outro contato. */
   guardarTelefonesDeLeads(itens: Array<{ contatoId: string; telefone: string }>): Promise<number>;
+  /** 0.7.96: desvinculou o lead: o telefone que só veio dele (origem 'lead') sai do contato. Devolve se removeu. */
+  limparTelefoneDeLead(contatoId: string): Promise<boolean>;
   /** 0.7.80: outro usuário entrou no CRM neste computador: o que o CRM sabia do anterior não vale (as fotos confirmadas e as recusas somem; as marcações ficam e sobem de novo). */
   esquecerCarteira(): Promise<void>;
   /** `crmId`: cria a etiqueta como espelho de uma do CRM Lembretes (0.7.76). */

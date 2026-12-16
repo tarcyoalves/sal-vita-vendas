@@ -79,7 +79,7 @@ export async function aoAlarme(nome: string, agora: Date = new Date()): Promise<
       if (aba.id != null) {
         chrome.tabs.sendMessage(aba.id, {
           tipo: 'vitaZap:lembreteDisparado',
-          lembrete: { id: l.id, nome: l.nome, telefone: l.telefone, rascunho: l.rascunho },
+          lembrete: { id: l.id, nome: l.nome, telefone: l.telefone, rascunho: l.rascunho, disparadoEm: agora.getTime() },
         }).catch(() => undefined);
       }
     }

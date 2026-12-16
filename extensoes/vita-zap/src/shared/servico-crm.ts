@@ -37,6 +37,7 @@ import {
 } from './crm-remoto';
 import type { RefContato, ResponsavelFunil } from './crm-tipos';
 import { hojeNoFuso, somarDias } from './datas';
+import { leadRecusado, lerDesvinculos, perdoarLead, recusarLead, removerChavesDoVinculo } from './desvincular';
 import { novoId } from './id';
 import type { Acompanhamento, ArmazemChaves, EstadoConta, EstadoLead, FalhaFila, LeadsCRM, MotivoAcompanhando, MotivoSync, ResultadoAcao, ResultadoAcompanhando, ResultadoBusca, ResultadoConta, ResultadoLead } from './leads';
 import { normalizarTelefone } from './telefone';
@@ -273,7 +274,7 @@ export class ServicoCrm implements LeadsCRM {
       const c = await this.lerConta();
       if (base !== c.baseUrl) {
         // O cookie e os ids são do outro servidor: recomeça (vínculos, cache e fila ficam para trás).
-        await this.arm.limparChaves('vz.crm.', [CHAVES_CRM.conta, CHAVES_CRM.vinculos, CHAVES_CRM.fila, CHAVES_CRM.falhas]);
+        await this.arm.limparChaves('vz.crm.', [CHAVES_CRM.conta, CHAVES_CRM.vinculos, CHAVES_CRM.desvinculos, CHAVES_CRM.fila, CHAVES_CRM.falhas]);
         await this.gravarConta({ baseUrl: base, usuario: null });
       }
       return this.resultadoConta({ ok: true });
@@ -333,7 +334,7 @@ export class ServicoCrm implements LeadsCRM {
         return this.resultadoConta({ ok: false, erro });
       }
       // Outro usuário no site: o cache do anterior (leads, lembretes) não vale para este (vínculos e fila ficam, como no sair).
-      if (c.usuario && c.usuario.id !== u.id) await this.arm.limparChaves('vz.crm.', [CHAVES_CRM.conta, CHAVES_CRM.vinculos, CHAVES_CRM.fila, CHAVES_CRM.falhas]);
+      if (c.usuario && c.usuario.id !== u.id) await this.arm.limparChaves('vz.crm.', [CHAVES_CRM.conta, CHAVES_CRM.vinculos, CHAVES_CRM.desvinculos, CHAVES_CRM.fila, CHAVES_CRM.falhas]);
       // Outro usuário (ou nenhum antes): o token antigo não é dele.
       const mesmoUsuario = c.usuario !== null && c.usuario.id === u.id;
       await this.gravarConta({ baseUrl: c.baseUrl, usuario: u, token: tokenMe ?? (mesmoUsuario ? c.token : null) });
@@ -370,7 +371,7 @@ export class ServicoCrm implements LeadsCRM {
       const c = await this.lerConta();
       if (c.usuario) await this.chamar(() => this.alterar('auth.logout'));
       // Some o cache do usuário (leads, lembretes). Ficam vínculos e a fila (do usuário certo, para quando ele voltar).
-      await this.arm.limparChaves('vz.crm.', [CHAVES_CRM.conta, CHAVES_CRM.vinculos, CHAVES_CRM.fila, CHAVES_CRM.falhas]);
+      await this.arm.limparChaves('vz.crm.', [CHAVES_CRM.conta, CHAVES_CRM.vinculos, CHAVES_CRM.desvinculos, CHAVES_CRM.fila, CHAVES_CRM.falhas]);
       await this.gravarConta({ baseUrl: c.baseUrl, usuario: null, token: null });
       return this.estadoConta();
     });
@@ -388,6 +389,8 @@ export class ServicoCrm implements LeadsCRM {
     const v = await this.ler<Record<string, number>>(CHAVES_CRM.vinculos, {});
     for (const k of chavesDoVinculo(ref)) v[k] = taskId;
     await this.arm.gravarChave(CHAVES_CRM.vinculos, v);
+    const recusas = lerDesvinculos(await this.ler<unknown>(CHAVES_CRM.desvinculos, {}));
+    if (leadRecusado(recusas, chavesDoVinculo(ref), taskId)) await this.arm.gravarChave(CHAVES_CRM.desvinculos, perdoarLead(recusas, chavesDoVinculo(ref), taskId)); // vinculou de novo por clique
     await this.guardarBusca(ref, null); // o "não achei" de antes não vale mais
   }
 
@@ -408,12 +411,29 @@ export class ServicoCrm implements LeadsCRM {
     if (mudou) await this.arm.gravarChave(CHAVES_CRM.vinculos, v);
   }
 
-  async desvincularLead(ref: RefContato): Promise<void> {
-    await this.exclusivo('desvincular lead', async () => {
+  /**
+   * 0.7.96: desfaz o vínculo contato <-> lead (o lead continua no CRM). Tira TODAS as chaves do contato que apontam para o lead (id interno, telefone, nome e os
+   * nomes antigos em `chavesExtras`, que o content monta com os aliases do contato) e grava a recusa: o mesmo lead não volta sozinho, nem como vínculo
+   * automático nem como "Lead encontrado. Vincular?". Não faz chamada ao CRM: a Carteira manda a remoção no envio seguinte (ver carteira-remoto.ts).
+   * Devolve o lead que foi desvinculado (null = não havia vínculo).
+   */
+  async desvincularLead(ref: RefContato, chavesExtras: string[] = []): Promise<number | null> {
+    return this.exclusivo('desvincular lead (ação do usuário)', async () => {
+      const chaves = [...new Set([...chavesDoVinculo(ref), ...chavesExtras.filter((k) => typeof k === 'string')])];
       const v = await this.ler<Record<string, number>>(CHAVES_CRM.vinculos, {});
-      const alvo = await this.taskDoVinculo(ref);
-      for (const k of Object.keys(v)) if (v[k] === alvo) delete v[k];
-      await this.arm.gravarChave(CHAVES_CRM.vinculos, v);
+      let alvo: number | null = null;
+      for (const k of chaves) {
+        if (typeof v[k] === 'number') {
+          alvo = v[k];
+          break;
+        }
+      }
+      if (alvo == null) return null;
+      await this.arm.gravarChave(CHAVES_CRM.vinculos, removerChavesDoVinculo(v, chaves, alvo).vinculos);
+      const mapa = lerDesvinculos(await this.ler<unknown>(CHAVES_CRM.desvinculos, {}));
+      await this.arm.gravarChave(CHAVES_CRM.desvinculos, recusarLead(mapa, chaves, alvo));
+      await this.guardarBusca(ref, null); // o resultado da busca guardado ("achei o lead X") não vale mais
+      return alvo;
     });
   }
 
@@ -580,7 +600,10 @@ export class ServicoCrm implements LeadsCRM {
       }
       const r = await this.chamar(() => this.consultar<unknown[]>('tasks.findForWhatsapp', { phone: tel }));
       if (!r.ok) return { tipo: 'erro', erro: r.erro };
-      const leads = (Array.isArray(r.valor) ? r.valor : []).map(leadDeTask).filter((l): l is LeadCrm => l != null);
+      const recusas = lerDesvinculos(await this.ler<unknown>(CHAVES_CRM.desvinculos, {}));
+      const chavesRef = chavesDoVinculo(ref);
+      // 0.7.96: lead que o usuário desvinculou deste contato não volta sozinho (outros leads com o mesmo telefone continuam valendo).
+      const leads = (Array.isArray(r.valor) ? r.valor : []).map(leadDeTask).filter((l): l is LeadCrm => l != null && !leadRecusado(recusas, chavesRef, l.id));
       if (leads.length === 0) {
         await this.guardarBusca(ref, { tipo: 'nao-encontrado', semTelefone: false });
         return { tipo: 'nao-encontrado', semTelefone: false };

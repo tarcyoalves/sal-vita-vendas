@@ -20,6 +20,8 @@ export interface ContextoLead {
   lerTelefoneDosDados?: () => Promise<string | null>;
   /** 0.7.86: conta na atividade do dia (agendamento = lembrete do lead reagendado; lead = lead criado). */
   atividade?: (tipo: 'agendamento' | 'lead') => void;
+  /** 0.7.96: desfaz o vínculo do contato com o lead (só local; o lead continua no CRM). Devolve se havia vínculo. */
+  desvincular?: () => Promise<boolean>;
 }
 
 const SEM_RESPOSTA = 'A extensão não respondeu. Recarregue a extensão e a aba do WhatsApp.';
@@ -286,6 +288,32 @@ export function abrirConverter(ancora: HTMLElement, ctx: ContextoLead, ref: RefC
     });
   });
   pop.corpo.append(h('div', { class: 'dica' }, 'O CRM registra a conversão (e a etiqueta "ativo") para este lead.'), valor, msg, h('div', { class: 'linha2' }, salvar));
+  pop.reposicionar();
+}
+
+// ── Desvincular lead (0.7.96) ────────────────────────────────────────────────
+
+export function textoDesvincular(titulo: string): string {
+  return `Desvincular este contato do lead ${titulo}? O lead continua no CRM; só deixa de ficar ligado a esta conversa.`;
+}
+
+export function abrirDesvincular(ancora: HTMLElement, ctx: ContextoLead, lead: LeadCrm): void {
+  const pop = abrirPopover({ ancora, titulo: 'Desvincular lead', largura: 340 });
+  const msg = h('div', { class: 'msg' });
+  const confirmar = h('button', { class: 'btn pri', type: 'button', 'data-confirmar-desvincular': '' }, 'Desvincular');
+  const cancelar = h('button', { class: 'btn', type: 'button', onclick: () => fecharPopover() }, 'Cancelar');
+  confirmar.addEventListener('click', () => {
+    if (!ctx.desvincular) return;
+    confirmar.disabled = true;
+    msg.textContent = '';
+    void protegido(() => ctx.desvincular!(), msg).then((feito) => {
+      confirmar.disabled = false;
+      if (feito === null) return pop.reposicionar();
+      fecharPopover();
+      mostrarAviso(feito ? 'Lead desvinculado desta conversa. Ele continua no CRM.' : 'Esta conversa já não estava ligada a um lead.');
+    });
+  });
+  pop.corpo.append(h('div', { class: 'dica', 'data-texto-desvincular': '' }, textoDesvincular(lead.titulo)), msg, h('div', { class: 'linha2' }, confirmar, cancelar));
   pop.reposicionar();
 }
 

@@ -6,7 +6,7 @@
 import { CHAVE_PARAR_VARREDURA } from './constantes';
 import { CHAVE_FUSOES, juntarRepetidos as opJuntarRepetidos, recusarRepetido as opRecusarRepetido, registrarFusaoPendente, type FusaoPendente, type ResumoFusao } from './duplicados';
 import { criarGrupo as opCriarGrupo, excluirGrupo as opExcluirGrupo, moverEtiqueta as opMoverEtiqueta, renomearGrupo as opRenomearGrupo } from './grupos-etiqueta';
-import { aplicarEnvioCarteira, aplicarPuxadaCarteira, aplicarTelefonesDeLeads, type ResultadoEnvioContato, type ResumoAplicarEnvio, type ResumoPuxada } from './carteira-contatos';
+import { aplicarEnvioCarteira, aplicarPuxadaCarteira, aplicarTelefonesDeLeads, removerTelefoneDeLead, type ResultadoEnvioContato, type ResumoAplicarEnvio, type ResumoPuxada } from './carteira-contatos';
 import type { EntradaCarteira } from './carteira-remoto';
 import {
   acharContato,
@@ -267,6 +267,10 @@ export class RepositorioLocal implements RepositorioContatos, ArmazemChaves {
   guardarTelefonesDeLeads(itens: Array<{ contatoId: string; telefone: string }>): Promise<number> {
     if (itens.length === 0) return Promise.resolve(0);
     return this.mutar((d) => aplicarTelefonesDeLeads(d, itens, this.relogio()));
+  }
+
+  limparTelefoneDeLead(contatoId: string): Promise<boolean> {
+    return this.mutar((d) => removerTelefoneDeLead(d, contatoId, this.relogio()));
   }
 
   esquecerCarteira(): Promise<void> {

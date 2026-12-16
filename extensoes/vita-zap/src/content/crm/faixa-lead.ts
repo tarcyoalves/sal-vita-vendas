@@ -25,6 +25,8 @@ export interface AcoesFaixa {
   /** 0.7.80: "Lead encontrado: TÍTULO. Vincular?" (telefone lido sozinho do WhatsApp). Nunca vincula sem o clique. */
   vincularSugerido?: (lead: LeadCrm) => void;
   recusarSugestao?: () => void;
+  /** 0.7.96: "Desvincular lead" (discreto; pede confirmação no popover). */
+  desvincular?: (ancora: HTMLElement) => void;
 }
 
 const STATUS: Record<string, string> = { pending: 'Pendente', completed: 'Concluído', cancelled: 'Cancelado' };
@@ -138,7 +140,7 @@ export class FaixaLead {
     const avisos = h('div', { class: 'faixa-linha' });
     if (estado.pendentes > 0) avisos.append(h('span', { class: 'aviso-mini' }, `${estado.pendentes} ação(ões) guardada(s), enviando quando a conexão voltar`));
     if (estado.desatualizado) avisos.append(h('span', { class: 'aviso-mini' }, estado.aviso ? `Dados salvos, não atualizados: ${estado.aviso.mensagem}` : 'Dados salvos, não atualizados.'));
-    const acoes = h('div', { class: 'faixa-linha' }, this.botao('Registrar contato', a.registrarContato, 'btn pri'), this.botao('Reagendar lembrete', a.reagendar), this.botao('Etiquetas', a.etiquetas), lead.convertidoEm && !acompanhando ? null : this.botao(acompanhando ? 'Parar de acompanhar' : 'Acompanhar', a.acompanhar, acompanhando ? 'btn' : 'btn acomp'), lead.convertidoEm ? null : this.botao('Marcar convertido', a.converter));
+    const acoes = h('div', { class: 'faixa-linha' }, this.botao('Registrar contato', a.registrarContato, 'btn pri'), this.botao('Reagendar lembrete', a.reagendar), this.botao('Etiquetas', a.etiquetas), lead.convertidoEm && !acompanhando ? null : this.botao(acompanhando ? 'Parar de acompanhar' : 'Acompanhar', a.acompanhar, acompanhando ? 'btn' : 'btn acomp'), lead.convertidoEm ? null : this.botao('Marcar convertido', a.converter), a.desvincular ? this.botao('Desvincular lead', a.desvincular, 'btn discreto') : null);
     faixa.append(linha1, linha2, ...(linha3 ? [linha3] : []), ...(avisos.childElementCount > 0 ? [avisos] : []), acoes);
     return faixa;
   }

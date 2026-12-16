@@ -86,6 +86,8 @@ export const CHAVES_CRM = {
   frete: 'vz.crm.frete',
   /** 0.7.90: pares contato+lead cujas etiquetas já foram alinhadas (contato -> id do lead). */
   etiquetasAlinhadas: 'vz.crm.etiquetasAlinhadas',
+  /** 0.7.96: leads que o usuário desvinculou de um contato (chave do contato -> ids de lead). Impede o religamento automático e manda a remoção à Carteira. */
+  desvinculos: 'vz.crm.desvinculos',
 } as const;
 
 /** Etiqueta do CRM dos clientes prestes a fechar que não podem ser esquecidos (botão "Acompanhar"). */

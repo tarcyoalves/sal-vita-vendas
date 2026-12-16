@@ -148,6 +148,8 @@ select.campo.mini { width: auto; padding: 1px 4px; font-size: 11px; }
 .faixa-titulo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .faixa-nota { color: var(--suave); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .faixa .btn { padding: 3px 10px; font-size: 12px; }
+.faixa .btn.discreto { border-color: transparent; background: none; color: var(--suave); font-size: 11.5px; margin-left: auto; }
+.faixa .btn.discreto:hover { color: var(--perigo); border-color: var(--perigo); }
 /* Sugestões com um clique (0.7.73): cartão discreto, no máximo 2 */
 .sug { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 10px; background: var(--fundo2); border: 1px solid var(--borda); border-radius: 8px; font-size: 12.5px; }
 .sug .sug-txt { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
@@ -199,9 +201,24 @@ select.campo.mini { width: auto; padding: 1px 4px; font-size: 11px; }
 .cxbtn:hover { background: var(--hover); color: var(--verde); }
 :host([style*="fixed"]) .cxbtn { background: var(--fundo); border: 1px solid var(--borda); box-shadow: var(--sombra); width: 34px; height: 34px; margin-left: 4px; }
 
-.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); max-width: min(80vw, 520px); padding: 10px 16px; border-radius: 10px; background: #111b21; color: #e9edef;
-  box-shadow: var(--sombra); pointer-events: auto; font-size: 13px; z-index: 5; }
+.toasts { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: min(80vw, 520px); z-index: 5; pointer-events: none; }
+.toast { max-width: 100%; padding: 10px 16px; border-radius: 10px; background: #111b21; color: #e9edef; overflow-wrap: anywhere;
+  box-shadow: var(--sombra); pointer-events: auto; font-size: 13px; }
 .toast.erro { background: #8c1d18; color: #fff; }
+
+/* Pilha de avisos de lembrete vencido: um cartão embaixo do outro, nunca sobrepostos */
+.pilha-lembretes { position: fixed; right: 20px; bottom: 84px; width: min(380px, calc(100vw - 40px)); display: flex; flex-direction: column; gap: 8px; z-index: 6; pointer-events: none; }
+.aviso-lembrete { position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 10px 10px 10px 12px; border-radius: 10px; background: #111b21; color: #e9edef; box-shadow: var(--sombra); pointer-events: auto; font-size: 13px; }
+.aviso-lembrete .al-icone { flex: none; margin-top: 1px; color: #53bdeb; }
+.aviso-lembrete .al-corpo { flex: 1; min-width: 0; }
+.aviso-lembrete .al-texto { overflow-wrap: anywhere; word-break: break-word; }
+.aviso-lembrete .al-acoes { margin-top: 8px; display: flex; gap: 8px; }
+.aviso-lembrete .al-abrir { padding: 4px 12px; border-radius: 14px; background: var(--verde); color: #fff; font-weight: 600; font-size: 12px; }
+.aviso-lembrete .al-abrir:hover { filter: brightness(1.08); }
+.aviso-lembrete .al-fechar { flex: none; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: #aebac1; }
+.aviso-lembrete .al-fechar:hover { background: rgba(255,255,255,.12); color: #fff; }
+.mais-lembretes { align-self: flex-end; padding: 6px 12px; border-radius: 14px; background: #111b21; color: #e9edef; box-shadow: var(--sombra); font-size: 12.5px; pointer-events: auto; }
+.mais-lembretes:hover { color: #53bdeb; }
 
 /* Bloqueio de Tela — Vidro Embaçado (Frosted Glass / Glassmorphism) */
 .bloqueio-tela {

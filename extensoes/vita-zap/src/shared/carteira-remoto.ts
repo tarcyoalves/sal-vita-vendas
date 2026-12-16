@@ -14,6 +14,7 @@ import { idDoCrm } from './etiquetas-crm';
 import { identidadeNoFio } from './funil-remoto';
 import { DDDS_POR_UF, dddDoTelefone } from './regiao';
 import { chavesDoVinculo, type LeadCrm } from './crm-remoto';
+import { chavesDoContato, leadRecusado, type MapaDesvinculos } from './desvincular';
 import { normalizarTexto } from './nomes';
 import { chaveDoTelefone, normalizarTelefone } from './telefone';
 
@@ -168,18 +169,28 @@ export interface Diferencas {
 }
 
 /** O que mudou desde a última foto confirmada. Sem foto, tudo o que existe é "mudança". */
-export function diferencas(atual: Pick<FotoCarteira, 'etiquetas' | 'notas' | 'taskId' | 'telefone'>, foto: FotoCarteira | undefined): Diferencas {
+/**
+ * `desvinculado` (0.7.96): o USUÁRIO desfez o vínculo com o lead que o CRM ainda tem (a foto confirmada tem taskId, o contato agora não). Só então se manda
+ * "sem lead" (taskId null): um vínculo que simplesmente sumiu do armazenamento local (outro usuário, limpeza) nunca apaga o que o CRM tem.
+ */
+export function diferencas(atual: Pick<FotoCarteira, 'etiquetas' | 'notas' | 'taskId' | 'telefone'>, foto: FotoCarteira | undefined, desvinculado = false): Diferencas {
   const f = foto ?? { etiquetas: [], notas: {}, taskId: null, telefone: null };
   const novas = Object.keys(atual.notas).filter((id) => f.notas[id] !== atual.notas[id]);
   const removidas = Object.keys(f.notas).filter((id) => !(id in atual.notas));
-  // Nunca se manda "sem lead": desvincular aqui não desfaz o vínculo que o CRM tem (o admin decide por lá).
   return {
     etiquetas: !mesmaLista(atual.etiquetas, f.etiquetas),
     notasNovasOuAlteradas: novas,
     notasRemovidas: removidas,
-    taskId: atual.taskId != null && atual.taskId !== f.taskId,
+    taskId: atual.taskId != null ? atual.taskId !== f.taskId : desvinculado && f.taskId != null,
     telefone: atual.telefone != null && atual.telefone !== f.telefone,
   };
+}
+
+/** O usuário desvinculou, deste contato, o lead que o CRM ainda tem na foto confirmada? */
+export function foiDesvinculado(c: Pick<Contato, 'id' | 'nome' | 'telefone' | 'carteira'> & { aliases?: readonly string[] }, taskIdAtual: number | null, desvinculos: MapaDesvinculos | undefined): boolean {
+  const antes = c.carteira?.enviado?.taskId;
+  if (taskIdAtual != null || antes == null || !desvinculos) return false;
+  return leadRecusado(desvinculos, chavesDoContato(null, c), antes);
 }
 
 const semDiferenca = (d: Diferencas): boolean => !d.etiquetas && d.notasNovasOuAlteradas.length === 0 && d.notasRemovidas.length === 0 && !d.taskId && !d.telefone;
@@ -198,7 +209,8 @@ export interface ItemCarteira {
   notasRemovidas?: string[];
   /** ISO. */
   ultimaConversaEm?: string;
-  taskId?: number;
+  /** `null` = o usuário desvinculou o lead (o servidor desfaz o vínculo; o lead não é apagado). */
+  taskId?: number | null;
   cidade?: string;
   uf?: string;
 }
@@ -222,7 +234,7 @@ export function ufDoTelefone(telefone: string | null | undefined): string | null
 /**
  * O envio deste contato, ou null se não há nada a enviar (nada mudou, não entra na Carteira, ou o CRM já recusou exatamente isto).
  */
-export function planejarContato(c: Contato, dados: Pick<DadosCrm, 'etiquetas'>, taskId: number | null): PlanoItem | null {
+export function planejarContato(c: Contato, dados: Pick<DadosCrm, 'etiquetas'>, taskId: number | null, desvinculos?: MapaDesvinculos): PlanoItem | null {
   const est = estadoAtual(c, dados, taskId);
   const foto = c.carteira?.enviado;
   const entra = qualifica(est);
@@ -230,13 +242,17 @@ export function planejarContato(c: Contato, dados: Pick<DadosCrm, 'etiquetas'>, 
   const ass = assinaturaDe(est);
   const recusa = c.carteira?.recusa;
   if (recusa && (recusa.bloqueia || recusa.ass === ass)) return null;
+  const desvinculado = foiDesvinculado(c, taskId, desvinculos);
 
   if (!entra) {
-    // Saiu de tudo (tirou a última etiqueta de cliente): o CRM precisa saber (lista vazia). Fase e lead não são tirados por aqui.
-    if (!foto || foto.etiquetas.length === 0) return null;
-    return { contatoId: c.id, item: { ...identidade(c), etiquetas: [] }, foto: { ...foto, etiquetas: [] }, ass };
+    // Saiu de tudo (tirou a última etiqueta de cliente ou desvinculou o lead): o CRM precisa saber. Fase não é tirada por aqui.
+    if (!foto || (foto.etiquetas.length === 0 && !desvinculado)) return null;
+    const item: ItemCarteira = { ...identidade(c) };
+    if (foto.etiquetas.length > 0) item.etiquetas = [];
+    if (desvinculado) item.taskId = null;
+    return { contatoId: c.id, item, foto: { ...foto, etiquetas: [], ...(desvinculado ? { taskId: null } : {}) }, ass };
   }
-  const d = diferencas(est, foto);
+  const d = diferencas(est, foto, desvinculado);
   if (semDiferenca(d)) return null;
   const primeira = !foto;
   const notasEnviar = (primeira ? Object.keys(est.notas) : d.notasNovasOuAlteradas).map((id) => ({ id, texto: est.notas[id]!, ...criadoEmDaNota(c, id) }));
@@ -245,10 +261,11 @@ export function planejarContato(c: Contato, dados: Pick<DadosCrm, 'etiquetas'>, 
   if (notasEnviar.length > 0) item.notas = notasEnviar;
   if (d.notasRemovidas.length > 0) item.notasRemovidas = d.notasRemovidas.slice(0, 200);
   if (est.taskId != null && (primeira || d.taskId)) item.taskId = est.taskId;
+  else if (desvinculado && d.taskId) item.taskId = null;
   if (c.ultimoContatoEm != null) item.ultimaConversaEm = new Date(c.ultimoContatoEm).toISOString();
   const uf = ufDoTelefone(c.telefone);
   if (uf && primeira) item.uf = uf;
-  const novaFoto: FotoCarteira = { etiquetas: est.etiquetas, notas: est.notas, taskId: est.taskId ?? foto?.taskId ?? null, telefone: est.telefone ?? foto?.telefone ?? null };
+  const novaFoto: FotoCarteira = { etiquetas: est.etiquetas, notas: est.notas, taskId: desvinculado ? null : est.taskId ?? foto?.taskId ?? null, telefone: est.telefone ?? foto?.telefone ?? null };
   return { contatoId: c.id, item, foto: novaFoto, ass };
 }
 
@@ -270,7 +287,7 @@ export interface PlanoEnvio {
 }
 
 /** Tudo o que há a enviar agora (de todos os contatos). */
-export function planejarEnvio(dados: DadosCrm, vinculos: Record<string, number> | undefined): PlanoEnvio {
+export function planejarEnvio(dados: DadosCrm, vinculos: Record<string, number> | undefined, desvinculos?: MapaDesvinculos): PlanoEnvio {
   const itens: PlanoItem[] = [];
   let soAqui = 0;
   let bloqueados = 0;
@@ -281,14 +298,14 @@ export function planejarEnvio(dados: DadosCrm, vinculos: Record<string, number> 
       if (temEtiquetaInterna(c, dados.etiquetas)) soAqui += 1;
       continue;
     }
-    const p = planejarContato(c, dados, taskId);
+    const p = planejarContato(c, dados, taskId, desvinculos);
     if (p) itens.push(p);
     else if (c.carteira?.recusa && (c.carteira.recusa.bloqueia || c.carteira.recusa.ass === assinaturaDe(est))) bloqueados += 1;
   }
   return { itens, soAqui, bloqueados };
 }
 
-export const contarPendentesCarteira = (dados: DadosCrm, vinculos: Record<string, number> | undefined): number => planejarEnvio(dados, vinculos).itens.length;
+export const contarPendentesCarteira = (dados: DadosCrm, vinculos: Record<string, number> | undefined, desvinculos?: MapaDesvinculos): number => planejarEnvio(dados, vinculos, desvinculos).itens.length;
 
 // ── O que volta pelo fio ─────────────────────────────────────────────────────
 

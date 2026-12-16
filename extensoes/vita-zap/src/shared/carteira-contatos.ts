@@ -200,3 +200,16 @@ export function aplicarTelefonesDeLeads(dados: DadosCrm, itens: ReadonlyArray<{ 
   }
   return guardados;
 }
+
+/**
+ * 0.7.96: ao desvincular o lead, o telefone que SÓ veio dele (origem 'lead') sai do contato: foi um lead ligado por engano, e o número dele não foi confirmado
+ * pela conversa. Telefone digitado pelo usuário ('manual'), lido do WhatsApp ('automatico') ou de antes da 0.7.80 (sem origem) fica: a conversa o confirmou.
+ */
+export function removerTelefoneDeLead(dados: DadosCrm, contatoId: string, agora: number): boolean {
+  const c = dados.contatos[contatoId];
+  if (!c || c.telefoneOrigem !== 'lead' || !c.telefone) return false;
+  delete c.telefone;
+  delete c.telefoneOrigem;
+  c.atualizadoEm = agora;
+  return true;
+}

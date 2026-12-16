@@ -32,6 +32,7 @@ import type { SituacaoCarteiraAntiga } from './duplicados';
 import type { ArmazemChaves, LeadsCRM } from './leads';
 import { normalizarFilaDeRemocao, type RemocaoPendente } from './remocao-carteira';
 import { alinharEmLote } from './alinhar-etiquetas';
+import { lerDesvinculos, type MapaDesvinculos } from './desvincular';
 import { enviarExtras, repoDosExtras, versaoDaExtensao } from './zap-extras';
 import type { RepositorioContatos } from './repositorio';
 
@@ -102,6 +103,7 @@ function emSerie<T>(fn: () => Promise<T>): Promise<T> {
 const mensagemDe = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 const vinculosDe = (repo: ArmazemChaves): Promise<Record<string, number> | undefined> => repo.lerChave<Record<string, number>>(CHAVES_CRM.vinculos);
+const desvinculosDe = async (repo: ArmazemChaves): Promise<MapaDesvinculos> => lerDesvinculos(await repo.lerChave<unknown>(CHAVES_CRM.desvinculos).catch(() => null));
 
 /**
  * 0.7.83: o lead que o contato JÁ tem vinculado (vínculo que existe: nunca o "Lead encontrado. Vincular?" sem resposta) conhece o telefone; o contato sem telefone
@@ -200,15 +202,17 @@ async function enviarAgora(d: DepsCarteira, motivo: string): Promise<ResultadoEn
   if (funil) await subirPendentes({ repo: funil, agora: d.agora }).catch(() => undefined); // a fase vai antes (mesma porta); se falhar, fica pendente lá
   let dados: DadosCrm;
   let vinculos: Record<string, number> | undefined;
+  let desvinculos: MapaDesvinculos = {};
   try {
     vinculos = await vinculosDe(d.repo);
+    desvinculos = await desvinculosDe(d.repo);
     await guardarTelefonesDosLeads(d.repo, vinculos); // 0.7.83: o lead vinculado sabe o telefone que o contato ainda não tem
     await alinharEtiquetasDosLeads(d.repo, vinculos); // 0.7.90: etiqueta de cliente marcada antes do vínculo chega ao lead (só adiciona; até 30 contatos por envio)
     dados = await d.repo.carregar(['contatos', 'etiquetas']);
   } catch (e) {
     return { ...SEM_ENVIO, ok: false, motivo: mensagemDe(e), tipo: 'local' };
   }
-  const plano = planejarEnvio(dados, vinculos);
+  const plano = planejarEnvio(dados, vinculos, desvinculos);
   if (plano.itens.length === 0) {
     await mudarEstado(d.repo, (e) => ({ ...e, ultimoErro: null, sincronizadoEm: d.agora() }));
     return { ...SEM_ENVIO, soAqui: plano.soAqui };
@@ -263,7 +267,7 @@ async function enviarAgora(d: DepsCarteira, motivo: string): Promise<ResultadoEn
       break;
     }
     const idsRetentar = new Set(proximos.map((p) => p.contatoId));
-    pendentes = planejarEnvio(dados, vinculos).itens.filter((p) => idsRetentar.has(p.contatoId));
+    pendentes = planejarEnvio(dados, vinculos, desvinculos).itens.filter((p) => idsRetentar.has(p.contatoId));
   }
   await mudarEstado(d.repo, (s) => ({ ...s, ultimoErro: null, sincronizadoEm: d.agora() }));
   return { ok: true, enviados, recusados, soAqui: plano.soAqui };
@@ -485,7 +489,7 @@ export async function sincronizarCarteira(d: DepsCarteira, op: { motivo: 'painel
 }
 
 export async function contarPendentesDaCarteira(repo: Pick<RepositorioContatos, 'carregar'> & ArmazemChaves): Promise<number> {
-  return contarPendentesCarteira(await repo.carregar(['contatos', 'etiquetas']), await vinculosDe(repo));
+  return contarPendentesCarteira(await repo.carregar(['contatos', 'etiquetas']), await vinculosDe(repo), await desvinculosDe(repo));
 }
 
 // ── Gatilho: uma marcação do usuário, depois de 3 s sem novas marcações ─────

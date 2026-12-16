@@ -121,7 +121,8 @@ export interface LeadsCRM {
   leadsPorTelefone(telefone: string): Promise<ResultadoBusca>;
   procurarLeads(q: string): Promise<ResultadoBusca>;
   vincularLead(ref: RefContato, taskId: number): Promise<ResultadoLead>;
-  desvincularLead(ref: RefContato): Promise<void>;
+  /** 0.7.96: desfaz o vínculo (o lead continua no CRM) e recusa aquele lead para este contato. `chavesExtras` = chaves de vínculo do contato (aliases). Devolve o lead desvinculado, ou null. */
+  desvincularLead(ref: RefContato, chavesExtras?: string[]): Promise<number | null>;
   criarLead(ref: RefContato, nome: string, telefone: string): Promise<ResultadoLead>;
 
   registrarContatoNoLead(ref: RefContato, texto: string): Promise<ResultadoAcao>;

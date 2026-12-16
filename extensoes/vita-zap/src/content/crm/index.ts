@@ -32,7 +32,7 @@ import { TelefoneAutomatico } from './telefone-automatico';
 import { SugestoesDaConversa } from './sugestoes-conversa';
 import { SugestaoRespostaIa } from './sugestao-resposta';
 import { abrirEmail } from './painel-email';
-import { abrirConverter, abrirCriarLead, alternarAcompanhar, abrirEtiquetas, abrirReagendar, abrirRegistrarContato, abrirVincular, type ContextoLead } from './painel-lead';
+import { abrirConverter, abrirCriarLead, abrirDesvincular, alternarAcompanhar, abrirEtiquetas, abrirReagendar, abrirRegistrarContato, abrirVincular, type ContextoLead } from './painel-lead';
 import { ehLeadsCRM, type Acompanhamento, type EstadoLead, type LeadsCRM, type MotivoAcompanhando } from '../../shared/leads';
 import { Barra } from './barra';
 import { BarraSuperior, iniciaisDe, type ContaTopo } from './barra-superior';
@@ -40,7 +40,7 @@ import { abrirAjuda, abrirAjustesFiltro, abrirMenuConta, abrirNovaAba, type Cont
 import { Cabecalho } from './cabecalho';
 import { Estado } from './estado';
 import { alinharContatoComLead } from '../../shared/alinhar-etiquetas';
-import type { LeadCrm } from '../../shared/crm-remoto';
+import { ehLembreteCrm, type LeadCrm } from '../../shared/crm-remoto';
 import { aplicarFiltroNaLista } from './filtro-lista';
 import { ListaPropria } from './lista-propria';
 import { abrirMenuRespostas, BotaoRespostas } from './painel-respostas';
@@ -48,6 +48,8 @@ import { consultaDeAtalho } from '../../shared/crm-modelos';
 import { abrirFiltroEtiquetas, abrirPainelCliente } from './painel-cliente';
 import { abrirCentral, abrirPainelNovoLembrete, type ContextoLembretes } from './painel-lembrete';
 import { fecharPopover, mostrarAviso, popoverAbertoEm } from './popover';
+import { chavesDoContato } from '../../shared/desvincular';
+import { criarPilhaLembretes, type AvisoLembrete } from './avisos-lembrete';
 import { anotarLinha, removerSelo, seloDeEtiquetas } from './linha-extra';
 import { rolarELer } from './rolagem';
 import { avisarUmaVez } from './ui';
@@ -282,6 +284,20 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
       },
       // A ação do usuário já devolveu o lead atualizado (aplicar): não há nova consulta.
       recarregar: () => ciclo(),
+      desvincular: async () => {
+        // 0.7.96: tira o vínculo de TODAS as chaves deste contato (id, telefone, nome e nomes antigos), recusa o lead para ele e manda a remoção à Carteira.
+        const contato = acharContato(estado.dados, ref);
+        const refId: RefContato = contato ? { ...ref, contatoId: contato.id } : ref;
+        const lead = await leads.desvincularLead(refId, chavesDoContato(refId, contato));
+        if (lead == null) return false;
+        let tel = ref.telefone;
+        // O telefone que só veio do lead sai junto (a conversa não o confirmou); o que a conversa confirmou fica.
+        if (contato && (await repo.limparTelefoneDeLead(contato.id))) tel = undefined;
+        leadCache.estado = { tipo: 'nao-encontrado', semTelefone: !tel };
+        lerAcompanhando('cache');
+        ciclo();
+        return true;
+      },
     };
     const lead = leadCache.estado?.tipo === 'lead' ? leadCache.estado.lead : null;
     const acoes: AcoesFaixa = {
@@ -312,6 +328,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
             ciclo();
           });
       },
+      desvincular: sobre((a) => lead && abrirDesvincular(a, ctxLead, lead)),
       vincular: sobre((a) => abrirVincular(a, ctxLead, ref)),
       criar: sobre((a) => abrirCriarLead(a, ctxLead, ref)),
       email: sobre((a) => lead && abrirEmail(a, ctxLead, lead)),
@@ -791,12 +808,14 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
   const periodico = op.periodicoMs === 0 ? null : setInterval(ciclo, op.periodicoMs ?? 30_000);
   ciclo();
   lerConta(true);
+  const pilhaLembretes = criarPilhaLembretes({
+    abrirConversa: (l) => ctxLembretes.abrirConversa({ nome: l.nome, telefone: l.telefone, rascunho: l.rascunho, remoto: ehLembreteCrm(l.id) }),
+    abrirLista: () => abrirPainel('lembretes'),
+  });
   const aoMensagemLembrete = (msg: unknown) => {
     if (typeof msg === 'object' && msg !== null && (msg as { tipo?: string }).tipo === 'vitaZap:lembreteDisparado') {
-      const lembrete = (msg as { lembrete?: { id: string; nome: string; telefone?: string; rascunho?: string } }).lembrete;
-      if (lembrete) {
-        mostrarAviso(`⏰ Lembrete de ${lembrete.nome}: hora de retomar a conversa.`);
-      }
+      const lembrete = (msg as { lembrete?: AvisoLembrete }).lembrete;
+      if (lembrete && typeof lembrete.id === 'string' && typeof lembrete.nome === 'string') pilhaLembretes.mostrar(lembrete);
     }
   };
   chrome.runtime?.onMessage?.addListener?.(aoMensagemLembrete);
@@ -834,6 +853,7 @@ export async function iniciarCrm(op: OpcoesCrm = {}): Promise<ControladorCrm> {
       document.removeEventListener('visibilitychange', aoVoltar);
       chrome.runtime?.onMessage?.removeListener?.(aoMensagemLembrete);
       fecharPopover();
+      pilhaLembretes.remover();
       estado.encerrar();
     },
   };

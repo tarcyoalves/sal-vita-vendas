@@ -106,11 +106,24 @@ export function abrirPopover(op: OpcoesPopover): PopoverAberto {
   return { corpo, fechar: fecharPopover, reposicionar };
 }
 
-/** Aviso curto no rodapé da tela (some sozinho). */
-export function mostrarAviso(texto: string, tipo: 'info' | 'erro' = 'info'): void {
+/** Contêiner do overlay (Shadow DOM) onde outros módulos penduram a própria UI flutuante. */
+export function overlayDaPagina(): Host {
   const o = garantirOverlay();
   sincronizarTema(o.host);
+  return o;
+}
+
+/** Aviso curto no rodapé da tela (some sozinho). Vários ao mesmo tempo ficam empilhados, nunca um sobre o outro. */
+export function mostrarAviso(texto: string, tipo: 'info' | 'erro' = 'info'): void {
+  const o = overlayDaPagina();
+  let pilha = o.conteudo.querySelector<HTMLElement>(':scope > .toasts');
+  if (!pilha) {
+    pilha = h('div', { class: 'toasts' });
+    o.conteudo.append(pilha);
+  }
   const el = h('div', { class: `toast${tipo === 'erro' ? ' erro' : ''}`, role: 'status' }, texto);
-  o.conteudo.append(el);
+  pilha.append(el);
+  // No máximo 3 avisos de uma vez: o mais antigo cede o lugar.
+  while (pilha.children.length > 3) pilha.firstElementChild?.remove();
   setTimeout(() => el.remove(), tipo === 'erro' ? 9000 : 6000);
 }
