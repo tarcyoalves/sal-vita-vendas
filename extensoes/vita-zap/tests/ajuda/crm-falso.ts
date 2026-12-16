@@ -75,6 +75,8 @@ export interface CrmFalso {
   semSituacaoLembretes: boolean;
   /** zapCrm.* não existe (servidor anterior à 0.7.56). */
   semZapCrm: boolean;
+  /** zapFrete.obter (0.7.95): a tabela que o servidor devolve (null = o admin ainda não cadastrou); `semProcedure` = servidor anterior ao router. */
+  frete: { tabela: Record<string, unknown> | null; semProcedure: boolean };
   /**
    * zapCrm.ultimasCompras (0.7.78): espelho do servidor (uma linha por telefone dos leads com telefone; pedido faturado = compra; pedido
    * `estimado` não conta). `semProcedure` = servidor anterior (404).
@@ -133,6 +135,7 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
     triagemIa: null,
     semSituacaoLembretes: false,
     semZapCrm: false,
+    frete: { tabela: null, semProcedure: false },
     compras: { pedidos: [], truncado: false, semProcedure: false },
     agendamentosTruncados: false,
     semZapContatos: false,
@@ -252,6 +255,7 @@ export function criarCrmFalso(tasks: TaskFalsa[] = [], agora: () => number = Dat
       const itens = linhas.map((t) => ({ taskId: t.id, titulo: t.title, telefone: (t.phone ?? '').trim(), reminderDate: t.reminderDate, situacao: (t.reminderDate as Date).getTime() > t0 ? 'futuro' : 'vencido' }));
       return ok({ itens, truncado: crm.agendamentosTruncados, consultadoEm: new Date(t0) });
     }
+    if (caminho === 'zapFrete.obter' && !crm.frete.semProcedure) return ok(crm.frete.tabela);
     if (caminho === 'zapCrm.ultimasCompras' && !crm.semZapCrm && !crm.compras.semProcedure) {
       const itens = crm.tasks
         .filter((t) => (t.phone ?? '').trim() !== '')

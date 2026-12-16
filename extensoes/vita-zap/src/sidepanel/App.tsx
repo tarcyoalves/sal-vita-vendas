@@ -9,6 +9,7 @@ import type { Backup, Envio, NaoEnviar } from '../shared/exportar';
 import type { Fase } from '../shared/crm-tipos';
 import type { EstadoConta } from '../shared/leads';
 import { Acompanhar, resumoDoPainel, rotuloDaAbaAcompanhar, useAcompanhando } from './Acompanhar';
+import { CalculadoraFrete } from './CalculadoraFrete';
 import { Clientes } from './Clientes';
 import { ContaCrm } from './ContaCrm';
 import { AvisoVersao } from './AvisoVersao';
@@ -293,6 +294,7 @@ export function App() {
         </div>
         <span className="selo">CRM · você aperta o Enter</span>
       </header>
+      <CalculadoraFrete servico={crm.repo} />
       <AvisoVersao />
       {avisoAutoRestauracao && (
         <div className="cartao" role="status" aria-label="Dados restaurados do CRM" style={{ margin: '8px 12px' }}>

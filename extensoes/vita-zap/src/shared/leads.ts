@@ -27,6 +27,7 @@ import type { ResultadoEstadoSugestao, ResultadoSugestao } from './servico-suges
 import type { PedidoTriagemIa, ResultadoSituacaoLembretes, ResultadoTriagemIa } from './servico-triagem';
 import type { PedidoSugestao } from './sugestao-resposta';
 import type { ResultadoCompras } from './servico-compras';
+import type { ResultadoFrete } from './servico-frete';
 import type { EntradaEnvio } from './backup-crm';
 import type { BackupNoCrm, ParteBaixada, RespostaEnviarParte, ResultadoBackupCrmServico } from './servico-backup';
 import type { ItemEnvioEquipe, ItemOptOutEquipe, ResultadoContatadosEquipe, ResultadoOptOutsEquipe, ResultadoSimplesEquipe } from './servico-equipe';
@@ -224,6 +225,9 @@ export interface LeadsCRM {
   // Última compra por telefone (v0.7.78, zapCrm.ultimasCompras). Só leitura; nada é enviado. Sem login: nenhuma chamada.
   /** UMA consulta ao CRM: última compra faturada de cada lead DO PRÓPRIO atendente. Só ao gerar a prévia com o filtro ligado ou no botão "Atualizar compras". */
   ultimasCompras(): Promise<ResultadoCompras>;
+  // Calculadora de frete (v0.7.95, zapFrete.obter). Só leitura; nada é enviado. Sem login: nenhuma chamada.
+  /** A tabela de frete do CRM: do cache se tem menos de 30 min; senão UMA consulta (abrir o painel, abrir o bloco "Frete"). `forcar` = botão "Atualizar tabela". */
+  freteObter(opcoes?: { forcar?: boolean }): Promise<ResultadoFrete>;
   /** A IA classifica UMA conversa (só sob pedido). Só devolve texto: nada é enviado, marcado ou agendado. */
   triarConversa(pedido: PedidoTriagemIa): Promise<ResultadoTriagemIa>;
   // Backup da extensão no CRM (v0.7.77, zapBackup.*). Nada aqui envia mensagem de WhatsApp. Sem login: nenhuma chamada.
@@ -244,7 +248,7 @@ export const METODOS_LEADS = [
   'emailDoLead', 'salvarEmailDoLead', 'modelosEmail', 'sequenciasEmail', 'inscricoesDoLead', 'mandarApresentacao', 'inscreverNaSequencia',
   'classificarRespostas', 'escreverCobranca', 'avaliarReativacao', 'verificarAgendamentos', 'registrarReativacao', 'desfazerAgendamento',
   'interpretarPedido', 'conferirPedido', 'orientacoesIa', 'salvarOrientacoesIa', 'sugestaoRespostaEstado', 'sugerirResposta',
-  'situacaoLembretes', 'triarConversa', 'ultimasCompras',
+  'situacaoLembretes', 'triarConversa', 'ultimasCompras', 'freteObter',
   'optOutsDaEquipe', 'marcarOptOutsDaEquipe', 'desmarcarOptOutsDaEquipe', 'registrarEnviosDaEquipe', 'contatadosDaEquipe',
   'funilListar', 'funilSalvar', 'funilTransferir', 'funilAtendentes', 'funilHistorico',
   'carteiraDisponivel', 'carteiraCriarEtiqueta', 'carteiraSincronizar', 'carteiraListar', 'carteiraRemover', 'leadsPorTelefone',

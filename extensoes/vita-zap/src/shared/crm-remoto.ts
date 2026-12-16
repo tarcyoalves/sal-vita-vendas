@@ -82,6 +82,8 @@ export const CHAVES_CRM = {
   telefoneLido: 'vz.crm.telefoneLido',
   /** O painel está usando o WhatsApp (campanha, follow-up, reativação, conferência, triagem...)? { dono, em, livreAte? } ou null. O painel renova `em` a cada minuto; o WhatsApp ignora trava sem renovação há mais de 10 min. */
   travaPainel: 'vz.crm.travaPainel',
+  /** 0.7.95: tabela de frete do CRM (zapFrete.obter): { em, tabela } com `tabela: null` se o admin ainda não cadastrou. Só cache de 30 min. */
+  frete: 'vz.crm.frete',
   /** 0.7.90: pares contato+lead cujas etiquetas já foram alinhadas (contato -> id do lead). */
   etiquetasAlinhadas: 'vz.crm.etiquetasAlinhadas',
 } as const;

@@ -1270,3 +1270,161 @@ button.mini { padding: 1px 8px; font-size: 12px; }
 .dica-mais .ajuda { margin: 4px 0 0; }
 .atalhos-dias { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; font-size: 12px; }
 .atalhos-dias button[aria-pressed='true'] { background: var(--azul); color: #fff; border-color: var(--azul); }
+
+/* Calculadora de frete (0.7.95): linha fina abaixo do logo, recolhida por padrão. Só variáveis do tema (claro e escuro). */
+.frete {
+  margin: -4px 0 10px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--cartao);
+}
+.frete-cabeca {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--suave);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.frete-cabeca span {
+  flex: 1;
+}
+.frete-cabeca:hover {
+  color: var(--azul);
+}
+.frete-seta {
+  transition: transform 0.15s;
+}
+.frete-corpo {
+  padding: 4px 8px 8px;
+  border-top: 1px solid var(--borda);
+  min-width: 0;
+}
+.frete-campos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.frete-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--suave);
+}
+.frete-campo input,
+.frete-campo select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--texto);
+  background: var(--fundo);
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+}
+.frete-campo input:focus,
+.frete-campo select:focus {
+  outline: none;
+  border-color: var(--borda-foco);
+}
+.frete-dica {
+  margin: 4px 0;
+}
+.frete-tabela {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.frete-tabela caption {
+  caption-side: top;
+  text-align: left;
+  font-size: 10.5px;
+  color: var(--suave);
+  padding-bottom: 3px;
+}
+.frete-tabela th,
+.frete-tabela td {
+  padding: 3px 4px;
+  border-top: 1px solid var(--borda);
+  overflow-wrap: anywhere;
+}
+.frete-tabela thead th {
+  border-top: 0;
+  font-size: 10.5px;
+  color: var(--suave);
+  font-weight: 600;
+  text-align: right;
+}
+.frete-tabela thead th:first-child,
+.frete-tabela tbody th {
+  text-align: left;
+  width: 28%;
+}
+.frete-tabela tbody th {
+  font-weight: 600;
+}
+.frete-tabela td {
+  text-align: right;
+}
+.frete-cartoes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.frete-cartao {
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.frete-cartao dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1px 8px;
+  margin: 2px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.frete-cartao dt {
+  color: var(--suave);
+}
+.frete-cartao dd {
+  margin: 0;
+  text-align: right;
+}
+.frete-par {
+  display: contents;
+}
+.frete-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--suave);
+}
+.frete-rodape small {
+  font-size: 10.5px;
+}
+.frete-atualizar {
+  flex: none;
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--azul);
+  background: transparent;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  cursor: pointer;
+}

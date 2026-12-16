@@ -56,6 +56,7 @@ import { REVALIDAR_INDISPONIVEL_MS } from './carteira-remoto';
 import * as sugestaoIa from './servico-sugestao-resposta';
 import * as triagemCrm from './servico-triagem';
 import * as comprasCrm from './servico-compras';
+import * as freteCrm from './servico-frete';
 import * as backupCrm from './servico-backup';
 import type { EntradaEnvio } from './backup-crm';
 import type { PedidoSugestao } from './sugestao-resposta';
@@ -949,6 +950,25 @@ export class ServicoCrm implements LeadsCRM {
         consultar: (c, e) => this.consultar(c, e),
         chamar: (fn) => this.chamar(fn),
       }),
+    );
+  }
+
+  // ── Tabela de frete (v0.7.95): só leitura; abrir o painel, abrir o bloco Frete ou o botão Atualizar tabela; cache de 30 min, sem timer ──
+
+  /** `opcoes` pode chegar `null`: o argumento `undefined` do proxy vira `null` na mensagem do Chrome (JSON). */
+  freteObter(opcoes?: { forcar?: boolean } | null): Promise<freteCrm.ResultadoFrete> {
+    return this.exclusivo('frete: tabela do CRM (abrir o painel, abrir o bloco Frete ou Atualizar tabela)', async () =>
+      freteCrm.obterFrete(
+        {
+          temLogin: async () => (await this.lerConta()).usuario != null,
+          agora: this.relogio,
+          lerCache: () => this.arm.lerChave<freteCrm.CacheFrete>(CHAVES_CRM.frete),
+          gravarCache: (c) => this.arm.gravarChave(CHAVES_CRM.frete, c),
+          consultar: (c, e) => this.consultar(c, e),
+          chamar: (fn) => this.chamar(fn),
+        },
+        opcoes?.forcar === true,
+      ),
     );
   }
 
