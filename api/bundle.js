@@ -23656,14 +23656,14 @@ var require_cookie = __commonJS({
     var cookieValueRegExp = /^("?)[\u0021\u0023-\u002B\u002D-\u003A\u003C-\u005B\u005D-\u007E]*\1$/;
     var domainValueRegExp = /^([.]?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)([.][a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/i;
     var pathValueRegExp = /^[\u0020-\u003A\u003D-\u007E]*$/;
-    function parse4(str, opt) {
+    function parse4(str, opt2) {
       if (typeof str !== "string") {
         throw new TypeError("argument str must be a string");
       }
       var obj2 = {};
       var len = str.length;
       if (len < 2) return obj2;
-      var dec = opt && opt.decode || decode2;
+      var dec = opt2 && opt2.decode || decode2;
       var index3 = 0;
       var eqIdx = 0;
       var endIdx = 0;
@@ -23708,8 +23708,8 @@ var require_cookie = __commonJS({
       }
       return min2;
     }
-    function serialize2(name, val, opt) {
-      var enc = opt && opt.encode || encodeURIComponent;
+    function serialize2(name, val, opt2) {
+      var enc = opt2 && opt2.encode || encodeURIComponent;
       if (typeof enc !== "function") {
         throw new TypeError("option encode is invalid");
       }
@@ -23721,44 +23721,44 @@ var require_cookie = __commonJS({
         throw new TypeError("argument val is invalid");
       }
       var str = name + "=" + value2;
-      if (!opt) return str;
-      if (null != opt.maxAge) {
-        var maxAge = Math.floor(opt.maxAge);
+      if (!opt2) return str;
+      if (null != opt2.maxAge) {
+        var maxAge = Math.floor(opt2.maxAge);
         if (!isFinite(maxAge)) {
           throw new TypeError("option maxAge is invalid");
         }
         str += "; Max-Age=" + maxAge;
       }
-      if (opt.domain) {
-        if (!domainValueRegExp.test(opt.domain)) {
+      if (opt2.domain) {
+        if (!domainValueRegExp.test(opt2.domain)) {
           throw new TypeError("option domain is invalid");
         }
-        str += "; Domain=" + opt.domain;
+        str += "; Domain=" + opt2.domain;
       }
-      if (opt.path) {
-        if (!pathValueRegExp.test(opt.path)) {
+      if (opt2.path) {
+        if (!pathValueRegExp.test(opt2.path)) {
           throw new TypeError("option path is invalid");
         }
-        str += "; Path=" + opt.path;
+        str += "; Path=" + opt2.path;
       }
-      if (opt.expires) {
-        var expires = opt.expires;
+      if (opt2.expires) {
+        var expires = opt2.expires;
         if (!isDate2(expires) || isNaN(expires.valueOf())) {
           throw new TypeError("option expires is invalid");
         }
         str += "; Expires=" + expires.toUTCString();
       }
-      if (opt.httpOnly) {
+      if (opt2.httpOnly) {
         str += "; HttpOnly";
       }
-      if (opt.secure) {
+      if (opt2.secure) {
         str += "; Secure";
       }
-      if (opt.partitioned) {
+      if (opt2.partitioned) {
         str += "; Partitioned";
       }
-      if (opt.priority) {
-        var priority = typeof opt.priority === "string" ? opt.priority.toLowerCase() : opt.priority;
+      if (opt2.priority) {
+        var priority = typeof opt2.priority === "string" ? opt2.priority.toLowerCase() : opt2.priority;
         switch (priority) {
           case "low":
             str += "; Priority=Low";
@@ -23773,8 +23773,8 @@ var require_cookie = __commonJS({
             throw new TypeError("option priority is invalid");
         }
       }
-      if (opt.sameSite) {
-        var sameSite = typeof opt.sameSite === "string" ? opt.sameSite.toLowerCase() : opt.sameSite;
+      if (opt2.sameSite) {
+        var sameSite = typeof opt2.sameSite === "string" ? opt2.sameSite.toLowerCase() : opt2.sameSite;
         switch (sameSite) {
           case true:
             str += "; SameSite=Strict";
@@ -31316,7 +31316,7 @@ var init_types = __esm({
         });
       }
       exclude(values, newDef = this._def) {
-        return _ZodEnum.create(this.options.filter((opt) => !values.includes(opt)), {
+        return _ZodEnum.create(this.options.filter((opt2) => !values.includes(opt2)), {
           ...this._def,
           ...newDef
         });
@@ -37379,8 +37379,8 @@ var require_sign2 = __commonJS({
           payload = Object.assign({}, payload);
         }
       } else {
-        const invalid_options = options_for_objects.filter(function(opt) {
-          return typeof options[opt] !== "undefined";
+        const invalid_options = options_for_objects.filter(function(opt2) {
+          return typeof options[opt2] !== "undefined";
         });
         if (invalid_options.length > 0) {
           return failure(new Error("invalid " + invalid_options.join(",") + " option for " + typeof payload + " payload"));
@@ -51486,6 +51486,7 @@ __export(schema_exports, {
   fatOrderDeletionLogs: () => fatOrderDeletionLogs,
   fatOrders: () => fatOrders,
   fatProducts: () => fatProducts,
+  hermesIdempotencia: () => hermesIdempotencia,
   knowledgeDocuments: () => knowledgeDocuments,
   marketingContacts: () => marketingContacts,
   marketingLists: () => marketingLists,
@@ -51534,7 +51535,7 @@ __export(schema_exports, {
   zapOptOuts: () => zapOptOuts,
   zapTransportadores: () => zapTransportadores
 });
-var appSettings, tags, users, sellers, clients, tasks, reminders, chatMessages, knowledgeDocuments, workSessions, siteOrders, abandonedCarts, automationRuns, coupons, msgTemplates, emailTemplateCategories, emailTemplates, emailCampaigns, emailCampaignRecipients, emailSuppressions, blockedContacts, emailSendCounters, taskDeletionLogs, passwordResetTokens, emailSequences, emailSequenceSteps, emailSequenceEnrollments, emailSequenceSends, emailEvents, automationRules, marketingLists, marketingContacts, companies, contacts, publicSources, consentRecords, suppressionList, auditLogs, fatProducts, fatOrders, smbiOrderEvents, smbiRobotState, smbiClientRegistrations, fatCommissions, fatOrderDeletionLogs, catalogDocuments, catalogImages, catalogSpecs, radarEstablishments, radarEnrichment, radarLeadActions, radarLeadEvents, creditReports, creditQueries, creditSettings, creditReportLinks, adminOrderActions, zapOptOuts, authAttempts, zapOptOutRemocoes, zapContatosEnviados, zapFunil, zapFunilHistorico, zapBackups, zapBackupPartes, zapBackupLimite, salesSettings, salesJourneys, salesBatches, salesMessages, salesMessageAttempts, salesEvents, salesExceptions, salesSyncOps, salesOptIns, salesAgentKb, salesAgentConversations, salesAgentMessages, salesHeartbeats, salesCrmEspelho, salesRadarEmailReceita, zapAtividadeDiaria, zapTransportadores;
+var appSettings, tags, users, sellers, clients, tasks, reminders, chatMessages, knowledgeDocuments, workSessions, siteOrders, abandonedCarts, automationRuns, coupons, msgTemplates, emailTemplateCategories, emailTemplates, emailCampaigns, emailCampaignRecipients, emailSuppressions, blockedContacts, emailSendCounters, taskDeletionLogs, passwordResetTokens, emailSequences, emailSequenceSteps, emailSequenceEnrollments, emailSequenceSends, emailEvents, automationRules, marketingLists, marketingContacts, companies, contacts, publicSources, consentRecords, suppressionList, auditLogs, fatProducts, fatOrders, smbiOrderEvents, smbiRobotState, smbiClientRegistrations, fatCommissions, fatOrderDeletionLogs, catalogDocuments, catalogImages, catalogSpecs, radarEstablishments, radarEnrichment, radarLeadActions, radarLeadEvents, creditReports, creditQueries, creditSettings, creditReportLinks, adminOrderActions, zapOptOuts, hermesIdempotencia, authAttempts, zapOptOutRemocoes, zapContatosEnviados, zapFunil, zapFunilHistorico, zapBackups, zapBackupPartes, zapBackupLimite, salesSettings, salesJourneys, salesBatches, salesMessages, salesMessageAttempts, salesEvents, salesExceptions, salesSyncOps, salesOptIns, salesAgentKb, salesAgentConversations, salesAgentMessages, salesHeartbeats, salesCrmEspelho, salesRadarEmailReceita, zapAtividadeDiaria, zapTransportadores;
 var init_schema2 = __esm({
   "server/db/schema.ts"() {
     "use strict";
@@ -52497,6 +52498,12 @@ var init_schema2 = __esm({
       // manual | ia | campanha | cobranca | reativacao
       criadoEm: timestamp("criado_em").defaultNow().notNull()
     }, (t5) => ({ chaveUq: uniqueIndex("zap_opt_outs_chave_uq").on(t5.chave) }));
+    hermesIdempotencia = pgTable("hermes_idempotencia", {
+      id: serial("id").primaryKey(),
+      chave: text("chave").notNull(),
+      taskId: integer("task_id").notNull(),
+      criadoEm: timestamp("criado_em").defaultNow().notNull()
+    }, (t5) => ({ chaveUq: uniqueIndex("hermes_idempotencia_chave_uq").on(t5.chave) }));
     authAttempts = pgTable("auth_attempts", {
       chave: text("chave").primaryKey(),
       janelaInicio: timestamp("janela_inicio").notNull(),
@@ -57524,13 +57531,13 @@ __export(dist_exports3, {
   parseFeed: () => parseFeed
 });
 function parseDocument(data2, options) {
-  const handler2 = new DomHandler(void 0, options);
-  new Parser(handler2, options).end(data2);
-  return handler2.root;
+  const handler3 = new DomHandler(void 0, options);
+  new Parser(handler3, options).end(data2);
+  return handler3.root;
 }
 function createDocumentStream(callback, options, elementCallback) {
-  const handler2 = new DomHandler((error) => callback(error, handler2.root), options, elementCallback);
-  return new Parser(handler2, options);
+  const handler3 = new DomHandler((error) => callback(error, handler3.root), options, elementCallback);
+  return new Parser(handler3, options);
 }
 function parseFeed(feed, options = parseFeedDefaultOptions) {
   return getFeed(parseDocument(feed, options).children);
@@ -63097,7 +63104,7 @@ var require_warning = __commonJS({
           this.endLine = range2.end.line;
           this.endColumn = range2.end.column;
         }
-        for (let opt in opts2) this[opt] = opts2[opt];
+        for (let opt2 in opts2) this[opt2] = opts2[opt2];
       }
       toString() {
         if (this.node) {
@@ -71388,9 +71395,9 @@ var require_packer_async = __commonJS({
     var Stream = require("stream");
     var constants2 = require_constants4();
     var Packer = require_packer();
-    var PackerAsync = module2.exports = function(opt) {
+    var PackerAsync = module2.exports = function(opt2) {
       Stream.call(this);
-      let options = opt || {};
+      let options = opt2 || {};
       this._packer = new Packer(options);
       this._deflate = this._packer.createDeflate();
       this.readable = true;
@@ -71723,13 +71730,13 @@ var require_packer_sync = __commonJS({
     }
     var constants2 = require_constants4();
     var Packer = require_packer();
-    module2.exports = function(metaData, opt) {
+    module2.exports = function(metaData, opt2) {
       if (!hasSyncZlib) {
         throw new Error(
           "To use the sync capability of this library in old node versions, please pin pngjs to v2.3.0"
         );
       }
-      let options = opt || {};
+      let options = opt2 || {};
       let packer = new Packer(options);
       let chunks = [];
       chunks.push(Buffer.from(constants2.PNG_SIGNATURE));
@@ -209906,8 +209913,8 @@ var require_node7 = __commonJS({
       if (lvl) {
         if (pos)
           w2[0] = st.r >> 3;
-        var opt = deo[lvl - 1];
-        var n5 = opt >> 13, c4 = opt & 8191;
+        var opt2 = deo[lvl - 1];
+        var n5 = opt2 >> 13, c4 = opt2 & 8191;
         var msk_1 = (1 << plvl) - 1;
         var prev = st.p || new u16(32768), head = st.h || new u16(msk_1 + 1);
         var bs1_1 = Math.ceil(plvl / 3), bs2_1 = 2 * bs1_1;
@@ -210042,11 +210049,11 @@ var require_node7 = __commonJS({
         }
       };
     };
-    var dopt = function(dat, opt, pre, post, st) {
+    var dopt = function(dat, opt2, pre, post, st) {
       if (!st) {
         st = { l: 1 };
-        if (opt.dictionary) {
-          var dict = opt.dictionary.subarray(-32768);
+        if (opt2.dictionary) {
+          var dict = opt2.dictionary.subarray(-32768);
           var newDat = new u82(dict.length + dat.length);
           newDat.set(dict);
           newDat.set(dat, dict.length);
@@ -210054,7 +210061,7 @@ var require_node7 = __commonJS({
           st.w = dict.length;
         }
       }
-      return dflt(dat, opt.level == null ? 6 : opt.level, opt.mem == null ? st.l ? Math.ceil(Math.max(8, Math.min(13, Math.log(dat.length))) * 1.5) : 20 : 12 + opt.mem, pre, post, st);
+      return dflt(dat, opt2.level == null ? 6 : opt2.level, opt2.mem == null ? st.l ? Math.ceil(Math.max(8, Math.min(13, Math.log(dat.length))) * 1.5) : 20 : 12 + opt2.mem, pre, post, st);
     };
     var mrg = function(a5, b3) {
       var o4 = {};
@@ -237242,17 +237249,17 @@ var handlers = [
   octetStreamContentTypeHandler
 ];
 function getContentTypeHandler(req) {
-  const handler2 = handlers.find((handler$1) => handler$1.isMatch(req));
-  if (handler2) return handler2;
-  if (!handler2 && req.method === "GET") return jsonContentTypeHandler;
+  const handler3 = handlers.find((handler$1) => handler$1.isMatch(req));
+  if (handler3) return handler3;
+  if (!handler3 && req.method === "GET") return jsonContentTypeHandler;
   throw new TRPCError({
     code: "UNSUPPORTED_MEDIA_TYPE",
     message: req.headers.has("content-type") ? `Unsupported content-type "${req.headers.get("content-type")}` : "Missing content-type header"
   });
 }
 async function getRequestInfo(opts2) {
-  const handler2 = getContentTypeHandler(opts2.req);
-  return await handler2.parse(opts2);
+  const handler3 = getContentTypeHandler(opts2.req);
+  return await handler3.parse(opts2);
 }
 function isAbortError(error) {
   return isObject(error) && error["name"] === "AbortError";
@@ -309573,13 +309580,13 @@ var setDestination = (ctx, node) => {
   }
 };
 var clean3 = (options) => {
-  const opt = { ...options };
-  Object.entries(opt).forEach((pair) => {
+  const opt2 = { ...options };
+  Object.entries(opt2).forEach((pair) => {
     if (!pair[1]) {
-      delete opt[pair[0]];
+      delete opt2[pair[0]];
     }
   });
-  return opt;
+  return opt2;
 };
 var parseCommonFormOptions = (node) => {
   return {
@@ -337811,12 +337818,12 @@ var centavos = (n5) => Math.round(n5 * 100);
 var arredondar = (n5) => centavos(n5) / 100;
 var brl2 = (n5) => n5.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 function validarProdutos(chaves) {
-  const lista3 = chaves === void 0 ? [PRODUTO_PADRAO] : [...chaves];
-  if (lista3.length < 1) return { ok: false, erro: "Escolha ao menos uma consulta" };
-  if (lista3.length > MAX_PRODUTOS_POR_CONSULTA) return { ok: false, erro: `Escolha no m\xE1ximo ${MAX_PRODUTOS_POR_CONSULTA} consultas por vez` };
-  if (new Set(lista3).size !== lista3.length) return { ok: false, erro: "Consulta repetida na sele\xE7\xE3o" };
+  const lista4 = chaves === void 0 ? [PRODUTO_PADRAO] : [...chaves];
+  if (lista4.length < 1) return { ok: false, erro: "Escolha ao menos uma consulta" };
+  if (lista4.length > MAX_PRODUTOS_POR_CONSULTA) return { ok: false, erro: `Escolha no m\xE1ximo ${MAX_PRODUTOS_POR_CONSULTA} consultas por vez` };
+  if (new Set(lista4).size !== lista4.length) return { ok: false, erro: "Consulta repetida na sele\xE7\xE3o" };
   const itens = [];
-  for (const chave of lista3) {
+  for (const chave of lista4) {
     const item = itemDoCatalogo(chave);
     if (!item) return { ok: false, erro: `Consulta desconhecida: ${chave}` };
     if (!itemSelecionavel(item)) return { ok: false, erro: `${item.nome}: ${TEXTO_NAO_MEDIDO.toLowerCase()}` };
@@ -340764,12 +340771,12 @@ async function contagemPorUfEmCache(release, now) {
 async function contarEmpresasPorTelefone(digitos2) {
   const out = /* @__PURE__ */ new Map();
   if (digitos2.length === 0) return out;
-  const lista3 = sql`ARRAY[${sql.join(digitos2.map((d3) => sql`${d3}`), sql`, `)}]::text[]`;
+  const lista4 = sql`ARRAY[${sql.join(digitos2.map((d3) => sql`${d3}`), sql`, `)}]::text[]`;
   const res = await db.execute(sql`
     SELECT tel, count(*)::int AS n FROM (
-      SELECT telefone1 AS tel FROM radar_establishments WHERE telefone1 = ANY(${lista3})
+      SELECT telefone1 AS tel FROM radar_establishments WHERE telefone1 = ANY(${lista4})
       UNION ALL
-      SELECT telefone2 AS tel FROM radar_establishments WHERE telefone2 = ANY(${lista3}) AND telefone2 IS DISTINCT FROM telefone1
+      SELECT telefone2 AS tel FROM radar_establishments WHERE telefone2 = ANY(${lista4}) AND telefone2 IS DISTINCT FROM telefone1
     ) x GROUP BY tel
   `);
   for (const r5 of res.rows) out.set(r5.tel, Number(r5.n));
@@ -341099,13 +341106,13 @@ var prospectingRadarRouter = router({
     }
     const pendentes = Object.entries(items).filter(([, e4]) => e4.status === "pendente").map(([c4]) => c4);
     if (pendentes.length > 0) {
-      const lista3 = sql`ARRAY[${sql.join(pendentes.map((c4) => sql`${c4}`), sql`, `)}]::text[]`;
+      const lista4 = sql`ARRAY[${sql.join(pendentes.map((c4) => sql`${c4}`), sql`, `)}]::text[]`;
       const [posRes, ritmoRes] = await Promise.all([
         db.execute(sql`
             SELECT cnpj, pos::int AS pos FROM (
               SELECT cnpj, row_number() OVER (ORDER BY priority DESC, requested_at ASC) - 1 AS pos
               FROM radar_enrichment WHERE status = 'pendente'
-            ) q WHERE cnpj = ANY(${lista3})
+            ) q WHERE cnpj = ANY(${lista4})
           `),
         db.execute(sql`SELECT count(*)::int AS n FROM radar_enrichment WHERE finished_at > now() - interval '1 hour'`)
       ]);
@@ -341530,13 +341537,13 @@ function documentosVisiveis(documentos, quem) {
 function montarSemaforos(linhas3, agora = /* @__PURE__ */ new Date()) {
   const porDocumento = /* @__PURE__ */ new Map();
   for (const l4 of linhas3) {
-    const lista3 = porDocumento.get(l4.documento);
-    if (lista3) lista3.push(l4);
+    const lista4 = porDocumento.get(l4.documento);
+    if (lista4) lista4.push(l4);
     else porDocumento.set(l4.documento, [l4]);
   }
   const out = {};
-  for (const [documento, lista3] of porDocumento) {
-    const e4 = escolherEfetivo(lista3, agora);
+  for (const [documento, lista4] of porDocumento) {
+    const e4 = escolherEfetivo(lista4, agora);
     if (!e4) continue;
     out[documento] = { veredito: e4.veredito, semaforo: SEMAFORO[e4.veredito], valido: e4.valido, simulado: e4.principal.provedor === "simulado" };
   }
@@ -342734,8 +342741,8 @@ function alertasDe(resto) {
     const outros = [];
     for (const [k3, v4] of Object.entries(o4)) {
       const chave = semPrefixo(k3).toUpperCase();
-      const lista3 = Array.isArray(v4) ? v4.filter(ehEscalar) : [v4];
-      const t5 = lista3.filter(ehEscalar).map((x2) => valorSeguro(k3, String(x2)) ?? "").filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+      const lista4 = Array.isArray(v4) ? v4.filter(ehEscalar) : [v4];
+      const t5 = lista4.filter(ehEscalar).map((x2) => valorSeguro(k3, String(x2)) ?? "").filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
       if (!t5) continue;
       if (chave.startsWith("TITULO") || chave === "TITLE") titulo = t5;
       else if (chave.startsWith("OBS")) obs = t5;
@@ -343338,8 +343345,8 @@ function secaoEmpresa(p4, r5, bruto, agora, extrasPronto) {
     if (m4) veic.set(m4, (veic.get(m4) ?? 0) + 1);
   }
   if (veic.size) {
-    const lista3 = [...veic].map(([m4, n5]) => n5 > 1 ? `${m4} (${n5})` : m4);
-    add2("Ve\xEDculos da empresa", lista3.slice(0, 5).join("; ") + (lista3.length > 5 ? `; +${lista3.length - 5}` : ""), true);
+    const lista4 = [...veic].map(([m4, n5]) => n5 > 1 ? `${m4} (${n5})` : m4);
+    add2("Ve\xEDculos da empresa", lista4.slice(0, 5).join("; ") + (lista4.length > 5 ? `; +${lista4.length - 5}` : ""), true);
   }
   if (!campos.length) return;
   p4.pares("Dados da empresa", campos);
@@ -344170,10 +344177,10 @@ async function documentosDaCarteira(user, documentos) {
   }
   const sid = await sellerIdDoUsuario(user.id);
   if (sid !== null) {
-    const lista3 = sql.join(documentos.map((d3) => sql`${d3}::text`), sql`, `);
+    const lista4 = sql.join(documentos.map((d3) => sql`${d3}::text`), sql`, `);
     const r5 = await db.execute(sql`
       SELECT DISTINCT regexp_replace(cnpj, '\\D', '', 'g') AS doc FROM fat_orders
-      WHERE seller_id = ${sid}::integer AND regexp_replace(cnpj, '\\D', '', 'g') IN (${lista3})`);
+      WHERE seller_id = ${sid}::integer AND regexp_replace(cnpj, '\\D', '', 'g') IN (${lista4})`);
     for (const row of r5.rows) out.add(row.doc);
   }
   return out;
@@ -344255,14 +344262,14 @@ var creditoRouter = router({
     const carteira = staff || pedidos.length === 0 ? /* @__PURE__ */ new Set() : await documentosDaCarteira(ctx.user, pedidos);
     const docs = documentosVisiveis(pedidos, { staff, daCarteira: carteira });
     if (docs.length === 0) return {};
-    const lista3 = sql.join(docs.map((d3) => sql`${d3}::text`), sql`, `);
+    const lista4 = sql.join(docs.map((d3) => sql`${d3}::text`), sql`, `);
     const r5 = await db.execute(sql`
         WITH ult AS (
-          SELECT DISTINCT ON (documento) id FROM credit_reports WHERE documento IN (${lista3})
+          SELECT DISTINCT ON (documento) id FROM credit_reports WHERE documento IN (${lista4})
           ORDER BY documento, consultado_em DESC, id DESC
         )
         SELECT documento, veredito, consultado_em, provedor, produto FROM credit_reports
-        WHERE documento IN (${lista3})
+        WHERE documento IN (${lista4})
           AND (consultado_em > now() - interval '30 days' OR id IN (SELECT id FROM ult))
         ORDER BY documento, consultado_em DESC, id DESC`);
     return montarSemaforos(r5.rows.map((l4) => ({
@@ -344639,7 +344646,7 @@ var creditoRouter = router({
         SELECT r.id, r.consultado_em, r.veredito, r.score, l.origem
         FROM credit_report_links l JOIN credit_reports r ON r.id = l.report_id
         WHERE l.pedido_id = ${input.pedidoId}::text ORDER BY r.consultado_em DESC, r.id DESC`);
-    const lista3 = vinculados.rows.map((l4) => ({
+    const lista4 = vinculados.rows.map((l4) => ({
       id: l4.id,
       consultadoEm: new Date(l4.consultado_em),
       veredito: comoVeredito(l4.veredito),
@@ -344649,8 +344656,8 @@ var creditoRouter = router({
     }));
     const doc = pedido.cnpj.replace(/\D/g, "");
     const ultimo = doc ? await ultimoRelatorioDoDocumento(doc) : null;
-    const semVinculo = ultimo && !lista3.some((l4) => l4.id === ultimo.id) ? { id: ultimo.id, consultadoEm: ultimo.consultadoEm, veredito: comoVeredito(ultimo.veredito), score: ultimo.score, origem: null, vinculado: false } : null;
-    return { vinculados: lista3, ultimoDoCnpj: semVinculo };
+    const semVinculo = ultimo && !lista4.some((l4) => l4.id === ultimo.id) ? { id: ultimo.id, consultadoEm: ultimo.consultadoEm, veredito: comoVeredito(ultimo.veredito), score: ultimo.score, origem: null, vinculado: false } : null;
+    return { vinculados: lista4, ultimoDoCnpj: semVinculo };
   }),
   vincular: adminProcedure.input(external_exports.object({ reportId: external_exports.number().int(), pedidoId: external_exports.string().min(1).max(100) })).mutation(async ({ ctx, input }) => {
     const [r5] = await db.select({ id: creditReports.id }).from(creditReports).where(eq(creditReports.id, input.reportId));
@@ -345073,8 +345080,8 @@ async function classificarConversas(conversas, orientacoes) {
       falhou = true;
     }
     if (falhou) throw new IaIndisponivel();
-    const lista3 = bruto?.itens;
-    const itens = Array.isArray(lista3) ? lista3 : [];
+    const lista4 = bruto?.itens;
+    const itens = Array.isArray(lista4) ? lista4 : [];
     const porN = /* @__PURE__ */ new Map();
     for (const it of itens) {
       const p4 = itemIaSchema.safeParse(it);
@@ -345117,9 +345124,9 @@ function trocarMarcadorDeNome(texto3, nome) {
   return texto3.replace(/\{\s*(?:nome|primeiro_?nome)\s*\}/gi, nome).replace(/\s+/g, " ").trim();
 }
 function usarNomeNosExemplos(exemplosBrutos) {
-  const lista3 = exemplosBrutos.filter((e4) => e4.trim() !== "");
-  if (lista3.length === 0) return true;
-  return lista3.some((e4) => /\{\s*(?:nome|primeiro_?nome)\s*\}/i.test(e4));
+  const lista4 = exemplosBrutos.filter((e4) => e4.trim() !== "");
+  if (lista4.length === 0) return true;
+  return lista4.some((e4) => /\{\s*(?:nome|primeiro_?nome)\s*\}/i.test(e4));
 }
 var REGRAS_REATIVACAO_TEXTO = `Voc\xEA escreve UMA mensagem curta de WhatsApp, em portugu\xEAs do Brasil, para a Sal Vita (sal marinho de Mossor\xF3/RN)
 retomar o contato com um cliente que est\xE1 h\xE1 semanas sem conversar com a empresa (mensagem de reativa\xE7\xE3o, etapa N de 3).
@@ -345326,9 +345333,9 @@ async function avaliarReativacao(conversas, hoje, orientacoes) {
     } catch {
       throw new IaIndisponivel();
     }
-    const lista3 = bruto?.itens;
+    const lista4 = bruto?.itens;
     const porN = /* @__PURE__ */ new Map();
-    for (const it of Array.isArray(lista3) ? lista3 : []) {
+    for (const it of Array.isArray(lista4) ? lista4 : []) {
       const p4 = itemReativacaoSchema.safeParse(it);
       if (p4.success && !porN.has(p4.data.n)) porN.set(p4.data.n, p4.data);
     }
@@ -345531,9 +345538,9 @@ async function conferirPedido(entrada, orientacoes) {
     } catch {
       throw new IaIndisponivel();
     }
-    const lista3 = bruto?.itens;
+    const lista4 = bruto?.itens;
     const porN = /* @__PURE__ */ new Map();
-    for (const it of Array.isArray(lista3) ? lista3 : []) {
+    for (const it of Array.isArray(lista4) ? lista4 : []) {
       const p4 = itemConferenciaSchema.safeParse(it);
       if (p4.success && !porN.has(p4.data.n)) porN.set(p4.data.n, p4.data);
     }
@@ -346222,8 +346229,8 @@ var zapCrmRouter = router({
     }
     if (!tarefa) {
       if (!input.criar) return { ok: false, codigo: "sem_lead", mensagem: "Este contato n\xE3o tem lead no CRM." };
-      const telefone3 = normalizeBrPhone(input.telefone);
-      if (!telefone3) return { ok: false, codigo: "sem_telefone", mensagem: "Sem telefone v\xE1lido para criar o lead no CRM." };
+      const telefone4 = normalizeBrPhone(input.telefone);
+      if (!telefone4) return { ok: false, codigo: "sem_telefone", mensagem: "Sem telefone v\xE1lido para criar o lead no CRM." };
       const vazia = { id: 0, title: input.titulo, notes: null, reminderDate: null, reminderEnabled: null, status: "pending" };
       const plano = planejarRegistro(vazia, input, agora);
       const [criada] = await db.insert(tasks).values({
@@ -346237,7 +346244,7 @@ var zapCrmRouter = router({
         priority: "medium",
         assignedTo: ctx.user.role !== "admin" ? ctx.user.name : void 0,
         status: "pending",
-        phone: telefone3
+        phone: telefone4
       }).returning({ id: tasks.id });
       return resultadoDoPlano(criada.id, true, plano);
     }
@@ -346298,7 +346305,7 @@ function chaveTelefone(bruto) {
   const m4 = /^55(\d{2})9(\d{8})$/.exec(d3);
   return m4 ? `55${m4[1]}${m4[2]}` : d3;
 }
-var chaveDoContato = (telefone3, nomeHash4) => telefone3 ?? `n:${nomeHash4}`;
+var chaveDoContato = (telefone4, nomeHash4) => telefone4 ?? `n:${nomeHash4}`;
 function mesmoContato(a5, b3) {
   if (a5.telefone && b3.telefone) return a5.telefone === b3.telefone;
   return a5.nomeHash === b3.nomeHash;
@@ -347836,8 +347843,8 @@ var diaTeveAtividade = (t5) => CAMPOS_ATIVIDADE.some((c4) => t5[c4] > 0);
 function montarPainel(pessoas, linhas3) {
   const porUsuario = /* @__PURE__ */ new Map();
   for (const l4 of linhas3) {
-    const lista3 = porUsuario.get(l4.userId);
-    if (lista3) lista3.push(l4);
+    const lista4 = porUsuario.get(l4.userId);
+    if (lista4) lista4.push(l4);
     else porUsuario.set(l4.userId, [l4]);
   }
   const itens = pessoas.map((p4) => {
@@ -347982,8 +347989,8 @@ var editarTransporteInput = external_exports.object({
   notas: textoOuNulo2(2e3)
 }).strict();
 var removerTransporteInput = external_exports.object({ id: external_exports.number().int().positive() }).strict();
-function normalizarRegioes(lista3) {
-  const set = new Set(lista3);
+function normalizarRegioes(lista4) {
+  const set = new Set(lista4);
   return TODAS_UFS.filter((u4) => set.has(u4));
 }
 var podeEditarTransporte = (ator, criadoPor) => ator.papel === "admin" || ator.papel === "manager" || criadoPor !== null && criadoPor === ator.id;
@@ -348345,29 +348352,29 @@ function planejarRetencao(metas, porUsuario = RETENCAO_POR_USUARIO, teto = TETO_
   const grupos = /* @__PURE__ */ new Map();
   for (const m4 of metas) grupos.set(m4.userId, [...grupos.get(m4.userId) ?? [], m4]);
   const apagar = [];
-  for (const [u4, lista3] of grupos) {
-    const ord = [...lista3].sort(ordem);
+  for (const [u4, lista4] of grupos) {
+    const ord = [...lista4].sort(ordem);
     apagar.push(...ord.slice(Math.max(1, porUsuario)).map((m4) => m4.id));
     grupos.set(u4, ord.slice(0, Math.max(1, porUsuario)));
   }
   let total = 0;
-  for (const lista3 of grupos.values()) for (const m4 of lista3) total += m4.tamanhoBytes;
+  for (const lista4 of grupos.values()) for (const m4 of lista4) total += m4.tamanhoBytes;
   while (total > teto) {
     let alvoUser = null;
-    for (const [u4, lista4] of grupos) {
-      if (lista4.length < 2) continue;
+    for (const [u4, lista5] of grupos) {
+      if (lista5.length < 2) continue;
       if (alvoUser === null) {
         alvoUser = u4;
         continue;
       }
       const atual = grupos.get(alvoUser);
-      const maisCopias = lista4.length > atual.length;
-      const empateMaisAntiga = lista4.length === atual.length && lista4[lista4.length - 1].criadoEm.getTime() < atual[atual.length - 1].criadoEm.getTime();
+      const maisCopias = lista5.length > atual.length;
+      const empateMaisAntiga = lista5.length === atual.length && lista5[lista5.length - 1].criadoEm.getTime() < atual[atual.length - 1].criadoEm.getTime();
       if (maisCopias || empateMaisAntiga) alvoUser = u4;
     }
     if (alvoUser === null) break;
-    const lista3 = grupos.get(alvoUser);
-    const velha = lista3.pop();
+    const lista4 = grupos.get(alvoUser);
+    const velha = lista4.pop();
     apagar.push(velha.id);
     total -= velha.tamanhoBytes;
   }
@@ -350452,10 +350459,10 @@ function emPedacos(xs2, n5) {
 }
 var normal2 = (e4) => e4.trim().toLowerCase();
 async function suprimidosPremium(emails) {
-  const lista3 = [...new Set(emails.map(normal2))].filter(Boolean);
+  const lista4 = [...new Set(emails.map(normal2))].filter(Boolean);
   const out = /* @__PURE__ */ new Set();
   try {
-    for (const parte of emPedacos(lista3, 400)) {
+    for (const parte of emPedacos(lista4, 400)) {
       const r5 = await ordersDb.execute(sql`
         SELECT x.email FROM unnest(ARRAY[${listaSql(parte)}]::text[]) AS x(email)
         WHERE EXISTS (SELECT 1 FROM email_suppressions s WHERE lower(s.email) = x.email)
@@ -350472,7 +350479,7 @@ async function suprimidosPremium(emails) {
   }
 }
 async function suprimidosCrm(emails) {
-  const lista3 = [...new Set(emails.map(normal2))].filter(Boolean);
+  const lista4 = [...new Set(emails.map(normal2))].filter(Boolean);
   const out = /* @__PURE__ */ new Set();
   try {
     const geracao = await geracaoValida();
@@ -350480,7 +350487,7 @@ async function suprimidosCrm(emails) {
       console.warn("[sales] c\xF3pia do CRM ausente ou com mais de 24 h: envio bloqueado at\xE9 o pr\xF3ximo ciclo");
       return null;
     }
-    for (const parte of emPedacos(lista3, 400)) {
+    for (const parte of emPedacos(lista4, 400)) {
       const r5 = await ordersDb.execute(sql`
         SELECT email FROM sales_crm_espelho
         WHERE geracao = ${geracao}::bigint AND suprimido AND email IN (${listaSql(parte)})
@@ -350494,10 +350501,10 @@ async function suprimidosCrm(emails) {
   }
 }
 async function supressaoEmLote(emails) {
-  const lista3 = [...new Set(emails.map(normal2))].filter(Boolean);
-  const [premium, crm] = lista3.length ? await Promise.all([suprimidosPremium(lista3), suprimidosCrm(lista3)]) : [/* @__PURE__ */ new Set(), /* @__PURE__ */ new Set()];
+  const lista4 = [...new Set(emails.map(normal2))].filter(Boolean);
+  const [premium, crm] = lista4.length ? await Promise.all([suprimidosPremium(lista4), suprimidosCrm(lista4)]) : [/* @__PURE__ */ new Set(), /* @__PURE__ */ new Set()];
   const out = /* @__PURE__ */ new Map();
-  for (const e4 of lista3) out.set(e4, { premium: premium ? premium.has(e4) : null, crm: crm ? crm.has(e4) : null });
+  for (const e4 of lista4) out.set(e4, { premium: premium ? premium.has(e4) : null, crm: crm ? crm.has(e4) : null });
   return out;
 }
 async function consultarSupressao(email) {
@@ -350669,9 +350676,9 @@ async function carregarContextos(js) {
   return out;
 }
 async function compartilhamento(emails) {
-  const lista3 = [...new Set(emails.map(normal2))].filter(Boolean);
+  const lista4 = [...new Set(emails.map(normal2))].filter(Boolean);
   const out = /* @__PURE__ */ new Map();
-  for (const parte of emPedacos(lista3, 400)) {
+  for (const parte of emPedacos(lista4, 400)) {
     const r5 = await ordersDb.execute(sql`
       SELECT lower(c.email) AS email, count(DISTINCT c.company_id)::int AS n
       FROM contacts c JOIN companies co ON co.id = c.company_id AND co.company_validation_status <> 'duplicate'
@@ -351800,14 +351807,14 @@ async function saidaCrm(ctx) {
   `);
   const pendentes = pendentesR.rows[0]?.n ?? 0;
   if (pendentes === 0) return;
-  const crmUserId = settings.atendente.crmUserId;
-  if (crmUserId === null) {
+  const crmUserId2 = settings.atendente.crmUserId;
+  if (crmUserId2 === null) {
     r5.avisos.push(`${pendentes} tarefa(s) para o CRM aguardando: atendente do CRM n\xE3o configurado (atendente.crmUserId)`);
     return;
   }
-  const [atendente] = await db.select({ name: users.name }).from(users).where(eq(users.id, crmUserId)).limit(1);
+  const [atendente] = await db.select({ name: users.name }).from(users).where(eq(users.id, crmUserId2)).limit(1);
   if (!atendente) {
-    r5.avisos.push(`${pendentes} tarefa(s) para o CRM aguardando: usu\xE1rio ${crmUserId} n\xE3o existe no CRM`);
+    r5.avisos.push(`${pendentes} tarefa(s) para o CRM aguardando: usu\xE1rio ${crmUserId2} n\xE3o existe no CRM`);
     return;
   }
   if (simular) {
@@ -351845,7 +351852,7 @@ async function saidaCrm(ctx) {
       const existenteId = tarefaExistente.get(marcadorSales(op.idempotency_key));
       const existente = existenteId !== void 0 ? { id: existenteId } : null;
       const taskId = existente?.id ?? (await db.insert(tasks).values(montarTarefaCrm(payload, {
-        crmUserId,
+        crmUserId: crmUserId2,
         nomeAtendente: atendente.name,
         idempotencyKey: op.idempotency_key,
         agora: /* @__PURE__ */ new Date()
@@ -353434,7 +353441,7 @@ var spec = (name, description, properties, required = []) => ({
   function: { name, description, parameters: { type: "object", properties, required, additionalProperties: false } }
 });
 function ferramentasOferecidas(ctx) {
-  const lista3 = [
+  const lista4 = [
     spec("consultar_produto", "Fatos aprovados sobre o produto (origem, processo, sabor). Pode filtrar por tema.", { tema: { type: "string" } }),
     spec("consultar_preco", "Mostra ao visitante o cart\xE3o de pre\xE7o da caixa de 10 kg. Os valores s\xE3o escritos pelo servidor.", {}),
     spec("consultar_disponibilidade", "Mostra o cart\xE3o de disponibilidade informado pela equipe.", {}),
@@ -353466,14 +353473,14 @@ function ferramentasOferecidas(ctx) {
     spec("chamar_atendente", "Passa a conversa para uma pessoa da Sal Vita.", { motivo: { type: "string" } }, ["motivo"])
   ];
   if (ctx.simuladorAtivo) {
-    lista3.push(spec(
+    lista4.push(spec(
       "simular_revenda",
       "Simula o resultado de revender uma caixa, com o pre\xE7o de revenda por pacote informado pelo visitante. O resultado vai em um cart\xE3o.",
       { precoRevendaPorPacote: { type: "number" }, frete: { type: "number" }, despesas: { type: "number" } },
       ["precoRevendaPorPacote"]
     ));
   }
-  return lista3;
+  return lista4;
 }
 var falha = (resumo, paraModelo) => ({ ok: false, paraModelo, cards: [], acoes: [], resumo });
 function encaminhaGrande(ctx, q) {
@@ -354757,6 +354764,17 @@ async function ensureZapBackup() {
   `;
   await sql4`CREATE UNIQUE INDEX IF NOT EXISTS zap_backup_limite_pk ON zap_backup_limite(user_id, dia)`;
 }
+async function ensureHermesComercial() {
+  await sql4`
+    CREATE TABLE IF NOT EXISTS hermes_idempotencia (
+      id        SERIAL PRIMARY KEY,
+      chave     TEXT NOT NULL,
+      task_id   INTEGER NOT NULL,
+      criado_em TIMESTAMP NOT NULL DEFAULT now()
+    )
+  `;
+  await sql4`CREATE UNIQUE INDEX IF NOT EXISTS hermes_idempotencia_chave_uq ON hermes_idempotencia(chave)`;
+}
 async function ensureZapAtividadeTransporte() {
   await sql4`
     CREATE TABLE IF NOT EXISTS zap_atividade_diaria (
@@ -354843,7 +354861,8 @@ async function ensureRecentSchema() {
           AND to_regclass('public.zap_backup_partes') IS NOT NULL
           AND to_regclass('public.zap_backup_limite') IS NOT NULL AS zap_backup_ok,
           to_regclass('public.zap_atividade_diaria') IS NOT NULL
-          AND to_regclass('public.zap_transportadores') IS NOT NULL AS zap_atv_ok`,
+          AND to_regclass('public.zap_transportadores') IS NOT NULL AS zap_atv_ok,
+          to_regclass('public.hermes_idempotencia') IS NOT NULL AS hermes_ok`,
     sql4`SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'smbi_robot_state'`,
     sql4`SELECT column_name FROM information_schema.columns
@@ -355013,8 +355032,10 @@ async function ensureRecentSchema() {
   if (!zapBackupOk) await ensureZapBackup();
   const zapAtvOk = reg[0]?.zap_atv_ok === true;
   if (!zapAtvOk) await ensureZapAtividadeTransporte();
+  const hermesOk = reg[0]?.hermes_ok === true;
+  if (!hermesOk) await ensureHermesComercial();
 }
-var SCHEMA_VERSION = "2026-12-08a";
+var SCHEMA_VERSION = "2026-12-15a";
 async function ensureTablesExist() {
   try {
     await ensureRecentSchema();
@@ -355781,6 +355802,7 @@ async function ensureTablesExist() {
   await ensureZapFunil();
   await ensureZapBackup();
   await ensureZapAtividadeTransporte();
+  await ensureHermesComercial();
   await bootstrapInitialAdminSafe();
   try {
     await sql4`CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT)`;
@@ -357579,6 +357601,444 @@ function registerSalesRoutes(app2, deps) {
   }));
 }
 
+// server/hermesRoutes.ts
+init_clientIp();
+init_logSafe();
+
+// server/lib/hermes/puro.ts
+init_zod();
+init_blockedEmailDomains();
+var TOTAL_TONELADAS_GRANDE = 30;
+var NOTES_MAX = 5e3;
+var TAGS_MAX = 10;
+var TAG_LEN_MAX = 40;
+var TAG_HERMES = "hermes";
+var TAG_TAREFA = "hermes-tarefa";
+var LIMITE_CORPO_HERMES = 4 * 1024;
+var SEGREDO_ENV = "HERMES_COMERCIAL_SECRET";
+var DESLIGADO_ENV = "HERMES_COMERCIAL_DESLIGADO";
+var TIPOS_TAREFA = ["triagem_grande", "orcamento", "follow_up", "retorno"];
+var chatId = external_exports.string().trim().min(1).max(64);
+var telefone3 = external_exports.string().trim().min(8).max(30).refine((v4) => normalizeBrPhone(v4) !== null, "telefone inv\xE1lido");
+var tagsCampo = external_exports.array(external_exports.string().trim().min(1).max(TAG_LEN_MAX)).max(TAGS_MAX).optional();
+var opt = (n5) => external_exports.string().trim().max(n5).optional();
+var leadBodySchema = external_exports.object({
+  chat_id: chatId,
+  telefone: telefone3,
+  nome: opt(120),
+  empresa: opt(120),
+  cnpj: opt(20),
+  cidade: opt(80),
+  uf: external_exports.string().trim().length(2).optional(),
+  interesse: opt(300),
+  toneladas_mes: external_exports.number().finite().min(0).max(1e6).optional(),
+  tags: tagsCampo,
+  email: external_exports.string().trim().max(120).optional(),
+  consentimento_email: external_exports.boolean().optional()
+}).strict();
+var tarefaBodySchema = external_exports.object({
+  chat_id: chatId,
+  telefone: telefone3,
+  tipo: external_exports.enum(TIPOS_TAREFA),
+  resumo: external_exports.string().trim().min(1).max(1e3),
+  toneladas: external_exports.number().finite().min(0).max(1e6).optional(),
+  prazo: external_exports.string().trim().max(40).refine((v4) => !Number.isNaN(Date.parse(v4)), "prazo inv\xE1lido").optional(),
+  tags: tagsCampo
+}).strict();
+var interacaoBodySchema = external_exports.object({
+  chat_id: chatId,
+  telefone: telefone3,
+  resumo: external_exports.string().trim().min(1).max(1e3),
+  categoria: external_exports.string().trim().min(1).max(40)
+}).strict();
+var soDigitos5 = (v4) => (v4 ?? "").replace(/\D/g, "");
+function cnpjValido2(v4) {
+  const d3 = soDigitos5(v4);
+  return d3.length === 14 ? d3 : null;
+}
+function ehGrande(tipo, toneladas) {
+  return tipo === "triagem_grande" || toneladas !== void 0 && toneladas >= TOTAL_TONELADAS_GRANDE;
+}
+var fmtT = (t5) => `${Number.isInteger(t5) ? t5 : Number(t5.toFixed(1))} t`;
+var umaLinha = (s4) => s4.replace(/\s+/g, " ").trim();
+function planejarTarefa(b3, agora, nomeLead) {
+  const grande = ehGrande(b3.tipo, b3.toneladas);
+  const prazo = b3.prazo ? new Date(b3.prazo) : new Date(agora.getTime() + (grande ? 36e5 : 864e5));
+  const rotulo = { triagem_grande: "Triagem", orcamento: "Or\xE7amento", follow_up: "Follow-up", retorno: "Retorno" };
+  const t5 = b3.toneladas !== void 0 ? ` ${fmtT(b3.toneladas)}` : "";
+  const nome = nomeLead.trim() || "cliente";
+  const titulo = (grande ? `[\u226530 t]${t5} ` : "") + `${rotulo[b3.tipo]} - ${nome}`;
+  return { grande, priority: grande ? "high" : "medium", hotLead: grande, prazo, titulo: titulo.slice(0, 200) };
+}
+var chaveIdempotencia = (chat, tipo) => `${chat}:${tipo}`;
+function anexarNota(notes, linha, max2 = NOTES_MAX) {
+  const nova = linha.length > max2 ? linha.slice(0, max2) : linha;
+  const antigas = (notes ?? "").split("\n").filter((l4) => l4.trim() !== "");
+  while (antigas.length > 0 && [...antigas, nova].join("\n").length > max2) antigas.shift();
+  return [...antigas, nova].join("\n");
+}
+function linhaInteracao(agora, categoria, resumo) {
+  return `[${agora.toISOString()}] hermes/${categoria}: ${umaLinha(resumo)}`;
+}
+function linhaEmail(agora) {
+  return `[${agora.toISOString()}] hermes: e-mail coletado pelo Hermes com consentimento em ${agora.toISOString()}`;
+}
+function notasDoLead(b3, agora) {
+  if (!b3.interesse && b3.toneladas_mes === void 0 && !b3.empresa) return "";
+  const partes = [`interesse: ${b3.interesse ?? "-"}`];
+  if (b3.toneladas_mes !== void 0) partes.push(`${fmtT(b3.toneladas_mes)}/m\xEAs`);
+  if (b3.empresa) partes.push(`empresa: ${b3.empresa}`);
+  return umaLinha(`[${agora.toISOString()}] hermes/lead: ${partes.join(" | ")}`);
+}
+function validarTags(pedidas, catalogo) {
+  const mapa = new Map(catalogo.map((c4) => [c4.trim().toLowerCase(), c4]));
+  const aplicar = /* @__PURE__ */ new Set([TAG_HERMES]);
+  const rejeitadas = [];
+  for (const t5 of pedidas ?? []) {
+    const k3 = t5.trim().toLowerCase();
+    if (k3 === TAG_TAREFA) {
+      rejeitadas.push({ tag: t5, motivo: "tag reservada" });
+      continue;
+    }
+    const real2 = mapa.get(k3);
+    if (real2) aplicar.add(real2);
+    else rejeitadas.push({ tag: t5, motivo: "fora do cat\xE1logo do CRM" });
+  }
+  return { aplicar: [...aplicar], rejeitadas };
+}
+function mesclarTags(existentes, novas) {
+  const out = [...existentes ?? []];
+  const vistos = new Set(out.map((t5) => t5.trim().toLowerCase()));
+  for (const t5 of novas) {
+    const k3 = t5.trim().toLowerCase();
+    if (!vistos.has(k3)) {
+      vistos.add(k3);
+      out.push(t5);
+    }
+  }
+  return out;
+}
+var EMAIL_RX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+var emailValido = (v4) => v4.length <= 120 && EMAIL_RX.test(v4);
+function decidirEmail(email, consentimento, suprimido) {
+  if (!email) return { gravar: false };
+  if (consentimento !== true) return { gravar: false, aviso: "email ignorado: consentimento_email ausente ou falso" };
+  const e4 = email.trim().toLowerCase();
+  if (!emailValido(e4)) return { gravar: false, aviso: "email ignorado: formato inv\xE1lido" };
+  if (isBlockedEmail(e4)) return { gravar: false, aviso: "email ignorado: dom\xEDnio bloqueado" };
+  if (suprimido) return { gravar: false, aviso: "email ignorado: descadastrado/suprimido no CRM" };
+  return { gravar: true, email: e4 };
+}
+function toneladasDosItens(itens) {
+  if (!Array.isArray(itens)) return 0;
+  let kg = 0;
+  for (const i4 of itens) {
+    const p4 = Number(i4?.pesoKg);
+    if (Number.isFinite(p4) && p4 > 0) kg += p4;
+  }
+  return kg / 1e3;
+}
+
+// server/lib/hermes/operacoes.ts
+init_drizzle_orm();
+init_db2();
+init_logSafe();
+var crmUserId = () => {
+  const n5 = Number(process.env.HERMES_COMERCIAL_CRM_USER_ID);
+  return Number.isInteger(n5) && n5 >= 0 ? n5 : 0;
+};
+var lista3 = (xs2) => sql.join(xs2.map((x2) => sql`${x2}`), sql`, `);
+var arrayTexto = (xs2) => sql`ARRAY[${lista3(xs2)}]::text[]`;
+var SO_DIGITOS = sql`regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g')`;
+var naoETarefa = sql`NOT ('hermes-tarefa' = ANY(tags))`;
+var trava = (chave) => sql`SELECT pg_advisory_xact_lock(hashtext(${chave}))`;
+function paraLead(r5) {
+  return {
+    id: Number(r5.id),
+    title: String(r5.title ?? ""),
+    notes: r5.notes ?? null,
+    tags: Array.isArray(r5.tags) ? r5.tags : [],
+    cnpj: r5.cnpj ?? null,
+    email: r5.email ?? null,
+    status: String(r5.status ?? "")
+  };
+}
+async function catalogoDeTags() {
+  const r5 = await db.execute(sql`SELECT name FROM tags ORDER BY name`);
+  return linhasDoResultado(r5).map((x2) => String(x2.name));
+}
+async function emSuprimido(email) {
+  const r5 = await db.execute(sql`SELECT 1 AS x FROM email_suppressions WHERE email = ${email} LIMIT 1`);
+  return linhasDoResultado(r5).length > 0;
+}
+async function emOptOut(telefone4) {
+  const c4 = chaveTelefone(telefone4);
+  const v4 = phoneVariants(telefone4);
+  const alvos = [.../* @__PURE__ */ new Set([...c4 ? [c4] : [], ...v4])];
+  if (alvos.length === 0) return false;
+  const r5 = await db.execute(sql`SELECT 1 AS x FROM zap_opt_outs WHERE chave IN (${lista3(alvos)}) OR telefone IN (${lista3(alvos)}) LIMIT 1`);
+  return linhasDoResultado(r5).length > 0;
+}
+async function acharLead(variantes, cnpj) {
+  const porFone = variantes.length > 0 ? sql`${SO_DIGITOS} IN (${lista3(variantes)})` : sql`FALSE`;
+  const porCnpj = cnpj ? sql`cnpj = ${cnpj}` : sql`FALSE`;
+  const r5 = await db.execute(sql`
+    SELECT id, title, notes, tags, cnpj, email, status FROM tasks
+    WHERE status <> 'cancelled' AND ${naoETarefa} AND (${porFone} OR ${porCnpj})
+    ORDER BY (${porFone}) DESC, (status = 'pending') DESC, updated_at DESC LIMIT 1`);
+  const row = linhasDoResultado(r5)[0];
+  return row ? paraLead(row) : null;
+}
+function tituloDoLead(b3, fone2) {
+  const partes = [b3.nome, b3.empresa, fone2, b3.cidade, b3.uf?.toUpperCase()].map((p4) => (p4 ?? "").trim()).filter(Boolean);
+  return (b3.nome || b3.empresa ? partes.join(" - ") : `Lead WhatsApp - ${fone2}${b3.cidade ? ` - ${b3.cidade}` : ""}`).slice(0, 200);
+}
+async function criarLeadSeAusente(n5) {
+  const porFone = sql`${SO_DIGITOS} IN (${lista3(n5.variantes)})`;
+  const porCnpj = n5.cnpj ? sql` OR cnpj = ${n5.cnpj}` : sql``;
+  const ts4 = n5.agora.toISOString();
+  const [, ins] = await db.batch([
+    db.execute(trava(`hermes-lead:${n5.fone}`)),
+    db.execute(sql`
+      INSERT INTO tasks (user_id, client_id, title, notes, email, tags, reminder_enabled, status, priority, cnpj, phone,
+        email_confirmed, last_contacted_at, contact_count)
+      SELECT ${crmUserId()}::integer, 0, ${tituloDoLead(n5.b, n5.fone)}::text, ${n5.notas}::text, ${n5.email}::text,
+        ${arrayTexto(n5.tags)}, TRUE, 'pending', 'medium', ${n5.cnpj}::text, ${n5.fone}::text,
+        FALSE, ${n5.contato ? sql`${ts4}::timestamp` : sql`NULL::timestamp`}, ${n5.contato ? 1 : 0}::integer
+      WHERE NOT EXISTS (
+        SELECT 1 FROM tasks WHERE status <> 'cancelled' AND ${naoETarefa} AND (${porFone}${porCnpj})
+      )
+      RETURNING id`)
+  ]);
+  const id2 = linhasDoResultado(ins)[0]?.id;
+  return id2 !== void 0 && id2 !== null ? Number(id2) : null;
+}
+async function atualizarNotas(id2, linha, extra) {
+  for (let i4 = 0; i4 < 4; i4++) {
+    const r5 = await db.execute(sql`SELECT notes FROM tasks WHERE id = ${id2}`);
+    const atual = linhasDoResultado(r5)[0]?.notes ?? null;
+    const novas = anexarNota(atual, linha);
+    const u4 = await db.execute(sql`
+      UPDATE tasks SET notes = ${novas}, updated_at = now()${extra ? sql`, ${extra}` : sql``}
+      WHERE id = ${id2} AND notes IS NOT DISTINCT FROM ${atual} RETURNING id`);
+    if (linhasDoResultado(u4).length > 0) return;
+  }
+  throw new Error("notas em disputa");
+}
+async function garantirLead(b3, agora, opts2) {
+  const fone2 = normalizeBrPhone(b3.telefone);
+  const variantes = phoneVariants(b3.telefone);
+  const cnpj = cnpjValido2(b3.cnpj);
+  const avisos = [];
+  if (b3.cnpj && !cnpj) avisos.push("cnpj ignorado: precisa ter 14 d\xEDgitos");
+  const { aplicar, rejeitadas } = validarTags(b3.tags, b3.tags?.length ? await catalogoDeTags() : []);
+  const dec = decidirEmail(b3.email, b3.consentimento_email, b3.email ? await emSuprimido(b3.email.trim().toLowerCase()) : false);
+  if (!dec.gravar && dec.aviso) avisos.push(dec.aviso);
+  const email = dec.gravar ? dec.email : null;
+  const notas = [notasDoLead(b3, agora), ...email ? [linhaEmail(agora)] : [], ...opts2.notaExtra ? [opts2.notaExtra] : []].filter(Boolean).join("\n");
+  let id2 = await criarLeadSeAusente({ b: b3, fone: fone2, variantes, cnpj, tags: aplicar, email, notas, agora, contato: opts2.contato });
+  let criado = id2 !== null;
+  let emailGravado = criado && email !== null;
+  let tagsNovas = criado ? aplicar : [];
+  if (id2 === null) {
+    const ex = await acharLead(variantes, cnpj);
+    if (!ex) throw new Error("lead sumiu entre a checagem e a leitura");
+    id2 = ex.id;
+    const merged = mesclarTags(ex.tags, aplicar);
+    tagsNovas = merged.filter((t5) => !ex.tags.includes(t5));
+    const sets = [sql`tags = ${arrayTexto(merged)}`];
+    if (!ex.cnpj && cnpj) sets.push(sql`cnpj = ${cnpj}`);
+    if (email) {
+      if (!ex.email) {
+        sets.push(sql`email = ${email}`);
+        emailGravado = true;
+      } else if (ex.email.toLowerCase() !== email) avisos.push("email ignorado: o lead j\xE1 tem outro e-mail");
+    }
+    const linhas3 = [notasDoLead(b3, agora), ...emailGravado ? [linhaEmail(agora)] : [], ...opts2.notaExtra ? [opts2.notaExtra] : []].filter(Boolean);
+    let n5 = ex.notes;
+    for (const l4 of linhas3) n5 = anexarNota(n5, l4);
+    const u4 = await db.execute(sql`
+      UPDATE tasks SET ${sql.join(sets, sql`, `)}, notes = ${n5}, updated_at = now()${opts2.contato ? sql`, last_contacted_at = now(), contact_count = contact_count + 1` : sql``}
+      WHERE id = ${id2} AND notes IS NOT DISTINCT FROM ${ex.notes} RETURNING id`);
+    if (linhasDoResultado(u4).length === 0) {
+      await atualizarNotas(id2, linhas3.join("\n"), sql.join(sets, sql`, `));
+    }
+  }
+  let sequencia = false;
+  if (emailGravado && email) {
+    try {
+      const tagsFinais = mesclarTags(criado ? [] : (await acharLead(variantes, cnpj))?.tags ?? [], aplicar);
+      const t5 = { id: id2, email, title: tituloDoLead(b3, fone2), tags: tagsFinais, assignedTo: null };
+      await runTriggerNow("lead_created", t5);
+      for (const tag of tagsNovas) await runTriggerNow("tag_added", t5, { addedTag: tag });
+      sequencia = true;
+    } catch (err) {
+      console.error("[hermes] gatilhos de e-mail falharam:", safeErr(err));
+    }
+  }
+  return { id: id2, criado, rejeitadas, avisos, sequencia };
+}
+async function postLead(b3) {
+  const r5 = await garantirLead(b3, /* @__PURE__ */ new Date(), { contato: false });
+  return { http: 200, corpo: { ok: true, task_id: r5.id, criado: r5.criado, sequencia_disparada: r5.sequencia, ...r5.rejeitadas.length ? { tags_rejeitadas: r5.rejeitadas } : {}, ...r5.avisos.length ? { avisos: r5.avisos } : {} } };
+}
+async function postInteracao(b3) {
+  const agora = /* @__PURE__ */ new Date();
+  const linha = linhaInteracao(agora, b3.categoria, b3.resumo);
+  const variantes = phoneVariants(b3.telefone);
+  const ex = await acharLead(variantes, null);
+  if (!ex) {
+    const r5 = await garantirLead({ chat_id: b3.chat_id, telefone: b3.telefone }, agora, { contato: true, notaExtra: linha });
+    return { http: 200, corpo: { ok: true, task_id: r5.id, criado: r5.criado } };
+  }
+  await atualizarNotas(ex.id, linha, sql`last_contacted_at = now(), contact_count = contact_count + 1`);
+  return { http: 200, corpo: { ok: true, task_id: ex.id, criado: false } };
+}
+async function postTarefa(b3) {
+  if (b3.tipo === "follow_up" && await emOptOut(b3.telefone)) return { http: 200, corpo: { ok: false, motivo: "opt_out" } };
+  const agora = /* @__PURE__ */ new Date();
+  const fone2 = normalizeBrPhone(b3.telefone);
+  const chave = chaveIdempotencia(b3.chat_id, b3.tipo);
+  const { aplicar, rejeitadas } = validarTags(b3.tags, b3.tags?.length ? await catalogoDeTags() : []);
+  const lead = await garantirLead({ chat_id: b3.chat_id, telefone: b3.telefone, tags: b3.tags }, agora, { contato: false });
+  const variantes = phoneVariants(b3.telefone);
+  const leadRow = await acharLead(variantes, null);
+  const plano = planejarTarefa(b3, agora, leadRow?.title.split(" - ")[0] ?? "");
+  const linha = `[${agora.toISOString()}] hermes/${b3.tipo}: ${b3.resumo.replace(/\s+/g, " ")} (lead #${lead.id}, tel ${fone2}${b3.toneladas !== void 0 ? `, ${b3.toneladas} t` : ""})`;
+  const tagsTarefa = [.../* @__PURE__ */ new Set([TAG_HERMES, TAG_TAREFA, ...aplicar])];
+  const base = { ok: true, ...rejeitadas.length ? { tags_rejeitadas: rejeitadas } : {}, ...lead.avisos.length ? { avisos: lead.avisos } : {} };
+  const tarefaPendente = async () => {
+    const r5 = await db.execute(sql`
+      SELECT i.task_id FROM hermes_idempotencia i JOIN tasks t ON t.id = i.task_id
+      WHERE i.chave = ${chave} AND t.status = 'pending' LIMIT 1`);
+    const v4 = linhasDoResultado(r5)[0]?.task_id;
+    return v4 !== void 0 && v4 !== null ? Number(v4) : null;
+  };
+  const atualizarExistente = async (id3) => {
+    const r5 = await db.execute(sql`SELECT tags FROM tasks WHERE id = ${id3}`);
+    const merged = mesclarTags(linhasDoResultado(r5)[0]?.tags ?? [], tagsTarefa);
+    await atualizarNotas(id3, linha, sql`reminder_date = ${plano.prazo.toISOString()}::timestamp, tags = ${arrayTexto(merged)}`);
+    return { http: 200, corpo: { ...base, task_id: id3, duplicada: true } };
+  };
+  const ja = await tarefaPendente();
+  if (ja !== null) return atualizarExistente(ja);
+  const [, ins] = await db.batch([
+    db.execute(trava(`hermes-tarefa:${fone2}`)),
+    db.execute(sql`
+      INSERT INTO tasks (user_id, client_id, title, notes, tags, reminder_date, reminder_enabled, status, priority, hot_lead, cnpj, phone, email_confirmed)
+      SELECT ${crmUserId()}::integer, 0, ${plano.titulo}::text, ${linha}::text, ${arrayTexto(tagsTarefa)}, ${plano.prazo.toISOString()}::timestamp,
+        TRUE, 'pending', ${plano.priority}::text, ${plano.hotLead}::boolean, ${leadRow?.cnpj ?? null}::text, ${fone2}::text, FALSE
+      WHERE NOT EXISTS (
+        SELECT 1 FROM hermes_idempotencia i JOIN tasks t ON t.id = i.task_id WHERE i.chave = ${chave} AND t.status = 'pending'
+      )
+      RETURNING id`)
+  ]);
+  const novo = linhasDoResultado(ins)[0]?.id;
+  if (novo === void 0 || novo === null) {
+    const c4 = await tarefaPendente();
+    if (c4 !== null) return atualizarExistente(c4);
+    throw new Error("tarefa n\xE3o criada");
+  }
+  const id2 = Number(novo);
+  await db.execute(sql`
+    INSERT INTO hermes_idempotencia (chave, task_id) VALUES (${chave}, ${id2})
+    ON CONFLICT (chave) DO UPDATE SET task_id = EXCLUDED.task_id, criado_em = now()`);
+  if (plano.grande && leadRow) {
+    await atualizarNotas(leadRow.id, `[${agora.toISOString()}] hermes: tarefa ${plano.titulo} (#${id2})`, sql`hot_lead = TRUE`);
+  }
+  return { http: 200, corpo: { ...base, task_id: id2, duplicada: false } };
+}
+async function getLead(telefone4) {
+  const fone2 = normalizeBrPhone(telefone4);
+  if (!fone2) return { http: 400, corpo: { error: "telefone inv\xE1lido" } };
+  const ex = await acharLead(phoneVariants(telefone4), null);
+  if (!ex) return { http: 200, corpo: { ok: true, encontrado: false } };
+  let ultima = null;
+  let ton = 0;
+  if (ex.cnpj) {
+    const r5 = await db.execute(sql`
+      SELECT COALESCE(faturado_em, criado_em) AS data, itens FROM fat_orders
+      WHERE status = 'faturado' AND cnpj = ${ex.cnpj} AND COALESCE(faturado_em, criado_em) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
+      ORDER BY COALESCE(faturado_em, criado_em) DESC LIMIT 500`);
+    const corte = Date.now() - 365 * 864e5;
+    for (const o4 of linhasDoResultado(r5)) {
+      const d3 = String(o4.data).slice(0, 10);
+      if (!ultima) ultima = d3;
+      if (Date.parse(d3) >= corte) ton += toneladasDosItens(o4.itens);
+    }
+  }
+  const nome = ex.title.split(" - ")[0]?.trim();
+  return { http: 200, corpo: { ok: true, encontrado: true, task_id: ex.id, nome: nome || void 0, status: ex.status, ultima_compra: ultima, toneladas_ultimos_12m: Math.round(ton * 100) / 100 } };
+}
+async function getTags() {
+  return { http: 200, corpo: { ok: true, tags: (await catalogoDeTags()).filter((t5) => t5.toLowerCase() !== TAG_TAREFA) } };
+}
+
+// server/hermesRoutes.ts
+function limitador2(max2) {
+  return rate_limit_default({
+    windowMs: 6e4,
+    max: max2,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => ipKeyGenerator(getClientIp(req)),
+    message: { error: "muitas requisi\xE7\xF5es" }
+  });
+}
+function tetoDeCorpo2(limite) {
+  return (req, res, next) => {
+    if (corpoExcedeLimite(req.headers["content-length"], limite) || req.body !== void 0 && tamanhoJson(req.body) > limite) {
+      res.status(413).json({ error: "corpo grande demais" });
+      return;
+    }
+    next();
+  };
+}
+function handler2(tag, fn) {
+  return (req, res) => {
+    fn(req).then((r5) => res.status(r5.http).json(r5.corpo)).catch((err) => {
+      console.error(`[hermes-api] ${tag} falhou:`, safeErr(err));
+      if (!res.headersSent) res.status(500).json({ error: "erro interno" });
+    });
+  };
+}
+var hermesDesligado = (env = process.env) => (env[DESLIGADO_ENV] ?? "").trim() === "1";
+function registerHermesRoutes(app2, deps) {
+  const portao = (req, res, next) => {
+    if (hermesDesligado()) {
+      res.status(503).json({ error: "desligado" });
+      return;
+    }
+    const auth = decidirAutenticacao(process.env[SEGREDO_ENV], req.headers.authorization);
+    if (!auth.ok) {
+      if (auth.http === 401) console.warn(`[hermes-api] ${req.method} ${req.path} \u2192 401`);
+      res.status(auth.http).json(auth.corpo);
+      return;
+    }
+    deps.aguardarSchemas(req).then(() => next(), next);
+  };
+  const leitura = limitador2(30);
+  const escrita = limitador2(20);
+  const corpo2 = tetoDeCorpo2(LIMITE_CORPO_HERMES);
+  app2.post("/api/hermes/lead", escrita, corpo2, portao, handler2("POST lead", async (req) => {
+    const v4 = validarCorpo(leadBodySchema, req.body);
+    return v4.ok ? postLead(v4.dados) : v4;
+  }));
+  app2.post("/api/hermes/tarefa", escrita, corpo2, portao, handler2("POST tarefa", async (req) => {
+    const v4 = validarCorpo(tarefaBodySchema, req.body);
+    return v4.ok ? postTarefa(v4.dados) : v4;
+  }));
+  app2.post("/api/hermes/interacao", escrita, corpo2, portao, handler2("POST interacao", async (req) => {
+    const v4 = validarCorpo(interacaoBodySchema, req.body);
+    return v4.ok ? postInteracao(v4.dados) : v4;
+  }));
+  app2.get("/api/hermes/lead", leitura, portao, handler2("GET lead", async (req) => {
+    const tel = typeof req.query.telefone === "string" ? req.query.telefone.slice(0, 30) : "";
+    return getLead(tel);
+  }));
+  app2.get("/api/hermes/tags", leitura, portao, handler2("GET tags", () => getTags()));
+}
+
 // server/lib/schemaPreguicoso.ts
 var BACKOFF_PADRAO_MS = [5e3, 15e3, 6e4, 12e4];
 function criarSchemaPreguicoso(opts2) {
@@ -357712,6 +358172,8 @@ var REGRAS2 = [
   // Demais rotas: dados no Premium, mas a supressão e a ponte Radar → prospecção também consultam o
   // banco do CRM. Rotas autenticam ANTES de aguardar.
   { padrao: /^\/api\/sales\//, schemas: AMBOS },
+  // Ponte Hermes comercial: tasks, tags, fat_orders e zap_opt_outs vivem no banco do CRM.
+  { padrao: /^\/api\/hermes\//, schemas: SO_CRM },
   // CRM.
   { padrao: /^\/api\/brevo-webhook$/, schemas: SO_CRM },
   { padrao: /^\/api\/cron\/email-daily$/, schemas: SO_CRM },
@@ -359483,6 +359945,7 @@ app.post("/api/smbi/heartbeat", smbiApiLimiter, import_express3.default.json({ l
 registerSmbiExtraRoutes(app, smbiApiLimiter);
 registerSmbiCadastroRoutes(app, smbiApiLimiter);
 registerSalesRoutes(app, { aguardarSchemas: aguardarSchemasDaRequisicao });
+registerHermesRoutes(app, { aguardarSchemas: aguardarSchemasDaRequisicao });
 var index_default = app;
 /*! Bundled license information:
 

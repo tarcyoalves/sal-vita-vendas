@@ -1089,6 +1089,14 @@ export const zapOptOuts = pgTable('zap_opt_outs', {
   criadoEm: timestamp('criado_em').defaultNow().notNull(),
 }, (t) => ({ chaveUq: uniqueIndex('zap_opt_outs_chave_uq').on(t.chave) }));
 
+// Ponte Hermes comercial → CRM: uma tarefa pendente por `${chat_id}:${tipo}` (docs/CONTRATO-HERMES-COMERCIAL.md).
+export const hermesIdempotencia = pgTable('hermes_idempotencia', {
+  id: serial('id').primaryKey(),
+  chave: text('chave').notNull(),
+  taskId: integer('task_id').notNull(),
+  criadoEm: timestamp('criado_em').defaultNow().notNull(),
+}, (t) => ({ chaveUq: uniqueIndex('hermes_idempotencia_chave_uq').on(t.chave) }));
+
 // Contador de tentativas de login/recuperação COMPARTILHADO entre instâncias serverless (lote 2 de revisão, 23/11/2026).
 // `chave` é sempre um HASH (HMAC) do escopo + IP/e-mail — nunca e-mail, IP nem senha em claro. Ver server/lib/authAttempts.ts.
 // O mesmo DDL existe no banco do Premium (ordersMigrate.ts) para premiumAuth.login.

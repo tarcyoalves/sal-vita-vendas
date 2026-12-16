@@ -116,6 +116,9 @@ const REGRAS: Regra[] = [
   // banco do CRM. Rotas autenticam ANTES de aguardar.
   { padrao: /^\/api\/sales\//, schemas: AMBOS },
 
+  // Ponte Hermes comercial: tasks, tags, fat_orders e zap_opt_outs vivem no banco do CRM.
+  { padrao: /^\/api\/hermes\//, schemas: SO_CRM },
+
   // CRM.
   { padrao: /^\/api\/brevo-webhook$/, schemas: SO_CRM },
   { padrao: /^\/api\/cron\/email-daily$/, schemas: SO_CRM },

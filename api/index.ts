@@ -42,6 +42,7 @@ import { AVISO_FORA_DA_JANELA, dentroDaJanelaDoRobo, janelaDoAmbiente, pollingBa
 import { registerSmbiExtraRoutes } from '../server/smbiRoutes';
 import { registerSmbiCadastroRoutes } from '../server/smbiCadastroRoutes';
 import { registerSalesRoutes } from '../server/salesRoutes';
+import { registerHermesRoutes } from '../server/hermesRoutes';
 import { criarSchemaPreguicoso } from '../server/lib/schemaPreguicoso';
 import { precisaSchemaVendas, schemasNecessarios, SO_CRM, SO_LOJA, type Schemas } from '../server/lib/schemasNecessarios';
 import { getCookieFromRequest } from '../server/auth';
@@ -1936,6 +1937,8 @@ registerSmbiCadastroRoutes(app, smbiApiLimiter);
 // Sal Vita Sales AI: contrato com o Hermes (docs/CONTRATO-HERMES-VENDAS.md). Escopos com segredo próprio;
 // variável ausente = rota fechada. Autentica ANTES de aguardar schema (chamada anônima não acorda banco).
 registerSalesRoutes(app, { aguardarSchemas: aguardarSchemasDaRequisicao });
+// Ponte Hermes comercial → CRM (docs/CONTRATO-HERMES-COMERCIAL.md). Segredo único HERMES_COMERCIAL_SECRET; kill-switch HERMES_COMERCIAL_DESLIGADO=1.
+registerHermesRoutes(app, { aguardarSchemas: aguardarSchemasDaRequisicao });
 
 // Migration endpoints removed — one-time migration completed.
 

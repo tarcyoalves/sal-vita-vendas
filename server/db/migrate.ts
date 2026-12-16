@@ -388,6 +388,19 @@ async function ensureZapBackup() {
 }
 
 /** Vita Zap, contrato 0786 (08/12/2026): atividade diária do atendente e base de transportadoras/motoristas. Só tabelas novas (aditivo). */
+/** Ponte Hermes comercial → CRM (15/12/2026): chave de idempotência das tarefas criadas pelo Hermes. Só tabela nova (aditivo). */
+async function ensureHermesComercial() {
+  await sql`
+    CREATE TABLE IF NOT EXISTS hermes_idempotencia (
+      id        SERIAL PRIMARY KEY,
+      chave     TEXT NOT NULL,
+      task_id   INTEGER NOT NULL,
+      criado_em TIMESTAMP NOT NULL DEFAULT now()
+    )
+  `;
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS hermes_idempotencia_chave_uq ON hermes_idempotencia(chave)`;
+}
+
 async function ensureZapAtividadeTransporte() {
   await sql`
     CREATE TABLE IF NOT EXISTS zap_atividade_diaria (
@@ -477,7 +490,8 @@ async function ensureRecentSchema() {
           AND to_regclass('public.zap_backup_partes') IS NOT NULL
           AND to_regclass('public.zap_backup_limite') IS NOT NULL AS zap_backup_ok,
           to_regclass('public.zap_atividade_diaria') IS NOT NULL
-          AND to_regclass('public.zap_transportadores') IS NOT NULL AS zap_atv_ok`,
+          AND to_regclass('public.zap_transportadores') IS NOT NULL AS zap_atv_ok,
+          to_regclass('public.hermes_idempotencia') IS NOT NULL AS hermes_ok`,
     sql`SELECT column_name FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'smbi_robot_state'`,
     sql`SELECT column_name FROM information_schema.columns
@@ -671,11 +685,15 @@ async function ensureRecentSchema() {
   // Atividade diária do Vita Zap e base de transportadoras (rede de segurança; a migração longa também as cria).
   const zapAtvOk = (reg as unknown as Array<{ zap_atv_ok: boolean }>)[0]?.zap_atv_ok === true;
   if (!zapAtvOk) await ensureZapAtividadeTransporte();
+
+  // Ponte Hermes comercial (rede de segurança; a migração longa também a cria).
+  const hermesOk = (reg as unknown as Array<{ hermes_ok: boolean }>)[0]?.hermes_ok === true;
+  if (!hermesOk) await ensureHermesComercial();
 }
 
 // Bump this whenever the migrations below change to force exactly one re-run
 // across all serverless instances. Format: date + optional suffix.
-const SCHEMA_VERSION = '2026-12-08a';
+const SCHEMA_VERSION = '2026-12-15a';
 
 export async function ensureTablesExist() {
   // Antes de tudo (e antes do caminho rápido): garante o que foi criado por último.
@@ -1580,6 +1598,7 @@ export async function ensureTablesExist() {
   await ensureZapFunil();
   await ensureZapBackup();
   await ensureZapAtividadeTransporte();
+  await ensureHermesComercial();
 
   // Depois do DDL: em banco novo a tabela `users` só existe a partir daqui, e
   // o fast path acima nunca roda na primeira inicialização. Se o bootstrap
