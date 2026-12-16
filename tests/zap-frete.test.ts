@@ -13,7 +13,7 @@ vi.mock('../server/db', () => ({
 }));
 
 import { zapFreteRouter } from '../server/routers/zapFrete';
-import { arredondar2, calcularFrete, tabelaFreteInput } from '../server/lib/zapFrete';
+import { arredondar2, calcularFrete, tabelaFreteInput, tabelaFreteSchema } from '../server/lib/zapFrete';
 
 // Todos os números abaixo são FICTÍCIOS: o repositório é público.
 const base = {
@@ -70,8 +70,16 @@ describe('permissões do router', () => {
   it('sem login: nada', async () => {
     await expect(chamador(null).obter()).rejects.toThrow();
   });
-  it('obter devolve null enquanto não há tabela', async () => {
-    expect(await chamador('user').obter()).toBeNull();
+  it('sem tabela salva, obter devolve a tabela inicial válida (21 dias padrão, 3 cenários separados, 4 embalagens)', async () => {
+    const t = await chamador('user').obter();
+    expect(tabelaFreteSchema.safeParse(t).success).toBe(true);
+    expect(t?.prazoPadrao).toBe('p21');
+    expect(t?.adicionais.map((a) => a.id)).toEqual(['batida', 'paletizada', 'descarga']);
+    expect(t?.embalagens).toHaveLength(4);
+  });
+  it('a tabela salva pelo admin prevalece sobre a inicial', async () => {
+    await chamador('admin').salvar(base);
+    expect((await chamador('user').obter())?.prazoPadrao).toBe('a');
   });
   it('atendente obtém mas não salva', async () => {
     await chamador('admin').salvar(base);
@@ -89,9 +97,9 @@ describe('permissões do router', () => {
     await expect(chamador('admin').salvar({ ...base, prazoPadrao: 'zzz' })).rejects.toThrow();
     expect(store.value).toBeNull();
   });
-  it('JSON corrompido no banco vira "sem tabela"', async () => {
+  it('JSON corrompido no banco: volta a tabela inicial (o atendente nunca fica sem frete)', async () => {
     store.value = '{nao e json';
-    expect(await chamador('user').obter()).toBeNull();
+    expect((await chamador('user').obter())?.prazoPadrao).toBe('p21');
   });
 });
 

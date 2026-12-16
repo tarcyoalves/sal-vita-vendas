@@ -5,20 +5,22 @@ import { router, protectedProcedure, staffProcedure } from '../trpc';
 import { db } from '../db';
 import { appSettings } from '../db/schema';
 import { CHAVE_FRETE, tabelaFreteInput, tabelaFreteSchema, type TabelaFrete } from '../lib/zapFrete';
+import { tabelaFretePadrao } from '../lib/zapFretePadrao';
 
+/** A tabela salva pelo admin; sem tabela salva (ou corrompida), a tabela inicial do ambiente (server/lib/zapFretePadrao.ts), ou null. */
 export async function lerTabelaFrete(): Promise<TabelaFrete | null> {
   const [linha] = await db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, CHAVE_FRETE));
-  if (!linha) return null;
+  if (!linha) return tabelaFretePadrao();
   try {
     const r = tabelaFreteSchema.safeParse(JSON.parse(linha.value));
-    return r.success ? r.data : null;
+    return r.success ? r.data : tabelaFretePadrao();
   } catch {
-    return null;
+    return tabelaFretePadrao();
   }
 }
 
 export const zapFreteRouter = router({
-  /** Qualquer usuário logado. null = o admin ainda não cadastrou a tabela. */
+  /** Qualquer usuário logado. Sem tabela salva: a tabela inicial do ambiente; sem ela também, null. */
   obter: protectedProcedure.query(async () => lerTabelaFrete()),
 
   /** Admin/gerente: grava a tabela inteira (upsert). Quem e quando salvou o servidor preenche. */

@@ -347829,19 +347829,47 @@ var tabelaFreteSchema = external_exports.object({
   atualizadoPor: external_exports.string().nullable()
 });
 
+// server/lib/zapFretePadrao.ts
+var TABELA_FRETE_PADRAO = {
+  prazos: [
+    { id: "p15", rotulo: "15 dias", fator: 0.88 },
+    { id: "p21", rotulo: "21 dias", fator: 0.87 },
+    { id: "p30", rotulo: "30 dias", fator: 0.85 },
+    { id: "p45", rotulo: "M\xE9dio de 45 dias", fator: 0.83 },
+    { id: "p60", rotulo: "60 dias", fator: 0.81 }
+  ],
+  prazoPadrao: "p21",
+  adicionais: [
+    { id: "batida", rotulo: "Carga batida", valorPorTonelada: 0 },
+    { id: "paletizada", rotulo: "Paletizada", valorPorTonelada: 70 },
+    { id: "descarga", rotulo: "Descarga pela salina", valorPorTonelada: 45 }
+  ],
+  embalagens: [
+    { id: "f30", rotulo: "30x1 kg", pesoKg: 30 },
+    { id: "f10", rotulo: "10x1 kg", pesoKg: 10 },
+    { id: "s25", rotulo: "Saco 25 kg", pesoKg: 25 },
+    { id: "bb", rotulo: "Big bag 1.000 kg", pesoKg: 1e3 }
+  ],
+  atualizadoEm: "2026-12-16T00:00:00.000Z",
+  atualizadoPor: "Tabela inicial"
+};
+function tabelaFretePadrao() {
+  return TABELA_FRETE_PADRAO;
+}
+
 // server/routers/zapFrete.ts
 async function lerTabelaFrete() {
   const [linha] = await db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, CHAVE_FRETE));
-  if (!linha) return null;
+  if (!linha) return tabelaFretePadrao();
   try {
     const r5 = tabelaFreteSchema.safeParse(JSON.parse(linha.value));
-    return r5.success ? r5.data : null;
+    return r5.success ? r5.data : tabelaFretePadrao();
   } catch {
-    return null;
+    return tabelaFretePadrao();
   }
 }
 var zapFreteRouter = router({
-  /** Qualquer usuário logado. null = o admin ainda não cadastrou a tabela. */
+  /** Qualquer usuário logado. Sem tabela salva: a tabela inicial do ambiente; sem ela também, null. */
   obter: protectedProcedure.query(async () => lerTabelaFrete()),
   /** Admin/gerente: grava a tabela inteira (upsert). Quem e quando salvou o servidor preenche. */
   salvar: staffProcedure.input(tabelaFreteInput).mutation(async ({ ctx, input }) => {
