@@ -42,3 +42,36 @@ Append em `tasks.notes` (`[ISO] hermes/<categoria>: <resumo>`), notas ≤5000 (d
 ## Deploy
 1. Criar `HERMES_COMERCIAL_SECRET` (≥16 caracteres) na Vercel; opcional `HERMES_COMERCIAL_CRM_USER_ID`.
 2. Merge/deploy: a migração cria `hermes_idempotencia` (versão de schema `2026-12-15a`).
+
+## F3 — Follow-up (o CRM NÃO envia mensagem; só diz ao Hermes quem acompanhar)
+Código: `server/lib/hermes/followup.ts` (puro) e `operacoesFollowup.ts` (banco). Sem migração: o estado fica em **tags** da tarefa (`hermes-fu1`, `hermes-fu2`, `hermes-fu-fim`, `perda-<motivo>`), que não se perdem como as notas (≤5000).
+
+| Rota | Corpo | Resposta |
+|---|---|---|
+| `GET /api/hermes/followups` | — | `{ok, simulacao, itens:[{task_id, chat_id, telefone, tentativa:1\|2, resumo_curto}], tarefas_vencidas:[{task_id, titulo, vencida_ha_horas, atendente}], fora_da_janela?}` |
+| `POST /api/hermes/followups/:id/resultado` | `tentativa`(1\|2), `enviado`(bool), `resposta_cliente?`, `motivo_perda?` | `{ok, simulacao, fechada?, motivo_perda?}`; 404 sem tarefa; 409 tentativa fora de ordem ou tarefa não pendente |
+
+- Candidatas: tarefas `orcamento`/`follow_up` (chave de `hermes_idempotencia`) com tag `hermes-tarefa`, `pending`, com telefone. Tentativa 1 devida a partir de **+2 dias** da criação da tarefa; tentativa 2 a partir de **+5 dias** (só depois da 1). Máx. 2; encerrada (`hermes-fu-fim`/`perda-*`) nunca volta. Máx. 50 itens por chamada.
+- Janela: só segunda a sexta, 8h00–17h59 America/Fortaleza (UTC-3 fixo; feriados não tratados). Fora dela devolve `itens` e `tarefas_vencidas` vazios com `fora_da_janela:true`.
+- Excluídos: número em `zap_opt_outs`; clientes ≥30 t (`hot_lead` ou título `[≥30 t]`): não recebem follow-up automático, aparecem em `tarefas_vencidas` (pendentes `hermes-tarefa` com `hot_lead` e lembrete vencido) para cobrança do atendente. Resposta sem e-mail/CPF/CNPJ.
+- Resultado: `enviado:false` só anota (não conta tentativa, volta na próxima consulta). `enviado:true` grava `hermes-fuN`. `resposta_cliente:true` encerra o follow-up (sem perda). 2ª tentativa enviada sem resposta fecha a tarefa (`status completed`) com `perda-sem_resposta`. `motivo_perda` informado fecha com esse motivo. Tentativa repetida/fora de ordem = 409.
+- **Simulação**: `HERMES_FOLLOWUP_ATIVO !== '1'` → `simulacao:true` na lista (o Hermes não deve enviar) e o POST só anota `[simulação]` nas notas, sem contar nem fechar.
+
+### Motivo de perda
+Enum `preco | frete | prazo | concorrente | sem_resposta | outro`, gravado como tag `perda-<motivo>` + linha em notas (`hermes/followup-resultado: ... perda=<motivo>`). Aceito em `POST /followups/:id/resultado`. (Não foi adicionado à `interacao`: a perda pertence à tarefa de orçamento, não ao lead.) O relatório conta as perdas dos últimos 30 dias por motivo.
+
+## F4 — Inteligência de vendas
+Código: `server/lib/hermes/vendas.ts` (puro) e `operacoesFollowup.ts`. Fonte: `fat_orders` com `status='faturado'`, data = `COALESCE(faturado_em, criado_em)` (TEXT; só `YYYY-MM-DD…`), CNPJ/CPF só dígitos (11 ou 14), peso = soma `itens[].pesoKg/1000`.
+
+- Ciclo médio = média dos intervalos entre dias distintos de compra (≥2 compras). Atraso = dias desde a última compra. `recompra_atrasada`: atraso > 1,5 × ciclo. `parado`: atraso > 90 dias. `compra_muito`: média ≥30 t/mês (toneladas dos últimos 12 meses ÷ meses de histórico, máx. 12) ou algum pedido ≥30 t.
+
+| Rota | Corpo | Resposta |
+|---|---|---|
+| `GET /api/hermes/vendas/relatorio` | — | `{ok, recompra_atrasada:[…20], parados_mais_de_90_dias:[…20], criadas_ultimas_24h:{lead, orcamento, …}, tarefas_30t_vencidas, perdas_por_motivo_30d}`; itens só com nome, cidade/UF, toneladas, dias, ciclo (sem CNPJ, telefone, e-mail). Ranking por toneladas dos últimos 12 meses; um parado não repete na lista de atrasados. |
+| `POST /api/hermes/vendas/gerar-tarefas` | `{limite?}`(1–50, padrão 20) | simulação: `{ok, simulacao:true, criaria:[{tipo,titulo,grande}]}`; ativo: `{ok, simulacao:false, criadas, ja_existiam, tarefas}` |
+
+- Cria tarefas `recompra` (atrasado) ou `reativacao` (parado) com tags `hermes`, `hermes-tarefa`, `recompra` (+`reativacao`). `compra_muito` → prioridade alta, `hot_lead`, prazo +1h, título `[≥30 t]`; senão média, +24h. Idempotência por `hermes_idempotencia.chave = vendas:<cnpj>:<tipo>:<AAAA-MM>` (uma por cliente/tipo/mês). Não grava e-mail, não envia nada.
+- **Só cria** com `HERMES_RECOMPRA_CRIAR === '1'`; senão devolve o que criaria (`simulacao:true`).
+
+## Variáveis novas
+`HERMES_FOLLOWUP_ATIVO` (`1` = follow-up real; ausente = simulação) e `HERMES_RECOMPRA_CRIAR` (`1` = criar tarefas de recompra; ausente = simulação). Ambas opcionais; nenhuma é segredo.

@@ -17,16 +17,16 @@ import {
 
 export interface RespostaHermes { http: number; corpo: Record<string, unknown> }
 
-const crmUserId = (): number => {
+export const crmUserId = (): number => {
   const n = Number(process.env.HERMES_COMERCIAL_CRM_USER_ID);
   return Number.isInteger(n) && n >= 0 ? n : 0;
 };
 
-const lista = (xs: readonly string[]): SQL => sql.join(xs.map((x) => sql`${x}`), sql`, `);
-const arrayTexto = (xs: readonly string[]): SQL => sql`ARRAY[${lista(xs)}]::text[]`;
+export const lista = (xs: readonly string[]): SQL => sql.join(xs.map((x) => sql`${x}`), sql`, `);
+export const arrayTexto = (xs: readonly string[]): SQL => sql`ARRAY[${lista(xs)}]::text[]`;
 const SO_DIGITOS = sql`regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g')`;
 const naoETarefa = sql`NOT ('hermes-tarefa' = ANY(tags))`;
-const trava = (chave: string) => sql`SELECT pg_advisory_xact_lock(hashtext(${chave}))`;
+export const trava = (chave: string) => sql`SELECT pg_advisory_xact_lock(hashtext(${chave}))`;
 
 interface LinhaLead { id: number; title: string; notes: string | null; tags: string[]; cnpj: string | null; email: string | null; status: string }
 
@@ -99,7 +99,7 @@ async function criarLeadSeAusente(n: NovoLead): Promise<number | null> {
 }
 
 /** Atualiza as notas por compare-and-set (sem transação interativa no neon-http); reexecuta se alguém mexeu. */
-async function atualizarNotas(id: number, linha: string, extra: SQL | null): Promise<void> {
+export async function atualizarNotas(id: number, linha: string, extra: SQL | null): Promise<void> {
   for (let i = 0; i < 4; i++) {
     const r = await db.execute(sql`SELECT notes FROM tasks WHERE id = ${id}`);
     const atual = (linhasDoResultado(r)[0]?.notes as string | null) ?? null;

@@ -79,12 +79,38 @@ describe('corpo', () => {
   });
 });
 
+describe('rotas F3/F4 (follow-up e vendas)', () => {
+  const novas: [string, string, unknown][] = [
+    ['GET', '/api/hermes/followups', undefined], ['POST', '/api/hermes/followups/1/resultado', { tentativa: 1, enviado: true }],
+    ['GET', '/api/hermes/vendas/relatorio', undefined], ['POST', '/api/hermes/vendas/gerar-tarefas', {}],
+  ];
+  it('sem segredo configurado → 503; segredo errado ou ausente → 401; kill-switch → 503; nada toca o schema', async () => {
+    for (const [m, c, corpo] of novas) {
+      delete process.env.HERMES_COMERCIAL_SECRET;
+      expect((await chamar(m, c, { auth: `Bearer ${SEGREDO}`, corpo })).status).toBe(503);
+      process.env.HERMES_COMERCIAL_SECRET = SEGREDO;
+      expect((await chamar(m, c, { corpo })).status).toBe(401);
+      expect((await chamar(m, c, { auth: 'Bearer errado-errado-errado-1', corpo })).status).toBe(401);
+      process.env.HERMES_COMERCIAL_DESLIGADO = '1';
+      expect((await chamar(m, c, { auth: `Bearer ${SEGREDO}`, corpo })).status).toBe(503);
+      delete process.env.HERMES_COMERCIAL_DESLIGADO;
+    }
+    expect(schemasAguardados).toBe(0);
+  });
+  it('corpo > 4 KB nos POST → 413', async () => {
+    process.env.HERMES_COMERCIAL_SECRET = SEGREDO;
+    for (const c of ['/api/hermes/followups/1/resultado', '/api/hermes/vendas/gerar-tarefas']) {
+      expect((await chamar('POST', c, { auth: `Bearer ${SEGREDO}`, corpo: { x: 'x'.repeat(5000) } })).status).toBe(413);
+    }
+  });
+});
 describe('código-fonte', () => {
   const fonte = readFileSync(join(raiz, 'server/hermesRoutes.ts'), 'utf8');
   const rotas = [...fonte.matchAll(/\bapp\.(get|post)\(\s*'([^']+)'([^\n]*)/g)].map((m) => ({ metodo: m[1].toUpperCase(), caminho: m[2], resto: m[3] }));
-  it('as 5 rotas do contrato, todas com regra de schema do CRM', () => {
+  it('as 9 rotas do contrato, todas com regra de schema do CRM', () => {
     expect(rotas.map((r) => `${r.metodo} ${r.caminho}`)).toEqual([
       'POST /api/hermes/lead', 'POST /api/hermes/tarefa', 'POST /api/hermes/interacao', 'GET /api/hermes/lead', 'GET /api/hermes/tags',
+      'GET /api/hermes/followups', 'POST /api/hermes/followups/:id/resultado', 'GET /api/hermes/vendas/relatorio', 'POST /api/hermes/vendas/gerar-tarefas',
     ]);
     for (const r of rotas) {
       expect(rotaMapeada(r.caminho, r.metodo)).toBe(true);

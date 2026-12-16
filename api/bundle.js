@@ -343354,14 +343354,14 @@ function secaoEmpresa(p4, r5, bruto, agora, extrasPronto) {
 function secaoSocios(p4, r5) {
   if (!r5.socios.length) return;
   p4.titulo("S\xF3cios e administradores");
-  const tem = (f4) => r5.socios.some(f4);
+  const tem2 = (f4) => r5.socios.some(f4);
   const colunas3 = [
     { titulo: "Nome", largura: 175, cel: (s4) => ({ texto: txt2(s4.nome) }) },
     { titulo: "CPF/CNPJ", largura: 95, cel: (s4) => ({ texto: s4.documento ? mascararDocumento(s4.documento) : "" }) }
   ];
-  if (tem((s4) => !!s4.cargo)) colunas3.push({ titulo: "Cargo", largura: 110, cel: (s4) => ({ texto: s4.cargo ?? "" }) });
-  if (tem((s4) => !!s4.entrada)) colunas3.push({ titulo: "Entrada", largura: 62, cel: (s4) => ({ texto: s4.entrada ? dataBR(s4.entrada) : "" }) });
-  if (tem((s4) => s4.participacao !== null)) colunas3.push({ titulo: "Particip.", largura: 55, alinhar: "right", cel: (s4) => ({ texto: s4.participacao !== null ? pct(s4.participacao) : "" }) });
+  if (tem2((s4) => !!s4.cargo)) colunas3.push({ titulo: "Cargo", largura: 110, cel: (s4) => ({ texto: s4.cargo ?? "" }) });
+  if (tem2((s4) => !!s4.entrada)) colunas3.push({ titulo: "Entrada", largura: 62, cel: (s4) => ({ texto: s4.entrada ? dataBR(s4.entrada) : "" }) });
+  if (tem2((s4) => s4.participacao !== null)) colunas3.push({ titulo: "Particip.", largura: 55, alinhar: "right", cel: (s4) => ({ texto: s4.participacao !== null ? pct(s4.participacao) : "" }) });
   p4.tabela(colunas3.map(({ titulo, largura, alinhar }) => ({ titulo, largura, alinhar })), r5.socios.map((s4) => colunas3.map((c4) => c4.cel(s4))));
 }
 var PRIORIDADE_EVENTO = (k3) => /ltima compra/i.test(k3) ? 0 : /maior fatura/i.test(k3) ? 1 : /maior cr[ée]dito/i.test(k3) ? 2 : 3;
@@ -343534,22 +343534,22 @@ function detalhesDoGrupo(p4, g3, nome, remover, agora, opts2 = {}) {
     for (const l4 of linhas3) l4.extras = l4.extras.filter(([ch, v4]) => !comuns.some(([c22, v22]) => c22 === ch && v22 === v4));
   }
   if (comuns.length) p4.paragrafo("Em todas as ocorr\xEAncias \u2014 " + comuns.map(([ch, v4]) => `${ch}: ${v4}`).join("   |   "), { cor: CINZA, tam: 7.5 });
-  const tem = (f4) => linhas3.some((l4) => f4(l4) !== "");
-  const temProcesso = tem((l4) => l4.processo);
+  const tem2 = (f4) => linhas3.some((l4) => f4(l4) !== "");
+  const temProcesso = tem2((l4) => l4.processo);
   const colunas3 = [];
-  if (tem((l4) => l4.data)) colunas3.push({ titulo: "Data", largura: 54, cel: (l4) => ({ texto: l4.data }) });
-  if (tem((l4) => l4.desc)) colunas3.push({ titulo: opts2.tituloDescricao ?? "Descri\xE7\xE3o", largura: temProcesso ? 120 : 140, cel: (l4) => ({ texto: l4.desc }) });
-  if (tem((l4) => l4.credor)) colunas3.push({ titulo: "Credor", largura: 110, cel: (l4) => ({ texto: l4.credor }) });
-  if (tem((l4) => l4.local)) colunas3.push({ titulo: opts2.tituloLocal ?? "Origem / local", largura: temProcesso ? 115 : 125, cel: (l4) => ({ texto: l4.local }) });
-  if (tem((l4) => l4.processo)) colunas3.push({
+  if (tem2((l4) => l4.data)) colunas3.push({ titulo: "Data", largura: 54, cel: (l4) => ({ texto: l4.data }) });
+  if (tem2((l4) => l4.desc)) colunas3.push({ titulo: opts2.tituloDescricao ?? "Descri\xE7\xE3o", largura: temProcesso ? 120 : 140, cel: (l4) => ({ texto: l4.desc }) });
+  if (tem2((l4) => l4.credor)) colunas3.push({ titulo: "Credor", largura: 110, cel: (l4) => ({ texto: l4.credor }) });
+  if (tem2((l4) => l4.local)) colunas3.push({ titulo: opts2.tituloLocal ?? "Origem / local", largura: temProcesso ? 115 : 125, cel: (l4) => ({ texto: l4.local }) });
+  if (tem2((l4) => l4.processo)) colunas3.push({
     titulo: "Processo",
     largura: 140,
     // o número do processo não pode quebrar no meio
     cel: (l4) => ({ texto: l4.processo })
   });
-  if (tem((l4) => l4.obs)) colunas3.push({ titulo: "Estudar com calma", largura: 70, cel: (l4) => ({ texto: l4.obs, cor: l4.obs ? "#B45309" : CINZA }) });
-  if (tem((l4) => l4.fonte)) colunas3.push({ titulo: "Fonte", largura: 78, cel: (l4) => ({ texto: l4.fonte }) });
-  if (tem((l4) => l4.valor)) colunas3.push({ titulo: "Valor", largura: 70, alinhar: "right", cel: (l4) => ({ texto: l4.valor }) });
+  if (tem2((l4) => l4.obs)) colunas3.push({ titulo: "Estudar com calma", largura: 70, cel: (l4) => ({ texto: l4.obs, cor: l4.obs ? "#B45309" : CINZA }) });
+  if (tem2((l4) => l4.fonte)) colunas3.push({ titulo: "Fonte", largura: 78, cel: (l4) => ({ texto: l4.fonte }) });
+  if (tem2((l4) => l4.valor)) colunas3.push({ titulo: "Valor", largura: 70, alinhar: "right", cel: (l4) => ({ texto: l4.valor }) });
   if (!colunas3.length) return;
   p4.tabela(
     colunas3.map(({ titulo, largura, alinhar }) => ({ titulo, largura, alinhar })),
@@ -346997,10 +346997,10 @@ function mesclarNotas(atuais, enviadas, removidas, autorNome, agora) {
 function aplicarEspelhoNasTags(tagsLead, adicionar, remover) {
   const rem = new Set(remover.filter((n5) => !etiquetaReservada(n5)));
   const base = tagsLead.filter((t5) => !rem.has(t5));
-  const tem = new Set(base);
-  for (const n5 of adicionar) if (!etiquetaReservada(n5) && !tem.has(n5)) {
+  const tem2 = new Set(base);
+  for (const n5 of adicionar) if (!etiquetaReservada(n5) && !tem2.has(n5)) {
     base.push(n5);
-    tem.add(n5);
+    tem2.add(n5);
   }
   const igual = base.length === tagsLead.length && base.every((t5, i4) => t5 === tagsLead[i4]);
   return igual ? null : base;
@@ -357974,6 +357974,306 @@ async function getTags() {
   return { http: 200, corpo: { ok: true, tags: (await catalogoDeTags()).filter((t5) => t5.toLowerCase() !== TAG_TAREFA) } };
 }
 
+// server/lib/hermes/operacoesFollowup.ts
+init_drizzle_orm();
+init_db2();
+
+// server/lib/hermes/followup.ts
+init_zod();
+var FOLLOWUP_ATIVO_ENV = "HERMES_FOLLOWUP_ATIVO";
+var MOTIVOS_PERDA = ["preco", "frete", "prazo", "concorrente", "sem_resposta", "outro"];
+var TAG_FU = (n5) => `hermes-fu${n5}`;
+var TAG_FU_FIM = "hermes-fu-fim";
+var TAG_PERDA = (m4) => `perda-${m4}`;
+var PREFIXO_TAG_PERDA = "perda-";
+var DIAS_TENTATIVA = { 1: 2, 2: 5 };
+var MAX_ITENS_FOLLOWUP = 50;
+var DIA_MS3 = 864e5;
+var OFFSET_FORTALEZA_MS = -3 * 36e5;
+var resultadoBodySchema3 = external_exports.object({
+  tentativa: external_exports.union([external_exports.literal(1), external_exports.literal(2)]),
+  enviado: external_exports.boolean(),
+  resposta_cliente: external_exports.boolean().optional(),
+  motivo_perda: external_exports.enum(MOTIVOS_PERDA).optional()
+}).strict();
+var simulacaoFollowup = (env = process.env) => env[FOLLOWUP_ATIVO_ENV] !== "1";
+function dentroDaJanela(agora) {
+  const l4 = new Date(agora.getTime() + OFFSET_FORTALEZA_MS);
+  const dow = l4.getUTCDay();
+  const h3 = l4.getUTCHours();
+  return dow >= 1 && dow <= 5 && h3 >= 8 && h3 < 18;
+}
+var tem = (tags3, t5) => tags3.some((x2) => x2.toLowerCase() === t5.toLowerCase());
+function tentativasFeitas(tags3) {
+  return tem(tags3, TAG_FU(2)) ? 2 : tem(tags3, TAG_FU(1)) ? 1 : 0;
+}
+function tarefaGrande(t5) {
+  return t5.hotLead || t5.titulo.startsWith("[\u226530 t]");
+}
+var followupEncerrado = (tags3) => tem(tags3, TAG_FU_FIM) || tags3.some((x2) => x2.toLowerCase().startsWith(PREFIXO_TAG_PERDA));
+function tentativaDevida(t5, agora) {
+  if (tarefaGrande(t5) || followupEncerrado(t5.tags)) return null;
+  const feitas = tentativasFeitas(t5.tags);
+  if (feitas >= 2) return null;
+  const prox = feitas + 1;
+  return agora.getTime() >= t5.criadoEm.getTime() + DIAS_TENTATIVA[prox] * DIA_MS3 ? prox : null;
+}
+function decidirResultado3(tags3, b3, agora) {
+  const feitas = tentativasFeitas(tags3);
+  const esperada = feitas >= 2 ? null : feitas + 1;
+  if (b3.tentativa !== esperada) return { tipo: "ordem_invalida", esperada };
+  const ts4 = agora.toISOString();
+  const base = `[${ts4}] hermes/followup-resultado: tentativa ${b3.tentativa}, enviado=${b3.enviado ? "sim" : "nao"}`;
+  if (!b3.enviado) return { tipo: "registrar", tags: [], fechar: null, nota: `${base} (n\xE3o conta como tentativa)` };
+  const novas = [TAG_FU(b3.tentativa)];
+  let fechar = b3.motivo_perda ?? null;
+  const respondeu = b3.resposta_cliente === true;
+  if (respondeu) novas.push(TAG_FU_FIM);
+  if (!fechar && !respondeu && b3.tentativa === 2) fechar = "sem_resposta";
+  if (fechar) novas.push(TAG_FU_FIM, TAG_PERDA(fechar));
+  const extra = `, resposta=${respondeu ? "sim" : "nao"}${fechar ? `, perda=${fechar}` : ""}`;
+  return { tipo: "registrar", tags: [...new Set(novas)], fechar, nota: `${base}${extra}` };
+}
+var NOTA_SIMULACAO = (agora, b3) => `[${agora.toISOString()}] hermes/followup-resultado: [simula\xE7\xE3o] tentativa ${b3.tentativa}, enviado=${b3.enviado ? "sim" : "nao"} (nada contado)`;
+var resumoCurto = (titulo) => titulo.replace(/\s+/g, " ").trim().slice(0, 120);
+
+// server/lib/hermes/vendas.ts
+init_zod();
+var RECOMPRA_CRIAR_ENV = "HERMES_RECOMPRA_CRIAR";
+var TAG_RECOMPRA = "recompra";
+var TAG_REATIVACAO = "reativacao";
+var FATOR_ATRASO = 1.5;
+var DIAS_PARADO = 90;
+var TOP_RELATORIO = 20;
+var LIMITE_GERAR_PADRAO = 20;
+var LIMITE_GERAR_MAX = 50;
+var DIA_MS4 = 864e5;
+var simulacaoRecompra = (env = process.env) => env[RECOMPRA_CRIAR_ENV] !== "1";
+var gerarTarefasBodySchema = external_exports.object({
+  limite: external_exports.number().int().min(1).max(LIMITE_GERAR_MAX).optional()
+}).strict();
+function diaDe(texto3) {
+  const m4 = /^(\d{4})-(\d{2})-(\d{2})/.exec(texto3 ?? "");
+  if (!m4) return null;
+  const y4 = Number(m4[1]), mo = Number(m4[2]), d3 = Number(m4[3]);
+  if (mo < 1 || mo > 12 || d3 < 1 || d3 > 31) return null;
+  const ms4 = Date.UTC(y4, mo - 1, d3);
+  return Number.isNaN(ms4) ? null : Math.floor(ms4 / DIA_MS4);
+}
+var diaDeHoje = (agora) => Math.floor(agora.getTime() / DIA_MS4);
+var arred = (n5, c4 = 1) => Math.round(n5 * 10 ** c4) / 10 ** c4;
+function analisarClientes(pedidos, agora) {
+  const hoje = diaDeHoje(agora);
+  const por2 = /* @__PURE__ */ new Map();
+  for (const p4 of pedidos) {
+    const doc = soDigitos5(p4.doc);
+    const dia = diaDe(p4.data);
+    if (doc.length !== 11 && doc.length !== 14 || dia === null || dia > hoje || !(p4.toneladas >= 0)) continue;
+    const g3 = por2.get(doc) ?? { pedidos: [] };
+    g3.pedidos.push({ dia, t: p4.toneladas, p: p4 });
+    por2.set(doc, g3);
+  }
+  const out = [];
+  for (const [doc, g3] of por2) {
+    g3.pedidos.sort((a5, b3) => a5.dia - b3.dia);
+    const dias = [...new Set(g3.pedidos.map((x2) => x2.dia))];
+    const ultimo = g3.pedidos[g3.pedidos.length - 1];
+    const intervalos = dias.slice(1).map((d3, i4) => d3 - dias[i4]);
+    const ciclo = intervalos.length > 0 ? intervalos.reduce((a5, b3) => a5 + b3, 0) / intervalos.length : null;
+    const atraso = hoje - dias[dias.length - 1];
+    const t12 = g3.pedidos.filter((x2) => hoje - x2.dia <= 365).reduce((s4, x2) => s4 + x2.t, 0);
+    const meses = Math.min(12, Math.max(1, Math.ceil((hoje - dias[0]) / 30)));
+    const media = t12 / meses;
+    const maior = Math.max(...g3.pedidos.map((x2) => x2.t));
+    out.push({
+      doc,
+      nome: ultimo.p.nome,
+      cidade: ultimo.p.cidade,
+      uf: ultimo.p.uf,
+      compras: dias.length,
+      dias_sem_comprar: atraso,
+      ciclo_dias: ciclo === null ? null : arred(ciclo),
+      toneladas_12m: arred(t12, 2),
+      toneladas_mes_media: arred(media, 2),
+      maior_pedido_t: arred(maior, 2),
+      recompra_atrasada: ciclo !== null && atraso > FATOR_ATRASO * ciclo,
+      parado: atraso > DIAS_PARADO,
+      compra_muito: media >= TOTAL_TONELADAS_GRANDE || maior >= TOTAL_TONELADAS_GRANDE
+    });
+  }
+  return out;
+}
+var porToneladas = (a5, b3) => b3.toneladas_12m - a5.toneladas_12m || b3.dias_sem_comprar - a5.dias_sem_comprar;
+var recompraAtrasada = (cs2, top = TOP_RELATORIO) => cs2.filter((c4) => c4.recompra_atrasada && !c4.parado).sort(porToneladas).slice(0, top);
+var parados = (cs2, top = TOP_RELATORIO) => cs2.filter((c4) => c4.parado).sort(porToneladas).slice(0, top);
+function itemRelatorio(c4) {
+  return {
+    nome: c4.nome,
+    cidade: c4.cidade,
+    uf: c4.uf,
+    toneladas_12m: c4.toneladas_12m,
+    toneladas_mes_media: c4.toneladas_mes_media,
+    dias_sem_comprar: c4.dias_sem_comprar,
+    ciclo_dias: c4.ciclo_dias,
+    compra_muito: c4.compra_muito
+  };
+}
+var mesDe = (agora) => agora.toISOString().slice(0, 7);
+var chaveRecompra = (doc, tipo, agora) => `vendas:${soDigitos5(doc)}:${tipo}:${mesDe(agora)}`;
+function candidatosTarefa(cs2, agora, limite = LIMITE_GERAR_PADRAO) {
+  const todos = [];
+  for (const c4 of cs2) {
+    if (c4.toneladas_12m <= 0) continue;
+    const tipo = c4.parado ? "reativacao" : c4.recompra_atrasada ? "recompra" : null;
+    if (!tipo) continue;
+    const rot = tipo === "recompra" ? "Recompra" : "Reativa\xE7\xE3o";
+    const local = [c4.cidade, c4.uf].filter(Boolean).join("/");
+    const titulo = `${c4.compra_muito ? "[\u226530 t] " : ""}${rot} - ${c4.nome || "cliente"}${local ? ` (${local})` : ""} - ${c4.toneladas_12m} t/12m, ${c4.dias_sem_comprar} dias sem comprar`.slice(0, 200);
+    todos.push({ doc: c4.doc, tipo, chave: chaveRecompra(c4.doc, tipo, agora), titulo, grande: c4.compra_muito, perfil: c4 });
+  }
+  return todos.sort((a5, b3) => porToneladas(a5.perfil, b3.perfil)).slice(0, limite);
+}
+
+// server/lib/hermes/operacoesFollowup.ts
+var DIA_MS5 = 864e5;
+var TIPOS_FU_RX = ":(orcamento|follow_up)$";
+var EPOCH_MS = (col) => sql.raw(`(extract(epoch from ${col}) * 1000)::bigint`);
+var tagsDe = (v4) => Array.isArray(v4) ? v4.map(String) : [];
+async function tarefasGrandesVencidas(agora) {
+  const r5 = await db.execute(sql`
+    SELECT id, title, assigned_to, ${EPOCH_MS("reminder_date")} AS venc_ms FROM tasks
+    WHERE status = 'pending' AND 'hermes-tarefa' = ANY(tags) AND hot_lead = TRUE
+      AND reminder_date IS NOT NULL AND reminder_date <= ${agora.toISOString()}::timestamp
+    ORDER BY reminder_date LIMIT 50`);
+  return linhasDoResultado(r5).map((x2) => ({
+    task_id: Number(x2.id),
+    titulo: resumoCurto(String(x2.title ?? "")),
+    vencida_ha_horas: Math.max(0, Math.floor((agora.getTime() - Number(x2.venc_ms)) / 36e5)),
+    atendente: x2.assigned_to ?? null
+  }));
+}
+async function getFollowups(agora = /* @__PURE__ */ new Date()) {
+  const simulacao = simulacaoFollowup();
+  if (!dentroDaJanela(agora)) return { http: 200, corpo: { ok: true, simulacao, fora_da_janela: true, itens: [], tarefas_vencidas: [] } };
+  const corte = new Date(agora.getTime() - DIAS_TENTATIVA[1] * DIA_MS5);
+  const r5 = await db.execute(sql`
+    SELECT t.id, t.title, t.tags, t.hot_lead, t.phone, ${EPOCH_MS("t.created_at")} AS criado_ms,
+      regexp_replace(i.chave, ${TIPOS_FU_RX}, '') AS chat_id
+    FROM tasks t JOIN hermes_idempotencia i ON i.task_id = t.id
+    WHERE t.status = 'pending' AND 'hermes-tarefa' = ANY(t.tags) AND t.hot_lead = FALSE
+      AND i.chave ~ ${TIPOS_FU_RX} AND t.created_at <= ${corte.toISOString()}::timestamp AND t.phone IS NOT NULL
+    ORDER BY t.created_at LIMIT 200`);
+  const itens = [];
+  for (const x2 of linhasDoResultado(r5)) {
+    if (itens.length >= MAX_ITENS_FOLLOWUP) break;
+    const tentativa = tentativaDevida({
+      id: Number(x2.id),
+      titulo: String(x2.title ?? ""),
+      tags: tagsDe(x2.tags),
+      hotLead: x2.hot_lead === true,
+      criadoEm: new Date(Number(x2.criado_ms))
+    }, agora);
+    if (tentativa === null) continue;
+    const fone2 = String(x2.phone);
+    if (await emOptOut(fone2)) continue;
+    itens.push({ task_id: Number(x2.id), chat_id: String(x2.chat_id), telefone: fone2, tentativa, resumo_curto: resumoCurto(String(x2.title ?? "")) });
+  }
+  return { http: 200, corpo: { ok: true, simulacao, itens, tarefas_vencidas: await tarefasGrandesVencidas(agora) } };
+}
+async function postResultadoFollowup(id2, b3, agora = /* @__PURE__ */ new Date()) {
+  const r5 = await db.execute(sql`
+    SELECT t.id, t.tags, t.status FROM tasks t JOIN hermes_idempotencia i ON i.task_id = t.id
+    WHERE t.id = ${id2} AND 'hermes-tarefa' = ANY(t.tags) AND i.chave ~ ${TIPOS_FU_RX} LIMIT 1`);
+  const t5 = linhasDoResultado(r5)[0];
+  if (!t5) return { http: 404, corpo: { error: "tarefa de follow-up n\xE3o encontrada" } };
+  if (simulacaoFollowup()) {
+    await atualizarNotas(id2, NOTA_SIMULACAO(agora, b3), null);
+    return { http: 200, corpo: { ok: true, simulacao: true } };
+  }
+  if (t5.status !== "pending") return { http: 409, corpo: { error: "tarefa n\xE3o est\xE1 pendente" } };
+  const tags3 = tagsDe(t5.tags);
+  const d3 = decidirResultado3(tags3, b3, agora);
+  if (d3.tipo === "ordem_invalida") return { http: 409, corpo: { error: "tentativa fora de ordem", tentativa_esperada: d3.esperada } };
+  const merged = mesclarTags(tags3, d3.tags);
+  const extra = d3.fechar ? sql`tags = ${arrayTexto(merged)}, status = 'completed'` : sql`tags = ${arrayTexto(merged)}`;
+  await atualizarNotas(id2, d3.nota, extra);
+  return { http: 200, corpo: { ok: true, simulacao: false, fechada: d3.fechar !== null, ...d3.fechar ? { motivo_perda: d3.fechar } : {} } };
+}
+async function pedidosFaturados() {
+  const r5 = await db.execute(sql`
+    SELECT regexp_replace(cnpj, '[^0-9]', '', 'g') AS doc, COALESCE(faturado_em, criado_em) AS data, itens,
+      COALESCE(NULLIF(razao_social, ''), NULLIF(cliente_nome, ''), '') AS nome, cidade, uf
+    FROM fat_orders
+    WHERE status = 'faturado' AND COALESCE(faturado_em, criado_em) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
+      AND length(regexp_replace(cnpj, '[^0-9]', '', 'g')) IN (11, 14)
+    ORDER BY COALESCE(faturado_em, criado_em) DESC LIMIT 20000`);
+  return linhasDoResultado(r5).map((o4) => ({
+    doc: String(o4.doc),
+    data: String(o4.data),
+    toneladas: toneladasDosItens(o4.itens),
+    nome: String(o4.nome ?? ""),
+    cidade: String(o4.cidade ?? ""),
+    uf: String(o4.uf ?? "")
+  }));
+}
+async function getRelatorioVendas(agora = /* @__PURE__ */ new Date()) {
+  const perfis = analisarClientes(await pedidosFaturados(), agora);
+  const desde = new Date(agora.getTime() - DIA_MS5).toISOString();
+  const criadas = await db.execute(sql`
+    SELECT CASE WHEN 'hermes-tarefa' = ANY(t.tags) THEN (CASE WHEN i.chave LIKE 'vendas:%' THEN split_part(i.chave, ':', 3) ELSE COALESCE(substring(i.chave from ':([a-z_]+)$'), 'outra') END) ELSE 'lead' END AS tipo,
+      count(*)::int AS n
+    FROM tasks t LEFT JOIN hermes_idempotencia i ON i.task_id = t.id
+    WHERE 'hermes' = ANY(t.tags) AND t.created_at >= ${desde}::timestamp GROUP BY 1`);
+  const perdas = await db.execute(sql`
+    SELECT substring(p.tag from ${PREFIXO_TAG_PERDA.length + 1}) AS motivo, count(*)::int AS n
+    FROM tasks t, unnest(t.tags) AS p(tag)
+    WHERE p.tag LIKE ${PREFIXO_TAG_PERDA + "%"} AND t.updated_at >= ${new Date(agora.getTime() - 30 * DIA_MS5).toISOString()}::timestamp GROUP BY 1`);
+  const mapa = (rs2, k3) => Object.fromEntries(rs2.map((x2) => [String(x2[k3]), Number(x2.n)]));
+  return {
+    http: 200,
+    corpo: {
+      ok: true,
+      gerado_em: agora.toISOString(),
+      clientes_analisados: perfis.length,
+      recompra_atrasada: recompraAtrasada(perfis).map(itemRelatorio),
+      parados_mais_de_90_dias: parados(perfis).map(itemRelatorio),
+      criadas_ultimas_24h: mapa(linhasDoResultado(criadas), "tipo"),
+      tarefas_30t_vencidas: await tarefasGrandesVencidas(agora),
+      perdas_por_motivo_30d: mapa(linhasDoResultado(perdas), "motivo")
+    }
+  };
+}
+async function postGerarTarefas(limite, agora = /* @__PURE__ */ new Date()) {
+  const simulacao = simulacaoRecompra();
+  const cands = candidatosTarefa(analisarClientes(await pedidosFaturados(), agora), agora, limite ?? LIMITE_GERAR_PADRAO);
+  const vista = (c4) => ({ tipo: c4.tipo, titulo: c4.titulo, grande: c4.grande });
+  if (simulacao) return { http: 200, corpo: { ok: true, simulacao: true, criaria: cands.map(vista) } };
+  const criadas = [];
+  let jaExistiam = 0;
+  for (const c4 of cands) {
+    const tags3 = [.../* @__PURE__ */ new Set([TAG_HERMES, TAG_TAREFA, c4.tipo === "recompra" ? TAG_RECOMPRA : TAG_REATIVACAO, ...c4.tipo === "reativacao" ? [TAG_RECOMPRA] : []])];
+    const prazo = new Date(agora.getTime() + (c4.grande ? 36e5 : DIA_MS5));
+    const nota = `[${agora.toISOString()}] hermes/${c4.tipo}: ${c4.titulo}`;
+    const [, ins] = await db.batch([
+      db.execute(trava(`hermes-recompra:${c4.chave}`)),
+      db.execute(sql`
+        INSERT INTO tasks (user_id, client_id, title, notes, tags, reminder_date, reminder_enabled, status, priority, hot_lead, cnpj, email_confirmed)
+        SELECT ${crmUserId()}::integer, 0, ${c4.titulo}::text, ${nota}::text, ${arrayTexto(tags3)}, ${prazo.toISOString()}::timestamp,
+          TRUE, 'pending', ${c4.grande ? "high" : "medium"}::text, ${c4.grande}::boolean, ${c4.doc}::text, FALSE
+        WHERE NOT EXISTS (SELECT 1 FROM hermes_idempotencia WHERE chave = ${c4.chave})
+        RETURNING id`)
+    ]);
+    const novo = linhasDoResultado(ins)[0]?.id;
+    if (novo === void 0 || novo === null) {
+      jaExistiam++;
+      continue;
+    }
+    await db.execute(sql`INSERT INTO hermes_idempotencia (chave, task_id) VALUES (${c4.chave}, ${Number(novo)}) ON CONFLICT (chave) DO NOTHING`);
+    criadas.push(vista(c4));
+  }
+  return { http: 200, corpo: { ok: true, simulacao: false, criadas: criadas.length, ja_existiam: jaExistiam, tarefas: criadas } };
+}
+
 // server/hermesRoutes.ts
 function limitador2(max2) {
   return rate_limit_default({
@@ -358037,6 +358337,18 @@ function registerHermesRoutes(app2, deps) {
     return getLead(tel);
   }));
   app2.get("/api/hermes/tags", leitura, portao, handler2("GET tags", () => getTags()));
+  app2.get("/api/hermes/followups", leitura, portao, handler2("GET followups", () => getFollowups()));
+  app2.post("/api/hermes/followups/:id/resultado", escrita, corpo2, portao, handler2("POST followup resultado", async (req) => {
+    const id2 = idDaRota(req.params.id);
+    if (id2 === null) return { http: 400, corpo: { error: "id inv\xE1lido" } };
+    const v4 = validarCorpo(resultadoBodySchema3, req.body);
+    return v4.ok ? postResultadoFollowup(id2, v4.dados) : v4;
+  }));
+  app2.get("/api/hermes/vendas/relatorio", leitura, portao, handler2("GET vendas relatorio", () => getRelatorioVendas()));
+  app2.post("/api/hermes/vendas/gerar-tarefas", escrita, corpo2, portao, handler2("POST vendas gerar-tarefas", async (req) => {
+    const v4 = validarCorpo(gerarTarefasBodySchema, req.body ?? {});
+    return v4.ok ? postGerarTarefas(v4.dados.limite) : v4;
+  }));
 }
 
 // server/lib/schemaPreguicoso.ts
