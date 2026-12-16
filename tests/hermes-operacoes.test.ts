@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   NOTES_MAX, anexarNota, chaveIdempotencia, cnpjValido, decidirEmail, ehGrande, interacaoBodySchema, leadBodySchema, linhaEmail,
   mesclarTags, planejarTarefa, tarefaBodySchema, toneladasDosItens, validarTags,
+  escolherAtendente, idsDaFila, linhaOrigem,
 } from '../server/lib/hermes/puro';
 import { normalizeBrPhone } from '../shared/phone';
 import { phoneVariants } from '../server/lib/whatsappLead';
@@ -131,5 +132,37 @@ describe('e-mail: só com consentimento', () => {
   });
   it('nota de consentimento carrega a data ISO', () => {
     expect(linhaEmail(AGORA)).toContain('e-mail coletado pelo Hermes com consentimento em 2026-12-15T12:00:00.000Z');
+  });
+});
+
+describe('fila de atendentes (fila única aleatória)', () => {
+  const fila = [{ nome: 'Ana', userId: 7 }, { nome: 'Bruno', userId: 0 }, { nome: 'Carla', userId: 9 }];
+
+  it('lead que já tem atendente continua com ele (casa sem diferenciar maiúsculas)', () => {
+    expect(escolherAtendente('carla', fila, () => 0)).toEqual({ nome: 'Carla', userId: 9 });
+  });
+  it('atendente fora do cadastro é mantido, sem login', () => {
+    expect(escolherAtendente('Vendedor Antigo', fila, () => 0)).toEqual({ nome: 'Vendedor Antigo', userId: 0 });
+  });
+  it('sem atendente: sorteia na fila', () => {
+    expect(escolherAtendente(null, fila, () => 0)?.nome).toBe('Ana');
+    expect(escolherAtendente('  ', fila, () => 0.5)?.nome).toBe('Bruno');
+    expect(escolherAtendente(undefined, fila, () => 0.9999)?.nome).toBe('Carla');
+    expect(escolherAtendente(null, fila, () => 1)?.nome).toBe('Carla');
+  });
+  it('fila vazia: sem responsável', () => {
+    expect(escolherAtendente(null, [], () => 0)).toBeNull();
+  });
+  it('sorteio usa todos da fila', () => {
+    const vistos = new Set<string>();
+    for (let i = 0; i < 300; i++) vistos.add(escolherAtendente(null, fila)!.nome);
+    expect([...vistos].sort()).toEqual(['Ana', 'Bruno', 'Carla']);
+  });
+  it('HERMES_FILA_ATENDENTES aceita lista de ids e ignora lixo', () => {
+    expect(idsDaFila(undefined)).toEqual([]);
+    expect(idsDaFila('3, 5;5 x -1 0 8')).toEqual([3, 5, 8]);
+  });
+  it('linha de origem diz de onde veio o lead e quem recebeu', () => {
+    expect(linhaOrigem(AGORA, 'Ana')).toBe('[2026-12-15T12:00:00.000Z] hermes/origem: lead do WhatsApp comercial (Hermes); atendente pela fila aleatória: Ana');
   });
 });

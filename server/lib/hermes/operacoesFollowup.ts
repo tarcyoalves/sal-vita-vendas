@@ -3,8 +3,8 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { linhasDoResultado } from '../recoveryTrack';
-import { arrayTexto, atualizarNotas, crmUserId, emOptOut, trava, type RespostaHermes } from './operacoes';
-import { TAG_HERMES, TAG_TAREFA, mesclarTags, toneladasDosItens } from './puro';
+import { arrayTexto, atendentesAtivos, atualizarNotas, emOptOut, trava, userIdDe, type RespostaHermes } from './operacoes';
+import { TAG_HERMES, TAG_TAREFA, escolherAtendente, mesclarTags, toneladasDosItens, type Atendente } from './puro';
 import {
   DIAS_TENTATIVA, MAX_ITENS_FOLLOWUP, NOTA_SIMULACAO, PREFIXO_TAG_PERDA, decidirResultado, dentroDaJanela, resumoCurto,
   simulacaoFollowup, tentativaDevida, type ItemFollowup, type ResultadoBody,
@@ -130,15 +130,20 @@ export async function postGerarTarefas(limite: number | undefined, agora: Date =
   if (simulacao) return { http: 200, corpo: { ok: true, simulacao: true, criaria: cands.map(vista) } };
   const criadas: ReturnType<typeof vista>[] = [];
   let jaExistiam = 0;
+  let ativos: Atendente[] | undefined;
   for (const c of cands) {
     const tags = [...new Set([TAG_HERMES, TAG_TAREFA, c.tipo === 'recompra' ? TAG_RECOMPRA : TAG_REATIVACAO, ...(c.tipo === 'reativacao' ? [TAG_RECOMPRA] : [])])];
     const prazo = new Date(agora.getTime() + (c.grande ? 3_600_000 : DIA_MS));
-    const nota = `[${agora.toISOString()}] hermes/${c.tipo}: ${c.titulo}`;
+    const dono = linhasDoResultado(await db.execute(sql`
+      SELECT assigned_to FROM tasks WHERE cnpj = ${c.doc} AND NOT ('hermes-tarefa' = ANY(tags)) AND COALESCE(assigned_to, '') <> ''
+      ORDER BY updated_at DESC LIMIT 1`))[0]?.assigned_to as string | undefined;
+    const atendente = escolherAtendente(dono ?? null, ativos ??= await atendentesAtivos());
+    const nota = `[${agora.toISOString()}] hermes/${c.tipo}: ${c.titulo}${atendente ? ` (atendente: ${atendente.nome}${dono ? '' : ', fila aleatória'})` : ''}`;
     const [, ins] = await db.batch([
       db.execute(trava(`hermes-recompra:${c.chave}`)),
       db.execute(sql`
-        INSERT INTO tasks (user_id, client_id, title, notes, tags, reminder_date, reminder_enabled, status, priority, hot_lead, cnpj, email_confirmed)
-        SELECT ${crmUserId()}::integer, 0, ${c.titulo}::text, ${nota}::text, ${arrayTexto(tags)}, ${prazo.toISOString()}::timestamp,
+        INSERT INTO tasks (user_id, assigned_to, client_id, title, notes, tags, reminder_date, reminder_enabled, status, priority, hot_lead, cnpj, email_confirmed)
+        SELECT ${userIdDe(atendente)}::integer, ${atendente?.nome ?? null}::text, 0, ${c.titulo}::text, ${nota}::text, ${arrayTexto(tags)}, ${prazo.toISOString()}::timestamp,
           TRUE, 'pending', ${c.grande ? 'high' : 'medium'}::text, ${c.grande}::boolean, ${c.doc}::text, FALSE
         WHERE NOT EXISTS (SELECT 1 FROM hermes_idempotencia WHERE chave = ${c.chave})
         RETURNING id`),

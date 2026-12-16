@@ -9,7 +9,14 @@ Código: `server/hermesRoutes.ts`, `server/lib/hermes/puro.ts` (regras puras) e 
 - Kill-switch: `HERMES_COMERCIAL_DESLIGADO=1` → **503** em todas as rotas.
 - Corpo ≤ 4 KB (413), limite 20 req/min (escrita) e 30 req/min (leitura) por IP.
 - Opcional: `HERMES_COMERCIAL_CRM_USER_ID` = id do usuário do CRM que "é dono" das linhas criadas (padrão 0; não é segredo).
-- A tarefa nasce **sem responsável** (`assignedTo` vazio). Nenhum e-mail é enviado pela ponte.
+- Nenhum e-mail é enviado diretamente pela ponte (só os gatilhos da sequência, abaixo).
+
+## Atendente (fila única aleatória, decisão do dono em 16/12/2026)
+- Lead que **já tem atendente** (`assigned_to`) continua com ele, inclusive cliente antigo com vendedor de fora do cadastro.
+- Lead **sem atendente**: sorteio entre os vendedores ativos (`sellers.status = 'active'`); `HERMES_FILA_ATENDENTES` (ids de `sellers` separados por vírgula, opcional) restringe a fila. Grava `assigned_to` = nome e `user_id` = login do vendedor (se houver), só se o campo ainda estiver vazio (sem corrida).
+- O lead recebe a nota `hermes/origem: lead do WhatsApp comercial (Hermes); atendente pela fila aleatória: <nome>`.
+- Toda tarefa (`/tarefa`, recompra/reativação) **nasce no atendente do lead** e traz `origem: WhatsApp comercial (Hermes)` na nota. Recompra procura o atendente pelo CNPJ; sem ninguém, sorteia.
+- Respostas de `/lead` e `/tarefa` trazem `atendente` (nome ou null). Fila vazia = sem responsável, como antes.
 
 ## Rotas
 Lead = linha de `tasks`. Telefone casa por `phoneVariants` (com/sem 9, com/sem 55); depois por CNPJ. Nunca cria 2º lead para o mesmo número (INSERT condicional sob `pg_advisory_xact_lock`).

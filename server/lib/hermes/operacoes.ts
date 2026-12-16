@@ -10,9 +10,9 @@ import { chaveTelefone } from '../zapContatos';
 import { safeErr } from '../logSafe';
 import { linhasDoResultado } from '../recoveryTrack';
 import {
-  TAG_HERMES, TAG_TAREFA, anexarNota, chaveIdempotencia, cnpjValido, decidirEmail, linhaEmail, linhaInteracao,
-  mesclarTags, notasDoLead, planejarTarefa, toneladasDosItens, validarTags,
-  type InteracaoBody, type LeadBody, type TarefaBody,
+  ORIGEM_HERMES, TAG_HERMES, TAG_TAREFA, anexarNota, chaveIdempotencia, cnpjValido, decidirEmail, escolherAtendente,
+  idsDaFila, linhaEmail, linhaInteracao, linhaOrigem, mesclarTags, notasDoLead, planejarTarefa, toneladasDosItens, validarTags,
+  type Atendente, type InteracaoBody, type LeadBody, type TarefaBody,
 } from './puro';
 
 export interface RespostaHermes { http: number; corpo: Record<string, unknown> }
@@ -112,7 +112,33 @@ export async function atualizarNotas(id: number, linha: string, extra: SQL | nul
   throw new Error('notas em disputa');
 }
 
-interface ResultadoLead { id: number; criado: boolean; rejeitadas: { tag: string; motivo: string }[]; avisos: string[]; sequencia: boolean }
+/** Vendedores ativos da fila única (opcionalmente restrita por `HERMES_FILA_ATENDENTES`). */
+export async function atendentesAtivos(): Promise<Atendente[]> {
+  const ids = idsDaFila(process.env.HERMES_FILA_ATENDENTES);
+  const filtro = ids.length ? sql` AND id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})` : sql``;
+  const r = await db.execute(sql`SELECT name, user_id FROM sellers WHERE status = 'active'${filtro} ORDER BY id`);
+  return linhasDoResultado(r).map((x) => ({ nome: String(x.name), userId: Number(x.user_id) || 0 }));
+}
+
+/** user_id da linha: o do atendente quando ele tem login; senão o dono padrão da ponte. */
+export const userIdDe = (a: Atendente | null): number => (a && a.userId > 0 ? a.userId : crmUserId());
+
+/** Lead com atendente mantém o dele; sem atendente, sorteia na fila e grava só se ainda estiver vazio (CAS). */
+async function garantirAtendente(id: number, agora: Date): Promise<Atendente | null> {
+  const ler = async () => ((linhasDoResultado(await db.execute(sql`SELECT assigned_to FROM tasks WHERE id = ${id}`))[0]?.assigned_to as string | null) ?? null);
+  const atual = await ler();
+  const ativos = await atendentesAtivos();
+  const esc = escolherAtendente(atual, ativos);
+  if (!esc || (atual ?? '').trim()) return esc;
+  const u = await db.execute(sql`
+    UPDATE tasks SET assigned_to = ${esc.nome}, user_id = ${userIdDe(esc)}::integer, updated_at = now()
+    WHERE id = ${id} AND COALESCE(assigned_to, '') = '' RETURNING id`);
+  if (linhasDoResultado(u).length === 0) return escolherAtendente(await ler(), ativos);
+  await atualizarNotas(id, linhaOrigem(agora, esc.nome), null);
+  return esc;
+}
+
+interface ResultadoLead { id: number; criado: boolean; rejeitadas: { tag: string; motivo: string }[]; avisos: string[]; sequencia: boolean; atendente: Atendente | null }
 
 /** Regra única de "lead do número": acha, ou cria sem duplicar; aplica tags (merge) e e-mail com consentimento. */
 async function garantirLead(b: LeadBody, agora: Date, opts: { contato: boolean; notaExtra?: string }): Promise<ResultadoLead> {
@@ -157,25 +183,28 @@ async function garantirLead(b: LeadBody, agora: Date, opts: { contato: boolean; 
     }
   }
 
+  let atendente: Atendente | null = null;
+  try { atendente = await garantirAtendente(id, agora); } catch (err) { console.error('[hermes] fila de atendentes falhou:', safeErr(err)); }
+
   // Sequência: só quando ESTA chamada gravou o e-mail com consentimento (nada de disparar para e-mail antigo do CRM).
   let sequencia = false;
   if (emailGravado && email) {
     try {
       const tagsFinais = mesclarTags(criado ? [] : (await acharLead(variantes, cnpj))?.tags ?? [], aplicar);
-      const t = { id, email, title: tituloDoLead(b, fone), tags: tagsFinais, assignedTo: null };
+      const t = { id, email, title: tituloDoLead(b, fone), tags: tagsFinais, assignedTo: atendente?.nome ?? null };
       await runTriggerNow('lead_created', t);
       for (const tag of tagsNovas) await runTriggerNow('tag_added', t, { addedTag: tag });
       sequencia = true;
     } catch (err) { console.error('[hermes] gatilhos de e-mail falharam:', safeErr(err)); }
   }
-  return { id, criado, rejeitadas, avisos, sequencia };
+  return { id, criado, rejeitadas, avisos, sequencia, atendente };
 }
 
 // ── Rotas ────────────────────────────────────────────────────────────────────
 
 export async function postLead(b: LeadBody): Promise<RespostaHermes> {
   const r = await garantirLead(b, new Date(), { contato: false });
-  return { http: 200, corpo: { ok: true, task_id: r.id, criado: r.criado, sequencia_disparada: r.sequencia, ...(r.rejeitadas.length ? { tags_rejeitadas: r.rejeitadas } : {}), ...(r.avisos.length ? { avisos: r.avisos } : {}) } };
+  return { http: 200, corpo: { ok: true, task_id: r.id, criado: r.criado, sequencia_disparada: r.sequencia, atendente: r.atendente?.nome ?? null, ...(r.rejeitadas.length ? { tags_rejeitadas: r.rejeitadas } : {}), ...(r.avisos.length ? { avisos: r.avisos } : {}) } };
 }
 
 export async function postInteracao(b: InteracaoBody): Promise<RespostaHermes> {
@@ -202,9 +231,9 @@ export async function postTarefa(b: TarefaBody): Promise<RespostaHermes> {
   const variantes = phoneVariants(b.telefone);
   const leadRow = await acharLead(variantes, null);
   const plano = planejarTarefa(b, agora, leadRow?.title.split(' - ')[0] ?? '');
-  const linha = `[${agora.toISOString()}] hermes/${b.tipo}: ${b.resumo.replace(/\s+/g, ' ')} (lead #${lead.id}, tel ${fone}${b.toneladas !== undefined ? `, ${b.toneladas} t` : ''})`;
+  const linha = `[${agora.toISOString()}] hermes/${b.tipo}: ${b.resumo.replace(/\s+/g, ' ')} (lead #${lead.id}, tel ${fone}${b.toneladas !== undefined ? `, ${b.toneladas} t` : ''}; origem: ${ORIGEM_HERMES})`;
   const tagsTarefa = [...new Set([TAG_HERMES, TAG_TAREFA, ...aplicar])];
-  const base = { ok: true as const, ...(rejeitadas.length ? { tags_rejeitadas: rejeitadas } : {}), ...(lead.avisos.length ? { avisos: lead.avisos } : {}) };
+  const base = { ok: true as const, atendente: lead.atendente?.nome ?? null, ...(rejeitadas.length ? { tags_rejeitadas: rejeitadas } : {}), ...(lead.avisos.length ? { avisos: lead.avisos } : {}) };
 
   const tarefaPendente = async (): Promise<number | null> => {
     const r = await db.execute(sql`
@@ -226,8 +255,8 @@ export async function postTarefa(b: TarefaBody): Promise<RespostaHermes> {
   const [, ins] = await db.batch([
     db.execute(trava(`hermes-tarefa:${fone}`)),
     db.execute(sql`
-      INSERT INTO tasks (user_id, client_id, title, notes, tags, reminder_date, reminder_enabled, status, priority, hot_lead, cnpj, phone, email_confirmed)
-      SELECT ${crmUserId()}::integer, 0, ${plano.titulo}::text, ${linha}::text, ${arrayTexto(tagsTarefa)}, ${plano.prazo.toISOString()}::timestamp,
+      INSERT INTO tasks (user_id, assigned_to, client_id, title, notes, tags, reminder_date, reminder_enabled, status, priority, hot_lead, cnpj, phone, email_confirmed)
+      SELECT ${userIdDe(lead.atendente)}::integer, ${lead.atendente?.nome ?? null}::text, 0, ${plano.titulo}::text, ${linha}::text, ${arrayTexto(tagsTarefa)}, ${plano.prazo.toISOString()}::timestamp,
         TRUE, 'pending', ${plano.priority}::text, ${plano.hotLead}::boolean, ${leadRow?.cnpj ?? null}::text, ${fone}::text, FALSE
       WHERE NOT EXISTS (
         SELECT 1 FROM hermes_idempotencia i JOIN tasks t ON t.id = i.task_id WHERE i.chave = ${chave} AND t.status = 'pending'

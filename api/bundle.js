@@ -357738,6 +357738,18 @@ function toneladasDosItens(itens) {
   }
   return kg / 1e3;
 }
+function escolherAtendente(atual, ativos, sorteio = Math.random) {
+  const a5 = (atual ?? "").trim();
+  if (a5) return ativos.find((x2) => x2.nome.trim().toLowerCase() === a5.toLowerCase()) ?? { nome: a5, userId: 0 };
+  if (ativos.length === 0) return null;
+  const i4 = Math.floor(sorteio() * ativos.length);
+  return ativos[Math.min(ativos.length - 1, Math.max(0, i4))];
+}
+function idsDaFila(env) {
+  return [...new Set((env ?? "").split(/[,;\s]+/).map(Number).filter((n5) => Number.isInteger(n5) && n5 > 0))];
+}
+var ORIGEM_HERMES = "WhatsApp comercial (Hermes)";
+var linhaOrigem = (agora, atendente) => `[${agora.toISOString()}] hermes/origem: lead do ${ORIGEM_HERMES}; atendente pela fila aleat\xF3ria: ${atendente}`;
 
 // server/lib/hermes/operacoes.ts
 init_drizzle_orm();
@@ -357825,6 +357837,26 @@ async function atualizarNotas(id2, linha, extra) {
   }
   throw new Error("notas em disputa");
 }
+async function atendentesAtivos() {
+  const ids = idsDaFila(process.env.HERMES_FILA_ATENDENTES);
+  const filtro = ids.length ? sql` AND id IN (${sql.join(ids.map((i4) => sql`${i4}`), sql`, `)})` : sql``;
+  const r5 = await db.execute(sql`SELECT name, user_id FROM sellers WHERE status = 'active'${filtro} ORDER BY id`);
+  return linhasDoResultado(r5).map((x2) => ({ nome: String(x2.name), userId: Number(x2.user_id) || 0 }));
+}
+var userIdDe = (a5) => a5 && a5.userId > 0 ? a5.userId : crmUserId();
+async function garantirAtendente(id2, agora) {
+  const ler = async () => linhasDoResultado(await db.execute(sql`SELECT assigned_to FROM tasks WHERE id = ${id2}`))[0]?.assigned_to ?? null;
+  const atual = await ler();
+  const ativos = await atendentesAtivos();
+  const esc = escolherAtendente(atual, ativos);
+  if (!esc || (atual ?? "").trim()) return esc;
+  const u4 = await db.execute(sql`
+    UPDATE tasks SET assigned_to = ${esc.nome}, user_id = ${userIdDe(esc)}::integer, updated_at = now()
+    WHERE id = ${id2} AND COALESCE(assigned_to, '') = '' RETURNING id`);
+  if (linhasDoResultado(u4).length === 0) return escolherAtendente(await ler(), ativos);
+  await atualizarNotas(id2, linhaOrigem(agora, esc.nome), null);
+  return esc;
+}
 async function garantirLead(b3, agora, opts2) {
   const fone2 = normalizeBrPhone(b3.telefone);
   const variantes = phoneVariants(b3.telefone);
@@ -357864,11 +357896,17 @@ async function garantirLead(b3, agora, opts2) {
       await atualizarNotas(id2, linhas3.join("\n"), sql.join(sets, sql`, `));
     }
   }
+  let atendente = null;
+  try {
+    atendente = await garantirAtendente(id2, agora);
+  } catch (err) {
+    console.error("[hermes] fila de atendentes falhou:", safeErr(err));
+  }
   let sequencia = false;
   if (emailGravado && email) {
     try {
       const tagsFinais = mesclarTags(criado ? [] : (await acharLead(variantes, cnpj))?.tags ?? [], aplicar);
-      const t5 = { id: id2, email, title: tituloDoLead(b3, fone2), tags: tagsFinais, assignedTo: null };
+      const t5 = { id: id2, email, title: tituloDoLead(b3, fone2), tags: tagsFinais, assignedTo: atendente?.nome ?? null };
       await runTriggerNow("lead_created", t5);
       for (const tag of tagsNovas) await runTriggerNow("tag_added", t5, { addedTag: tag });
       sequencia = true;
@@ -357876,11 +357914,11 @@ async function garantirLead(b3, agora, opts2) {
       console.error("[hermes] gatilhos de e-mail falharam:", safeErr(err));
     }
   }
-  return { id: id2, criado, rejeitadas, avisos, sequencia };
+  return { id: id2, criado, rejeitadas, avisos, sequencia, atendente };
 }
 async function postLead(b3) {
   const r5 = await garantirLead(b3, /* @__PURE__ */ new Date(), { contato: false });
-  return { http: 200, corpo: { ok: true, task_id: r5.id, criado: r5.criado, sequencia_disparada: r5.sequencia, ...r5.rejeitadas.length ? { tags_rejeitadas: r5.rejeitadas } : {}, ...r5.avisos.length ? { avisos: r5.avisos } : {} } };
+  return { http: 200, corpo: { ok: true, task_id: r5.id, criado: r5.criado, sequencia_disparada: r5.sequencia, atendente: r5.atendente?.nome ?? null, ...r5.rejeitadas.length ? { tags_rejeitadas: r5.rejeitadas } : {}, ...r5.avisos.length ? { avisos: r5.avisos } : {} } };
 }
 async function postInteracao(b3) {
   const agora = /* @__PURE__ */ new Date();
@@ -357904,9 +357942,9 @@ async function postTarefa(b3) {
   const variantes = phoneVariants(b3.telefone);
   const leadRow = await acharLead(variantes, null);
   const plano = planejarTarefa(b3, agora, leadRow?.title.split(" - ")[0] ?? "");
-  const linha = `[${agora.toISOString()}] hermes/${b3.tipo}: ${b3.resumo.replace(/\s+/g, " ")} (lead #${lead.id}, tel ${fone2}${b3.toneladas !== void 0 ? `, ${b3.toneladas} t` : ""})`;
+  const linha = `[${agora.toISOString()}] hermes/${b3.tipo}: ${b3.resumo.replace(/\s+/g, " ")} (lead #${lead.id}, tel ${fone2}${b3.toneladas !== void 0 ? `, ${b3.toneladas} t` : ""}; origem: ${ORIGEM_HERMES})`;
   const tagsTarefa = [.../* @__PURE__ */ new Set([TAG_HERMES, TAG_TAREFA, ...aplicar])];
-  const base = { ok: true, ...rejeitadas.length ? { tags_rejeitadas: rejeitadas } : {}, ...lead.avisos.length ? { avisos: lead.avisos } : {} };
+  const base = { ok: true, atendente: lead.atendente?.nome ?? null, ...rejeitadas.length ? { tags_rejeitadas: rejeitadas } : {}, ...lead.avisos.length ? { avisos: lead.avisos } : {} };
   const tarefaPendente = async () => {
     const r5 = await db.execute(sql`
       SELECT i.task_id FROM hermes_idempotencia i JOIN tasks t ON t.id = i.task_id
@@ -357925,8 +357963,8 @@ async function postTarefa(b3) {
   const [, ins] = await db.batch([
     db.execute(trava(`hermes-tarefa:${fone2}`)),
     db.execute(sql`
-      INSERT INTO tasks (user_id, client_id, title, notes, tags, reminder_date, reminder_enabled, status, priority, hot_lead, cnpj, phone, email_confirmed)
-      SELECT ${crmUserId()}::integer, 0, ${plano.titulo}::text, ${linha}::text, ${arrayTexto(tagsTarefa)}, ${plano.prazo.toISOString()}::timestamp,
+      INSERT INTO tasks (user_id, assigned_to, client_id, title, notes, tags, reminder_date, reminder_enabled, status, priority, hot_lead, cnpj, phone, email_confirmed)
+      SELECT ${userIdDe(lead.atendente)}::integer, ${lead.atendente?.nome ?? null}::text, 0, ${plano.titulo}::text, ${linha}::text, ${arrayTexto(tagsTarefa)}, ${plano.prazo.toISOString()}::timestamp,
         TRUE, 'pending', ${plano.priority}::text, ${plano.hotLead}::boolean, ${leadRow?.cnpj ?? null}::text, ${fone2}::text, FALSE
       WHERE NOT EXISTS (
         SELECT 1 FROM hermes_idempotencia i JOIN tasks t ON t.id = i.task_id WHERE i.chave = ${chave} AND t.status = 'pending'
@@ -358250,15 +358288,20 @@ async function postGerarTarefas(limite, agora = /* @__PURE__ */ new Date()) {
   if (simulacao) return { http: 200, corpo: { ok: true, simulacao: true, criaria: cands.map(vista) } };
   const criadas = [];
   let jaExistiam = 0;
+  let ativos;
   for (const c4 of cands) {
     const tags3 = [.../* @__PURE__ */ new Set([TAG_HERMES, TAG_TAREFA, c4.tipo === "recompra" ? TAG_RECOMPRA : TAG_REATIVACAO, ...c4.tipo === "reativacao" ? [TAG_RECOMPRA] : []])];
     const prazo = new Date(agora.getTime() + (c4.grande ? 36e5 : DIA_MS5));
-    const nota = `[${agora.toISOString()}] hermes/${c4.tipo}: ${c4.titulo}`;
+    const dono = linhasDoResultado(await db.execute(sql`
+      SELECT assigned_to FROM tasks WHERE cnpj = ${c4.doc} AND NOT ('hermes-tarefa' = ANY(tags)) AND COALESCE(assigned_to, '') <> ''
+      ORDER BY updated_at DESC LIMIT 1`))[0]?.assigned_to;
+    const atendente = escolherAtendente(dono ?? null, ativos ??= await atendentesAtivos());
+    const nota = `[${agora.toISOString()}] hermes/${c4.tipo}: ${c4.titulo}${atendente ? ` (atendente: ${atendente.nome}${dono ? "" : ", fila aleat\xF3ria"})` : ""}`;
     const [, ins] = await db.batch([
       db.execute(trava(`hermes-recompra:${c4.chave}`)),
       db.execute(sql`
-        INSERT INTO tasks (user_id, client_id, title, notes, tags, reminder_date, reminder_enabled, status, priority, hot_lead, cnpj, email_confirmed)
-        SELECT ${crmUserId()}::integer, 0, ${c4.titulo}::text, ${nota}::text, ${arrayTexto(tags3)}, ${prazo.toISOString()}::timestamp,
+        INSERT INTO tasks (user_id, assigned_to, client_id, title, notes, tags, reminder_date, reminder_enabled, status, priority, hot_lead, cnpj, email_confirmed)
+        SELECT ${userIdDe(atendente)}::integer, ${atendente?.nome ?? null}::text, 0, ${c4.titulo}::text, ${nota}::text, ${arrayTexto(tags3)}, ${prazo.toISOString()}::timestamp,
           TRUE, 'pending', ${c4.grande ? "high" : "medium"}::text, ${c4.grande}::boolean, ${c4.doc}::text, FALSE
         WHERE NOT EXISTS (SELECT 1 FROM hermes_idempotencia WHERE chave = ${c4.chave})
         RETURNING id`)

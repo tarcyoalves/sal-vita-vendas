@@ -171,3 +171,27 @@ export function toneladasDosItens(itens: unknown): number {
   for (const i of itens) { const p = Number((i as { pesoKg?: unknown })?.pesoKg); if (Number.isFinite(p) && p > 0) kg += p; }
   return kg / 1000;
 }
+
+// ── Fila de atendentes (16/12/2026: fila única, sorteio aleatório) ─────────────
+export interface Atendente { nome: string; userId: number }
+
+/**
+ * Lead que já tem atendente continua com ele (é o "atendente certo", mesmo que o nome não esteja no cadastro de vendedores).
+ * Lead sem atendente: sorteio entre os vendedores ativos da fila. Sem ninguém na fila: null (a tarefa nasce sem responsável).
+ */
+export function escolherAtendente(atual: string | null | undefined, ativos: readonly Atendente[], sorteio: () => number = Math.random): Atendente | null {
+  const a = (atual ?? '').trim();
+  if (a) return ativos.find((x) => x.nome.trim().toLowerCase() === a.toLowerCase()) ?? { nome: a, userId: 0 };
+  if (ativos.length === 0) return null;
+  const i = Math.floor(sorteio() * ativos.length);
+  return ativos[Math.min(ativos.length - 1, Math.max(0, i))];
+}
+
+/** `HERMES_FILA_ATENDENTES` = ids de `sellers` separados por vírgula; vazio = todos os vendedores ativos. */
+export function idsDaFila(env: string | undefined): number[] {
+  return [...new Set((env ?? '').split(/[,;\s]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+}
+
+export const ORIGEM_HERMES = 'WhatsApp comercial (Hermes)';
+export const linhaOrigem = (agora: Date, atendente: string): string =>
+  `[${agora.toISOString()}] hermes/origem: lead do ${ORIGEM_HERMES}; atendente pela fila aleatória: ${atendente}`;
