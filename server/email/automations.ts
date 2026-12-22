@@ -106,7 +106,11 @@ export async function enrollInSequence(
       enrolledAt,
       nextSendAt,
       cycleStartedAt: enrolledAt,
-    }).returning({ id: emailSequenceEnrollments.id });
+    })
+      // email_seq_enroll_unique_v2_idx (sequência, e-mail, tarefa): corrida ou reinscrição não duplica.
+      .onConflictDoNothing()
+      .returning({ id: emailSequenceEnrollments.id });
+    if (!inserted) return { enrolled: false, reason: 'duplicate' };
 
     if (nextSendAt && nextSendAt <= new Date()) {
       await processSequenceEnrollments({ enrollmentIds: [inserted.id] });
@@ -392,6 +396,53 @@ export async function flagEngagementByMessageId(
   }
 }
 
+/** Tentativas por passo quando o provedor recusa (nada saiu). Esgotou: a inscrição é pausada. */
+const MAX_SEND_ATTEMPTS = 3;
+// ponytail: o cron é diário, então na prática o backoff vira "próxima execução".
+const RETRY_BACKOFF_HOURS = [1, 6];
+
+/**
+ * 'retry'     = o provedor respondeu recusando (nada saiu), pode tentar de novo;
+ * 'uncertain' = o e-mail pode ter saído (rede/timeout/gateway): nunca reenviar sozinho;
+ * 'blocked'   = domínio bloqueado pelo dono: encerra a inscrição.
+ */
+export function classifySendError(error: string | undefined): 'retry' | 'uncertain' | 'blocked' {
+  if (error === 'blocked_domain') return 'blocked';
+  const status = Number(/_(\d{3})$/.exec(error ?? '')?.[1]);
+  if (!status || status === 408 || status === 502 || status === 504) return 'uncertain';
+  return 'retry';
+}
+
+// O número da tentativa fica no próprio texto de erro ("t2:resend_500"): sem coluna nova.
+function attemptsOf(error: string | null | undefined): number {
+  return Number(/^t(\d+):/.exec(error ?? '')?.[1] ?? 0);
+}
+
+/** 4xx (fora 429) pode ser UM destinatário ruim derrubando o lote: a nova tentativa vai sozinha. */
+function needsIsolation(error: string | null | undefined): boolean {
+  return /_4(?!29)\d\d$/.test(error ?? '');
+}
+
+/**
+ * Compare-and-swap: só altera se a inscrição continua 'active' no passo que foi lido.
+ * false = alguém cancelou/pausou/avançou no meio; a decisão dele vale.
+ */
+async function updateIfUnchanged(
+  id: number,
+  expectedStep: number,
+  set: Partial<typeof emailSequenceEnrollments.$inferInsert>,
+): Promise<boolean> {
+  const rows = await db.update(emailSequenceEnrollments)
+    .set({ ...set, updatedAt: new Date() })
+    .where(and(
+      eq(emailSequenceEnrollments.id, id),
+      eq(emailSequenceEnrollments.status, 'active'),
+      eq(emailSequenceEnrollments.currentStep, expectedStep),
+    ))
+    .returning({ id: emailSequenceEnrollments.id });
+  return rows.length > 0;
+}
+
 export interface ProcessSequenceEnrollmentsResult {
   enrollmentsDue: number;
   sent: number;
@@ -458,19 +509,24 @@ export async function processSequenceEnrollments(opts?: { enrollmentIds?: number
   // Pre-load existing sends per enrollment+step for retry detection (single query).
   const enrollmentIds = dueEnrollments.map(e => e.id);
 
-  // Reclaim abandoned claims: 'sending' rows a prior run inserted but never
-  // finalized (hard crash between the claim and the send-result update). 1h is
-  // far beyond any serverless execution window, so an older 'sending' row is
-  // certainly abandoned; deleting it lets the step be re-attempted instead of
-  // being blocked forever by the unique index. Trade-off: if the crash struck
-  // in the sub-second gap AFTER the provider accepted the e-mail, this can
-  // re-send once — deliberately chosen over permanently stranding the
-  // enrollment at that step.
-  await db.delete(emailSequenceSends).where(and(
-    inArray(emailSequenceSends.enrollmentId, enrollmentIds),
-    eq(emailSequenceSends.status, 'sending'),
-    lt(emailSequenceSends.sentAt, new Date(Date.now() - 60 * 60 * 1000)),
-  ));
+  // Claims abandonados ('sending' há mais de 1h: a execução morreu entre o claim e o
+  // resultado). O e-mail PODE ter saído: vira 'uncertain' e a inscrição é pausada, sem
+  // reenvio automático. Retomar a inscrição pula esse passo.
+  const abandoned = await db.update(emailSequenceSends)
+    .set({ status: 'uncertain', error: 'abandoned' })
+    .where(and(
+      inArray(emailSequenceSends.enrollmentId, enrollmentIds),
+      eq(emailSequenceSends.status, 'sending'),
+      lt(emailSequenceSends.sentAt, new Date(Date.now() - 60 * 60 * 1000)),
+    ))
+    .returning({ enrollmentId: emailSequenceSends.enrollmentId, stepId: emailSequenceSends.stepId });
+  const pausedNow = new Set<number>();
+  for (const a of abandoned) {
+    const e = dueEnrollments.find(d => d.id === a.enrollmentId);
+    if (!e || stepsBySequence.get(e.sequenceId)?.[e.currentStep]?.id !== a.stepId) continue;
+    await updateIfUnchanged(e.id, e.currentStep, { status: 'paused' });
+    pausedNow.add(e.id);
+  }
 
   // Base time of each enrollment's CURRENT cycle. For recurring sequences
   // (repeat=true) this is bumped every time the loop restarts; sends from
@@ -482,7 +538,10 @@ export async function processSequenceEnrollments(opts?: { enrollmentIds?: number
     cycleStartByEnrollment.set(e.id, (e.cycleStartedAt ?? e.enrolledAt).getTime());
   }
 
-  const existingSends = await db.select({
+  const allSends = await db.select({
+    id: emailSequenceSends.id,
+    error: emailSequenceSends.error,
+    cycleStartedAt: emailSequenceSends.cycleStartedAt,
     enrollmentId: emailSequenceSends.enrollmentId,
     stepId: emailSequenceSends.stepId,
     status: emailSequenceSends.status,
@@ -490,10 +549,17 @@ export async function processSequenceEnrollments(opts?: { enrollmentIds?: number
     messageId: emailSequenceSends.messageId,
     sentAt: emailSequenceSends.sentAt,
   }).from(emailSequenceSends)
-    .where(and(
-      inArray(emailSequenceSends.enrollmentId, enrollmentIds),
-      eq(emailSequenceSends.status, 'sent'),
-    ));
+    .where(inArray(emailSequenceSends.enrollmentId, enrollmentIds));
+  const existingSends = allSends.filter(s => s.status === 'sent');
+
+  // Linhas não entregues do ciclo atual (mesma chave do índice único de envios).
+  const unsentByKey = new Map<string, typeof allSends[number]>();
+  for (const s of allSends) {
+    if (s.status === 'sent') continue;
+    const cycleStart = cycleStartByEnrollment.get(s.enrollmentId);
+    if (cycleStart === undefined || (s.cycleStartedAt ?? s.sentAt).getTime() < cycleStart) continue;
+    unsentByKey.set(`${s.enrollmentId}:${s.stepId}:${s.retryNumber}`, s);
+  }
 
   // Build map: enrollmentId → stepId → { maxRetryNumber, messageIds[] }.
   // Only sends belonging to the enrollment's current cycle are considered.
@@ -523,9 +589,22 @@ export async function processSequenceEnrollments(opts?: { enrollmentIds?: number
 
   type Enrollment = typeof dueEnrollments[number];
   type StepInfo = typeof allSteps[number];
-  const sendable: { enrollment: Enrollment; step: StepInfo; retryNumber: number; subjectOverride?: string }[] = [];
+  const sendable: {
+    enrollment: Enrollment; step: StepInfo; retryNumber: number; subjectOverride?: string;
+    failed?: typeof allSends[number];
+  }[] = [];
+
+  // Enfileira o envio, a menos que já exista uma linha não entregue que encerre o passo.
+  // true = encerrado sem enviar ('uncertain' retomada por uma pessoa, ou 'skipped' órfã).
+  const enqueue = (enrollment: Enrollment, step: StepInfo, retryNumber: number, subjectOverride?: string): boolean => {
+    const row = unsentByKey.get(`${enrollment.id}:${step.id}:${retryNumber}`);
+    if (row?.status === 'uncertain' || row?.status === 'skipped') return true;
+    sendable.push({ enrollment, step, retryNumber, subjectOverride, failed: row?.status === 'failed' ? row : undefined });
+    return false;
+  };
 
   for (const original of dueEnrollments) {
+    if (pausedNow.has(original.id)) continue;
     let enrollment: Enrollment = original;
     const steps = stepsBySequence.get(enrollment.sequenceId) ?? [];
     const seq = sequenceById.get(enrollment.sequenceId);
@@ -537,15 +616,12 @@ export async function processSequenceEnrollments(opts?: { enrollmentIds?: number
         if (seq?.repeat && seq.repeatIntervalDays) {
           const newCycleStart = new Date(now.getTime() + seq.repeatIntervalDays * 24 * 60 * 60 * 1000);
           const nextSendAt = computeNextSendAt(newCycleStart, steps, 0);
+          const expected = enrollment.currentStep;
           enrollment = { ...enrollment, currentStep: 0, cycleStartedAt: newCycleStart, nextSendAt, status: 'active' };
-          await db.update(emailSequenceEnrollments)
-            .set({ currentStep: 0, cycleStartedAt: newCycleStart, nextSendAt, status: 'active', updatedAt: new Date() })
-            .where(eq(emailSequenceEnrollments.id, enrollment.id));
+          if (!await updateIfUnchanged(enrollment.id, expected, { currentStep: 0, cycleStartedAt: newCycleStart, nextSendAt })) break;
           continue;
         }
-        await db.update(emailSequenceEnrollments)
-          .set({ status: 'completed', nextSendAt: null, updatedAt: new Date() })
-          .where(eq(emailSequenceEnrollments.id, enrollment.id));
+        if (!await updateIfUnchanged(enrollment.id, enrollment.currentStep, { status: 'completed', nextSendAt: null })) break;
         result.completed++;
         if (enrollment.taskId && enrollment.email) {
           try {
@@ -564,6 +640,8 @@ export async function processSequenceEnrollments(opts?: { enrollmentIds?: number
       // Check if this step was already sent (retry scenario).
       const sendKey = `${enrollment.id}:${step.id}`;
       const priorSends = sendsByEnrollmentStep.get(sendKey);
+      // Passo encerrado sem envio por aqui: o seguinte espera a própria data.
+      let closedUnsent = false;
 
       if (priorSends && priorSends.maxRetryNumber >= 0) {
         // Step was already sent at least once. Evaluate retry logic.
@@ -572,11 +650,8 @@ export async function processSequenceEnrollments(opts?: { enrollmentIds?: number
           if (!wasOpened && priorSends.maxRetryNumber < step.maxRetries) {
             // Not opened + retries remaining → resend with incremented retry number.
             const retryNum = priorSends.maxRetryNumber + 1;
-            sendable.push({
-              enrollment, step, retryNumber: retryNum,
-              subjectOverride: step.retrySubject || undefined,
-            });
-            break;
+            if (!enqueue(enrollment, step, retryNum, step.retrySubject || undefined)) break;
+            closedUnsent = true;
           }
         }
         // Opened, or max retries reached, or retry not enabled → advance to next step.
@@ -584,22 +659,22 @@ export async function processSequenceEnrollments(opts?: { enrollmentIds?: number
         const cycleStart = enrollment.cycleStartedAt ?? enrollment.enrolledAt;
         const nextSendAt = computeNextSendAt(cycleStart, steps, newCurrentStep);
         const newStatus = nextSendAt ? 'active' : 'completed';
+        const expected = enrollment.currentStep;
         enrollment = { ...enrollment, currentStep: newCurrentStep, nextSendAt, status: newStatus };
-        await db.update(emailSequenceEnrollments)
-          .set({ currentStep: newCurrentStep, nextSendAt, status: newStatus, updatedAt: new Date() })
-          .where(eq(emailSequenceEnrollments.id, enrollment.id));
+        if (!await updateIfUnchanged(enrollment.id, expected, { currentStep: newCurrentStep, nextSendAt, status: newStatus })) break;
         if (newStatus === 'completed') { result.completed++; break; }
+        if (closedUnsent && nextSendAt! > now) break;
         continue;
       }
 
       // First send of this step — evaluate send condition.
       const eng = engMap.get(enrollment.id) ?? { opened: false, clicked: false };
       if (conditionMet(step.sendCondition, eng)) {
-        sendable.push({ enrollment, step, retryNumber: 0 });
-        break;
+        if (!enqueue(enrollment, step, 0)) break;
+        closedUnsent = true;
       }
 
-      // Condition not met — skip this step.
+      // Condition not met (ou passo já encerrado sem envio) — skip this step.
       await db.insert(emailSequenceSends).values({
         enrollmentId: enrollment.id,
         stepId: step.id,
@@ -613,11 +688,10 @@ export async function processSequenceEnrollments(opts?: { enrollmentIds?: number
       const newCurrentStep = enrollment.currentStep + 1;
       const cycleStart = enrollment.cycleStartedAt ?? enrollment.enrolledAt;
       const nextSendAt = computeNextSendAt(cycleStart, steps, newCurrentStep);
-      const newStatus = nextSendAt ? 'active' : 'completed';
-      enrollment = { ...enrollment, currentStep: newCurrentStep, nextSendAt, status: newStatus };
-      await db.update(emailSequenceEnrollments)
-        .set({ currentStep: newCurrentStep, nextSendAt, status: newStatus, updatedAt: new Date() })
-        .where(eq(emailSequenceEnrollments.id, enrollment.id));
+      const expected = enrollment.currentStep;
+      enrollment = { ...enrollment, currentStep: newCurrentStep, nextSendAt };
+      if (!await updateIfUnchanged(enrollment.id, expected, { currentStep: newCurrentStep, nextSendAt })) break;
+      if (closedUnsent && nextSendAt && nextSendAt > now) break;
     }
   }
 
@@ -633,12 +707,15 @@ export async function processSequenceEnrollments(opts?: { enrollmentIds?: number
     }
   }
 
+  // Isolados primeiro na ordem de fila, um por chamada ao provedor (ver needsIsolation).
+  sendable.sort((a, b) => Number(needsIsolation(b.failed?.error)) - Number(needsIsolation(a.failed?.error)));
+
   let i = 0;
   while (i < sendable.length) {
     // Reserve daily quota BEFORE sending (atomic) so concurrent crons can't both
     // spend the same remaining quota and blow the daily cap. The reservation
     // walks the account cascade for us.
-    const want = Math.min(100, sendable.length - i);
+    const want = needsIsolation(sendable[i].failed?.error) ? 1 : Math.min(100, sendable.length - i);
     const reserved = await reserveSendQuota(want);
     if (!reserved) {
       result.quotaExhausted = true;
@@ -655,8 +732,9 @@ export async function processSequenceEnrollments(opts?: { enrollmentIds?: number
     // cron — or a re-run after a timeout that already sent this step — conflicts
     // and is filtered out here, so each step's e-mail goes out at most once.
     // Only rows we actually claimed (returned) are sent.
-    const claimRows = await db.insert(emailSequenceSends)
-      .values(batch.map(it => ({
+    const fresh = batch.filter(it => !it.failed);
+    const claimRows = fresh.length === 0 ? [] : await db.insert(emailSequenceSends)
+      .values(fresh.map(it => ({
         enrollmentId: it.enrollment.id,
         stepId: it.step.id,
         status: 'sending',
@@ -676,6 +754,29 @@ export async function processSequenceEnrollments(opts?: { enrollmentIds?: number
     for (const r of claimRows) {
       claimIdByKey.set(`${r.enrollmentId}:${r.stepId}:${r.retryNumber}`, r.id);
     }
+    // Nova tentativa: reaproveita a linha 'failed' (CAS, só uma execução leva).
+    for (const it of batch) {
+      if (!it.failed) continue;
+      const [row] = await db.update(emailSequenceSends)
+        .set({ status: 'sending', accountKey: account.key, sentAt: new Date() })
+        .where(and(eq(emailSequenceSends.id, it.failed.id), eq(emailSequenceSends.status, 'failed')))
+        .returning({ id: emailSequenceSends.id });
+      if (row) claimIdByKey.set(`${it.enrollment.id}:${it.step.id}:${it.retryNumber}`, row.id);
+    }
+
+    // Revalida imediatamente antes de enviar: cancelamento/pausa ou descadastro podem
+    // ter chegado depois da leitura inicial.
+    const current = await db.select({
+      id: emailSequenceEnrollments.id,
+      status: emailSequenceEnrollments.status,
+      currentStep: emailSequenceEnrollments.currentStep,
+    }).from(emailSequenceEnrollments)
+      .where(inArray(emailSequenceEnrollments.id, batch.map(it => it.enrollment.id)));
+    const currentById = new Map(current.map(c => [c.id, c]));
+    const suppressedRows = await db.select({ email: emailSuppressions.email })
+      .from(emailSuppressions)
+      .where(inArray(emailSuppressions.email, batch.map(it => it.enrollment.email.toLowerCase().trim())));
+    const suppressed = new Set(suppressedRows.map(r => r.email));
 
     const messages: BatchMessage[] = [];
     const batchMeta: { item: typeof sendable[number]; sendId: number }[] = [];
@@ -684,6 +785,14 @@ export async function processSequenceEnrollments(opts?: { enrollmentIds?: number
       const sendId = claimIdByKey.get(`${item.enrollment.id}:${item.step.id}:${item.retryNumber}`);
       if (sendId === undefined) continue; // already claimed by another run — skip
       const { enrollment, step, subjectOverride } = item;
+      const state = currentById.get(enrollment.id);
+      const optedOut = suppressed.has(enrollment.email.toLowerCase().trim());
+      if (optedOut || state?.status !== 'active' || state.currentStep !== enrollment.currentStep) {
+        // Nada saiu: libera o claim para não travar o passo caso a inscrição seja retomada.
+        await db.delete(emailSequenceSends).where(eq(emailSequenceSends.id, sendId));
+        if (optedOut) await updateIfUnchanged(enrollment.id, enrollment.currentStep, { status: 'cancelled', nextSendAt: null });
+        continue;
+      }
       const unsubUrl = `${unsubBase}/api/unsubscribe?t=${enrollment.unsubToken}`;
       const signatureHtml = enrollment.replyTo ? signatureMap.get(enrollment.replyTo.toLowerCase()) : undefined;
       const subject = subjectOverride
@@ -704,9 +813,11 @@ export async function processSequenceEnrollments(opts?: { enrollmentIds?: number
       const results = await sendBatch(account, messages);
       for (let j = 0; j < batchMeta.length; j++) {
         const { item, sendId } = batchMeta[j];
-        const { enrollment, step, retryNumber } = item;
+        const { enrollment, step, retryNumber, failed } = item;
         const sendResult = results[j];
         const steps = stepsBySequence.get(enrollment.sequenceId) ?? [];
+        const outcome = sendResult.ok ? 'sent' : classifySendError(sendResult.error);
+        const attempt = attemptsOf(failed?.error) + 1;
 
         if (sendResult.ok) {
           result.sent++;
@@ -714,39 +825,38 @@ export async function processSequenceEnrollments(opts?: { enrollmentIds?: number
         } else {
           result.failed++;
           // Only definitive provider rejections free their reserved slot;
-          // timeouts/unknown ('network_error') keep it (the mail may have gone).
-          if (sendResult.error !== 'network_error') confirmedFailures++;
+          // uncertain outcomes keep it (the mail may have gone).
+          if (outcome !== 'uncertain') confirmedFailures++;
         }
 
         // Finalize the claim row inserted above (was 'sending').
         await db.update(emailSequenceSends)
           .set({
-            status: sendResult.ok ? 'sent' : 'failed',
+            status: outcome === 'sent' || outcome === 'uncertain' ? outcome : 'failed',
             accountKey: account.key,
             messageId: sendResult.messageId,
-            error: sendResult.error,
+            error: outcome === 'retry' ? `t${attempt}:${sendResult.error}` : sendResult.error,
           })
           .where(eq(emailSequenceSends.id, sendId));
 
-        // Decide next state: if retry is enabled and we haven't exhausted retries,
-        // keep currentStep the same and schedule retry check. Otherwise advance.
-        const shouldScheduleRetry = sendResult.ok && step.retryIfNotOpened && retryNumber < step.maxRetries;
-
-        if (shouldScheduleRetry) {
-          const retryAt = new Date(now.getTime() + step.retryDelayHours * 60 * 60 * 1000);
-          await db.update(emailSequenceEnrollments)
-            .set({ nextSendAt: retryAt, updatedAt: new Date() })
-            .where(eq(emailSequenceEnrollments.id, enrollment.id));
+        // Só avança com envio confirmado. Todas as escritas são CAS.
+        let next: Partial<typeof emailSequenceEnrollments.$inferInsert>;
+        if (outcome === 'blocked') {
+          next = { status: 'cancelled', nextSendAt: null };
+        } else if (outcome === 'uncertain' || (outcome === 'retry' && attempt >= MAX_SEND_ATTEMPTS)) {
+          next = { status: 'paused' };
+        } else if (outcome === 'retry') {
+          next = { nextSendAt: new Date(now.getTime() + RETRY_BACKOFF_HOURS[attempt - 1] * 60 * 60 * 1000) };
+        } else if (step.retryIfNotOpened && retryNumber < step.maxRetries) {
+          next = { nextSendAt: new Date(now.getTime() + step.retryDelayHours * 60 * 60 * 1000) };
         } else {
           const newCurrentStep = enrollment.currentStep + 1;
           const cycleStart = enrollment.cycleStartedAt ?? enrollment.enrolledAt;
           const nextSendAt = computeNextSendAt(cycleStart, steps, newCurrentStep);
-          const newStatus = nextSendAt ? 'active' : 'completed';
-          if (newStatus === 'completed') result.completed++;
-          await db.update(emailSequenceEnrollments)
-            .set({ currentStep: newCurrentStep, nextSendAt, status: newStatus, updatedAt: new Date() })
-            .where(eq(emailSequenceEnrollments.id, enrollment.id));
+          next = { currentStep: newCurrentStep, nextSendAt, status: nextSendAt ? 'active' : 'completed' };
         }
+        const applied = await updateIfUnchanged(enrollment.id, enrollment.currentStep, next);
+        if (applied && next.status === 'completed') result.completed++;
       }
     }
 
