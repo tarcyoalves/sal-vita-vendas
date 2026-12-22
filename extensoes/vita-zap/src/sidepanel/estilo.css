@@ -3,18 +3,19 @@
   --azul-hover: #144ba6;
   --azul-suave: #ebf3ff;
   --azul-borda: #bfdbfe;
-  --fundo: #f8fafc;
+  --fundo: #f1f2f4;
   --cartao: #ffffff;
-  --texto: #1e293b;
-  --suave: #64748b;
-  --borda: #e2e8f0;
+  --texto: #161c2a;
+  --suave: #586172;
+  --borda: #e4e7ec;
   --borda-foco: #2563eb;
   --erro: #dc2626;
   --erro-fundo: #fef2f2;
   --erro-borda: #fecaca;
-  --aviso: #d97706;
+  --erro-texto: #b31032;
+  --aviso: #995009;
   --aviso-fundo: #fffbeb;
-  --ok: #16a34a;
+  --ok: #15803d;
   --ok-fundo: #f0fdf4;
   --balao: #dcfce7;
   --zap-verde: #00a884;
@@ -40,6 +41,7 @@
     --erro: #ef4444;
     --erro-fundo: #450a0a;
     --erro-borda: #7f1d1d;
+    --erro-texto: #fecaca;
     --aviso: #f59e0b;
     --aviso-fundo: #451a03;
     --ok: #22c55e;
@@ -60,6 +62,7 @@ body {
   font: 13.5px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   background: var(--fundo);
   color: var(--texto);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -72,11 +75,10 @@ body {
 .topo {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--borda);
+  margin-bottom: 14px;
 }
 
 .topo-marca {
@@ -89,22 +91,21 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: var(--zap-verde);
+  width: 27px;
+  height: 27px;
+  border-radius: 9px;
+  background: var(--azul);
   color: #ffffff;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: -0.02em;
-  box-shadow: 0 1px 2px rgba(0, 168, 132, 0.3);
 }
 
 .topo strong {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
   color: var(--azul);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -121,10 +122,9 @@ body {
 .selo {
   font-size: 11px;
   color: var(--suave);
-  background: var(--fundo);
-  padding: 2px 8px;
+  background: var(--cartao);
+  padding: 4px 9px;
   border-radius: 12px;
-  border: 1px solid var(--borda);
   white-space: nowrap;
 }
 
@@ -158,14 +158,19 @@ body {
 .abas {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  margin-bottom: 12px;
+  gap: 4px;
+  margin-bottom: 14px;
 }
 
+/* 0.7.98: cada linha é um trilho branco; a aba aberta é uma pastilha cheia. */
 .abas-linha {
   display: flex;
-  gap: 5px;
+  gap: 2px;
   width: 100%;
+  padding: 3px;
+  border-radius: 18px;
+  background: var(--cartao);
+  box-shadow: var(--sombra-sm);
 }
 
 .abas button {
@@ -173,12 +178,12 @@ body {
   flex: 1 1 auto;
   min-width: 0;
   white-space: nowrap;
-  padding: 6px 6px;
+  padding: 6px 5px;
   font-size: 12px;
   font-weight: 500;
-  border-radius: 7px;
-  background: var(--cartao);
-  border: 1px solid var(--borda);
+  border-radius: 15px;
+  background: transparent;
+  border: 1px solid transparent;
   color: var(--texto);
   cursor: pointer;
   transition: var(--transicao);
@@ -188,34 +193,61 @@ body {
   text-align: center;
   overflow: visible;
   line-height: 1.25;
-  box-shadow: var(--sombra-sm);
 }
 
-.abas button:hover {
+.abas button:hover:not(:disabled) {
   background: var(--fundo);
-  border-color: #cbd5e1;
-  color: var(--azul);
+  border-color: transparent;
 }
 
-.abas button.ativa {
+.abas button.ativa,
+.abas button.ativa:hover:not(:disabled) {
   background: var(--azul);
-  border-color: var(--azul);
   color: #ffffff;
   font-weight: 600;
-  box-shadow: 0 2px 5px rgba(12, 54, 128, 0.25);
 }
 
 .abas button.alerta {
-  color: var(--erro);
-  border-color: rgba(220, 38, 38, 0.4);
+  background: var(--erro-fundo);
+  color: var(--erro-texto);
   font-weight: 600;
 }
 
-.abas button.ativa.alerta {
-  background: var(--erro);
-  border-color: var(--erro);
+.abas button.ativa.alerta,
+.abas button.ativa.alerta:hover:not(:disabled) {
+  background: #b31032;
   color: #ffffff;
-  box-shadow: 0 2px 5px rgba(220, 38, 38, 0.25);
+}
+
+/* Janela larga: os três trilhos ficam lado a lado enquanto couberem. */
+@media (min-width: 750px) {
+  .abas {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .abas-linha {
+    width: auto;
+    flex: 1 0 max-content;
+  }
+  .abas button {
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 399px) {
+  .app {
+    padding: 9px;
+  }
+  .abas button {
+    font-size: 11.5px;
+    padding-inline: 2px;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--borda-foco);
+  outline-offset: 2px;
 }
 
 /* Estrutura de Seções e Cartões */
@@ -226,9 +258,9 @@ section > * + * {
 .cartao {
   background: var(--cartao);
   border: 1px solid var(--borda);
-  border-radius: 10px;
+  border-radius: 14px;
   padding: 12px;
-  box-shadow: var(--sombra-card);
+  box-shadow: var(--sombra-sm);
 }
 
 .cartao h3 {
@@ -312,7 +344,7 @@ button {
   font: inherit;
   padding: 6px 12px;
   border: 1px solid var(--borda);
-  border-radius: 6px;
+  border-radius: 9px;
   background: var(--cartao);
   color: var(--texto);
   cursor: pointer;
@@ -876,8 +908,8 @@ button.pequeno {
 .hoje-numero {
   font-size: 26px;
   font-weight: 700;
-  line-height: 1;
-  color: var(--azul);
+  line-height: 1.1;
+  color: var(--texto);
 }
 .hoje-alerta {
   margin-bottom: 8px;
@@ -948,8 +980,11 @@ button.pequeno {
 
 .funil-modo {
   display: flex;
-  gap: 5px;
+  gap: 2px;
   margin-top: 8px;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--fundo);
 }
 
 .funil-modo button {
@@ -957,15 +992,18 @@ button.pequeno {
   min-width: 0;
   padding: 5px 6px;
   font-size: 12px;
-  background: var(--cartao);
-  color: var(--texto);
-  border: 1px solid var(--borda);
+  border-radius: 17px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--suave);
 }
 
 .funil-modo button.ativa {
-  background: var(--azul);
-  border-color: var(--azul);
-  color: #ffffff;
+  background: var(--cartao);
+  border-color: var(--borda);
+  color: var(--texto);
+  font-weight: 600;
+  box-shadow: var(--sombra-sm);
 }
 
 /* Abas das etapas: quebram em 2 linhas quando faltar largura (nunca estouram para o lado). */
@@ -977,9 +1015,15 @@ button.pequeno {
 }
 
 .funil-abas button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 5px;
   min-width: 0;
-  padding: 6px 4px;
+  padding: 7px 4px;
   font-size: 12px;
+  border-radius: 10px;
   background: var(--cartao);
   color: var(--texto);
   border: 1px solid var(--borda);
@@ -987,8 +1031,20 @@ button.pequeno {
 }
 
 .funil-abas button.ativa {
-  background: var(--azul-suave);
   font-weight: 600;
+}
+
+.funil-aba-nome {
+  overflow-wrap: anywhere;
+}
+
+/* Bolinha na cor da etapa (abas e colunas). */
+.funil-ponto {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
 }
 
 .funil-aba-n {
@@ -1137,6 +1193,9 @@ button.pequeno {
 }
 
 .funil-coluna h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0 0 8px;
   padding-bottom: 4px;
   font-size: 13px;
@@ -1465,3 +1524,53 @@ button.mini { padding: 1px 8px; font-size: 12px; }
 .lembrar-de-novo p { margin: 0 0 4px; }
 /* "Lembrar de novo?" fica à vista logo acima do Desfazer, mesmo com o quadro comprido. */
 .cartao.lembrar-de-novo { position: sticky; bottom: 56px; z-index: 2; box-shadow: var(--sombra-hover); }
+
+/* 0.7.98: título da tela (Hoje e Funil) */
+.vz-titulo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; margin-bottom: 10px; }
+.vz-titulo h2 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.25; letter-spacing: -0.03em; }
+.vz-titulo time { color: var(--suave); font-size: 12px; }
+.frete { border-radius: 12px; }
+.funil-total strong { font-size: 24px; letter-spacing: -0.02em; }
+.hoje-alertas { border-color: var(--erro-borda); }
+.hoje-alertas h3 { color: var(--erro-texto); }
+
+/* 0.7.98: os indicadores de Hoje em grade. Cada quadro segue com o texto de contexto e todos os botões;
+   o número também é um atalho. Os quadros são filhos diretos da seção, que vira a grade. */
+section[aria-label='Hoje'] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+section[aria-label='Hoje'] > * { grid-column: 1 / -1; min-width: 0; margin: 0; }
+section[aria-label='Hoje'] > [data-cartao] { --tinta: #2f6fd6; position: relative; display: flex; flex-direction: column; gap: 4px; grid-column: span 1; padding: 10px; }
+section[aria-label='Hoje'] > [data-cartao='sai'] { grid-column: 1 / -1; --tinta: #22895c; }
+section[aria-label='Hoje'] > [data-cartao='precisa'] { --tinta: #e8731c; }
+section[aria-label='Hoje'] > [data-cartao='julgar'] { --tinta: #8562d5; }
+section[aria-label='Hoje'] > [data-cartao='sumindo'] { --tinta: #d9447a; }
+[data-cartao] .hoje-topo { flex-direction: column; align-items: flex-start; gap: 2px; }
+[data-cartao] .hoje-topo h3 { margin: 0; font-size: 12px; color: var(--suave); }
+[data-cartao] button.hoje-numero { padding: 0 6px 0 0; border: 0; background: transparent; font-size: 26px; font-weight: 700; }
+[data-cartao] button.hoje-numero:hover { color: var(--azul); }
+[data-cartao] .ajuda { margin: 0; font-size: 11.5px; overflow-wrap: anywhere; }
+[data-cartao] .botoes { margin-top: auto; padding-top: 4px; }
+[data-cartao]::after { content: ''; position: absolute; top: 34px; right: 9px; width: 48px; height: 24px; pointer-events: none;
+  background: radial-gradient(circle, var(--tinta) 1.45px, transparent 1.7px) 100% 100% / 6px 6px;
+  mask-image: linear-gradient(145deg, transparent 6%, rgba(0, 0, 0, 0.15) 35%, black 87%); }
+@media (prefers-color-scheme: dark) {
+  [data-cartao] button.hoje-numero:hover { color: #93c5fd; }
+}
+@media (min-width: 750px) {
+  section[aria-label='Hoje'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  section[aria-label='Hoje'] > [data-cartao='sai'] { grid-column: 1 / -1; }
+}
+@media (min-width: 940px) {
+  section[aria-label='Hoje'] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  section[aria-label='Hoje'] > [data-cartao='sai'] { grid-column: span 1; }
+}
+
+/* 0.7.98: topo do Funil em duas colunas na janela larga */
+@media (min-width: 750px) {
+  .funil-topo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; align-items: end; }
+  .funil-topo > * { grid-column: 1 / -1; min-width: 0; margin: 0; }
+  .funil-topo > .funil-total, .funil-topo > .funil-parados, .funil-topo > .busca-bloco, .funil-topo > .funil-controles { grid-column: span 1; }
+}
+.hoje-alertas .lista { margin: 0; }
+.hoje-alertas .lista li { padding: 0; }
+.hoje-alertas .aviso { display: block; }
+.funil-parados select { color: var(--texto); background: var(--fundo); border: 1px solid var(--borda); border-radius: 8px; }

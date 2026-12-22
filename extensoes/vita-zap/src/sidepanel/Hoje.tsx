@@ -99,12 +99,12 @@ export function Hoje({ db, ativa, logadoNoCrm, ir, crm, verFase, abrirFunil }: P
   if (!resumo) return <p className="carregando">Carregando…</p>;
 
   return (
+    <>
+    <div className="vz-titulo">
+      <h2>Hoje</h2>
+      <time>{new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'America/Fortaleza' })}</time>
+    </div>
     <section aria-label="Hoje">
-      {linhaAtividade && (
-        <p className="ajuda" data-atividade-hoje title="O dono vê estes números no painel do CRM. Contam as mensagens que você mandou em conversas individuais, os lembretes que agendou, os leads que criou e as fases que mudou.">
-          {linhaAtividade}
-        </p>
-      )}
       {resumo.alertas.length > 0 && (
         <div className="cartao hoje-alertas" aria-label="Avisos">
           <h3>Atenção ({resumo.alertas.length})</h3>
@@ -121,18 +121,11 @@ export function Hoje({ db, ativa, logadoNoCrm, ir, crm, verFase, abrirFunil }: P
         </div>
       )}
       {crm && <Triagem db={db} crm={crm} ativa={ativa} />}
-      {crm && <SumiuDoWhatsapp db={db} crm={crm} ativa={ativa} irParaPrevia={() => ir('previa')} />}
-      {crm && (
-        <>
-          <NaFase crm={crm} fase="negociando" titulo="Em negociação" mostrarVazio verTodos={(f) => verFase?.(f)} abrirFunil={abrirFunil} />
-          <NaFase crm={crm} fase="orcamento" titulo="Orçamento" mostrarVazio={false} verTodos={(f) => verFase?.(f)} />
-        </>
-      )}
       {resumo.cartoes.map((c) => (
         <div key={c.id} className="cartao hoje-cartao" aria-label={c.titulo} data-cartao={c.id}>
           <div className="hoje-topo">
             <h3>{c.titulo}</h3>
-            <span className="hoje-numero" aria-label={`${c.numero} em ${c.titulo}`}>{c.numero}</span>
+            <button type="button" className="hoje-numero" aria-label={`${c.numero} em ${c.titulo}: abrir`} title="Abrir" onClick={() => ir(c.destino)}>{c.numero}</button>
           </div>
           <p className="ajuda">{c.detalhe}</p>
           <div className="botoes">
@@ -143,7 +136,20 @@ export function Hoje({ db, ativa, logadoNoCrm, ir, crm, verFase, abrirFunil }: P
           </div>
         </div>
       ))}
+      {linhaAtividade && (
+        <p className="ajuda" data-atividade-hoje title="O dono vê estes números no painel do CRM. Contam as mensagens que você mandou em conversas individuais, os lembretes que agendou, os leads que criou e as fases que mudou.">
+          {linhaAtividade}
+        </p>
+      )}
+      {crm && <SumiuDoWhatsapp db={db} crm={crm} ativa={ativa} irParaPrevia={() => ir('previa')} />}
+      {crm && (
+        <>
+          <NaFase crm={crm} fase="negociando" titulo="Em negociação" mostrarVazio verTodos={(f) => verFase?.(f)} abrirFunil={abrirFunil} />
+          <NaFase crm={crm} fase="orcamento" titulo="Orçamento" mostrarVazio={false} verTodos={(f) => verFase?.(f)} />
+        </>
+      )}
       {resumo.alertas.length === 0 && <p className="info">Nenhum erro nem pausa ativa: CRM e IA responderam na última tentativa.</p>}
     </section>
+    </>
   );
 }

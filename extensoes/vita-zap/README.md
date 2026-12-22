@@ -690,6 +690,17 @@ O WhatsApp Web só mostra as conversas recentes. Antes, um cliente com quem voc�
 
 **Verificado (0.7.82):** testes automáticos (`tests/memoria-contato-082`, `memoria-crm-082`, `memoria-painel-082`, `retorno-sugerido-082`) e uma rodada ponta a ponta com a extensão real no Chrome contra o WhatsApp falso do harness (varrer com a conversa, varrer de novo sem ela: data preservada, marca, lista). **Não validado:** o WhatsApp Web real (a busca com termo e a seção "Contatos" reais), o envio de campanha a quem saiu, e a abertura pelo telefone no WhatsApp real.
 
+### 3.31 Visual do painel unificado (v0.7.98)
+
+Junta o que ficou melhor nas duas 0.7.97 (a deste repositório e a feita por outra IA, "Astra"). Só aparência (painel lateral e abas no WhatsApp); nenhuma regra de envio, leitura ou CRM mudou.
+
+- **Abas em trilhos:** cada uma das três linhas é uma faixa branca e a aba aberta é uma pastilha azul. Em janela larga (750 px ou mais) as linhas ficam lado a lado.
+- **Hoje:** título com a data; os cinco indicadores viram uma grade (o número também abre a aba), mantendo o texto de contexto e todos os botões.
+- **Funil:** título, bolinha na cor de cada etapa, escolha "Uma etapa por vez / Ver todas as colunas" em controle segmentado e topo em duas colunas na janela larga.
+- **No WhatsApp:** as abas viram pílulas nas cores dos chips do próprio WhatsApp, respeitando o tema claro e o escuro.
+- **Leitura:** fundo neutro, cartões mais arredondados, cores de aviso com mais contraste e contorno de foco visível no teclado. O tema escuro continua.
+
+
 ## 4. Política de proteção (embutida)
 
 | Regra | Valor | Onde |

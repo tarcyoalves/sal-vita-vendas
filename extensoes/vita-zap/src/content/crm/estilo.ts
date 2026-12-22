@@ -2,11 +2,11 @@
 // arredondados; tema claro e escuro conforme o WhatsApp (atributo data-tema no host).
 
 export const ESTILO = `
-:host { all: initial; display: block; font-family: inherit; font-size: 13px; line-height: 1.35; color: #111b21;
+:host { all: initial; color-scheme: light; display: block; font-family: inherit; font-size: 13px; line-height: 1.35; color: #111b21;
   --verde: #00a884; --texto: #111b21; --suave: #667781; --fundo: #ffffff; --fundo2: #f0f2f5; --borda: #e9edef; --hover: #f5f6f6;
   --texto-aba: #3b4a54; --chip-borda: #d1d7db; --chip-ativo-fundo: #d9fdd3; --chip-ativo-texto: #0a6c46;
   --perigo: #d93025; --aviso: #8a5a00; --aviso-fundo: #fff4d6; --sombra: 0 2px 10px rgba(11,20,26,.25); }
-:host([data-tema="escuro"]) { color: #e9edef; --texto: #e9edef; --suave: #8696a0; --fundo: #111b21; --fundo2: #202c33; --borda: #222d34;
+:host([data-tema="escuro"]) { color-scheme: dark; color: #e9edef; --texto: #e9edef; --suave: #8696a0; --fundo: #111b21; --fundo2: #202c33; --borda: #222d34;
   --hover: #1a262d; --texto-aba: #aebac1; --chip-borda: #2f3b43; --chip-ativo-fundo: #103529; --chip-ativo-texto: #21c063; --perigo: #ff8a80; --aviso: #ffd27a; --aviso-fundo: #3a3020; --sombra: 0 2px 12px rgba(0,0,0,.6); }
 * { box-sizing: border-box; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
@@ -14,11 +14,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 
 /* Barra de abas */
 .barra { background: var(--fundo); border-bottom: 1px solid var(--borda); }
-.abas { display: flex; align-items: stretch; gap: 0; overflow-x: auto; scrollbar-width: none; padding: 0 6px; }
+.abas { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 5px 6px; }
 .abas::-webkit-scrollbar { display: none; }
-.aba { display: flex; align-items: center; gap: 5px; padding: 9px 8px 7px; white-space: nowrap; color: var(--suave); border-bottom: 3px solid transparent; font-weight: 500; font-size: 12.5px; }
+.aba { display: flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 999px; white-space: nowrap; color: var(--texto-aba); font-weight: 500; font-size: 12.5px; }
 .aba:hover { background: var(--hover); }
-.aba.ativa { color: var(--verde); border-bottom-color: var(--verde); font-weight: 600; }
+.aba.ativa { background: var(--chip-ativo-fundo); color: var(--chip-ativo-texto); font-weight: 600; }
 .n { min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--fundo2); color: var(--suave); font-size: 11px; line-height: 18px; text-align: center; font-weight: 600; }
 .aba.ativa .n { background: var(--verde); color: #fff; }
 .esp { flex: 1; }
@@ -165,16 +165,16 @@ select.campo.mini { width: auto; padding: 1px 4px; font-size: 11px; }
 .topo { display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 12px 0 10px; background: var(--fundo); border-bottom: 1px solid var(--borda); font-size: 14px; color: var(--texto-aba); }
 :host(.flutuando) .topo { box-shadow: 0 4px 14px rgba(11,20,26,.28); }
 .logo { flex: 0 0 auto; display: inline-flex; margin-right: 6px; }
-.topo-abas { flex: 0 1 auto; min-width: 0; display: flex; align-items: stretch; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.topo-abas { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 0; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .topo-abas::-webkit-scrollbar { display: none; }
-.taba { position: relative; display: flex; align-items: center; gap: 5px; padding: 3px 14px 0 16px; white-space: nowrap; color: var(--texto-aba); font-weight: 500; border-bottom: 3px solid transparent; }
+.taba { position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 14px 0 16px; border-radius: 999px; white-space: nowrap; color: var(--texto-aba); font-weight: 500; }
 .taba:hover { background: var(--hover); }
 .taba .n { color: #8696a0; font-weight: 500; }
-.taba.ativa { color: var(--verde); border-bottom-color: var(--verde); font-weight: 600; }
+.taba.ativa { background: var(--chip-ativo-fundo); color: var(--chip-ativo-texto); font-weight: 600; }
 .taba.alerta .n { color: var(--perigo); font-weight: 700; }
 .taba.alerta.ativa .n { color: var(--perigo); opacity: 1; }
-.taba.ativa .n { color: var(--verde); opacity: .75; }
-.taba .ponto { position: absolute; left: 6px; top: 15px; width: 6px; height: 6px; border-radius: 50%; background: var(--verde); }
+.taba.ativa .n { color: var(--chip-ativo-texto); opacity: .8; }
+.taba .ponto { position: absolute; left: 6px; top: 13px; width: 6px; height: 6px; border-radius: 50%; background: var(--verde); }
 .taba .fase { width: 8px; height: 8px; border-radius: 2px; flex: 0 0 auto; }
 .topo-esp { flex: 1 1 auto; min-width: 8px; }
 .topo-dir { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; }

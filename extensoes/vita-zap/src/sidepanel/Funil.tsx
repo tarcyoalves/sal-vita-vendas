@@ -541,6 +541,9 @@ export function Funil({ crm, db, etapaInicial }: { crm: CrmPainel; db: Banco; et
 
   return (
     <section aria-label="Funil">
+      <div className="vz-titulo">
+        <h2>Funil de vendas</h2>
+      </div>
       <div className="cartao funil-topo">
         <p className="funil-total">
           <strong>{totalNoFunil(colunas)}</strong> {totalNoFunil(colunas) === 1 ? 'contato' : 'contatos'} no funil
@@ -653,6 +656,7 @@ export function Funil({ crm, db, etapaInicial }: { crm: CrmPainel; db: Banco; et
                 style={e.id === etapa ? { borderColor: e.cor } : undefined}
                 onClick={() => guardar('funil.etapa', e.id, setEtapa)}
               >
+                <i className="funil-ponto" aria-hidden="true" style={{ background: e.cor }} />
                 <span className="funil-aba-nome">{e.rotulo}</span> <b className="funil-aba-n">{totais[e.id]}</b>
               </button>
             ))}
@@ -685,6 +689,7 @@ export function Funil({ crm, db, etapaInicial }: { crm: CrmPainel; db: Banco; et
                 }}
               >
                 <h3 style={{ borderBottomColor: corDaFase(e.id) }}>
+                  <i className="funil-ponto" aria-hidden="true" style={{ background: corDaFase(e.id) }} />
                   {e.rotulo} <b>{totais[e.id]}</b>
                 </h3>
                 {lista(e.id, true)}
