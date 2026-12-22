@@ -205,7 +205,9 @@ export const sellersRouter = router({
           throw new TRPCError({ code: 'BAD_REQUEST', message: 'Não é possível rebaixar o último administrador' });
         }
       }
-      const [updated] = await db.update(users).set({ role: input.role }).where(eq(users.id, seller.userId)).returning();
+      // Nunca `returning()` sem campos em `users`: devolveria passwordHash e o segredo TOTP.
+      const [updated] = await db.update(users).set({ role: input.role }).where(eq(users.id, seller.userId))
+        .returning({ id: users.id, name: users.name, email: users.email, role: users.role });
       invalidateUserCache(seller.userId);
       cacheInvalidate(`auth:me:${seller.userId}`);
       return updated;
