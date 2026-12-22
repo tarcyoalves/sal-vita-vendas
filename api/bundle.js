@@ -37498,19 +37498,17 @@ function passwordVersion(secret2, passwordHash) {
   return (0, import_crypto2.createHmac)("sha256", secret2).update(passwordHash).digest("hex").slice(0, 16);
 }
 function tokenMatchesPassword(decoded, currentPv) {
-  if (!decoded || typeof decoded !== "object") return false;
-  if (typeof decoded.pv === "string") return safeEqual(decoded.pv, currentPv);
-  if (decoded.pv !== void 0) return false;
-  return typeof decoded.iat === "number" && decoded.iat < PV_DEPLOY_TS + PV_LEGACY_GRACE_S;
+  return typeof decoded?.pv === "string" && safeEqual(decoded.pv, currentPv);
 }
-var import_crypto2, PV_DEPLOY_TS, PV_LEGACY_GRACE_S;
+function tokenNoCorpo(secFetchSite, token) {
+  return secFetchSite === "same-origin" || secFetchSite === "same-site" ? void 0 : token;
+}
+var import_crypto2;
 var init_sessionToken = __esm({
   "server/lib/sessionToken.ts"() {
     "use strict";
     import_crypto2 = require("crypto");
     init_safeEqual();
-    PV_DEPLOY_TS = Date.parse("2026-10-06T00:00:00Z") / 1e3;
-    PV_LEGACY_GRACE_S = 7 * 24 * 3600;
   }
 });
 
@@ -37615,6 +37613,9 @@ var init_auth = __esm({
       throw new Error("JWT_SECRET env var is required");
     }
     JWT_SECRET = process.env.JWT_SECRET;
+    if (JWT_SECRET.length < 32) {
+      console.warn("[auth] JWT_SECRET curto: use pelo menos 32 caracteres aleat\xF3rios.");
+    }
     CURRENT_ITERATIONS = 31e4;
     dummyHash = null;
   }
@@ -239097,6 +239098,7 @@ function emailEquals(column, email) {
 
 // server/routers/auth.ts
 init_clientIp();
+init_sessionToken();
 
 // server/lib/emergencyThrottle.ts
 function createEmergencyThrottle(now = Date.now) {
@@ -239159,7 +239161,7 @@ var EMERGENCIA_MAX_EMAIL = 10;
 var authRouter = router({
   me: publicProcedure.query(async ({ ctx }) => {
     if (!ctx.user) return null;
-    return cached(`auth:me:${ctx.user.id}`, 3e4, async () => {
+    const me = await cached(`auth:me:${ctx.user.id}`, 3e4, async () => {
       const [dbUser] = await db.select().from(users).where(eq(users.id, ctx.user.id));
       if (!dbUser) return null;
       return {
@@ -239170,10 +239172,11 @@ var authRouter = router({
         mustChangePassword: dbUser.mustChangePassword,
         // Dupla verificação (só admin usa): o painel mostra o aviso e, com a exigência ligada, leva à tela de segurança.
         totpEnabled: !!dbUser.totpEnabledAt,
-        mustSetupTotp: ctx.user.mustSetupTotp,
-        token: ctx.token
+        mustSetupTotp: ctx.user.mustSetupTotp
       };
     });
+    if (!me) return null;
+    return { ...me, token: tokenNoCorpo(ctx.req.headers["sec-fetch-site"], ctx.token) };
   }),
   login: publicProcedure.input(external_exports.object({ email: external_exports.string().email(), password: external_exports.string().min(1), totpCode: external_exports.string().max(40).optional() })).mutation(async ({ input, ctx }) => {
     const chavesLogin = {
@@ -239203,7 +239206,13 @@ var authRouter = router({
     ctx.res.setHeader("Set-Cookie", sessionCookieHeader(token));
     await db.update(users).set({ lastLoginIp: ctx.clientIp, lastLoginAt: /* @__PURE__ */ new Date() }).where(eq(users.id, user.id)).catch(() => {
     });
-    return { id: user.id, name: user.name, email: user.email, role: user.role, token };
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      token: tokenNoCorpo(ctx.req.headers["sec-fetch-site"], token)
+    };
   }),
   // ── Dupla verificação (TOTP) — só admin ───────────────────────────────────────
   totpStatus: adminProcedure.query(async ({ ctx }) => {
@@ -240378,7 +240387,8 @@ async function enrollInSequence(sequenceId2, opts2) {
       enrolledAt,
       nextSendAt,
       cycleStartedAt: enrolledAt
-    }).returning({ id: emailSequenceEnrollments.id });
+    }).onConflictDoNothing().returning({ id: emailSequenceEnrollments.id });
+    if (!inserted) return { enrolled: false, reason: "duplicate" };
     if (nextSendAt && nextSendAt <= /* @__PURE__ */ new Date()) {
       await processSequenceEnrollments({ enrollmentIds: [inserted.id] });
     }
@@ -240573,6 +240583,28 @@ async function flagEngagementByMessageId(messageId, eventType) {
     console.error("[automations] flagEngagementByMessageId failed:", safeErr(err));
   }
 }
+var MAX_SEND_ATTEMPTS = 3;
+var RETRY_BACKOFF_HOURS = [1, 6];
+function classifySendError(error) {
+  if (error === "blocked_domain") return "blocked";
+  const status = Number(/_(\d{3})$/.exec(error ?? "")?.[1]);
+  if (!status || status === 408 || status === 502 || status === 504) return "uncertain";
+  return "retry";
+}
+function attemptsOf(error) {
+  return Number(/^t(\d+):/.exec(error ?? "")?.[1] ?? 0);
+}
+function needsIsolation(error) {
+  return /_4(?!29)\d\d$/.test(error ?? "");
+}
+async function updateIfUnchanged(id2, expectedStep, set) {
+  const rows = await db.update(emailSequenceEnrollments).set({ ...set, updatedAt: /* @__PURE__ */ new Date() }).where(and(
+    eq(emailSequenceEnrollments.id, id2),
+    eq(emailSequenceEnrollments.status, "active"),
+    eq(emailSequenceEnrollments.currentStep, expectedStep)
+  )).returning({ id: emailSequenceEnrollments.id });
+  return rows.length > 0;
+}
 async function processSequenceEnrollments(opts2) {
   const result = {
     enrollmentsDue: 0,
@@ -240609,26 +240641,41 @@ async function processSequenceEnrollments(opts2) {
   const unsubBase = process.env.PUBLIC_APP_URL ?? "https://lembretes.salvitarn.com.br";
   const engMap = await enrollmentEngagementBatch(dueEnrollments.map((e4) => e4.id));
   const enrollmentIds = dueEnrollments.map((e4) => e4.id);
-  await db.delete(emailSequenceSends).where(and(
+  const abandoned = await db.update(emailSequenceSends).set({ status: "uncertain", error: "abandoned" }).where(and(
     inArray(emailSequenceSends.enrollmentId, enrollmentIds),
     eq(emailSequenceSends.status, "sending"),
     lt(emailSequenceSends.sentAt, new Date(Date.now() - 60 * 60 * 1e3))
-  ));
+  )).returning({ enrollmentId: emailSequenceSends.enrollmentId, stepId: emailSequenceSends.stepId });
+  const pausedNow = /* @__PURE__ */ new Set();
+  for (const a5 of abandoned) {
+    const e4 = dueEnrollments.find((d3) => d3.id === a5.enrollmentId);
+    if (!e4 || stepsBySequence.get(e4.sequenceId)?.[e4.currentStep]?.id !== a5.stepId) continue;
+    await updateIfUnchanged(e4.id, e4.currentStep, { status: "paused" });
+    pausedNow.add(e4.id);
+  }
   const cycleStartByEnrollment = /* @__PURE__ */ new Map();
   for (const e4 of dueEnrollments) {
     cycleStartByEnrollment.set(e4.id, (e4.cycleStartedAt ?? e4.enrolledAt).getTime());
   }
-  const existingSends = await db.select({
+  const allSends = await db.select({
+    id: emailSequenceSends.id,
+    error: emailSequenceSends.error,
+    cycleStartedAt: emailSequenceSends.cycleStartedAt,
     enrollmentId: emailSequenceSends.enrollmentId,
     stepId: emailSequenceSends.stepId,
     status: emailSequenceSends.status,
     retryNumber: emailSequenceSends.retryNumber,
     messageId: emailSequenceSends.messageId,
     sentAt: emailSequenceSends.sentAt
-  }).from(emailSequenceSends).where(and(
-    inArray(emailSequenceSends.enrollmentId, enrollmentIds),
-    eq(emailSequenceSends.status, "sent")
-  ));
+  }).from(emailSequenceSends).where(inArray(emailSequenceSends.enrollmentId, enrollmentIds));
+  const existingSends = allSends.filter((s4) => s4.status === "sent");
+  const unsentByKey = /* @__PURE__ */ new Map();
+  for (const s4 of allSends) {
+    if (s4.status === "sent") continue;
+    const cycleStart = cycleStartByEnrollment.get(s4.enrollmentId);
+    if (cycleStart === void 0 || (s4.cycleStartedAt ?? s4.sentAt).getTime() < cycleStart) continue;
+    unsentByKey.set(`${s4.enrollmentId}:${s4.stepId}:${s4.retryNumber}`, s4);
+  }
   const sendsByEnrollmentStep = /* @__PURE__ */ new Map();
   for (const s4 of existingSends) {
     const cycleStart = cycleStartByEnrollment.get(s4.enrollmentId);
@@ -240649,7 +240696,14 @@ async function processSequenceEnrollments(opts2) {
     for (const r5 of openRows) openedMessageIds.add(r5.messageId);
   }
   const sendable = [];
+  const enqueue2 = (enrollment, step, retryNumber, subjectOverride) => {
+    const row = unsentByKey.get(`${enrollment.id}:${step.id}:${retryNumber}`);
+    if (row?.status === "uncertain" || row?.status === "skipped") return true;
+    sendable.push({ enrollment, step, retryNumber, subjectOverride, failed: row?.status === "failed" ? row : void 0 });
+    return false;
+  };
   for (const original of dueEnrollments) {
+    if (pausedNow.has(original.id)) continue;
     let enrollment = original;
     const steps = stepsBySequence.get(enrollment.sequenceId) ?? [];
     const seq = sequenceById.get(enrollment.sequenceId);
@@ -240659,11 +240713,12 @@ async function processSequenceEnrollments(opts2) {
         if (seq?.repeat && seq.repeatIntervalDays) {
           const newCycleStart = new Date(now.getTime() + seq.repeatIntervalDays * 24 * 60 * 60 * 1e3);
           const nextSendAt2 = computeNextSendAt(newCycleStart, steps, 0);
+          const expected2 = enrollment.currentStep;
           enrollment = { ...enrollment, currentStep: 0, cycleStartedAt: newCycleStart, nextSendAt: nextSendAt2, status: "active" };
-          await db.update(emailSequenceEnrollments).set({ currentStep: 0, cycleStartedAt: newCycleStart, nextSendAt: nextSendAt2, status: "active", updatedAt: /* @__PURE__ */ new Date() }).where(eq(emailSequenceEnrollments.id, enrollment.id));
+          if (!await updateIfUnchanged(enrollment.id, expected2, { currentStep: 0, cycleStartedAt: newCycleStart, nextSendAt: nextSendAt2 })) break;
           continue;
         }
-        await db.update(emailSequenceEnrollments).set({ status: "completed", nextSendAt: null, updatedAt: /* @__PURE__ */ new Date() }).where(eq(emailSequenceEnrollments.id, enrollment.id));
+        if (!await updateIfUnchanged(enrollment.id, enrollment.currentStep, { status: "completed", nextSendAt: null })) break;
         result.completed++;
         if (enrollment.taskId && enrollment.email) {
           try {
@@ -240679,36 +240734,34 @@ async function processSequenceEnrollments(opts2) {
       }
       const sendKey = `${enrollment.id}:${step.id}`;
       const priorSends = sendsByEnrollmentStep.get(sendKey);
+      let closedUnsent = false;
       if (priorSends && priorSends.maxRetryNumber >= 0) {
         if (step.retryIfNotOpened) {
           const wasOpened = priorSends.messageIds.some((mid) => openedMessageIds.has(mid));
           if (!wasOpened && priorSends.maxRetryNumber < step.maxRetries) {
             const retryNum = priorSends.maxRetryNumber + 1;
-            sendable.push({
-              enrollment,
-              step,
-              retryNumber: retryNum,
-              subjectOverride: step.retrySubject || void 0
-            });
-            break;
+            if (!enqueue2(enrollment, step, retryNum, step.retrySubject || void 0)) break;
+            closedUnsent = true;
           }
         }
         const newCurrentStep2 = enrollment.currentStep + 1;
         const cycleStart2 = enrollment.cycleStartedAt ?? enrollment.enrolledAt;
         const nextSendAt2 = computeNextSendAt(cycleStart2, steps, newCurrentStep2);
-        const newStatus2 = nextSendAt2 ? "active" : "completed";
-        enrollment = { ...enrollment, currentStep: newCurrentStep2, nextSendAt: nextSendAt2, status: newStatus2 };
-        await db.update(emailSequenceEnrollments).set({ currentStep: newCurrentStep2, nextSendAt: nextSendAt2, status: newStatus2, updatedAt: /* @__PURE__ */ new Date() }).where(eq(emailSequenceEnrollments.id, enrollment.id));
-        if (newStatus2 === "completed") {
+        const newStatus = nextSendAt2 ? "active" : "completed";
+        const expected2 = enrollment.currentStep;
+        enrollment = { ...enrollment, currentStep: newCurrentStep2, nextSendAt: nextSendAt2, status: newStatus };
+        if (!await updateIfUnchanged(enrollment.id, expected2, { currentStep: newCurrentStep2, nextSendAt: nextSendAt2, status: newStatus })) break;
+        if (newStatus === "completed") {
           result.completed++;
           break;
         }
+        if (closedUnsent && nextSendAt2 > now) break;
         continue;
       }
       const eng = engMap.get(enrollment.id) ?? { opened: false, clicked: false };
       if (conditionMet(step.sendCondition, eng)) {
-        sendable.push({ enrollment, step, retryNumber: 0 });
-        break;
+        if (!enqueue2(enrollment, step, 0)) break;
+        closedUnsent = true;
       }
       await db.insert(emailSequenceSends).values({
         enrollmentId: enrollment.id,
@@ -240722,9 +240775,10 @@ async function processSequenceEnrollments(opts2) {
       const newCurrentStep = enrollment.currentStep + 1;
       const cycleStart = enrollment.cycleStartedAt ?? enrollment.enrolledAt;
       const nextSendAt = computeNextSendAt(cycleStart, steps, newCurrentStep);
-      const newStatus = nextSendAt ? "active" : "completed";
-      enrollment = { ...enrollment, currentStep: newCurrentStep, nextSendAt, status: newStatus };
-      await db.update(emailSequenceEnrollments).set({ currentStep: newCurrentStep, nextSendAt, status: newStatus, updatedAt: /* @__PURE__ */ new Date() }).where(eq(emailSequenceEnrollments.id, enrollment.id));
+      const expected = enrollment.currentStep;
+      enrollment = { ...enrollment, currentStep: newCurrentStep, nextSendAt };
+      if (!await updateIfUnchanged(enrollment.id, expected, { currentStep: newCurrentStep, nextSendAt })) break;
+      if (closedUnsent && nextSendAt && nextSendAt > now) break;
     }
   }
   const signatureMap = /* @__PURE__ */ new Map();
@@ -240742,9 +240796,10 @@ async function processSequenceEnrollments(opts2) {
       signatureMap.set(s4.email.toLowerCase(), renderSignature(s4.sig, s4));
     }
   }
+  sendable.sort((a5, b3) => Number(needsIsolation(b3.failed?.error)) - Number(needsIsolation(a5.failed?.error)));
   let i4 = 0;
   while (i4 < sendable.length) {
-    const want = Math.min(100, sendable.length - i4);
+    const want = needsIsolation(sendable[i4].failed?.error) ? 1 : Math.min(100, sendable.length - i4);
     const reserved = await reserveSendQuota2(want);
     if (!reserved) {
       result.quotaExhausted = true;
@@ -240754,7 +240809,8 @@ async function processSequenceEnrollments(opts2) {
     const batchSize = granted;
     const batch = sendable.slice(i4, i4 + batchSize);
     i4 += batchSize;
-    const claimRows = await db.insert(emailSequenceSends).values(batch.map((it) => ({
+    const fresh = batch.filter((it) => !it.failed);
+    const claimRows = fresh.length === 0 ? [] : await db.insert(emailSequenceSends).values(fresh.map((it) => ({
       enrollmentId: it.enrollment.id,
       stepId: it.step.id,
       status: "sending",
@@ -240772,12 +240828,32 @@ async function processSequenceEnrollments(opts2) {
     for (const r5 of claimRows) {
       claimIdByKey.set(`${r5.enrollmentId}:${r5.stepId}:${r5.retryNumber}`, r5.id);
     }
+    for (const it of batch) {
+      if (!it.failed) continue;
+      const [row] = await db.update(emailSequenceSends).set({ status: "sending", accountKey: account.key, sentAt: /* @__PURE__ */ new Date() }).where(and(eq(emailSequenceSends.id, it.failed.id), eq(emailSequenceSends.status, "failed"))).returning({ id: emailSequenceSends.id });
+      if (row) claimIdByKey.set(`${it.enrollment.id}:${it.step.id}:${it.retryNumber}`, row.id);
+    }
+    const current = await db.select({
+      id: emailSequenceEnrollments.id,
+      status: emailSequenceEnrollments.status,
+      currentStep: emailSequenceEnrollments.currentStep
+    }).from(emailSequenceEnrollments).where(inArray(emailSequenceEnrollments.id, batch.map((it) => it.enrollment.id)));
+    const currentById = new Map(current.map((c4) => [c4.id, c4]));
+    const suppressedRows = await db.select({ email: emailSuppressions.email }).from(emailSuppressions).where(inArray(emailSuppressions.email, batch.map((it) => it.enrollment.email.toLowerCase().trim())));
+    const suppressed = new Set(suppressedRows.map((r5) => r5.email));
     const messages = [];
     const batchMeta = [];
     for (const item of batch) {
       const sendId = claimIdByKey.get(`${item.enrollment.id}:${item.step.id}:${item.retryNumber}`);
       if (sendId === void 0) continue;
       const { enrollment, step, subjectOverride } = item;
+      const state = currentById.get(enrollment.id);
+      const optedOut = suppressed.has(enrollment.email.toLowerCase().trim());
+      if (optedOut || state?.status !== "active" || state.currentStep !== enrollment.currentStep) {
+        await db.delete(emailSequenceSends).where(eq(emailSequenceSends.id, sendId));
+        if (optedOut) await updateIfUnchanged(enrollment.id, enrollment.currentStep, { status: "cancelled", nextSendAt: null });
+        continue;
+      }
       const unsubUrl = `${unsubBase}/api/unsubscribe?t=${enrollment.unsubToken}`;
       const signatureHtml = enrollment.replyTo ? signatureMap.get(enrollment.replyTo.toLowerCase()) : void 0;
       const subject = subjectOverride ? renderTemplate(subjectOverride, { nome: enrollment.name ?? "" }) : renderTemplate(step.subject, { nome: enrollment.name ?? "" });
@@ -240795,34 +240871,41 @@ async function processSequenceEnrollments(opts2) {
       const results = await sendBatch2(account, messages);
       for (let j = 0; j < batchMeta.length; j++) {
         const { item, sendId } = batchMeta[j];
-        const { enrollment, step, retryNumber } = item;
+        const { enrollment, step, retryNumber, failed } = item;
         const sendResult = results[j];
         const steps = stepsBySequence.get(enrollment.sequenceId) ?? [];
+        const outcome = sendResult.ok ? "sent" : classifySendError(sendResult.error);
+        const attempt = attemptsOf(failed?.error) + 1;
         if (sendResult.ok) {
           result.sent++;
           if (retryNumber > 0) result.retried++;
         } else {
           result.failed++;
-          if (sendResult.error !== "network_error") confirmedFailures++;
+          if (outcome !== "uncertain") confirmedFailures++;
         }
         await db.update(emailSequenceSends).set({
-          status: sendResult.ok ? "sent" : "failed",
+          status: outcome === "sent" || outcome === "uncertain" ? outcome : "failed",
           accountKey: account.key,
           messageId: sendResult.messageId,
-          error: sendResult.error
+          error: outcome === "retry" ? `t${attempt}:${sendResult.error}` : sendResult.error
         }).where(eq(emailSequenceSends.id, sendId));
-        const shouldScheduleRetry = sendResult.ok && step.retryIfNotOpened && retryNumber < step.maxRetries;
-        if (shouldScheduleRetry) {
-          const retryAt = new Date(now.getTime() + step.retryDelayHours * 60 * 60 * 1e3);
-          await db.update(emailSequenceEnrollments).set({ nextSendAt: retryAt, updatedAt: /* @__PURE__ */ new Date() }).where(eq(emailSequenceEnrollments.id, enrollment.id));
+        let next;
+        if (outcome === "blocked") {
+          next = { status: "cancelled", nextSendAt: null };
+        } else if (outcome === "uncertain" || outcome === "retry" && attempt >= MAX_SEND_ATTEMPTS) {
+          next = { status: "paused" };
+        } else if (outcome === "retry") {
+          next = { nextSendAt: new Date(now.getTime() + RETRY_BACKOFF_HOURS[attempt - 1] * 60 * 60 * 1e3) };
+        } else if (step.retryIfNotOpened && retryNumber < step.maxRetries) {
+          next = { nextSendAt: new Date(now.getTime() + step.retryDelayHours * 60 * 60 * 1e3) };
         } else {
           const newCurrentStep = enrollment.currentStep + 1;
           const cycleStart = enrollment.cycleStartedAt ?? enrollment.enrolledAt;
           const nextSendAt = computeNextSendAt(cycleStart, steps, newCurrentStep);
-          const newStatus = nextSendAt ? "active" : "completed";
-          if (newStatus === "completed") result.completed++;
-          await db.update(emailSequenceEnrollments).set({ currentStep: newCurrentStep, nextSendAt, status: newStatus, updatedAt: /* @__PURE__ */ new Date() }).where(eq(emailSequenceEnrollments.id, enrollment.id));
+          next = { currentStep: newCurrentStep, nextSendAt, status: nextSendAt ? "active" : "completed" };
         }
+        const applied = await updateIfUnchanged(enrollment.id, enrollment.currentStep, next);
+        if (applied && next.status === "completed") result.completed++;
       }
     }
     const unusedReservation = Math.max(0, granted - messages.length);
@@ -241476,6 +241559,127 @@ function validarDocumentoDaTarefa(valor2) {
   const v4 = validarDocumento(digitos2);
   return v4.ok ? { ok: true, documento: v4.documento } : { ok: false, erro: v4.erro };
 }
+function anotarDocumentoInvalido(notes, valor2) {
+  const linha = `CNPJ/CPF do arquivo (inv\xE1lido): ${valor2.trim().slice(0, 40)}`;
+  return notes ? `${notes.slice(0, 5e3 - linha.length - 1)}
+${linha}` : linha;
+}
+
+// server/lib/tasksInsert.ts
+init_drizzle_orm();
+init_db2();
+
+// server/lib/recoveryTrack.ts
+init_drizzle_orm();
+function linhasDoResultado(r5) {
+  if (Array.isArray(r5)) return r5;
+  const rows = r5?.rows;
+  return Array.isArray(rows) ? rows : [];
+}
+var travaPorTelefone = (prefixo, phone) => sql`SELECT pg_advisory_xact_lock(hashtext(${prefixo + ":" + phone}))`;
+async function inserirCarrinhoSeAusente(db2, c4) {
+  const [, ins] = await db2.batch([
+    db2.execute(travaPorTelefone("cart", c4.customerPhone)),
+    db2.execute(sql`
+      INSERT INTO abandoned_carts (customer_name, customer_phone, customer_email, postal_code, quantity, step_reached, status)
+      SELECT ${c4.customerName}, ${c4.customerPhone}, ${c4.customerEmail}, ${c4.postalCode}, ${c4.quantity}, ${c4.stepReached}, 'checkout_started'
+      WHERE NOT EXISTS (SELECT 1 FROM abandoned_carts WHERE customer_phone = ${c4.customerPhone})
+      ON CONFLICT DO NOTHING
+      RETURNING id
+    `)
+  ]);
+  const id2 = linhasDoResultado(ins)[0]?.id;
+  return typeof id2 === "number" ? id2 : id2 != null ? Number(id2) : null;
+}
+async function agendarCadenciaSeAusente(db2, a5) {
+  const base = a5.base ?? Date.now();
+  const valores = sql.join(
+    a5.toques.map((t5) => sql`(${t5.rule}::text, ${new Date(base + t5.delayMs).toISOString()}::timestamp)`),
+    sql`, `
+  );
+  const [, ins] = await db2.batch([
+    db2.execute(travaPorTelefone("cadence", a5.phone)),
+    db2.execute(sql`
+      INSERT INTO automation_runs (cart_id, customer_phone, rule_name, status, scheduled_for)
+      SELECT ${a5.cartId}, ${a5.phone}, v.rule_name, 'scheduled', v.scheduled_for
+      FROM (VALUES ${valores}) AS v(rule_name, scheduled_for)
+      WHERE NOT EXISTS (
+        SELECT 1 FROM automation_runs
+        WHERE customer_phone = ${a5.phone} AND created_at > ${a5.desde.toISOString()}::timestamp
+      )
+      RETURNING id
+    `)
+  ]);
+  return linhasDoResultado(ins).length;
+}
+
+// server/lib/tasksInsert.ts
+var JANELA_REPETICAO_S = 60;
+function linhas2(rows) {
+  const dados = rows.map((r5) => ({
+    user_id: r5.userId ?? 0,
+    client_id: r5.clientId ?? 0,
+    title: r5.title,
+    description: r5.description ?? null,
+    notes: r5.notes ?? null,
+    email: r5.email ?? null,
+    tags: r5.tags ?? [],
+    reminder_date: r5.reminderDate ?? null,
+    reminder_enabled: r5.reminderEnabled ?? true,
+    status: r5.status ?? "pending",
+    priority: r5.priority ?? "medium",
+    assigned_to: r5.assignedTo ?? null,
+    cnpj: r5.cnpj ?? null,
+    phone: r5.phone ?? null,
+    email_confirmed: r5.emailConfirmed ?? false,
+    email_confirmed_at: r5.emailConfirmedAt ?? null,
+    email_confirmed_by: r5.emailConfirmedBy ?? null,
+    sem_documento: r5.semDocumento ?? false
+  }));
+  return sql`jsonb_to_recordset(${JSON.stringify(dados)}::jsonb) AS r(
+    user_id integer, client_id integer, title text, description text, notes text, email text, tags text[],
+    reminder_date timestamp, reminder_enabled boolean, status text, priority text, assigned_to text, cnpj text,
+    phone text, email_confirmed boolean, email_confirmed_at timestamp, email_confirmed_by text, sem_documento boolean)`;
+}
+var COLUNAS = sql.raw(
+  "user_id, client_id, title, description, notes, email, tags, reminder_date, reminder_enabled, status, priority, assigned_to, cnpj, phone, email_confirmed, email_confirmed_at, email_confirmed_by"
+);
+var VALORES = sql.raw(
+  "r.user_id, r.client_id, r.title, r.description, r.notes, r.email, r.tags, r.reminder_date, r.reminder_enabled, r.status, r.priority, r.assigned_to, r.cnpj, r.phone, r.email_confirmed, r.email_confirmed_at, r.email_confirmed_by"
+);
+var idsDe = (r5) => linhasDoResultado(r5).map((x2) => Number(x2.id));
+var MESMA_TAREFA = sql.raw(`
+  t.user_id = r.user_id AND t.title = r.title AND t.status = 'pending'
+  AND t.created_at >= now() - interval '${JANELA_REPETICAO_S} seconds'
+  AND t.client_id = r.client_id AND t.description IS NOT DISTINCT FROM r.description
+  AND t.notes IS NOT DISTINCT FROM r.notes AND t.email IS NOT DISTINCT FROM r.email AND t.tags = r.tags
+  AND t.reminder_date IS NOT DISTINCT FROM r.reminder_date AND t.reminder_enabled IS NOT DISTINCT FROM r.reminder_enabled
+  AND t.priority = r.priority AND t.assigned_to IS NOT DISTINCT FROM r.assigned_to
+  AND t.cnpj IS NOT DISTINCT FROM r.cnpj AND t.phone IS NOT DISTINCT FROM r.phone`);
+async function inserirTarefaSemRepetir(row) {
+  const fonte = linhas2([row]);
+  const [, ins] = await db.batch([
+    db.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`tasks-create:${row.userId}:${row.title}`}))`),
+    db.execute(sql`INSERT INTO tasks (${COLUNAS}) SELECT ${VALORES} FROM ${fonte}
+      WHERE NOT EXISTS (SELECT 1 FROM tasks t WHERE ${MESMA_TAREFA}) RETURNING id`)
+  ]);
+  const novo = idsDe(ins)[0];
+  if (novo !== void 0) return { id: novo, repetida: false };
+  const ja = idsDe(await db.execute(sql`SELECT t.id FROM tasks t JOIN ${fonte} ON ${MESMA_TAREFA} ORDER BY t.id DESC LIMIT 1`))[0];
+  if (ja === void 0) throw new Error("tarefa n\xE3o criada");
+  return { id: ja, repetida: true };
+}
+async function inserirTarefasEmLote(rows) {
+  const [, ins] = await db.batch([
+    db.execute(sql`SELECT pg_advisory_xact_lock(hashtext('tasks-bulk-create'))`),
+    db.execute(sql`INSERT INTO tasks (${COLUNAS}) SELECT ${VALORES} FROM ${linhas2(rows)}
+      WHERE NOT EXISTS (SELECT 1 FROM tasks t WHERE t.cnpj = r.cnpj)
+        AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.phone = r.phone)
+        AND NOT EXISTS (SELECT 1 FROM tasks t WHERE r.sem_documento AND t.title = r.title)
+      RETURNING id`)
+  ]);
+  return idsDe(ins);
+}
 
 // server/lib/taskNotes.ts
 var normalizar = (s4) => (s4 ?? "").replace(/\s+/g, " ").trim();
@@ -241509,9 +241713,9 @@ function notaEmailInformado(d3) {
 }
 function anexarLinhaNota(notas, linha, max2 = LIMITE_NOTAS) {
   const base = (notas ?? "").replace(/\s+$/, "");
-  const linhas3 = base ? [...base.split("\n"), linha] : [linha];
-  while (linhas3.length > 1 && linhas3.join("\n").length > max2) linhas3.shift();
-  return linhas3.join("\n").slice(0, max2);
+  const linhas4 = base ? [...base.split("\n"), linha] : [linha];
+  while (linhas4.length > 1 && linhas4.join("\n").length > max2) linhas4.shift();
+  return linhas4.join("\n").slice(0, max2);
 }
 function comTagConfirmado(tags3) {
   const t5 = [...tags3 ?? []];
@@ -241590,10 +241794,10 @@ async function executarComOrcamento(itens, fn, opts2) {
   }
   return { executados, falhas: falhas2, naoExecutados: [] };
 }
-function deduplicarNoArquivo(linhas3, jaExistem) {
+function deduplicarNoArquivo(linhas4, jaExistem) {
   const vistos = { cnpjs: /* @__PURE__ */ new Set(), phones: /* @__PURE__ */ new Set() };
   const mantidas = [];
-  for (const l4 of linhas3) {
+  for (const l4 of linhas4) {
     if (ehDuplicada(l4, jaExistem) || ehDuplicada(l4, vistos)) continue;
     if (l4.cnpj) vistos.cnpjs.add(l4.cnpj);
     if (l4.phone) vistos.phones.add(l4.phone);
@@ -241832,7 +242036,7 @@ var tasksRouter = router({
     const assignedTo = input.assignedTo?.trim() ? await resolveAssignee(input.assignedTo) : ctx.user.role !== "admin" ? ctx.user.name : void 0;
     const email = input.email ? input.email.toLowerCase().trim() : void 0;
     const emailConfirmer = ctx.user.name ?? ctx.user.email;
-    const [created] = await db.insert(tasks).values({
+    const { id: id2, repetida } = await inserirTarefaSemRepetir({
       userId: ctx.user.id,
       clientId: input.clientId,
       title: input.title,
@@ -241852,8 +242056,9 @@ var tasksRouter = router({
       emailConfirmed: !!email,
       emailConfirmedAt: email ? /* @__PURE__ */ new Date() : null,
       emailConfirmedBy: email ? emailConfirmer : null
-    }).returning();
-    if (created?.email) {
+    });
+    const [created] = await db.select().from(tasks).where(eq(tasks.id, id2));
+    if (created?.email && !repetida) {
       try {
         await runTriggerNow("lead_created", {
           id: created.id,
@@ -241909,14 +242114,17 @@ var tasksRouter = router({
       jaExistem
     ).map((x2) => x2.item);
     const duplicadas = input.items.length - novos.length;
-    if (novos.length === 0) return { created: [], length: 0, duplicadas };
+    if (novos.length === 0) return { created: [], length: 0, duplicadas, documentosInvalidos: 0 };
     const resolvidos = /* @__PURE__ */ new Map();
     for (const nome of new Set(novos.map((i4) => i4.assignedTo?.trim()).filter((v4) => !!v4))) {
       resolvidos.set(nome, await resolveAssignee(nome));
     }
     const baseLembrete = new Date(Date.now() + 5 * 60 * 1e3);
     let semData = 0;
+    let documentosInvalidos = 0;
     const rows = novos.map((item) => {
+      const doc = validarDocumentoDaTarefa(item.cnpj);
+      if (!doc.ok) documentosInvalidos++;
       const assignedTo = item.assignedTo?.trim() ? resolvidos.get(item.assignedTo.trim()) : ctx.user.role !== "admin" ? ctx.user.name : void 0;
       const email = item.email ? item.email.toLowerCase().trim() : void 0;
       return {
@@ -241924,7 +242132,7 @@ var tasksRouter = router({
         clientId: item.clientId,
         title: item.title,
         description: item.description,
-        notes: item.notes,
+        notes: doc.ok ? item.notes : anotarDocumentoInvalido(item.notes, item.cnpj),
         email,
         tags: item.tags,
         reminderDate: item.reminderDate ?? lembreteEscalonado(baseLembrete, semData++),
@@ -241932,14 +242140,16 @@ var tasksRouter = router({
         priority: item.priority,
         assignedTo,
         status: "pending",
-        cnpj: normalizeCnpj(item.cnpj),
+        cnpj: doc.ok ? doc.documento : void 0,
+        semDocumento: !doc.ok,
         phone: normalizePhone(item.phone),
         emailConfirmed: !!email,
         emailConfirmedAt: email ? /* @__PURE__ */ new Date() : null,
         emailConfirmedBy: email ? emailConfirmer : null
       };
     });
-    const created = await db.insert(tasks).values(rows).returning();
+    const ids = await inserirTarefasEmLote(rows);
+    const created = ids.length ? await db.select().from(tasks).where(inArray(tasks.id, ids)).orderBy(asc(tasks.id)) : [];
     const comEmail = created.filter((r6) => !!r6.email);
     const r5 = await executarComOrcamento(comEmail, async (row) => {
       try {
@@ -241957,7 +242167,7 @@ var tasksRouter = router({
     if (r5.naoExecutados.length > 0) {
       console.warn(`[tasks.bulkCreate] or\xE7amento de tempo esgotado: ${r5.naoExecutados.length} automa\xE7\xF5es lead_created n\xE3o rodaram (ids ${r5.naoExecutados.slice(0, 20).map((t5) => t5.id).join(",")}...)`);
     }
-    return { created, length: created.length, duplicadas };
+    return { created, length: created.length, duplicadas: duplicadas + rows.length - created.length, documentosInvalidos };
   }),
   // Reatribuição em massa (usada pelo botão "Designar" da seleção múltipla).
   // Diferente de `update`, esta ação só toca assignedTo — não mexe em
@@ -242548,7 +242758,7 @@ var sellersRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: "N\xE3o \xE9 poss\xEDvel rebaixar o \xFAltimo administrador" });
       }
     }
-    const [updated] = await db.update(users).set({ role: input.role }).where(eq(users.id, seller.userId)).returning();
+    const [updated] = await db.update(users).set({ role: input.role }).where(eq(users.id, seller.userId)).returning({ id: users.id, name: users.name, email: users.email, role: users.role });
     invalidateUserCache(seller.userId);
     cacheInvalidate(`auth:me:${seller.userId}`);
     return updated;
@@ -244754,17 +244964,17 @@ async function isWhatsAppConnected() {
     return false;
   }
 }
-var MAX_SEND_ATTEMPTS = 3;
+var MAX_SEND_ATTEMPTS2 = 3;
 async function requeueOrFail(runsTable, run2) {
   const attempts = (run2.attempts ?? 0) + 1;
-  if (attempts >= MAX_SEND_ATTEMPTS) {
+  if (attempts >= MAX_SEND_ATTEMPTS2) {
     await ordersDb.update(runsTable).set({ status: "failed", attempts, updatedAt: /* @__PURE__ */ new Date() }).where(eq(runsTable.id, run2.id));
     console.warn(`[cron] automation run ${run2.id} failed ${attempts}x \u2014 giving up`);
     return;
   }
   const retryAt = new Date(Date.now() + 2 * 60 * 60 * 1e3);
   await ordersDb.update(runsTable).set({ status: "scheduled", attempts, scheduledFor: retryAt, updatedAt: /* @__PURE__ */ new Date() }).where(eq(runsTable.id, run2.id));
-  console.log(`[cron] automation run ${run2.id} re-queued (attempt ${attempts}/${MAX_SEND_ATTEMPTS})`);
+  console.log(`[cron] automation run ${run2.id} re-queued (attempt ${attempts}/${MAX_SEND_ATTEMPTS2})`);
 }
 async function getActiveRecoveryCouponCode() {
   try {
@@ -244913,50 +245123,6 @@ _Sal Vita \u2014 Sal Marinho Premium de Mossor\xF3/RN_`;
     }
   }
   return { processed: due.length, sent, cancelled, failed };
-}
-
-// server/lib/recoveryTrack.ts
-init_drizzle_orm();
-function linhasDoResultado(r5) {
-  if (Array.isArray(r5)) return r5;
-  const rows = r5?.rows;
-  return Array.isArray(rows) ? rows : [];
-}
-var travaPorTelefone = (prefixo, phone) => sql`SELECT pg_advisory_xact_lock(hashtext(${prefixo + ":" + phone}))`;
-async function inserirCarrinhoSeAusente(db2, c4) {
-  const [, ins] = await db2.batch([
-    db2.execute(travaPorTelefone("cart", c4.customerPhone)),
-    db2.execute(sql`
-      INSERT INTO abandoned_carts (customer_name, customer_phone, customer_email, postal_code, quantity, step_reached, status)
-      SELECT ${c4.customerName}, ${c4.customerPhone}, ${c4.customerEmail}, ${c4.postalCode}, ${c4.quantity}, ${c4.stepReached}, 'checkout_started'
-      WHERE NOT EXISTS (SELECT 1 FROM abandoned_carts WHERE customer_phone = ${c4.customerPhone})
-      ON CONFLICT DO NOTHING
-      RETURNING id
-    `)
-  ]);
-  const id2 = linhasDoResultado(ins)[0]?.id;
-  return typeof id2 === "number" ? id2 : id2 != null ? Number(id2) : null;
-}
-async function agendarCadenciaSeAusente(db2, a5) {
-  const base = a5.base ?? Date.now();
-  const valores = sql.join(
-    a5.toques.map((t5) => sql`(${t5.rule}::text, ${new Date(base + t5.delayMs).toISOString()}::timestamp)`),
-    sql`, `
-  );
-  const [, ins] = await db2.batch([
-    db2.execute(travaPorTelefone("cadence", a5.phone)),
-    db2.execute(sql`
-      INSERT INTO automation_runs (cart_id, customer_phone, rule_name, status, scheduled_for)
-      SELECT ${a5.cartId}, ${a5.phone}, v.rule_name, 'scheduled', v.scheduled_for
-      FROM (VALUES ${valores}) AS v(rule_name, scheduled_for)
-      WHERE NOT EXISTS (
-        SELECT 1 FROM automation_runs
-        WHERE customer_phone = ${a5.phone} AND created_at > ${a5.desde.toISOString()}::timestamp
-      )
-      RETURNING id
-    `)
-  ]);
-  return linhasDoResultado(ins).length;
 }
 
 // server/routers/recovery.ts
@@ -338561,25 +338727,25 @@ function decidirBloqueioCredito(e4, agora = /* @__PURE__ */ new Date()) {
 
 // server/lib/credito/produtos.ts
 var comoVeredito = (s4) => s4 === "APROVADO" || s4 === "COM_RESTRICAO" ? s4 : "REPROVADO_A_PRAZO";
-function escolherEfetivo(linhas3, agora = /* @__PURE__ */ new Date()) {
-  if (linhas3.length === 0) return null;
-  const validas = linhas3.filter((l4) => relatorioValido(l4.consultadoEm, agora));
-  if (validas.length === 0) return { principal: linhas3[0], veredito: comoVeredito(linhas3[0].veredito), valido: false };
+function escolherEfetivo(linhas4, agora = /* @__PURE__ */ new Date()) {
+  if (linhas4.length === 0) return null;
+  const validas = linhas4.filter((l4) => relatorioValido(l4.consultadoEm, agora));
+  if (validas.length === 0) return { principal: linhas4[0], veredito: comoVeredito(linhas4[0].veredito), valido: false };
   const vigentes = [...maisRecentePorProduto(validas).values()];
   const pior = piorVeredito(vigentes.map((l4) => comoVeredito(l4.veredito)));
   const principal = vigentes.find((l4) => comoVeredito(l4.veredito) === pior) ?? vigentes[0];
   return { principal, veredito: pior, valido: true };
 }
-function maisRecentePorProduto(linhas3) {
+function maisRecentePorProduto(linhas4) {
   const out = /* @__PURE__ */ new Map();
-  for (const l4 of linhas3) {
+  for (const l4 of linhas4) {
     const chave = chaveDoProdutoGravado(l4.produto, l4.provedor);
     if (!out.has(chave)) out.set(chave, l4);
   }
   return out;
 }
-function selecionarParaConsolidado(linhas3, opts2) {
-  const base = opts2.provedorReal ? linhas3.filter((l4) => l4.provedor !== "simulado") : linhas3;
+function selecionarParaConsolidado(linhas4, opts2) {
+  const base = opts2.provedorReal ? linhas4.filter((l4) => l4.provedor !== "simulado") : linhas4;
   const porProduto = [...maisRecentePorProduto(base).entries()];
   const validas = porProduto.filter(([, l4]) => relatorioValido(l4.consultadoEm, opts2.agora));
   const escolhidas = validas.length ? validas : porProduto;
@@ -338587,8 +338753,8 @@ function selecionarParaConsolidado(linhas3, opts2) {
   escolhidas.sort(([a5], [b3]) => (ordem.indexOf(a5) === -1 ? 999 : ordem.indexOf(a5)) - (ordem.indexOf(b3) === -1 ? 999 : ordem.indexOf(b3)));
   return { linhas: escolhidas.map(([, l4]) => l4), valido: validas.length > 0 };
 }
-function chipsDosProdutos(linhas3, agora = /* @__PURE__ */ new Date()) {
-  const mapa = maisRecentePorProduto(linhas3);
+function chipsDosProdutos(linhas4, agora = /* @__PURE__ */ new Date()) {
+  const mapa = maisRecentePorProduto(linhas4);
   const ordem = CATALOGO_CREDITO.map((i4) => i4.chave);
   const chaves = [...mapa.keys()].sort((a5, b3) => {
     const ia = ordem.indexOf(a5);
@@ -338607,15 +338773,15 @@ function chipsDosProdutos(linhas3, agora = /* @__PURE__ */ new Date()) {
     };
   });
 }
-function resumoParaBloqueio(linhas3, agora = /* @__PURE__ */ new Date()) {
-  const e4 = escolherEfetivo(linhas3, agora);
+function resumoParaBloqueio(linhas4, agora = /* @__PURE__ */ new Date()) {
+  const e4 = escolherEfetivo(linhas4, agora);
   if (!e4) return null;
   if (!e4.valido) return { veredito: e4.veredito, consultadoEm: e4.principal.consultadoEm };
-  const maisNovaValida = linhas3.find((l4) => relatorioValido(l4.consultadoEm, agora));
+  const maisNovaValida = linhas4.find((l4) => relatorioValido(l4.consultadoEm, agora));
   return { veredito: e4.veredito, consultadoEm: maisNovaValida.consultadoEm };
 }
-function planoDeCache(itens, linhas3, opts2) {
-  const ultimo = maisRecentePorProduto(linhas3);
+function planoDeCache(itens, linhas4, opts2) {
+  const ultimo = maisRecentePorProduto(linhas4);
   const reaproveita = {};
   for (const i4 of itens) {
     const l4 = ultimo.get(i4.chave) ?? null;
@@ -338684,8 +338850,8 @@ async function desvincularRelatorioDoPedido(reportId, pedidoId) {
   return r5.rows.length;
 }
 async function relatorioParaBloqueio(documento) {
-  const linhas3 = await relatoriosDoDocumento(documento, { semSimulado: process.env.NODE_ENV === "production" });
-  return resumoParaBloqueio(linhas3);
+  const linhas4 = await relatoriosDoDocumento(documento, { semSimulado: process.env.NODE_ENV === "production" });
+  return resumoParaBloqueio(linhas4);
 }
 async function decidirBloqueioDoPedido(pedido) {
   try {
@@ -338709,9 +338875,9 @@ async function vincularUltimoRelatorioNoEnvio(pedidoId, cnpj, userId) {
   try {
     const documento = cnpj.replace(/\D/g, "");
     if (!documento) return;
-    const linhas3 = await relatoriosDoDocumento(documento);
-    const vigentes = [...maisRecentePorProduto(linhas3).values()].filter((l4) => relatorioValido(l4.consultadoEm));
-    for (const l4 of vigentes.length ? vigentes : linhas3.slice(0, 1)) await vincularRelatorioAoPedido(l4.id, pedidoId, userId, "ENVIO_SMBI");
+    const linhas4 = await relatoriosDoDocumento(documento);
+    const vigentes = [...maisRecentePorProduto(linhas4).values()].filter((l4) => relatorioValido(l4.consultadoEm));
+    for (const l4 of vigentes.length ? vigentes : linhas4.slice(0, 1)) await vincularRelatorioAoPedido(l4.id, pedidoId, userId, "ENVIO_SMBI");
   } catch (e4) {
     console.error("[credito] v\xEDnculo no envio falhou (envio mantido):", e4 instanceof Error ? e4.message : "erro");
   }
@@ -341534,9 +341700,9 @@ function normalizarDocumentosSemaforo(brutos) {
 function documentosVisiveis(documentos, quem) {
   return quem.staff ? [...documentos] : documentos.filter((d3) => quem.daCarteira.has(d3));
 }
-function montarSemaforos(linhas3, agora = /* @__PURE__ */ new Date()) {
+function montarSemaforos(linhas4, agora = /* @__PURE__ */ new Date()) {
   const porDocumento = /* @__PURE__ */ new Map();
-  for (const l4 of linhas3) {
+  for (const l4 of linhas4) {
     const lista4 = porDocumento.get(l4.documento);
     if (lista4) lista4.push(l4);
     else porDocumento.set(l4.documento, [l4]);
@@ -342366,7 +342532,7 @@ function indiceMes(nome) {
 var temMeses = (o4) => ehObj(o4) && Object.keys(o4).filter((k3) => indiceMes(k3) >= 0).length >= 3;
 var COLUNAS_MESES = ["Ano", ...MESES3.map((_2, i4) => abrev(i4))];
 function linhasPorMes(q) {
-  const linhas3 = [];
+  const linhas4 = [];
   for (const o4 of q) {
     const porMes = new Array(12).fill("");
     let ano = "";
@@ -342379,15 +342545,15 @@ function linhasPorMes(q) {
       const i4 = indiceMes(k3);
       if (i4 >= 0) porMes[i4] = String(v4).trim();
     }
-    if (ano || porMes.some(Boolean)) linhas3.push([ano || "\u2014", ...porMes.map((m4) => m4 || "-")]);
+    if (ano || porMes.some(Boolean)) linhas4.push([ano || "\u2014", ...porMes.map((m4) => m4 || "-")]);
   }
   const num = (l4) => /^\d{4}$/.test(l4[0]) ? Number(l4[0]) : -1;
-  return linhas3.sort((a5, b3) => num(b3) - num(a5));
+  return linhas4.sort((a5, b3) => num(b3) - num(a5));
 }
 function tabelaMeses(q) {
-  const linhas3 = linhasPorMes(q);
-  if (!linhas3.length) return [];
-  return [{ t: "tabela", colunas: COLUNAS_MESES, pesos: COLUNAS_MESES.map((_2, i4) => i4 === 0 ? 40 : 38), linhas: linhas3, continuacao: false }];
+  const linhas4 = linhasPorMes(q);
+  if (!linhas4.length) return [];
+  return [{ t: "tabela", colunas: COLUNAS_MESES, pesos: COLUNAS_MESES.map((_2, i4) => i4 === 0 ? 40 : 38), linhas: linhas4, continuacao: false }];
 }
 function periodo(s4) {
   const t5 = s4.trim();
@@ -342429,9 +342595,9 @@ function serieDe(arr) {
 }
 var vazio = (v4) => v4 == null || v4 === "" || Array.isArray(v4) && !v4.length || ehObj(v4) && !Object.keys(v4).length;
 var ehChavePontuacao = (k3) => semPrefixo(k3).toUpperCase() === "PONTUACAO";
-function matrizDe(titulosFixos, pesosFixos, linhas3) {
+function matrizDe(titulosFixos, pesosFixos, linhas4) {
   const rot = /* @__PURE__ */ new Map();
-  for (const l4 of linhas3) for (const [o4, r5] of l4.serie.rotulos) rot.set(o4, r5);
+  for (const l4 of linhas4) for (const [o4, r5] of l4.serie.rotulos) rot.set(o4, r5);
   const ords = [...rot.keys()].sort((a5, b3) => a5 - b3);
   const partes = [];
   for (let ini = 0, n5 = 0; ini < ords.length; ini += MAX_MESES_POR_MATRIZ, n5++) {
@@ -342442,13 +342608,13 @@ function matrizDe(titulosFixos, pesosFixos, linhas3) {
       compacta: true,
       colunas: [...titulosFixos, ...fatia.map((o4) => rot.get(o4) ?? "")],
       pesos: [...pesosFixos, ...fatia.map(() => 33)],
-      linhas: linhas3.map((l4) => [...l4.fixos, ...fatia.map((o4) => l4.serie.pontos.get(o4) ?? "-")])
+      linhas: linhas4.map((l4) => [...l4.fixos, ...fatia.map((o4) => l4.serie.pontos.get(o4) ?? "-")])
     });
   }
   return partes;
 }
 function matrizDeObjetos(objs, ctx) {
-  const linhas3 = [];
+  const linhas4 = [];
   let tituloLinha = "";
   let temPont = false;
   for (const o4 of objs) {
@@ -342475,12 +342641,12 @@ function matrizDeObjetos(objs, ctx) {
     }
     if (!series.length) return null;
     for (const [k3, serie] of series) {
-      linhas3.push({ rotulo: [...rotulos, ...series.length > 1 ? [humanizarChave(k3)] : []].join(" \u2014 ") || "-", pont, serie });
+      linhas4.push({ rotulo: [...rotulos, ...series.length > 1 ? [humanizarChave(k3)] : []].join(" \u2014 ") || "-", pont, serie });
     }
   }
-  if (!linhas3.length) return null;
+  if (!linhas4.length) return null;
   const titulos = [tituloLinha || "Item", ...temPont ? ["Pontua\xE7\xE3o"] : []];
-  return matrizDe(titulos, temPont ? [90, 48] : [110], linhas3.map((l4) => ({ fixos: temPont ? [l4.rotulo, l4.pont || "-"] : [l4.rotulo], serie: l4.serie })));
+  return matrizDe(titulos, temPont ? [90, 48] : [110], linhas4.map((l4) => ({ fixos: temPont ? [l4.rotulo, l4.pont || "-"] : [l4.rotulo], serie: l4.serie })));
 }
 var GENERICOS = /* @__PURE__ */ new Set(["TEXTO", "DESCRICAO", "DETALHE", "OBSERVACAO", "OBS"]);
 function pesoColuna(titulo, valores) {
@@ -342518,9 +342684,9 @@ function tabelaDe(linhasBrutas, ctx) {
     const registros = celulas.map((l4) => usadas.map((j, i4) => [titulos[i4], l4[j]]).filter(([, v4]) => v4 !== "")).filter((r5) => r5.length);
     return registros.length ? [{ t: "ficha", registros }] : [];
   }
-  const linhas3 = celulas.map((l4) => usadas.map((j) => l4[j]));
-  const pesos = usadas.map((_2, i4) => pesoColuna(titulos[i4], linhas3.map((l4) => l4[i4])));
-  return [{ t: "tabela", colunas: titulos, pesos, linhas: linhas3, continuacao: false }];
+  const linhas4 = celulas.map((l4) => usadas.map((j) => l4[j]));
+  const pesos = usadas.map((_2, i4) => pesoColuna(titulos[i4], linhas4.map((l4) => l4[i4])));
+  return [{ t: "tabela", colunas: titulos, pesos, linhas: linhas4, continuacao: false }];
 }
 function emPartes(valor2, caminho, ctx, saida, prof = 0, chave = "") {
   if (prof > MAX_PROFUNDIDADE) return;
@@ -342908,12 +343074,12 @@ function linhasDe(resto, base, ctx) {
   return out;
 }
 var linhaVazia = (l4) => [...l4.serie.pontos.values()].every((v4) => v4 === "-" || v4 === "");
-function ultimos12(linhas3) {
+function ultimos12(linhas4) {
   const ords = /* @__PURE__ */ new Set();
-  for (const l4 of linhas3) for (const o4 of l4.serie.rotulos.keys()) ords.add(o4);
+  for (const l4 of linhas4) for (const o4 of l4.serie.rotulos.keys()) ords.add(o4);
   const manter = new Set([...ords].sort((a5, b3) => a5 - b3).slice(-MAX_MESES_POR_MATRIZ));
   const filtra = (m4) => new Map([...m4].filter(([o4]) => manter.has(o4)));
-  return linhas3.map((l4) => ({ rotulo: l4.rotulo, serie: { pontos: filtra(l4.serie.pontos), rotulos: filtra(l4.serie.rotulos) } }));
+  return linhas4.map((l4) => ({ rotulo: l4.rotulo, serie: { pontos: filtra(l4.serie.pontos), rotulos: filtra(l4.serie.rotulos) } }));
 }
 function comportamentoDe(bruto, pessoaFisica = false) {
   const cred = credDe2(bruto);
@@ -342994,9 +343160,9 @@ function consultasPorMes(bruto) {
   const hist = cred && ehObj(cred.HIST_CONSULTAS) ? cred.HIST_CONSULTAS : null;
   const q = hist?.QUANTIDADES;
   if (!Array.isArray(q)) return null;
-  const linhas3 = linhasPorMes(q.filter(ehObj));
-  if (!linhas3.length) return null;
-  return { colunas: COLUNAS_MESES, linhas: linhas3 };
+  const linhas4 = linhasPorMes(q.filter(ehObj));
+  if (!linhas4.length) return null;
+  return { colunas: COLUNAS_MESES, linhas: linhas4 };
 }
 
 // server/lib/credito/pdfBase.ts
@@ -343160,22 +343326,22 @@ var Pagina = class {
       const v4 = quebrarLongas(doc, limparTexto(c4.v), larg - ROT);
       return { k: k3, v: v4, h: Math.max(hk, doc.heightOfString(v4, { width: larg - ROT })) + 3 };
     };
-    const linhas3 = [];
+    const linhas4 = [];
     let aberta = null;
     for (const c4 of campos) {
       if (c4.largo) {
         aberta = null;
-        linhas3.push({ cs: [c4], largo: true });
+        linhas4.push({ cs: [c4], largo: true });
         continue;
       }
       if (!aberta) {
         aberta = { cs: [], largo: false };
-        linhas3.push(aberta);
+        linhas4.push(aberta);
       }
       aberta.cs.push(c4);
       if (aberta.cs.length === 2) aberta = null;
     }
-    const medidas = linhas3.map((l4) => {
+    const medidas = linhas4.map((l4) => {
       const ms4 = l4.cs.map((c4) => medir(c4, l4.largo ? LARG : col));
       return { ms: ms4, h: Math.max(...ms4.map((m4) => m4.h)), larg: l4.largo ? LARG : col };
     });
@@ -343196,7 +343362,7 @@ var Pagina = class {
    * Desenha a tabela. `detalhes[i]` é uma linha de texto menor sob a linha i (campos extras da fonte).
    * Com `limitar`, para ao atingir o teto de páginas e devolve quantas linhas deixou de desenhar.
    */
-  tabela(colunas3, linhas3, opts2 = {}) {
+  tabela(colunas3, linhas4, opts2 = {}) {
     const { doc } = this;
     const PAD = opts2.compacta ? 2 : 3;
     const tam = opts2.compacta ? 8 : 8;
@@ -343220,8 +343386,8 @@ var Pagina = class {
       this.y += h3;
     };
     if (!opts2.semCabecalho) cabecalho();
-    for (let i4 = 0; i4 < linhas3.length; i4++) {
-      const linha = linhas3[i4];
+    for (let i4 = 0; i4 < linhas4.length; i4++) {
+      const linha = linhas4[i4];
       const prep = linha.map((cel, j) => {
         const c4 = cols[j];
         doc.font(cel.negrito ? "Helvetica-Bold" : "Helvetica").fontSize(tam);
@@ -343240,7 +343406,7 @@ var Pagina = class {
       const alturaLinha = Math.max(...prep.map((p4) => p4.h)) + PAD * 2 + alturaDet;
       const reserva = opts2.limitar && this.estourou() ? 34 : 0;
       if (this.y + alturaLinha > LIMITE_Y - reserva) {
-        if (opts2.limitar && this.estourou()) return linhas3.length - i4;
+        if (opts2.limitar && this.estourou()) return linhas4.length - i4;
         this.nova();
         if (!opts2.semCabecalho) cabecalho();
       }
@@ -343503,7 +343669,7 @@ function detalhesDoGrupo(p4, g3, nome, remover, agora, opts2 = {}) {
     p4.paragrafo(`A fonte listou ${g3.itens.length} de ${g3.quantidade} ocorr\xEAncias${g3.itens.length === 0 ? " (sem detalhamento)" : ""}.`, { cor: "#B45309", tam: 8.5, negrito: true });
   }
   if (!g3.itens.length) return;
-  const linhas3 = g3.itens.map((it) => ({
+  const linhas4 = g3.itens.map((it) => ({
     data: it.data ? dataBR(it.data) : "",
     desc: descricaoLimpa(it.descricao, remover),
     credor: limparTexto(it.credor).trim(),
@@ -343514,7 +343680,7 @@ function detalhesDoGrupo(p4, g3, nome, remover, agora, opts2 = {}) {
     valor: it.valor !== null ? brl3(it.valor) : "",
     extras: Object.entries(it.extras ?? {}).filter(([ch]) => !/^moeda$/i.test(ch))
   }));
-  linhas3.forEach((l4, i4) => {
+  linhas4.forEach((l4, i4) => {
     const visto = new Set([l4.data, l4.desc, l4.credor, l4.local, l4.processo, l4.valor, descricaoLimpa(g3.itens[i4].descricao, null), ...opts2.ocultar ?? []].filter(Boolean).map((x2) => norm3(x2)));
     const valorNum = g3.itens[i4].valor;
     l4.extras = l4.extras.filter(([, v4]) => {
@@ -343527,14 +343693,14 @@ function detalhesDoGrupo(p4, g3, nome, remover, agora, opts2 = {}) {
     });
   });
   const comuns = [];
-  if (linhas3.length > 1) {
-    for (const [ch, v4] of linhas3[0].extras) {
-      if (linhas3.every((l4) => l4.extras.some(([c22, v22]) => c22 === ch && v22 === v4))) comuns.push([ch, v4]);
+  if (linhas4.length > 1) {
+    for (const [ch, v4] of linhas4[0].extras) {
+      if (linhas4.every((l4) => l4.extras.some(([c22, v22]) => c22 === ch && v22 === v4))) comuns.push([ch, v4]);
     }
-    for (const l4 of linhas3) l4.extras = l4.extras.filter(([ch, v4]) => !comuns.some(([c22, v22]) => c22 === ch && v22 === v4));
+    for (const l4 of linhas4) l4.extras = l4.extras.filter(([ch, v4]) => !comuns.some(([c22, v22]) => c22 === ch && v22 === v4));
   }
   if (comuns.length) p4.paragrafo("Em todas as ocorr\xEAncias \u2014 " + comuns.map(([ch, v4]) => `${ch}: ${v4}`).join("   |   "), { cor: CINZA, tam: 7.5 });
-  const tem2 = (f4) => linhas3.some((l4) => f4(l4) !== "");
+  const tem2 = (f4) => linhas4.some((l4) => f4(l4) !== "");
   const temProcesso = tem2((l4) => l4.processo);
   const colunas3 = [];
   if (tem2((l4) => l4.data)) colunas3.push({ titulo: "Data", largura: 54, cel: (l4) => ({ texto: l4.data }) });
@@ -343553,8 +343719,8 @@ function detalhesDoGrupo(p4, g3, nome, remover, agora, opts2 = {}) {
   if (!colunas3.length) return;
   p4.tabela(
     colunas3.map(({ titulo, largura, alinhar }) => ({ titulo, largura, alinhar })),
-    linhas3.map((l4) => colunas3.map((c4) => c4.cel(l4))),
-    { detalhes: linhas3.map((l4) => l4.extras.length ? l4.extras.map(([ch, v4]) => `${ch}: ${v4}`).join("   |   ") : void 0) }
+    linhas4.map((l4) => colunas3.map((c4) => c4.cel(l4))),
+    { detalhes: linhas4.map((l4) => l4.extras.length ? l4.extras.map(([ch, v4]) => `${ch}: ${v4}`).join("   |   ") : void 0) }
   );
 }
 function painelVeredito(p4, veredito, motivosEntrada) {
@@ -343752,7 +343918,7 @@ function matrizDeComparacao(p4, c4) {
   const wLeit = nf > 2 ? 100 : 118;
   const wF = (LARG - wItem - wLeit) / nf;
   const PAD = 4;
-  const linhas3 = linhasDaMatriz(c4).map((l4) => ({ rotulo: l4.rotulo, cels: l4.celulas.map(comoCelula), leitura: comoCelula(l4.leitura) }));
+  const linhas4 = linhasDaMatriz(c4).map((l4) => ({ rotulo: l4.rotulo, cels: l4.celulas.map(comoCelula), leitura: comoCelula(l4.leitura) }));
   const alturaTexto = (cel, larg) => {
     doc.font("Helvetica-Bold").fontSize(8.5);
     let h3 = doc.heightOfString(limparTexto(cel.principal), { width: larg - PAD * 2 });
@@ -343762,7 +343928,7 @@ function matrizDeComparacao(p4, c4) {
     }
     return h3;
   };
-  const alturas = linhas3.map((l4) => {
+  const alturas = linhas4.map((l4) => {
     doc.font("Helvetica-Bold").fontSize(8.5);
     const hItem = doc.heightOfString(limparTexto(l4.rotulo), { width: wItem - PAD * 2 });
     return Math.max(hItem, ...l4.cels.map((x2) => alturaTexto(x2, wF)), alturaTexto(l4.leitura, wLeit)) + PAD * 2;
@@ -343776,7 +343942,7 @@ function matrizDeComparacao(p4, c4) {
   c4.fontes.forEach((f4, j) => doc.text(limparTexto(f4.produtoNome), MX + wItem + j * wF + PAD, p4.y + 4.5, { width: wF - PAD * 2, lineBreak: false, ellipsis: true }));
   doc.text("Leitura", MX + wItem + nf * wF + PAD, p4.y + 4.5, { width: wLeit - PAD * 2, lineBreak: false });
   p4.y += hCab;
-  linhas3.forEach((l4, i4) => {
+  linhas4.forEach((l4, i4) => {
     const h3 = alturas[i4];
     const y0 = p4.y;
     doc.font("Helvetica-Bold").fontSize(8.5).fillColor(TEXTO).text(limparTexto(l4.rotulo), MX + PAD, y0 + PAD, { width: wItem - PAD * 2 });
@@ -344191,12 +344357,12 @@ function erroDocumento(documento, tipo) {
   if (!v4.ok) throw new TRPCError({ code: "BAD_REQUEST", message: v4.erro });
   return v4;
 }
-function semSimuladosSeReal(linhas3) {
-  return getProvedorCredito().nome === "simulado" ? linhas3 : linhas3.filter((l4) => l4.provedor !== "simulado");
+function semSimuladosSeReal(linhas4) {
+  return getProvedorCredito().nome === "simulado" ? linhas4 : linhas4.filter((l4) => l4.provedor !== "simulado");
 }
 async function consolidadoDoDocumento(documento) {
-  const linhas3 = await relatoriosDoDocumento(documento, { limite: 60 });
-  const sel = selecionarParaConsolidado(linhas3, { provedorReal: getProvedorCredito().nome !== "simulado" });
+  const linhas4 = await relatoriosDoDocumento(documento, { limite: 60 });
+  const sel = selecionarParaConsolidado(linhas4, { provedorReal: getProvedorCredito().nome !== "simulado" });
   if (sel.linhas.length === 0) return null;
   const ids = sel.linhas.map((l4) => l4.id);
   const rows = await db.select({ id: creditReports.id, bruto: creditReports.payloadBruto }).from(creditReports).where(inArray(creditReports.id, ids));
@@ -344234,10 +344400,10 @@ var creditoRouter = router({
     if (!ehStaff(ctx.user.role) && !await atendentePodeVerDocumento(ctx.user, documento)) {
       throw new TRPCError({ code: "FORBIDDEN", message: "Documento fora da sua carteira" });
     }
-    const linhas3 = semSimuladosSeReal(await relatoriosDoDocumento(documento));
-    const efetivo = escolherEfetivo(linhas3);
+    const linhas4 = semSimuladosSeReal(await relatoriosDoDocumento(documento));
+    const efetivo = escolherEfetivo(linhas4);
     if (!efetivo) return null;
-    return { ...cartaoDoRelatorio(efetivo.principal, efetivo), produtos: chipsDosProdutos(linhas3) };
+    return { ...cartaoDoRelatorio(efetivo.principal, efetivo), produtos: chipsDosProdutos(linhas4) };
   }),
   /** Catálogo de consultas com preço. Com `documento`, traz a última consulta de cada produto (mesmas regras de acesso de `ultimo`). */
   catalogo: protectedProcedure.input(external_exports.object({ documento: documentoInput.optional() })).query(async ({ ctx, input }) => {
@@ -344325,11 +344491,11 @@ var creditoRouter = router({
     const [row] = await db.select({ bruto: creditReports.payloadBruto }).from(creditReports).where(eq(creditReports.id, input.id));
     if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Relat\xF3rio n\xE3o encontrado" });
     if (row.bruto == null) return { guardado: false, linhas: [], total: 0 };
-    const linhas3 = [];
+    const linhas4 = [];
     const andar = (v4, caminho) => {
-      if (linhas3.length >= 400) return;
+      if (linhas4.length >= 400) return;
       if (Array.isArray(v4)) {
-        linhas3.push(`${caminho} [lista \xD7 ${v4.length}]`);
+        linhas4.push(`${caminho} [lista \xD7 ${v4.length}]`);
         if (v4.length) andar(v4[0], `${caminho}[0]`);
         return;
       }
@@ -344337,11 +344503,11 @@ var creditoRouter = router({
         for (const [k3, x2] of Object.entries(v4)) andar(x2, caminho ? `${caminho}.${k3}` : k3);
         return;
       }
-      if (typeof v4 === "string") linhas3.push(`${caminho} = texto(${v4.length}${v4.length === 0 ? ", vazio" : ""})`);
-      else linhas3.push(`${caminho} = ${v4 === null ? "null" : typeof v4 === "number" ? String(v4) : typeof v4}`);
+      if (typeof v4 === "string") linhas4.push(`${caminho} = texto(${v4.length}${v4.length === 0 ? ", vazio" : ""})`);
+      else linhas4.push(`${caminho} = ${v4 === null ? "null" : typeof v4 === "number" ? String(v4) : typeof v4}`);
     };
     andar(row.bruto, "");
-    return { guardado: true, linhas: linhas3, total: linhas3.length };
+    return { guardado: true, linhas: linhas4, total: linhas4.length };
   }),
   /** Link do PDF original do provedor (aux.data da resposta guardada) ou null. Só admin; o servidor não busca a URL. */
   linkOriginal: adminProcedure.input(external_exports.object({ id: external_exports.number().int() })).query(async ({ input }) => {
@@ -344408,8 +344574,8 @@ var creditoRouter = router({
       if (!p4) throw new TRPCError({ code: "NOT_FOUND", message: "Pedido n\xE3o encontrado" });
       pedido = p4;
     }
-    const linhas3 = await relatoriosDoDocumento(documento, { limite: 60 });
-    const { reaproveita, ultimo } = planoDeCache(itens, linhas3, { forcarNova: input.forcarNova, provedorAtual: provedor.nome });
+    const linhas4 = await relatoriosDoDocumento(documento, { limite: 60 });
+    const { reaproveita, ultimo } = planoDeCache(itens, linhas4, { forcarNova: input.forcarNova, provedorAtual: provedor.nome });
     const aConsultar = itens.filter((i4) => !reaproveita[i4.chave]);
     if (aConsultar.length > 0) {
       const incertas = await db.select({ produto: creditQueries.produto, finalizadoEm: creditQueries.finalizadoEm }).from(creditQueries).where(and(
@@ -346056,9 +346222,9 @@ function anexarLinha(notas, linha, max2 = MAX_NOTAS) {
   const base = (notas ?? "").replace(/\s+$/, "");
   if (base.includes(linha)) return base;
   const nova = linha.length > max2 ? `${linha.slice(0, Math.max(0, max2 - 1)).trimEnd()}\u2026` : linha;
-  const linhas3 = base ? [...base.split("\n"), nova] : [nova];
-  while (linhas3.length > 1 && linhas3.join("\n").length > max2) linhas3.shift();
-  return linhas3.join("\n");
+  const linhas4 = base ? [...base.split("\n"), nova] : [nova];
+  while (linhas4.length > 1 && linhas4.join("\n").length > max2) linhas4.shift();
+  return linhas4.join("\n");
 }
 function agendamentoFuturoDa(t5, agora) {
   if (t5.status !== "pending" || t5.reminderEnabled === false || t5.reminderDate == null) return null;
@@ -346125,7 +346291,7 @@ function consolidarUltimasCompras(tarefas, pedidos, limite = LIMITE_ULTIMAS_COMP
 }
 
 // server/routers/zapCrm.ts
-var COLUNAS = { id: tasks.id, title: tasks.title, notes: tasks.notes, reminderDate: tasks.reminderDate, reminderEnabled: tasks.reminderEnabled, status: tasks.status };
+var COLUNAS2 = { id: tasks.id, title: tasks.title, notes: tasks.notes, reminderDate: tasks.reminderDate, reminderEnabled: tasks.reminderEnabled, status: tasks.status };
 function resultadoDoPlano(taskId, criou, plano) {
   return {
     ok: true,
@@ -346151,9 +346317,9 @@ var zapCrmRouter = router({
       sql`${tasks.reminderEnabled} IS DISTINCT FROM false`
     );
     const where = ctx.user.role === "admin" ? base : and(await userTaskFilter(ctx.user.id, ctx.user.name ?? ""), base);
-    const linhas3 = await db.select({ id: tasks.id, title: tasks.title, phone: tasks.phone, reminderDate: tasks.reminderDate }).from(tasks).where(where).orderBy(asc(tasks.reminderDate)).limit(LIMITE_AGENDAMENTOS + 1);
-    const truncado = linhas3.length > LIMITE_AGENDAMENTOS;
-    const itens = linhas3.slice(0, LIMITE_AGENDAMENTOS).map((l4) => paraAgendamento(l4, agora)).filter((a5) => a5 !== null);
+    const linhas4 = await db.select({ id: tasks.id, title: tasks.title, phone: tasks.phone, reminderDate: tasks.reminderDate }).from(tasks).where(where).orderBy(asc(tasks.reminderDate)).limit(LIMITE_AGENDAMENTOS + 1);
+    const truncado = linhas4.length > LIMITE_AGENDAMENTOS;
+    const itens = linhas4.slice(0, LIMITE_AGENDAMENTOS).map((l4) => paraAgendamento(l4, agora)).filter((a5) => a5 !== null);
     return { itens, truncado, consultadoEm: agora };
   }),
   /**
@@ -346172,9 +346338,9 @@ var zapCrmRouter = router({
       sql`${tasks.reminderEnabled} IS DISTINCT FROM false`,
       or2(gt(tasks.reminderDate, agora), and(lte(tasks.reminderDate, agora), isNull2(tasks.convertedAt)))
     );
-    const linhas3 = await db.select({ id: tasks.id, title: tasks.title, phone: tasks.phone, reminderDate: tasks.reminderDate }).from(tasks).where(where).orderBy(asc(tasks.reminderDate)).limit(LIMITE_SITUACAO_LEMBRETES + 1);
-    const truncado = linhas3.length > LIMITE_SITUACAO_LEMBRETES;
-    const itens = linhas3.slice(0, LIMITE_SITUACAO_LEMBRETES).map((l4) => paraSituacao(l4, agora)).filter((a5) => a5 !== null);
+    const linhas4 = await db.select({ id: tasks.id, title: tasks.title, phone: tasks.phone, reminderDate: tasks.reminderDate }).from(tasks).where(where).orderBy(asc(tasks.reminderDate)).limit(LIMITE_SITUACAO_LEMBRETES + 1);
+    const truncado = linhas4.length > LIMITE_SITUACAO_LEMBRETES;
+    const itens = linhas4.slice(0, LIMITE_SITUACAO_LEMBRETES).map((l4) => paraSituacao(l4, agora)).filter((a5) => a5 !== null);
     return { itens, truncado, consultadoEm: agora };
   }),
   /**
@@ -346211,17 +346377,17 @@ var zapCrmRouter = router({
     let tarefa = null;
     if (input.taskId != null) {
       const cond = visivel ? and(eq(tasks.id, input.taskId), visivel) : eq(tasks.id, input.taskId);
-      const [t5] = await db.select(COLUNAS).from(tasks).where(cond).limit(1);
+      const [t5] = await db.select(COLUNAS2).from(tasks).where(cond).limit(1);
       tarefa = t5 ?? null;
     }
     if (!tarefa) {
       const variantes = phoneVariants(input.telefone);
       if (variantes.length > 0) {
         const porTel = sql`regexp_replace(coalesce(${tasks.phone}, ''), '[^0-9]', '', 'g') IN (${sql.join(variantes.map((v4) => sql`${v4}`), sql`, `)})`;
-        const achadas = await db.select(COLUNAS).from(tasks).where(visivel ? and(visivel, porTel) : porTel).limit(5);
+        const achadas = await db.select(COLUNAS2).from(tasks).where(visivel ? and(visivel, porTel) : porTel).limit(5);
         if (achadas.length === 1) tarefa = achadas[0];
         else if (achadas.length > 1) {
-          const minhas = await db.select(COLUNAS).from(tasks).where(and(await meusLeadsFilter(ctx.user.id, ctx.user.name ?? ""), porTel)).limit(3);
+          const minhas = await db.select(COLUNAS2).from(tasks).where(and(await meusLeadsFilter(ctx.user.id, ctx.user.name ?? ""), porTel)).limit(3);
           if (minhas.length !== 1) return { ok: false, codigo: "varios", mensagem: "H\xE1 mais de um lead com este telefone no CRM. N\xE3o salvei nada: confira." };
           tarefa = minhas[0];
         }
@@ -346254,7 +346420,7 @@ var zapCrmRouter = router({
       const set = { notes: plano.notas, updatedAt: agora, ...plano.agendar ? { reminderDate: plano.agendar, reminderEnabled: true } : {} };
       const [gravada] = await db.update(tasks).set(set).where(and(eq(tasks.id, tarefa.id), sql`${tasks.notes} IS NOT DISTINCT FROM ${tarefa.notes}`)).returning({ id: tasks.id });
       if (gravada) return resultadoDoPlano(tarefa.id, false, plano);
-      const [atual] = await db.select(COLUNAS).from(tasks).where(eq(tasks.id, tarefa.id)).limit(1);
+      const [atual] = await db.select(COLUNAS2).from(tasks).where(eq(tasks.id, tarefa.id)).limit(1);
       tarefa = atual ?? null;
     }
     return { ok: false, codigo: "conflito", mensagem: "O lead foi alterado enquanto eu salvava. Tente de novo." };
@@ -346269,7 +346435,7 @@ var zapCrmRouter = router({
     const base = and(eq(tasks.id, input.taskId), ...visivel ? [visivel] : []);
     const [tirou] = await db.update(tasks).set({ reminderDate: null, reminderEnabled: false, updatedAt: /* @__PURE__ */ new Date() }).where(and(base, eq(tasks.reminderDate, input.agendadoEm), eq(tasks.status, "pending"))).returning({ id: tasks.id });
     if (tirou) return { ok: true, taskId: tirou.id };
-    const [atual] = await db.select(COLUNAS).from(tasks).where(base).limit(1);
+    const [atual] = await db.select(COLUNAS2).from(tasks).where(base).limit(1);
     if (!atual) return { ok: false, codigo: "sem_tarefa", mensagem: "A tarefa n\xE3o existe mais no CRM (ou n\xE3o \xE9 sua). Nada foi alterado." };
     return { ok: false, codigo: "mudou", mensagem: "O agendamento j\xE1 foi alterado ou conclu\xEDdo depois que a IA o criou. N\xE3o mexi em nada." };
   })
@@ -346350,11 +346516,11 @@ function prepararEnvios(itens, agora) {
   }
   return [...mapa.values()];
 }
-function casarContatados(contatos, linhas3, userId) {
+function casarContatados(contatos, linhas4, userId) {
   const saida = [];
   contatos.forEach((c4, i4) => {
     const porTipo = /* @__PURE__ */ new Map();
-    for (const l4 of linhas3) {
+    for (const l4 of linhas4) {
       if (!mesmoContato(c4, l4)) continue;
       const atual = porTipo.get(l4.tipo);
       if (!atual || l4.enviadoEm.getTime() > atual.enviadoEm.getTime()) porTipo.set(l4.tipo, l4);
@@ -346363,10 +346529,10 @@ function casarContatados(contatos, linhas3, userId) {
   });
   return saida;
 }
-function casarOptOuts(contatos, linhas3, userId) {
+function casarOptOuts(contatos, linhas4, userId) {
   const saida = [];
   contatos.forEach((c4, i4) => {
-    const l4 = linhas3.find((x2) => mesmoContato(c4, x2));
+    const l4 = linhas4.find((x2) => mesmoContato(c4, x2));
     if (l4) saida.push({ i: i4, origem: l4.origem, meu: l4.userId === userId });
   });
   return saida;
@@ -346382,7 +346548,7 @@ function podeRemoverOptOut(papel, userId, alvo) {
 var zapContatosRouter = router({
   /** Todos os "não enviar mais" do time. `truncado` = passou do limite e a lista pode estar incompleta. */
   listarOptOuts: protectedProcedure.query(async () => {
-    const linhas3 = await db.select({
+    const linhas4 = await db.select({
       chave: zapOptOuts.chave,
       telefone: zapOptOuts.telefone,
       nomeHash: zapOptOuts.nomeHash,
@@ -346391,7 +346557,7 @@ var zapContatosRouter = router({
       origem: zapOptOuts.origem,
       criadoEm: zapOptOuts.criadoEm
     }).from(zapOptOuts).orderBy(asc(zapOptOuts.id)).limit(LIMITE_LISTA_OPT_OUT + 1);
-    return { itens: linhas3.slice(0, LIMITE_LISTA_OPT_OUT), truncado: linhas3.length > LIMITE_LISTA_OPT_OUT, consultadoEm: /* @__PURE__ */ new Date() };
+    return { itens: linhas4.slice(0, LIMITE_LISTA_OPT_OUT), truncado: linhas4.length > LIMITE_LISTA_OPT_OUT, consultadoEm: /* @__PURE__ */ new Date() };
   }),
   /** Marca "não enviar mais". Idempotente: quem já está na lista continua com quem marcou primeiro. */
   marcarOptOuts: protectedProcedure.input(marcarOptOutsInput).mutation(async ({ ctx, input }) => {
@@ -346403,9 +346569,9 @@ var zapContatosRouter = router({
       if (porChave2.has(chave)) continue;
       porChave2.set(chave, { chave, telefone: ref.telefone, nomeHash: ref.nomeHash, nome: it.nome || null, userId: ctx.user.id, origem: it.origem, criadoEm: dataDoEnvio(it.marcadoEm, agora) ?? agora });
     }
-    const linhas3 = [...porChave2.values()];
-    const criadas = await db.insert(zapOptOuts).values(linhas3).onConflictDoNothing({ target: zapOptOuts.chave }).returning({ id: zapOptOuts.id });
-    return { recebidos: linhas3.length, criados: criadas.length };
+    const linhas4 = [...porChave2.values()];
+    const criadas = await db.insert(zapOptOuts).values(linhas4).onConflictDoNothing({ target: zapOptOuts.chave }).returning({ id: zapOptOuts.id });
+    return { recebidos: linhas4.length, criados: criadas.length };
   }),
   /**
    * Tira do "não enviar mais" (desfazer). Casa por telefone OU hash do nome; devolve quantos saíram.
@@ -346450,9 +346616,9 @@ var zapContatosRouter = router({
   }),
   /** Registra que ALGUÉM do time enviou uma mensagem a estes contatos (tipo e data; nunca o texto). Guarda só o mais recente de cada tipo. */
   registrarEnvios: protectedProcedure.input(registrarEnviosInput).mutation(async ({ ctx, input }) => {
-    const linhas3 = prepararEnvios(input.itens, /* @__PURE__ */ new Date());
-    if (linhas3.length === 0) return { recebidos: input.itens.length, gravados: 0 };
-    await db.insert(zapContatosEnviados).values(linhas3.map((l4) => ({ chave: l4.chave, telefone: l4.telefone, nomeHash: l4.nomeHash, userId: ctx.user.id, tipo: l4.tipo, enviadoEm: l4.enviadoEm }))).onConflictDoUpdate({
+    const linhas4 = prepararEnvios(input.itens, /* @__PURE__ */ new Date());
+    if (linhas4.length === 0) return { recebidos: input.itens.length, gravados: 0 };
+    await db.insert(zapContatosEnviados).values(linhas4.map((l4) => ({ chave: l4.chave, telefone: l4.telefone, nomeHash: l4.nomeHash, userId: ctx.user.id, tipo: l4.tipo, enviadoEm: l4.enviadoEm }))).onConflictDoUpdate({
       target: [zapContatosEnviados.chave, zapContatosEnviados.tipo],
       set: {
         // Só avança no tempo: um envio antigo reenviado (migração) nunca apaga um mais novo.
@@ -346461,7 +346627,7 @@ var zapContatosRouter = router({
         telefone: sql`COALESCE(${zapContatosEnviados.telefone}, excluded.telefone)`
       }
     });
-    return { recebidos: input.itens.length, gravados: linhas3.length };
+    return { recebidos: input.itens.length, gravados: linhas4.length };
   }),
   /** "Contatado nos últimos N dias?" em lote, por QUALQUER atendente. Devolve só quem foi contatado (`i` = posição na lista enviada). */
   consultarContatados: protectedProcedure.input(consultarContatadosInput).query(async ({ ctx, input }) => {
@@ -346470,15 +346636,15 @@ var zapContatosRouter = router({
     const refs = input.contatos.map(normalizarRef);
     const telefones = dedup(refs.flatMap((r5) => r5.telefone ? [r5.telefone] : []));
     const hashes = dedup(refs.map((r5) => r5.nomeHash));
-    const linhas3 = await db.select({ telefone: zapContatosEnviados.telefone, nomeHash: zapContatosEnviados.nomeHash, tipo: zapContatosEnviados.tipo, enviadoEm: zapContatosEnviados.enviadoEm, userId: zapContatosEnviados.userId }).from(zapContatosEnviados).where(and(gte(zapContatosEnviados.enviadoEm, desde), or2(...telefones.length > 0 ? [inArray(zapContatosEnviados.telefone, telefones)] : [], inArray(zapContatosEnviados.nomeHash, hashes)))).limit(LIMITE_LINHAS_CONSULTA + 1);
+    const linhas4 = await db.select({ telefone: zapContatosEnviados.telefone, nomeHash: zapContatosEnviados.nomeHash, tipo: zapContatosEnviados.tipo, enviadoEm: zapContatosEnviados.enviadoEm, userId: zapContatosEnviados.userId }).from(zapContatosEnviados).where(and(gte(zapContatosEnviados.enviadoEm, desde), or2(...telefones.length > 0 ? [inArray(zapContatosEnviados.telefone, telefones)] : [], inArray(zapContatosEnviados.nomeHash, hashes)))).limit(LIMITE_LINHAS_CONSULTA + 1);
     let optOuts;
     if (input.incluirOptOut) {
       const bloqueados = await db.select({ telefone: zapOptOuts.telefone, nomeHash: zapOptOuts.nomeHash, origem: zapOptOuts.origem, userId: zapOptOuts.userId }).from(zapOptOuts).where(or2(...telefones.length > 0 ? [inArray(zapOptOuts.telefone, telefones)] : [], inArray(zapOptOuts.nomeHash, hashes))).limit(LIMITE_LINHAS_CONSULTA);
       optOuts = casarOptOuts(refs, bloqueados, ctx.user.id);
     }
     return {
-      itens: casarContatados(refs, linhas3.slice(0, LIMITE_LINHAS_CONSULTA), ctx.user.id),
-      truncado: linhas3.length > LIMITE_LINHAS_CONSULTA,
+      itens: casarContatados(refs, linhas4.slice(0, LIMITE_LINHAS_CONSULTA), ctx.user.id),
+      truncado: linhas4.length > LIMITE_LINHAS_CONSULTA,
       consultadoEm: agora,
       dias: input.dias,
       ...optOuts ? { optOuts } : {}
@@ -346536,8 +346702,8 @@ function podeAlterarLinha(ator, linha) {
   return linha.fase === null && !linha.noCarteira || linha.responsavelUserId === null || linha.responsavelUserId === ator.id;
 }
 var motivoJaAcompanhado = (nome) => `j\xE1 \xE9 acompanhado por ${nome?.trim() || "outro atendente"}`;
-function acharLinha(ref, linhas3) {
-  return linhas3.find((l4) => mesmoContato(ref, l4));
+function acharLinha(ref, linhas4) {
+  return linhas4.find((l4) => mesmoContato(ref, l4));
 }
 function dataFaseDesde(informada, agora) {
   if (!informada || !Number.isFinite(informada.getTime())) return agora;
@@ -346600,11 +346766,11 @@ function planejarSalvar(itens, existentes, ator, nomeDoUsuario, agora) {
   });
   return { resultados, inserir: [...novas], atualizar: [...tocadas].filter((l4) => !novas.has(l4)), historico };
 }
-function filtrarVisiveis(ator, linhas3) {
-  return linhas3.filter((l4) => podeVerLinha(ator, l4));
+function filtrarVisiveis(ator, linhas4) {
+  return linhas4.filter((l4) => podeVerLinha(ator, l4));
 }
-function cortarLista(linhas3, limite = LIMITE_LISTA_FUNIL) {
-  return { itens: linhas3.slice(0, limite), truncado: linhas3.length > limite };
+function cortarLista(linhas4, limite = LIMITE_LISTA_FUNIL) {
+  return { itens: linhas4.slice(0, limite), truncado: linhas4.length > limite };
 }
 function destinoAtivo(d3) {
   if (!d3) return false;
@@ -347190,8 +347356,8 @@ function celulaCsv(valor2) {
   return /[;"\r\n]/.test(s4) ? `"${s4.replace(/"/g, '""')}"` : s4;
 }
 var CABECALHO_CSV = ["Nome", "Telefone", "Cidade", "UF", "Respons\xE1vel", "Fase", "Na fase desde", "Etiquetas", "\xDAltima conversa", "\xDAltima compra", "Pedidos faturados", "Lead (id)", "Lead (t\xEDtulo)", "Notas", "Atualizado em"];
-function montarCsv(linhas3) {
-  return `\uFEFF${[CABECALHO_CSV, ...linhas3].map((l4) => l4.map(celulaCsv).join(";")).join("\r\n")}\r
+function montarCsv(linhas4) {
+  return `\uFEFF${[CABECALHO_CSV, ...linhas4].map((l4) => l4.map(celulaCsv).join(";")).join("\r\n")}\r
 `;
 }
 function formatarDataHoraBR(d3) {
@@ -347396,7 +347562,7 @@ async function consultarCarteira(f4, ator, opcoes) {
     const rows = await db.select(colunasLista).from(zapFunil).where(where).orderBy(...ordemSql(f4)).limit(limite).offset(deslocamento);
     return rows.map((r5) => ({ ...paraLinha2(r5), notasTotal: r5.notasTotal }));
   };
-  let linhas3;
+  let linhas4;
   let total;
   let compras;
   let leads;
@@ -347404,8 +347570,8 @@ async function consultarCarteira(f4, ator, opcoes) {
   if (!amplo) {
     const [{ n: n5 }] = await db.select({ n: sql`count(*)::int` }).from(zapFunil).where(where);
     total = n5;
-    linhas3 = await ler(POR_PAGINA_CARTEIRA, (opcoes.pagina - 1) * POR_PAGINA_CARTEIRA);
-    ({ compras, leads, parcial } = await comprasDosContatos(linhas3.map((l4) => ({ id: l4.id, telefone: l4.telefone, taskId: l4.taskId })), false));
+    linhas4 = await ler(POR_PAGINA_CARTEIRA, (opcoes.pagina - 1) * POR_PAGINA_CARTEIRA);
+    ({ compras, leads, parcial } = await comprasDosContatos(linhas4.map((l4) => ({ id: l4.id, telefone: l4.telefone, taskId: l4.taskId })), false));
   } else {
     const todas = await ler(opcoes.limiteAmplo ?? LIMITE_CARTEIRA, 0);
     ({ compras, leads, parcial } = await comprasDosContatos(todas.map((l4) => ({ id: l4.id, telefone: l4.telefone, taskId: l4.taskId })), true));
@@ -347429,10 +347595,10 @@ async function consultarCarteira(f4, ator, opcoes) {
       });
     }
     total = filtradas.length;
-    linhas3 = opcoes.forcarAmplo ? filtradas : filtradas.slice((opcoes.pagina - 1) * POR_PAGINA_CARTEIRA, opcoes.pagina * POR_PAGINA_CARTEIRA);
+    linhas4 = opcoes.forcarAmplo ? filtradas : filtradas.slice((opcoes.pagina - 1) * POR_PAGINA_CARTEIRA, opcoes.pagina * POR_PAGINA_CARTEIRA);
   }
-  const nomes = await nomesDosUsuarios2(linhas3.map((l4) => l4.responsavelUserId));
-  return { itens: linhas3.map((l4) => paraItem(l4, l4.notasTotal, nomes, catalogo, compras, leads)), total, parcial };
+  const nomes = await nomesDosUsuarios2(linhas4.map((l4) => l4.responsavelUserId));
+  return { itens: linhas4.map((l4) => paraItem(l4, l4.notasTotal, nomes, catalogo, compras, leads)), total, parcial };
 }
 var zapCarteiraRouter = router({
   /**
@@ -347580,8 +347746,8 @@ var zapCarteiraRouter = router({
       input?.depois ? gt(zapFunil.id, input.depois) : void 0
     );
     const rows = await db.select(colunas).from(zapFunil).where(where).orderBy(asc(zapFunil.id)).limit(limite + 1);
-    const linhas3 = rows.map(paraLinha2);
-    const pagina = linhas3.slice(0, limite).filter((l4) => podeVerLinha(ator, l4));
+    const linhas4 = rows.map(paraLinha2);
+    const pagina = linhas4.slice(0, limite).filter((l4) => podeVerLinha(ator, l4));
     const nomes = await nomesDosUsuarios2(pagina.map((l4) => l4.responsavelUserId));
     return {
       itens: pagina.map((l4) => ({
@@ -347602,7 +347768,7 @@ var zapCarteiraRouter = router({
         naCarteira: naCarteira(l4),
         atualizadoEm: l4.atualizadoEm
       })),
-      proximo: linhas3.length > limite ? linhas3[limite - 1]?.id ?? null : null,
+      proximo: linhas4.length > limite ? linhas4[limite - 1]?.id ?? null : null,
       consultadoEm
     };
   }),
@@ -347943,9 +348109,9 @@ function validarPeriodo(de, ate2) {
 }
 var totaisZerados = () => ({ contatosFeitos: 0, contatosClientes: 0, agendamentos: 0, leadsCriados: 0, fasesMovidas: 0, mensagensEnviadas: 0 });
 var diaTeveAtividade = (t5) => CAMPOS_ATIVIDADE.some((c4) => t5[c4] > 0);
-function montarPainel(pessoas, linhas3) {
+function montarPainel(pessoas, linhas4) {
   const porUsuario = /* @__PURE__ */ new Map();
-  for (const l4 of linhas3) {
+  for (const l4 of linhas4) {
     const lista4 = porUsuario.get(l4.userId);
     if (lista4) lista4.push(l4);
     else porUsuario.set(l4.userId, [l4]);
@@ -348003,7 +348169,7 @@ var zapAtividadeRouter = router({
   /** Admin/gerente: totais por atendente no período, incluindo quem não usou (zeros). Período de no máximo 92 dias. */
   painel: staffProcedure.input(painelAtividadeInput).query(async ({ input }) => {
     validarPeriodo(input.de, input.ate);
-    const linhas3 = await db.select({
+    const linhas4 = await db.select({
       userId: zapAtividadeDiaria.userId,
       data: zapAtividadeDiaria.data,
       contatosFeitos: zapAtividadeDiaria.contatosFeitos,
@@ -348014,10 +348180,10 @@ var zapAtividadeRouter = router({
       mensagensEnviadas: zapAtividadeDiaria.mensagensEnviadas,
       atualizadoEm: zapAtividadeDiaria.atualizadoEm
     }).from(zapAtividadeDiaria).where(and(gte(zapAtividadeDiaria.data, input.de), lte(zapAtividadeDiaria.data, input.ate))).orderBy(asc(zapAtividadeDiaria.data)).limit(2e4);
-    const comRegistro = [...new Set(linhas3.map((l4) => l4.userId))];
+    const comRegistro = [...new Set(linhas4.map((l4) => l4.userId))];
     const ativos = await db.select({ userId: users.id, nome: users.name }).from(users).leftJoin(sellers, eq(sellers.userId, users.id)).where(comRegistro.length > 0 ? or2(eq(sellers.status, "active"), inArray(users.id, comRegistro)) : eq(sellers.status, "active")).orderBy(asc(users.name)).limit(500);
     const pessoas = [...new Map(ativos.map((p4) => [p4.userId, p4])).values()];
-    return { porAtendente: montarPainel(pessoas, linhas3) };
+    return { porAtendente: montarPainel(pessoas, linhas4) };
   })
 });
 
@@ -348099,12 +348265,12 @@ function normalizarRegioes(lista4) {
 var podeEditarTransporte = (ator, criadoPor) => ator.papel === "admin" || ator.papel === "manager" || criadoPor !== null && criadoPor === ator.id;
 var vazioParaNulo = (s4) => s4 && s4.trim() ? s4.trim() : null;
 var telefoneCanonico = (bruto) => chaveTelefone(bruto);
-function acharExistente(ref, linhas3) {
+function acharExistente(ref, linhas4) {
   if (ref.telefone) {
-    const porTelefone = linhas3.find((l4) => l4.telefone === ref.telefone);
+    const porTelefone = linhas4.find((l4) => l4.telefone === ref.telefone);
     if (porTelefone) return porTelefone;
   }
-  return linhas3.find((l4) => mesmoContato(ref, l4));
+  return linhas4.find((l4) => mesmoContato(ref, l4));
 }
 function planejarSincronia2(itens, existentes) {
   const inserir = [];
@@ -348168,8 +348334,8 @@ function celula(valor2) {
   const s4 = neutralizarFormulaCsv(valor2);
   return /[;"\r\n]/.test(s4) ? `"${s4.replace(/"/g, '""')}"` : s4;
 }
-function montarCsvTransporte(linhas3) {
-  return `\uFEFF${[CABECALHO_CSV_TRANSPORTE, ...linhas3].map((l4) => l4.map(celula).join(";")).join("\r\n")}\r
+function montarCsvTransporte(linhas4) {
+  return `\uFEFF${[CABECALHO_CSV_TRANSPORTE, ...linhas4].map((l4) => l4.map(celula).join(";")).join("\r\n")}\r
 `;
 }
 
@@ -348244,12 +348410,12 @@ var zapTransporteRouter = router({
     const inicio = input.cursor ?? 0;
     const ator = { id: ctx.user.id, papel: ctx.user.role };
     const where = and(...condicoes2(input));
-    const [linhas3, [total], porUf] = await Promise.all([
+    const [linhas4, [total], porUf] = await Promise.all([
       db.select(colunas2).from(T).leftJoin(users, eq(users.id, T.criadoPor)).where(where).orderBy(asc(sql`lower(coalesce(${T.nomeLimpo}, ${T.nome}))`), asc(T.id)).limit(limite + 1).offset(inicio),
       db.select({ n: sql`count(*)::int` }).from(T).where(where),
       db.select({ uf: T.uf, n: sql`count(*)::int` }).from(T).where(and(isNotNull(T.uf), ...condicoes2(input, true))).groupBy(T.uf)
     ]);
-    const pagina = linhas3.slice(0, limite);
+    const pagina = linhas4.slice(0, limite);
     const contagemPorUf = {};
     for (const r5 of porUf) if (r5.uf) contagemPorUf[r5.uf] = r5.n;
     return {
@@ -348269,7 +348435,7 @@ var zapTransporteRouter = router({
         atualizadoEm: l4.atualizadoEm,
         podeEditar: podeEditarTransporte(ator, l4.criadoPor)
       })),
-      proximo: linhas3.length > limite ? inicio + limite : null,
+      proximo: linhas4.length > limite ? inicio + limite : null,
       total: total?.n ?? 0,
       contagemPorUf
     };
@@ -348303,11 +348469,11 @@ var zapTransporteRouter = router({
   }),
   /** Staff: exporta (com os filtros aplicados) em CSV UTF-8 com BOM, separador ponto e vírgula. Até 20.000 linhas. */
   exportarCsv: staffProcedure.input(exportarTransporteInput).query(async ({ input }) => {
-    const linhas3 = await db.select(colunas2).from(T).leftJoin(users, eq(users.id, T.criadoPor)).where(and(...condicoes2(input ?? {}))).orderBy(asc(sql`lower(coalesce(${T.nomeLimpo}, ${T.nome}))`), asc(T.id)).limit(LIMITE_EXPORTACAO_TRANSPORTE);
+    const linhas4 = await db.select(colunas2).from(T).leftJoin(users, eq(users.id, T.criadoPor)).where(and(...condicoes2(input ?? {}))).orderBy(asc(sql`lower(coalesce(${T.nomeLimpo}, ${T.nome}))`), asc(T.id)).limit(LIMITE_EXPORTACAO_TRANSPORTE);
     const csv = montarCsvTransporte(
-      linhas3.map((l4) => [l4.nome, l4.nomeLimpo, l4.tipo, l4.telefone, l4.cidade, l4.uf, l4.regioes.join(", "), l4.notas, l4.criadoPorNome, formatarDataHoraBR(l4.atualizadoEm)])
+      linhas4.map((l4) => [l4.nome, l4.nomeLimpo, l4.tipo, l4.telefone, l4.cidade, l4.uf, l4.regioes.join(", "), l4.notas, l4.criadoPorNome, formatarDataHoraBR(l4.atualizadoEm)])
     );
-    return { csv, total: linhas3.length, truncado: linhas3.length >= LIMITE_EXPORTACAO_TRANSPORTE };
+    return { csv, total: linhas4.length, truncado: linhas4.length >= LIMITE_EXPORTACAO_TRANSPORTE };
   })
 });
 
@@ -348318,7 +348484,7 @@ init_trpc();
 init_drizzle_orm();
 init_db2();
 init_schema2();
-function linhas2(r5) {
+function linhas3(r5) {
   if (Array.isArray(r5)) return r5;
   const rows = r5?.rows;
   return Array.isArray(rows) ? rows : [];
@@ -348348,7 +348514,7 @@ var armazemBackupSql = {
       ON CONFLICT (user_id, dia) DO UPDATE SET envios = zap_backup_limite.envios + 1
         WHERE zap_backup_limite.envios < ${max2}
       RETURNING envios`);
-    return linhas2(r5).length > 0;
+    return linhas3(r5).length > 0;
   },
   async acharPorSha(userId, sha2) {
     const r5 = await db.select({ id: zapBackups.id }).from(zapBackups).where(and(eq(zapBackups.userId, userId), eq(zapBackups.sha256, sha2))).limit(1);
@@ -348366,13 +348532,13 @@ var armazemBackupSql = {
   },
   async partesRecebidas(uploadId, userId) {
     const r5 = await db.execute(sql`SELECT parte FROM zap_backup_partes WHERE upload_id = ${uploadId} AND user_id = ${userId}`);
-    return linhas2(r5).map((l4) => Number(l4.parte));
+    return linhas3(r5).map((l4) => Number(l4.parte));
   },
   async lerPartes(uploadId, userId) {
     const r5 = await db.execute(sql`
       SELECT parte, ${B64(sql`dados`)} AS b64 FROM zap_backup_partes
       WHERE upload_id = ${uploadId} AND user_id = ${userId} ORDER BY parte`);
-    return linhas2(r5).map((l4) => ({ parte: Number(l4.parte), base64: String(l4.b64) }));
+    return linhas3(r5).map((l4) => ({ parte: Number(l4.parte), base64: String(l4.b64) }));
   },
   async apagarPartes(uploadId, userId) {
     await db.execute(sql`DELETE FROM zap_backup_partes WHERE upload_id = ${uploadId} AND user_id = ${userId}`);
@@ -348383,7 +348549,7 @@ var armazemBackupSql = {
       VALUES (${m4.userId}, (${agora.toISOString()}::timestamptz AT TIME ZONE 'UTC'), ${m4.tamanhoBytes}, ${m4.tamanhoOriginal}, ${m4.versaoExtensao},
               ${m4.formato}, ${m4.sha256}, ${m4.origem}, decode(${m4.base64}, 'base64'))
       RETURNING id`);
-    return Number(linhas2(r5)[0]?.id);
+    return Number(linhas3(r5)[0]?.id);
   },
   async listarMetas() {
     return await db.select(colunasMeta).from(zapBackups).orderBy(desc(zapBackups.criadoEm), desc(zapBackups.id));
@@ -348402,7 +348568,7 @@ var armazemBackupSql = {
   async lerFatia(id2, offsetBytes, bytes) {
     const r5 = await db.execute(sql`
       SELECT ${B64(sql`substring(dados from ${offsetBytes + 1} for ${bytes})`)} AS b64 FROM zap_backups WHERE id = ${id2}`);
-    const l4 = linhas2(r5)[0];
+    const l4 = linhas3(r5)[0];
     return l4 ? { base64: String(l4.b64) } : null;
   },
   async usuariosParaResumo() {
@@ -350509,10 +350675,10 @@ async function renovarEspelhoCrm(opts2) {
   if (!opts2.forcar && atual && !precisaRenovarEspelho(atual, agora)) return { feito: false, motivo: "recente", meta: atual };
   const desde = new Date(agora.getTime() - ESPELHO_HISTORICO_DIAS * 864e5);
   const [suprimidos, envios] = await Promise.all([lerSuprimidosCrm(), lerEnviosCrm(desde)]);
-  const linhas3 = mesclarEspelho(suprimidos, envios);
+  const linhas4 = mesclarEspelho(suprimidos, envios);
   const geracao = novaGeracao(agora);
-  for (let i4 = 0; i4 < linhas3.length; i4 += LOTE_GRAVACAO) {
-    const lote = linhas3.slice(i4, i4 + LOTE_GRAVACAO);
+  for (let i4 = 0; i4 < linhas4.length; i4 += LOTE_GRAVACAO) {
+    const lote = linhas4.slice(i4, i4 + LOTE_GRAVACAO);
     await ordersDb.execute(sql`
       INSERT INTO sales_crm_espelho (geracao, email, suprimido, ultimo_envio)
       SELECT ${geracao}::bigint, x.email, x.suprimido,
@@ -350528,14 +350694,14 @@ async function renovarEspelhoCrm(opts2) {
   const meta = {
     geracao,
     em: agora,
-    suprimidos: linhas3.filter((l4) => l4.suprimido).length,
-    envios: linhas3.filter((l4) => l4.ultimoEnvioMs !== null).length
+    suprimidos: linhas4.filter((l4) => l4.suprimido).length,
+    envios: linhas4.filter((l4) => l4.ultimoEnvioMs !== null).length
   };
   const valor2 = JSON.stringify({ geracao, em: agora.toISOString(), suprimidos: meta.suprimidos, envios: meta.envios });
   const r5 = await ordersDb.execute(sql`
     INSERT INTO sales_settings (key, value, updated_at, updated_by)
     SELECT ${ESPELHO_CHAVE}, ${valor2}::jsonb, now(), ${opts2.por}
-    WHERE (SELECT count(*) FROM sales_crm_espelho WHERE geracao = ${geracao}::bigint) = ${linhas3.length}
+    WHERE (SELECT count(*) FROM sales_crm_espelho WHERE geracao = ${geracao}::bigint) = ${linhas4.length}
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by
       WHERE (sales_settings.value->>'geracao')::bigint IS NULL OR (sales_settings.value->>'geracao')::bigint < ${geracao}::bigint
     RETURNING key
@@ -351269,15 +351435,15 @@ async function processarPagina(candidatos, o4) {
   const existentes = await empresasPorCnpj(cnpjs);
   const empresaDe = /* @__PURE__ */ new Map();
   const pular = /* @__PURE__ */ new Set();
-  for (const [cnpj, linhas3] of existentes) {
-    if (linhas3.some((l4) => l4.pipelineType !== "outbound")) {
+  for (const [cnpj, linhas4] of existentes) {
+    if (linhas4.some((l4) => l4.pipelineType !== "outbound")) {
       pular.add(cnpj);
       continue;
     }
-    empresaDe.set(cnpj, linhas3[0].id);
-    if (linhas3.length > 1) {
-      acc.avisos.push(`ponte: CNPJ ${cnpj} tinha ${linhas3.length} empresas; mescladas na #${linhas3[0].id}`);
-      if (!simular) await mesclarDuplicadas(linhas3[0].id, linhas3.slice(1).map((l4) => l4.id));
+    empresaDe.set(cnpj, linhas4[0].id);
+    if (linhas4.length > 1) {
+      acc.avisos.push(`ponte: CNPJ ${cnpj} tinha ${linhas4.length} empresas; mescladas na #${linhas4[0].id}`);
+      if (!simular) await mesclarDuplicadas(linhas4[0].id, linhas4.slice(1).map((l4) => l4.id));
     }
   }
   somar(acc.semContato, "ja_e_lead_inbound", pular.size);
@@ -354156,9 +354322,9 @@ async function carregarConversa(id2, visitorHash, agora) {
   if (c4.expiresAt && c4.expiresAt.getTime() < agora.getTime()) return null;
   return c4;
 }
-async function registrar(conversationId, linhas3) {
-  if (!linhas3.length) return;
-  await ordersDb.insert(salesAgentMessages).values(linhas3.map((l4) => ({
+async function registrar(conversationId, linhas4) {
+  if (!linhas4.length) return;
+  await ordersDb.insert(salesAgentMessages).values(linhas4.map((l4) => ({
     conversationId,
     role: l4.role,
     content: l4.content.slice(0, 4e3),
@@ -358021,14 +358187,14 @@ async function garantirLead(b3, agora, opts2) {
         emailGravado = true;
       } else if (ex.email.toLowerCase() !== email) avisos.push("email ignorado: o lead j\xE1 tem outro e-mail");
     }
-    const linhas3 = [notasDoLead(b3, agora), ...emailGravado ? [linhaEmail(agora)] : [], ...opts2.notaExtra ? [opts2.notaExtra] : []].filter(Boolean);
+    const linhas4 = [notasDoLead(b3, agora), ...emailGravado ? [linhaEmail(agora)] : [], ...opts2.notaExtra ? [opts2.notaExtra] : []].filter(Boolean);
     let n5 = ex.notes;
-    for (const l4 of linhas3) n5 = anexarNota(n5, l4);
+    for (const l4 of linhas4) n5 = anexarNota(n5, l4);
     const u4 = await db.execute(sql`
       UPDATE tasks SET ${sql.join(sets, sql`, `)}, notes = ${n5}, updated_at = now()${opts2.contato ? sql`, last_contacted_at = now(), contact_count = contact_count + 1` : sql``}
       WHERE id = ${id2} AND notes IS NOT DISTINCT FROM ${ex.notes} RETURNING id`);
     if (linhasDoResultado(u4).length === 0) {
-      await atualizarNotas(id2, linhas3.join("\n"), sql.join(sets, sql`, `));
+      await atualizarNotas(id2, linhas4.join("\n"), sql.join(sets, sql`, `));
     }
   }
   let atendente = null;
@@ -358096,15 +358262,21 @@ async function postTarefa(b3) {
   const ja = await tarefaPendente();
   if (ja !== null) return atualizarExistente(ja);
   const [, ins] = await db.batch([
-    db.execute(trava(`hermes-tarefa:${fone2}`)),
+    db.execute(trava(`hermes-tarefa:${chave}`)),
     db.execute(sql`
+      WITH nova AS (
       INSERT INTO tasks (user_id, assigned_to, client_id, title, notes, tags, reminder_date, reminder_enabled, status, priority, hot_lead, cnpj, phone, email_confirmed)
       SELECT ${userIdDe(lead.atendente)}::integer, ${lead.atendente?.nome ?? null}::text, 0, ${plano.titulo}::text, ${linha}::text, ${arrayTexto(tagsTarefa)}, ${plano.prazo.toISOString()}::timestamp,
         TRUE, 'pending', ${plano.priority}::text, ${plano.hotLead}::boolean, ${leadRow?.cnpj ?? null}::text, ${fone2}::text, FALSE
       WHERE NOT EXISTS (
         SELECT 1 FROM hermes_idempotencia i JOIN tasks t ON t.id = i.task_id WHERE i.chave = ${chave} AND t.status = 'pending'
       )
-      RETURNING id`)
+      RETURNING id
+      ), gravada AS (
+        INSERT INTO hermes_idempotencia (chave, task_id) SELECT ${chave}::text, id FROM nova
+        ON CONFLICT (chave) DO UPDATE SET task_id = EXCLUDED.task_id, criado_em = now()
+      )
+      SELECT id FROM nova`)
   ]);
   const novo = linhasDoResultado(ins)[0]?.id;
   if (novo === void 0 || novo === null) {
@@ -358113,9 +358285,6 @@ async function postTarefa(b3) {
     throw new Error("tarefa n\xE3o criada");
   }
   const id2 = Number(novo);
-  await db.execute(sql`
-    INSERT INTO hermes_idempotencia (chave, task_id) VALUES (${chave}, ${id2})
-    ON CONFLICT (chave) DO UPDATE SET task_id = EXCLUDED.task_id, criado_em = now()`);
   if (plano.grande && leadRow) {
     await atualizarNotas(leadRow.id, `[${agora.toISOString()}] hermes: tarefa ${plano.titulo} (#${id2})`, sql`hot_lead = TRUE`);
   }
@@ -358337,6 +358506,18 @@ function candidatosTarefa(cs2, agora, limite = LIMITE_GERAR_PADRAO) {
 var DIA_MS5 = 864e5;
 var TIPOS_FU_RX = ":(orcamento|follow_up)$";
 var EPOCH_MS = (col) => sql.raw(`(extract(epoch from ${col}) * 1000)::bigint`);
+var RESERVA_FOLLOWUP_MS = 20 * 36e5;
+var chaveReservaFollowup = (taskId, tentativa) => `fu-reserva:${taskId}:${tentativa}`;
+async function reservarFollowup(taskId, tentativa, agora) {
+  const vencidaAte = new Date(agora.getTime() - RESERVA_FOLLOWUP_MS).toISOString();
+  const r5 = await db.execute(sql`
+    INSERT INTO hermes_idempotencia (chave, task_id, criado_em)
+    VALUES (${chaveReservaFollowup(taskId, tentativa)}, 0, ${agora.toISOString()}::timestamp)
+    ON CONFLICT (chave) DO UPDATE SET criado_em = EXCLUDED.criado_em
+      WHERE hermes_idempotencia.criado_em <= ${vencidaAte}::timestamp
+    RETURNING id`);
+  return linhasDoResultado(r5).length > 0;
+}
 var tagsDe = (v4) => Array.isArray(v4) ? v4.map(String) : [];
 async function tarefasGrandesVencidas(agora) {
   const r5 = await db.execute(sql`
@@ -358362,6 +358543,7 @@ async function getFollowups(agora = /* @__PURE__ */ new Date()) {
     WHERE t.status = 'pending' AND 'hermes-tarefa' = ANY(t.tags) AND t.hot_lead = FALSE
       AND i.chave ~ ${TIPOS_FU_RX} AND t.created_at <= ${corte.toISOString()}::timestamp AND t.phone IS NOT NULL
     ORDER BY t.created_at LIMIT 200`);
+  const vencidas = await tarefasGrandesVencidas(agora);
   const itens = [];
   for (const x2 of linhasDoResultado(r5)) {
     if (itens.length >= MAX_ITENS_FOLLOWUP) break;
@@ -358375,9 +358557,10 @@ async function getFollowups(agora = /* @__PURE__ */ new Date()) {
     if (tentativa === null) continue;
     const fone2 = String(x2.phone);
     if (await emOptOut(fone2)) continue;
+    if (!simulacao && !await reservarFollowup(Number(x2.id), tentativa, agora)) continue;
     itens.push({ task_id: Number(x2.id), chat_id: String(x2.chat_id), telefone: fone2, tentativa, resumo_curto: resumoCurto(String(x2.title ?? "")) });
   }
-  return { http: 200, corpo: { ok: true, simulacao, itens, tarefas_vencidas: await tarefasGrandesVencidas(agora) } };
+  return { http: 200, corpo: { ok: true, simulacao, itens, tarefas_vencidas: vencidas } };
 }
 async function postResultadoFollowup(id2, b3, agora = /* @__PURE__ */ new Date()) {
   const r5 = await db.execute(sql`
@@ -358396,6 +358579,7 @@ async function postResultadoFollowup(id2, b3, agora = /* @__PURE__ */ new Date()
   const merged = mesclarTags(tags3, d3.tags);
   const extra = d3.fechar ? sql`tags = ${arrayTexto(merged)}, status = 'completed'` : sql`tags = ${arrayTexto(merged)}`;
   await atualizarNotas(id2, d3.nota, extra);
+  if (!b3.enviado) await db.execute(sql`DELETE FROM hermes_idempotencia WHERE chave = ${chaveReservaFollowup(id2, b3.tentativa)}`);
   return { http: 200, corpo: { ok: true, simulacao: false, fechada: d3.fechar !== null, ...d3.fechar ? { motivo_perda: d3.fechar } : {} } };
 }
 async function pedidosFaturados() {
@@ -358461,18 +358645,22 @@ async function postGerarTarefas(limite, agora = /* @__PURE__ */ new Date()) {
     const [, ins] = await db.batch([
       db.execute(trava(`hermes-recompra:${c4.chave}`)),
       db.execute(sql`
+        WITH nova AS (
         INSERT INTO tasks (user_id, assigned_to, client_id, title, notes, tags, reminder_date, reminder_enabled, status, priority, hot_lead, cnpj, email_confirmed)
         SELECT ${userIdDe(atendente)}::integer, ${atendente?.nome ?? null}::text, 0, ${c4.titulo}::text, ${nota}::text, ${arrayTexto(tags3)}, ${prazo.toISOString()}::timestamp,
           TRUE, 'pending', ${c4.grande ? "high" : "medium"}::text, ${c4.grande}::boolean, ${c4.doc}::text, FALSE
         WHERE NOT EXISTS (SELECT 1 FROM hermes_idempotencia WHERE chave = ${c4.chave})
-        RETURNING id`)
+        RETURNING id
+        ), gravada AS (
+          INSERT INTO hermes_idempotencia (chave, task_id) SELECT ${c4.chave}::text, id FROM nova ON CONFLICT (chave) DO NOTHING
+        )
+        SELECT id FROM nova`)
     ]);
     const novo = linhasDoResultado(ins)[0]?.id;
     if (novo === void 0 || novo === null) {
       jaExistiam++;
       continue;
     }
-    await db.execute(sql`INSERT INTO hermes_idempotencia (chave, task_id) VALUES (${c4.chave}, ${Number(novo)}) ON CONFLICT (chave) DO NOTHING`);
     criadas.push(vista(c4));
   }
   return { http: 200, corpo: { ok: true, simulacao: false, criadas: criadas.length, ja_existiam: jaExistiam, tarefas: criadas } };
