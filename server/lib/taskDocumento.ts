@@ -11,3 +11,9 @@ export function validarDocumentoDaTarefa(valor?: string | null): DocumentoTarefa
   const v = validarDocumento(digitos);
   return v.ok ? { ok: true, documento: v.documento } : { ok: false, erro: v.erro };
 }
+
+/** Importação: documento inválido não vai para tasks.cnpj, mas não se perde (notas limitadas a 5000). */
+export function anotarDocumentoInvalido(notes: string | null | undefined, valor: string): string {
+  const linha = `CNPJ/CPF do arquivo (inválido): ${valor.trim().slice(0, 40)}`;
+  return notes ? `${notes.slice(0, 5000 - linha.length - 1)}\n${linha}` : linha;
+}
