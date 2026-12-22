@@ -4,26 +4,25 @@
 import { createHmac } from 'crypto';
 import { safeEqual } from './safeEqual';
 
-/** Momento do deploy que introduziu o `pv` (2026-10-06T00:00:00Z), em segundos. */
-export const PV_DEPLOY_TS = Date.parse('2026-10-06T00:00:00Z') / 1000;
-/** Tokens emitidos antes do deploy (sem pv) valem até DEPLOY_TS + 7 dias (a vida máxima de um token). */
-export const PV_LEGACY_GRACE_S = 7 * 24 * 3600;
-
 /** 16 hex do HMAC-SHA256(secret, passwordHash). Nunca guarde o hash em cache: só o pv. */
 export function passwordVersion(secret: string, passwordHash: string): string {
   return createHmac('sha256', secret).update(passwordHash).digest('hex').slice(0, 16);
 }
 
 /**
- * true = o token vale para a senha atual (`currentPv`, calculado do banco).
- * Sem pv: aceito só enquanto iat < DEPLOY_TS + 7 dias (compatibilidade); depois, exige pv.
+ * true = o token vale para a senha atual (`currentPv`, calculado do banco). Sem pv não vale:
+ * a compatibilidade com tokens antigos venceu (todos já expiraram, o JWT dura 7 dias).
  */
-export function tokenMatchesPassword(
-  decoded: { pv?: unknown; iat?: unknown } | null | undefined,
-  currentPv: string,
-): boolean {
-  if (!decoded || typeof decoded !== 'object') return false;
-  if (typeof decoded.pv === 'string') return safeEqual(decoded.pv, currentPv);
-  if (decoded.pv !== undefined) return false;
-  return typeof decoded.iat === 'number' && decoded.iat < PV_DEPLOY_TS + PV_LEGACY_GRACE_S;
+export function tokenMatchesPassword(decoded: { pv?: unknown } | null | undefined, currentPv: string): boolean {
+  return typeof decoded?.pv === 'string' && safeEqual(decoded.pv, currentPv);
+}
+
+/**
+ * Token que pode ir no corpo da resposta (`auth.login`/`auth.me`). Só a extensão Vita Zap precisa dele (Bearer);
+ * o site usa o cookie HttpOnly. O navegador marca pedido vindo de página com Sec-Fetch-Site `same-origin`
+ * (ou `same-site`, ex.: domínio premium) e o JavaScript não consegue forjar isso, então um XSS não o lê.
+ * A extensão chega com `none`; clientes sem o cabeçalho continuam recebendo.
+ */
+export function tokenNoCorpo(secFetchSite: string | string[] | undefined, token: string | undefined): string | undefined {
+  return secFetchSite === 'same-origin' || secFetchSite === 'same-site' ? undefined : token;
 }

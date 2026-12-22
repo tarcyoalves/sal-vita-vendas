@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'fs';
 import jwt from 'jsonwebtoken';
-import { passwordVersion, tokenMatchesPassword, PV_DEPLOY_TS, PV_LEGACY_GRACE_S } from '../server/lib/sessionToken';
+import { passwordVersion, tokenMatchesPassword, tokenNoCorpo } from '../server/lib/sessionToken';
 import { csrfRejection } from '../server/lib/csrfGuard';
 
 const ORIGINS = ['https://lembretes.salvitarn.com.br', 'http://localhost:5173'];
@@ -17,18 +17,24 @@ describe('pv do JWT (SEC2-4)', () => {
 
   it('token com pv correto passa; senha trocada recusa', () => {
     const pv = passwordVersion('s', 'old');
-    expect(tokenMatchesPassword({ pv, iat: PV_DEPLOY_TS + 10 * 86400 }, pv)).toBe(true);
-    expect(tokenMatchesPassword({ pv, iat: PV_DEPLOY_TS + 10 * 86400 }, passwordVersion('s', 'new'))).toBe(false);
+    expect(tokenMatchesPassword({ pv }, pv)).toBe(true);
+    expect(tokenMatchesPassword({ pv }, passwordVersion('s', 'new'))).toBe(false);
   });
 
-  it('token legado (sem pv) passa antes do prazo e é recusado depois', () => {
+  it('token sem pv é sempre recusado, mesmo com iat antigo', () => {
     const pv = passwordVersion('s', 'x');
-    expect(tokenMatchesPassword({ iat: PV_DEPLOY_TS - 3600 }, pv)).toBe(true);
-    expect(tokenMatchesPassword({ iat: PV_DEPLOY_TS + PV_LEGACY_GRACE_S - 1 }, pv)).toBe(true);
-    expect(tokenMatchesPassword({ iat: PV_DEPLOY_TS + PV_LEGACY_GRACE_S }, pv)).toBe(false);
+    expect(tokenMatchesPassword({ iat: 1 } as { pv?: unknown }, pv)).toBe(false);
     expect(tokenMatchesPassword({}, pv)).toBe(false);
-    expect(tokenMatchesPassword({ pv: 123, iat: 1 }, pv)).toBe(false);
+    expect(tokenMatchesPassword({ pv: 123 }, pv)).toBe(false);
     expect(tokenMatchesPassword(null, pv)).toBe(false);
+  });
+
+  it('token só vai no corpo para quem não é uma página do CRM', () => {
+    expect(tokenNoCorpo('same-origin', 't')).toBeUndefined();
+    expect(tokenNoCorpo('same-site', 't')).toBeUndefined();
+    expect(tokenNoCorpo('none', 't')).toBe('t'); // extensão Vita Zap (medido no Chromium)
+    expect(tokenNoCorpo('cross-site', 't')).toBe('t');
+    expect(tokenNoCorpo(undefined, 't')).toBe('t');
   });
 
   describe('emissão real (server/auth.ts)', () => {

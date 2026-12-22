@@ -21,6 +21,7 @@ import { cached, cacheInvalidate } from '../lib/cache';
 import { safeEqual } from '../lib/safeEqual';
 import { emailEquals } from '../lib/userEmail';
 import { getClientIp } from '../lib/clientIp';
+import { tokenNoCorpo } from '../lib/sessionToken';
 import { createEmergencyThrottle } from '../lib/emergencyThrottle';
 import { hashResetToken, PREFIXO_HASH_RESET } from '../lib/resetToken';
 import {
@@ -65,7 +66,7 @@ const EMERGENCIA_MAX_EMAIL = 10;
 export const authRouter = router({
   me: publicProcedure.query(async ({ ctx }) => {
     if (!ctx.user) return null;
-    return cached(`auth:me:${ctx.user.id}`, 30_000, async () => {
+    const me = await cached(`auth:me:${ctx.user.id}`, 30_000, async () => {
       const [dbUser] = await db.select().from(users).where(eq(users.id, ctx.user!.id));
       if (!dbUser) return null;
       return {
@@ -77,9 +78,11 @@ export const authRouter = router({
         // Dupla verificação (só admin usa): o painel mostra o aviso e, com a exigência ligada, leva à tela de segurança.
         totpEnabled: !!dbUser.totpEnabledAt,
         mustSetupTotp: ctx.user!.mustSetupTotp,
-        token: ctx.token,
       };
     });
+    if (!me) return null;
+    // Fora do cache: ele é por usuário e o token é de cada sessão.
+    return { ...me, token: tokenNoCorpo(ctx.req.headers['sec-fetch-site'], ctx.token) };
   }),
 
   login: publicProcedure
@@ -127,7 +130,10 @@ export const authRouter = router({
       // de uma promise pendente terminar assim que a resposta é enviada.
       await db.update(users).set({ lastLoginIp: ctx.clientIp, lastLoginAt: new Date() })
         .where(eq(users.id, user.id)).catch(() => {});
-      return { id: user.id, name: user.name, email: user.email, role: user.role, token };
+      return {
+        id: user.id, name: user.name, email: user.email, role: user.role,
+        token: tokenNoCorpo(ctx.req.headers['sec-fetch-site'], token),
+      };
     }),
 
   // ── Dupla verificação (TOTP) — só admin ───────────────────────────────────────

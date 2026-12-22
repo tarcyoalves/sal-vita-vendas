@@ -7,6 +7,10 @@ if (!process.env.JWT_SECRET) {
   throw new Error('JWT_SECRET env var is required');
 }
 const JWT_SECRET = process.env.JWT_SECRET;
+// Só avisa (recusar subir derrubaria o sistema). Nunca imprimir o valor nem o tamanho.
+if (JWT_SECRET.length < 32) {
+  console.warn('[auth] JWT_SECRET curto: use pelo menos 32 caracteres aleatórios.');
+}
 
 // OWASP 2023: PBKDF2-HMAC-SHA512 minimum 210k iterations
 const CURRENT_ITERATIONS = 310_000;
