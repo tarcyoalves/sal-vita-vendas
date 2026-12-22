@@ -9,7 +9,8 @@ import { runTriggerNow, cancelAllEnrollments } from '../email/automations';
 import { normalizeBrPhone, phoneOfTask } from '../../shared/phone';
 import { foldText, searchTerms, SQL_ACENTOS, SQL_SEM_ACENTOS } from '../../shared/searchText';
 import { ACOMPANHANDO_LIMITE, buscaDoVincularVeTodos, ETIQUETA_ACOMPANHAR, etiquetasAoConverter, extrairTermosBusca, findForWhatsappInput, FIND_WHATSAPP_LIMITE, phoneVariants, trechoDasNotas } from '../lib/whatsappLead';
-import { validarDocumentoDaTarefa } from '../lib/taskDocumento';
+import { validarDocumentoDaTarefa, anotarDocumentoInvalido } from '../lib/taskDocumento';
+import { inserirTarefaSemRepetir, inserirTarefasEmLote, type TarefaDeLote } from '../lib/tasksInsert';
 import { isNewContact } from '../lib/taskNotes';
 import { camposVaziosParaIgnorar } from '../lib/taskTextoVazio';
 import { emailDoWhatsappInput, planejarEmail } from '../lib/emailDoWhatsapp';
@@ -282,7 +283,8 @@ export const tasksRouter = router({
       // passam o campo `email` — elas o preenchem depois via backfill, logo ficam
       // não-confirmadas até o atendente editar/confirmar).
       const emailConfirmer = ctx.user.name ?? ctx.user.email;
-      const [created] = await db.insert(tasks).values({
+      // Duplo clique/retry devolve a tarefa já criada (e não redispara a automação).
+      const { id, repetida } = await inserirTarefaSemRepetir({
         userId: ctx.user.id,
         clientId: input.clientId,
         title: input.title,
@@ -302,9 +304,10 @@ export const tasksRouter = router({
         emailConfirmed: !!email,
         emailConfirmedAt: email ? new Date() : null,
         emailConfirmedBy: email ? emailConfirmer : null,
-      }).returning();
+      });
+      const [created] = await db.select().from(tasks).where(eq(tasks.id, id));
 
-      if (created?.email) {
+      if (created?.email && !repetida) {
         try {
           await runTriggerNow('lead_created', {
             id: created.id,
@@ -368,7 +371,7 @@ export const tasksRouter = router({
         jaExistem,
       ).map(x => x.item);
       const duplicadas = input.items.length - novos.length;
-      if (novos.length === 0) return { created: [], length: 0, duplicadas };
+      if (novos.length === 0) return { created: [], length: 0, duplicadas, documentosInvalidos: 0 };
 
       // Mesmo critério do create: cada nome distinto informado é validado uma vez.
       const resolvidos = new Map<string, string>();
@@ -378,7 +381,11 @@ export const tasksRouter = router({
 
       const baseLembrete = new Date(Date.now() + 5 * 60 * 1000);
       let semData = 0;
-      const rows = novos.map(item => {
+      let documentosInvalidos = 0;
+      const rows: TarefaDeLote[] = novos.map(item => {
+        // Mesma regra do create para o campo CNPJ/CPF, sem recusar a linha: o inválido fica nas observações.
+        const doc = validarDocumentoDaTarefa(item.cnpj);
+        if (!doc.ok) documentosInvalidos++;
         const assignedTo = item.assignedTo?.trim()
           ? resolvidos.get(item.assignedTo.trim())
           : (ctx.user.role !== 'admin' ? ctx.user.name : undefined);
@@ -388,7 +395,7 @@ export const tasksRouter = router({
           clientId: item.clientId,
           title: item.title,
           description: item.description,
-          notes: item.notes,
+          notes: doc.ok ? item.notes : anotarDocumentoInvalido(item.notes, item.cnpj!),
           email,
           tags: item.tags,
           reminderDate: item.reminderDate ?? lembreteEscalonado(baseLembrete, semData++),
@@ -396,7 +403,8 @@ export const tasksRouter = router({
           priority: item.priority,
           assignedTo,
           status: 'pending' as const,
-          cnpj: normalizeCnpj(item.cnpj),
+          cnpj: doc.ok ? doc.documento : undefined,
+          semDocumento: !doc.ok,
           phone: normalizePhone(item.phone),
           emailConfirmed: !!email,
           emailConfirmedAt: email ? new Date() : null,
@@ -404,7 +412,8 @@ export const tasksRouter = router({
         };
       });
 
-      const created = await db.insert(tasks).values(rows).returning();
+      const ids = await inserirTarefasEmLote(rows);
+      const created = ids.length ? await db.select().from(tasks).where(inArray(tasks.id, ids)).orderBy(asc(tasks.id)) : [];
 
       // 2000 runTriggerNow em sequência estouram os 60 s da função: as 200 primeiras uma a uma,
       // o resto 10 por vez, tudo sob orçamento de 40 s. A tarefa já está criada; o que não rodar
@@ -428,7 +437,8 @@ export const tasksRouter = router({
       }
 
       // `length` mantém compatibilidade com o front antigo (que lia `created.length` do array).
-      return { created, length: created.length, duplicadas };
+      // `rows - created` = quem outra importação gravou entre a checagem e o INSERT.
+      return { created, length: created.length, duplicadas: duplicadas + rows.length - created.length, documentosInvalidos };
     }),
 
   // Reatribuição em massa (usada pelo botão "Designar" da seleção múltipla).

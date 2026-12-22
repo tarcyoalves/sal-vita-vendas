@@ -1311,7 +1311,10 @@ export default function Tasks() {
       const ignoradas = created.duplicadas > 0
         ? ` ${created.duplicadas} ${created.duplicadas === 1 ? 'linha já existia' : 'linhas já existiam'} (mesmo CNPJ ou telefone) e foi ignorada.`
         : '';
-      toast.success(`${created.length} tarefas importadas com sucesso para ${selectedRepresentative}!${ignoradas}`, { duration: 8000 });
+      const invalidos = created.documentosInvalidos > 0
+        ? ` ${created.documentosInvalidos} com CNPJ/CPF inválido: importadas, com o número só nas observações.`
+        : '';
+      toast.success(`${created.length} tarefas importadas com sucesso para ${selectedRepresentative}!${ignoradas}${invalidos}`, { duration: 8000 });
       setImportedTasks([]);
       setImportSkipped(0);
       setShowImport(false);

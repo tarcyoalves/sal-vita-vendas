@@ -44,6 +44,7 @@ Lead = linha de `tasks`. Telefone casa por `phoneVariants` (com/sem 9, com/sem 5
 ### Tarefa
 - `toneladas ≥ 30` ou `tipo = triagem_grande`: prioridade `high`, `hotLead`, prazo padrão agora+1h, título `[≥30 t] <t> t Triagem - <nome>`. Senão prioridade `medium`, prazo padrão agora+24h.
 - A tarefa é uma linha própria em `tasks` (tags `hermes` e `hermes-tarefa`; esta última a exclui da busca de "lead do número"). O lead recebe uma linha de nota e `hotLead` nas grandes.
+- Tarefa e chave são gravadas no mesmo comando (falha não deixa tarefa sem chave).
 - Idempotência: `hermes_idempotencia(chave unique = "<chat_id>:<tipo>", task_id, criado_em)`. Se a tarefa da chave segue `pending`, atualiza notas/prazo e devolve `duplicada:true`; senão cria nova e troca o `task_id` da chave.
 - `follow_up` para número em `zap_opt_outs` é recusado (`opt_out`).
 
@@ -71,6 +72,7 @@ Código: `server/lib/hermes/followup.ts` (puro) e `operacoesFollowup.ts` (banco)
 | `POST /api/hermes/followups/:id/resultado` | `tentativa`(1\|2), `enviado`(bool), `resposta_cliente?`, `motivo_perda?` | `{ok, simulacao, fechada?, motivo_perda?}`; 404 sem tarefa; 409 tentativa fora de ordem ou tarefa não pendente |
 
 - Candidatas: tarefas `orcamento`/`follow_up` (chave de `hermes_idempotencia`) com tag `hermes-tarefa`, `pending`, com telefone. Tentativa 1 devida a partir de **+2 dias** da criação da tarefa; tentativa 2 a partir de **+5 dias** (só depois da 1). Máx. 2; encerrada (`hermes-fu-fim`/`perda-*`) nunca volta. Máx. 50 itens por chamada.
+- **Reserva (só com follow-up ativo):** cada item devolvido fica reservado por **20 h**: outra consulta, reinício ou chamada dupla não o devolve de novo. `enviado:true` conta a tentativa; `enviado:false` libera na hora. Sem resultado (timeout, queda), volta só depois das 20 h: antes de reenviar, o executor deve conferir se a mensagem já saiu. `tarefas_vencidas` não é reservada.
 - Janela: só segunda a sexta, 8h00–17h59 America/Fortaleza (UTC-3 fixo; feriados não tratados). Fora dela devolve `itens` e `tarefas_vencidas` vazios com `fora_da_janela:true`.
 - Excluídos: número em `zap_opt_outs`; clientes ≥30 t (`hot_lead` ou título `[≥30 t]`): não recebem follow-up automático, aparecem em `tarefas_vencidas` (pendentes `hermes-tarefa` com `hot_lead` e lembrete vencido) para cobrança do atendente. Resposta sem e-mail/CPF/CNPJ.
 - Resultado: `enviado:false` só anota (não conta tentativa, volta na próxima consulta). `enviado:true` grava `hermes-fuN`. `resposta_cliente:true` encerra o follow-up (sem perda). 2ª tentativa enviada sem resposta fecha a tarefa (`status completed`) com `perda-sem_resposta`. `motivo_perda` informado fecha com esse motivo. Tentativa repetida/fora de ordem = 409.

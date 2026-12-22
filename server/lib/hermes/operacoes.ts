@@ -253,16 +253,24 @@ export async function postTarefa(b: TarefaBody): Promise<RespostaHermes> {
   const ja = await tarefaPendente();
   if (ja !== null) return atualizarExistente(ja);
 
+  // Tarefa e chave de idempotência nascem no MESMO comando (e sob a trava da chave): ou as duas ficam, ou nenhuma,
+  // e o retry do Hermes não encontra tarefa sem chave (o que duplicava).
   const [, ins] = await db.batch([
-    db.execute(trava(`hermes-tarefa:${fone}`)),
+    db.execute(trava(`hermes-tarefa:${chave}`)),
     db.execute(sql`
+      WITH nova AS (
       INSERT INTO tasks (user_id, assigned_to, client_id, title, notes, tags, reminder_date, reminder_enabled, status, priority, hot_lead, cnpj, phone, email_confirmed)
       SELECT ${userIdDe(lead.atendente)}::integer, ${lead.atendente?.nome ?? null}::text, 0, ${plano.titulo}::text, ${linha}::text, ${arrayTexto(tagsTarefa)}, ${plano.prazo.toISOString()}::timestamp,
         TRUE, 'pending', ${plano.priority}::text, ${plano.hotLead}::boolean, ${leadRow?.cnpj ?? null}::text, ${fone}::text, FALSE
       WHERE NOT EXISTS (
         SELECT 1 FROM hermes_idempotencia i JOIN tasks t ON t.id = i.task_id WHERE i.chave = ${chave} AND t.status = 'pending'
       )
-      RETURNING id`),
+      RETURNING id
+      ), gravada AS (
+        INSERT INTO hermes_idempotencia (chave, task_id) SELECT ${chave}::text, id FROM nova
+        ON CONFLICT (chave) DO UPDATE SET task_id = EXCLUDED.task_id, criado_em = now()
+      )
+      SELECT id FROM nova`),
   ]);
   const novo = linhasDoResultado(ins)[0]?.id;
   if (novo === undefined || novo === null) {
@@ -271,9 +279,6 @@ export async function postTarefa(b: TarefaBody): Promise<RespostaHermes> {
     throw new Error('tarefa não criada');
   }
   const id = Number(novo);
-  await db.execute(sql`
-    INSERT INTO hermes_idempotencia (chave, task_id) VALUES (${chave}, ${id})
-    ON CONFLICT (chave) DO UPDATE SET task_id = EXCLUDED.task_id, criado_em = now()`);
   if (plano.grande && leadRow) {
     await atualizarNotas(leadRow.id, `[${agora.toISOString()}] hermes: tarefa ${plano.titulo} (#${id})`, sql`hot_lead = TRUE`);
   }

@@ -18,6 +18,24 @@ const DIA_MS = 86_400_000;
 const TIPOS_FU_RX = ':(orcamento|follow_up)$';
 const EPOCH_MS = (col: string) => sql.raw(`(extract(epoch from ${col}) * 1000)::bigint`);
 
+// Reserva do follow-up (linha em `hermes_idempotencia`, task_id 0 para não entrar em nenhum JOIN com tasks): quem
+// consulta leva o item e ele não volta até a reserva vencer. 20 h: maior que a janela de 10 h (não repete no mesmo
+// dia se o resultado não chegar) e menor que 24 h (a rotina diária no mesmo horário reoferece no dia seguinte).
+export const RESERVA_FOLLOWUP_MS = 20 * 3_600_000;
+export const chaveReservaFollowup = (taskId: number, tentativa: 1 | 2): string => `fu-reserva:${taskId}:${tentativa}`;
+
+/** Atômico (um comando): true só para quem pegou; reserva vencida pode ser retomada. */
+async function reservarFollowup(taskId: number, tentativa: 1 | 2, agora: Date): Promise<boolean> {
+  const vencidaAte = new Date(agora.getTime() - RESERVA_FOLLOWUP_MS).toISOString();
+  const r = await db.execute(sql`
+    INSERT INTO hermes_idempotencia (chave, task_id, criado_em)
+    VALUES (${chaveReservaFollowup(taskId, tentativa)}, 0, ${agora.toISOString()}::timestamp)
+    ON CONFLICT (chave) DO UPDATE SET criado_em = EXCLUDED.criado_em
+      WHERE hermes_idempotencia.criado_em <= ${vencidaAte}::timestamp
+    RETURNING id`);
+  return linhasDoResultado(r).length > 0;
+}
+
 const tagsDe = (v: unknown): string[] => (Array.isArray(v) ? (v as unknown[]).map(String) : []);
 
 interface VencidaRow { task_id: number; titulo: string; vencida_ha_horas: number; atendente: string | null }
@@ -46,6 +64,8 @@ export async function getFollowups(agora: Date = new Date()): Promise<RespostaHe
     WHERE t.status = 'pending' AND 'hermes-tarefa' = ANY(t.tags) AND t.hot_lead = FALSE
       AND i.chave ~ ${TIPOS_FU_RX} AND t.created_at <= ${corte.toISOString()}::timestamp AND t.phone IS NOT NULL
     ORDER BY t.created_at LIMIT 200`);
+  // Antes de reservar: se esta consulta falhar, nenhum item fica preso.
+  const vencidas = await tarefasGrandesVencidas(agora);
   const itens: ItemFollowup[] = [];
   for (const x of linhasDoResultado(r)) {
     if (itens.length >= MAX_ITENS_FOLLOWUP) break;
@@ -56,9 +76,11 @@ export async function getFollowups(agora: Date = new Date()): Promise<RespostaHe
     if (tentativa === null) continue;
     const fone = String(x.phone);
     if (await emOptOut(fone)) continue;
+    // Em simulação nada é enviado, então nada é reservado.
+    if (!simulacao && !(await reservarFollowup(Number(x.id), tentativa, agora))) continue;
     itens.push({ task_id: Number(x.id), chat_id: String(x.chat_id), telefone: fone, tentativa, resumo_curto: resumoCurto(String(x.title ?? '')) });
   }
-  return { http: 200, corpo: { ok: true, simulacao, itens, tarefas_vencidas: await tarefasGrandesVencidas(agora) } };
+  return { http: 200, corpo: { ok: true, simulacao, itens, tarefas_vencidas: vencidas } };
 }
 
 export async function postResultadoFollowup(id: number, b: ResultadoBody, agora: Date = new Date()): Promise<RespostaHermes> {
@@ -78,6 +100,8 @@ export async function postResultadoFollowup(id: number, b: ResultadoBody, agora:
   const merged = mesclarTags(tags, d.tags);
   const extra = d.fechar ? sql`tags = ${arrayTexto(merged)}, status = 'completed'` : sql`tags = ${arrayTexto(merged)}`;
   await atualizarNotas(id, d.nota, extra);
+  // Envio que comprovadamente não saiu volta na próxima consulta (contrato). Sem resultado, a reserva segura o item.
+  if (!b.enviado) await db.execute(sql`DELETE FROM hermes_idempotencia WHERE chave = ${chaveReservaFollowup(id, b.tentativa)}`);
   return { http: 200, corpo: { ok: true, simulacao: false, fechada: d.fechar !== null, ...(d.fechar ? { motivo_perda: d.fechar } : {}) } };
 }
 
@@ -142,15 +166,19 @@ export async function postGerarTarefas(limite: number | undefined, agora: Date =
     const [, ins] = await db.batch([
       db.execute(trava(`hermes-recompra:${c.chave}`)),
       db.execute(sql`
+        WITH nova AS (
         INSERT INTO tasks (user_id, assigned_to, client_id, title, notes, tags, reminder_date, reminder_enabled, status, priority, hot_lead, cnpj, email_confirmed)
         SELECT ${userIdDe(atendente)}::integer, ${atendente?.nome ?? null}::text, 0, ${c.titulo}::text, ${nota}::text, ${arrayTexto(tags)}, ${prazo.toISOString()}::timestamp,
           TRUE, 'pending', ${c.grande ? 'high' : 'medium'}::text, ${c.grande}::boolean, ${c.doc}::text, FALSE
         WHERE NOT EXISTS (SELECT 1 FROM hermes_idempotencia WHERE chave = ${c.chave})
-        RETURNING id`),
+        RETURNING id
+        ), gravada AS (
+          INSERT INTO hermes_idempotencia (chave, task_id) SELECT ${c.chave}::text, id FROM nova ON CONFLICT (chave) DO NOTHING
+        )
+        SELECT id FROM nova`),
     ]);
     const novo = linhasDoResultado(ins)[0]?.id;
     if (novo === undefined || novo === null) { jaExistiam++; continue; }
-    await db.execute(sql`INSERT INTO hermes_idempotencia (chave, task_id) VALUES (${c.chave}, ${Number(novo)}) ON CONFLICT (chave) DO NOTHING`);
     criadas.push(vista(c));
   }
   return { http: 200, corpo: { ok: true, simulacao: false, criadas: criadas.length, ja_existiam: jaExistiam, tarefas: criadas } };
