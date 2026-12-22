@@ -4,8 +4,10 @@
 // aqui não há número de negócio. A tabela é buscada ao abrir o painel e ao abrir o bloco (no máximo 1 vez a cada 30 min, cache no serviço) e no botão
 // "Atualizar tabela". Nenhum timer, nenhum polling.
 
+import { motivoDoCrm } from '../shared/aviso-crm';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { calcularFrete, formatarBRL, lerValorBR, prazoEscolhido, type TabelaFrete } from '../shared/frete';
+import { calcularFrete, formatarBRL, lerValorBR, prazoEscolhido, textoDaCotacao, type ResultadoFreteCalculado, type TabelaFrete } from '../shared/frete';
+import { pedir } from './whatsapp';
 import type { LeadsCRM } from '../shared/leads';
 import type { ResultadoFrete } from '../shared/servico-frete';
 import { lerPreferencia, salvarPreferencia } from './preferencias';
@@ -96,7 +98,7 @@ function Corpo(p: { estado: Estado; texto: string; aoDigitar: (t: string) => voi
     if (estado.situacao === 'sem-login') return <p className="info" data-testid="frete-sem-login">{MSG_SEM_LOGIN}</p>;
     return (
       <>
-        <p className="info" role="alert" data-testid="frete-erro">Não consegui buscar a tabela de frete: {estado.motivo}.</p>
+        <p className="info" role="alert" data-testid="frete-erro">Não consegui buscar a tabela de frete: {motivoDoCrm(estado.motivo)}.</p>
         <button type="button" className="frete-atualizar" onClick={p.aoAtualizar}>Atualizar tabela</button>
       </>
     );
@@ -179,6 +181,7 @@ function Calculo({ tabela, desatualizado, texto, aoDigitar, prazoId, aoEscolherP
           ))}
         </div>
       )}
+      {r && <ColarCotacao resultado={r} tabela={tabela} />}
       <div className="frete-rodape">
         <small>
           {desatualizado ? 'Não consegui atualizar: mostrando a última tabela guardada. ' : ''}
@@ -187,5 +190,76 @@ function Calculo({ tabela, desatualizado, texto, aoDigitar, prazoId, aoEscolherP
         <button type="button" className="frete-atualizar" onClick={aoAtualizar}>Atualizar tabela</button>
       </div>
     </>
+  );
+}
+
+/** 0.7.97: "Colar na conversa" preenche o campo da conversa aberta (quem envia é o atendente); "Copiar" leva o mesmo texto. */
+function ColarCotacao({ resultado, tabela }: { resultado: ResultadoFreteCalculado; tabela: TabelaFrete }) {
+  const [cenario, setCenario] = useState('');
+  const [embalagem, setEmbalagem] = useState('');
+  const [msg, setMsg] = useState<{ tipo: 'info' | 'aviso'; texto: string } | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const texto = textoDaCotacao(resultado, cenario, embalagem);
+
+  async function colar() {
+    setMsg(null);
+    setOcupado(true);
+    try {
+      let r = await pedir({ tipo: 'colarNaConversa', texto }, true);
+      if (!r.ok && r.codigo === 'rascunho_diferente') {
+        const conversa = /^A conversa de "([\s\S]*)" já tem/.exec(r.erro)?.[1];
+        if (!window.confirm(`${r.erro}\n\nApagar o rascunho e colocar a cotação no lugar?`)) {
+          setMsg({ tipo: 'aviso', texto: 'O seu rascunho continua como estava.' });
+          return;
+        }
+        r = await pedir({ tipo: 'colarNaConversa', texto, substituirRascunho: true, ...(conversa ? { conversa } : {}) }, true);
+      }
+      setMsg(r.ok ? { tipo: 'info', texto: `Colado na conversa de ${r.nome ?? 'o contato aberto'}. Confira e aperte Enter.` } : { tipo: 'aviso', texto: r.erro });
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setMsg({ tipo: 'info', texto: 'Cotação copiada.' });
+    } catch {
+      setMsg({ tipo: 'aviso', texto: 'Não consegui copiar. Use "Colar na conversa".' });
+    }
+  }
+
+  return (
+    <div className="frete-colar" data-testid="frete-colar">
+      <div className="frete-campos">
+        <label className="frete-campo">
+          <span>Cenário na mensagem</span>
+          <select value={cenario} onChange={(e) => setCenario(e.target.value)} data-testid="frete-colar-cenario">
+            <option value="">todos, separados</option>
+            {resultado.cenarios.map((c) => (
+              <option key={c.id} value={c.id}>{c.rotulo}</option>
+            ))}
+          </select>
+        </label>
+        <label className="frete-campo">
+          <span>Embalagem na mensagem</span>
+          <select value={embalagem} onChange={(e) => setEmbalagem(e.target.value)} data-testid="frete-colar-embalagem">
+            <option value="">todas</option>
+            {tabela.embalagens.map((e) => (
+              <option key={e.id} value={e.id}>{e.rotulo}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="botoes">
+        <button type="button" className="primario pequeno" disabled={ocupado} onClick={() => void colar()} data-testid="frete-colar-botao">
+          {ocupado ? 'Colando…' : 'Colar na conversa'}
+        </button>
+        <button type="button" className="pequeno" onClick={() => void copiar()} data-testid="frete-copiar">
+          Copiar
+        </button>
+      </div>
+      {msg && <p className={msg.tipo === 'aviso' ? 'aviso' : 'info'} role="status" data-testid="frete-colar-msg">{msg.texto}</p>}
+    </div>
   );
 }

@@ -207,7 +207,7 @@ describe('configuração, resumo e ordem', () => {
 
   it('linha-resumo no formato do dono; grupo zerado some; singular e plural', () => {
     const z = { esperando: 0, vencido: 0, parada: 0, agendado: 0, sumido: 0, emDia: 0, naoEnviar: 0 } as Record<GrupoTriagem, number>;
-    expect(resumoDaTriagem({ ...z, esperando: 8, vencido: 3, parada: 5, agendado: 12, sumido: 40, emDia: 99 })).toBe('8 esperando resposta · 3 lembretes vencidos · 5 negociações paradas · 12 já agendados · 40 sumidos');
+    expect(resumoDaTriagem({ ...z, esperando: 8, vencido: 3, parada: 5, agendado: 12, sumido: 40, emDia: 99 })).toBe('8 esperando você (até 7 dias) · 3 lembretes vencidos · 5 negociações paradas · 12 já agendados · 40 sumidos');
     expect(resumoDaTriagem({ ...z, vencido: 1, sumido: 1 })).toBe('1 lembrete vencido · 1 sumido');
     expect(resumoDaTriagem(z)).toBe('Ninguém precisa de contato agora.');
   });

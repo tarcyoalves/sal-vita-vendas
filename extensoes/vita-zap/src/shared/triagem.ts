@@ -35,7 +35,7 @@ export const PRIORIDADE: ReadonlyArray<GrupoTriagem> = ['naoEnviar', 'esperando'
 export const ORDEM_NA_TELA: ReadonlyArray<GrupoTriagem> = ['esperando', 'vencido', 'parada', 'agendado', 'sumido', 'emDia', 'naoEnviar'];
 
 export const ROTULO_GRUPO: Record<GrupoTriagem, string> = {
-  esperando: 'Cliente esperando resposta',
+  esperando: 'Cliente esperando você (até 7 dias)',
   vencido: 'Lembrete vencido',
   parada: 'Negociação parada',
   agendado: 'Já agendado, não mexer',
@@ -44,9 +44,9 @@ export const ROTULO_GRUPO: Record<GrupoTriagem, string> = {
   naoEnviar: 'Não enviar mais / pausa',
 };
 
-/** Texto curto de cada grupo para a linha-resumo ("8 esperando resposta · 3 lembretes vencidos ..."). */
+/** Texto curto de cada grupo para a linha-resumo ("8 esperando você (até 7 dias) · 3 lembretes vencidos ..."). */
 const RESUMO_GRUPO: Record<GrupoTriagem, [singular: string, plural: string]> = {
-  esperando: ['esperando resposta', 'esperando resposta'],
+  esperando: ['esperando você (até 7 dias)', 'esperando você (até 7 dias)'],
   vencido: ['lembrete vencido', 'lembretes vencidos'],
   parada: ['negociação parada', 'negociações paradas'],
   agendado: ['já agendado', 'já agendados'],

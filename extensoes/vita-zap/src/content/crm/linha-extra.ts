@@ -93,7 +93,7 @@ export function anotarLinha(el: HTMLElement, selo: SeloDaLinha | null, chaveConv
       ...(selo.etiquetas ?? []).map((e) => h('span', { class: 'mini etiqueta-linha', style: `background:${e.cor}`, title: `Etiqueta: ${e.nome}`, 'data-etiqueta-linha': e.nome }, e.nome)),
       (selo.maisEtiquetas ?? 0) > 0 ? h('span', { class: 'mini etiqueta-mais', title: 'Mais etiquetas: abra o painel do cliente', 'data-etiqueta-mais': '' }, `+${selo.maisEtiquetas}`) : null,
       selo.idade ? h('span', { class: 'mini idade', title: 'Tempo desde a sua última mensagem' }, selo.idade) : null,
-      dispensar ? h('button', { class: 'mini', type: 'button', title: 'Tirar de "Precisa de resposta" até chegar mensagem nova', onclick: () => dispensar() }, 'dispensar') : null,
+      dispensar ? h('button', { class: 'mini', type: 'button', title: 'Tirar de "Cliente esperando você" até chegar mensagem nova', onclick: () => dispensar() }, 'dispensar') : null,
     );
   const registro: Registro = { host, chave, faixa, interativo, medido: medidas != null && medidas.textoBaixo != null, geometria: '' };
   registro.geometria = aplicarGeometria(registro, calcularFaixa(medidas, interativo));

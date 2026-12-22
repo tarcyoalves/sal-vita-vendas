@@ -1711,3 +1711,22 @@ Decisão do dono: guardar uma cópia dos dados de cada atendente **no CRM**, soz
 - **Carteira do CRM:** o servidor (`zapCarteira.sincronizar`) já aceita `taskId: null` ("desfaz o vínculo; o lead não é apagado"). A extensão só o envia quando a foto confirmada tinha lead, o contato não tem mais E há recusa gravada pelo usuário (`foiDesvinculado` em `carteira-remoto.ts`): um vínculo que sumiu por outro motivo nunca apaga o que o CRM tem. Sem mudança no servidor.
 - **Telefone:** o telefone que só veio do lead (origem `lead`) sai do contato junto (a conversa não o confirmou); telefone digitado, lido do WhatsApp ou de antes da 0.7.80 fica. O alinhamento de etiquetas da 0.7.90 só atua em contato com lead vinculado, então nada é recolocado; as etiquetas que já estavam no contato ficam como estão.
 - **Testes:** `tests/avisos-lembrete-096.test.ts`, `tests/desvincular-lead-096.test.ts`, `tests/desvincular-faixa-096.test.ts`.
+
+### 3.30 Visual, menos leitura e ajuda para vender (v0.7.97)
+
+Nada foi retirado nem escondido (só textos longos foram recolhidos) e nada envia sozinho.
+
+- **Acabamento.** Margem lateral de volta nos cartões de Clientes, Em negociação e Funil. Aviso de CRM fora em uma frase (sem repetição nem ponto
+  duplo). Textos de backup dizem a mesma coisa: automático no CRM (com login), arquivo é opcional; anotações da extensão vão no backup só para
+  recuperação. Emojis da interface trocados por ícones desenhados (rotinas salvas com emoji são convertidas sozinhas). O exemplo de mensagem ao
+  cliente em `followup-estilo.ts` mantém o emoji: é conteúdo de mensagem.
+- **Menos leitura.** Explicações longas em "Como funciona" (Dados, Varredura, Follow-up, Automáticos). Aba Dados com a conta do CRM no topo e um
+  índice. Cartão de cliente compacto (com telefone quando há). Busca igual em Clientes, Funil e Transportes. As abas do WhatsApp agora são
+  **"Cliente esperando você"** e **"Esperando o cliente"**; na Triagem o grupo diz a regra (até 7 dias).
+- **Frete na conversa.** No bloco Frete: **Colar na conversa** (preenche o campo da conversa aberta; você confere e aperta Enter) e **Copiar**. Vai só o
+  frete para o cliente, com o prazo, cenários separados e a embalagem escolhida. Se a caixa já tem rascunho, a extensão pergunta antes de substituir.
+- **Lembrar de novo.** Ao marcar Orçamento ou Fechado (painel do cliente e aba Funil): 3, 30, 45 ou 60 dias.
+- **Lembretes.** "Adiar" abre as opções (amanhã 9h, 3 dias, 1 semana, 30, 45, 60) e Concluir/Adiar têm **Desfazer** (no painel e no sino do WhatsApp).
+- **Um por um.** Vencidos e Hoje ganharam **Abrir próximo**: cada clique abre uma conversa e cola o rascunho. Nada é enviado nem concluído sozinho.
+
+Testes: `tests/ux-097-*.test.ts`.

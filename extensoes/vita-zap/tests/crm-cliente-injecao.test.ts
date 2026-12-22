@@ -136,9 +136,9 @@ describe('painel do cliente no cabeçalho', () => {
     expect(sombra('vita-zap-cabecalho').querySelector('[title^="Cliente"] .selo')?.textContent).toBe('2');
   });
 
-  it('"Dispensar" tira a conversa de Precisa de resposta; "Voltar para a lista" a devolve', async () => {
+  it('"Dispensar" tira a conversa de Cliente esperando você; "Voltar para a lista" a devolve', async () => {
     const c = await iniciar();
-    const precisa = () => Number([...sombra('vita-zap-barra').querySelectorAll('.aba')].find((b) => b.textContent?.startsWith('Precisa'))?.querySelector('.n')?.textContent);
+    const precisa = () => Number([...sombra('vita-zap-barra').querySelectorAll('.aba')].find((b) => b.textContent?.startsWith('Cliente esperando'))?.querySelector('.n')?.textContent);
     expect(precisa()).toBe(2);
     abrirPainelCliente();
     botao(popover(), 'Dispensar: não preciso responder').click();
@@ -181,8 +181,8 @@ describe('chip "Etiquetas" filtra a lista', () => {
     chip().click();
     botao(popover(), 'Negociando').click();
     expect(nomesNaTela()).toEqual(['Bruno Lima']);
-    // aba "Aguardando resposta" + fase Negociando: o Bruno falou por último, então não aparece
-    [...sombra('vita-zap-barra').querySelectorAll<HTMLButtonElement>('.aba')].find((b) => b.textContent?.startsWith('Aguardando'))?.click();
+    // aba "Esperando o cliente" + fase Negociando: o Bruno falou por último, então não aparece
+    [...sombra('vita-zap-barra').querySelectorAll<HTMLButtonElement>('.aba')].find((b) => b.textContent?.startsWith('Esperando o'))?.click();
     c.ciclo();
     expect(nomesNaTela()).toEqual([]);
   });

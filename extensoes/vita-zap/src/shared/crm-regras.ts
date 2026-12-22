@@ -213,7 +213,7 @@ export function diagnosticoDaLeitura(conversas: Conversa[]): string[] {
   const individuais = conversas.filter((c) => !c.grupo && !c.arquivada);
   const avisos: string[] = [];
   if (individuais.length >= 15 && !individuais.some((c) => c.ultimaDeMim === true)) {
-    avisos.push('Não reconheci nenhuma mensagem sua na lista: "Precisa de resposta" pode estar inflada (ícone de entrega não encontrado).');
+    avisos.push('Não reconheci nenhuma mensagem sua na lista: "Cliente esperando você" pode estar inflada (ícone de entrega não encontrado).');
   }
   if (individuais.length >= 15 && individuais.every((c) => c.dataMsg == null)) {
     avisos.push('Não reconheci a data de nenhuma conversa: o tempo decorrido vem só do que a extensão viu.');

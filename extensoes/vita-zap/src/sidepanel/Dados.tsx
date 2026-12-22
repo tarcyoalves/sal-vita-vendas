@@ -1,4 +1,5 @@
 import { PalavrasTransporte } from './PalavrasTransporte';
+import { ComoFunciona } from './ComoFunciona';
 import { restaurarExtrasDoBackup } from '../shared/zap-extras';
 import { useEffect, useRef, useState } from 'react';
 import { exportarTudo, importarTudo, lerConfig, lerEstadoBackupAuto, lerEstadoBackupCrm, listarNaoEnviarTodos, salvarConfig, salvarEstadoBackupAuto, salvarNaoEnviar, type Banco } from '../shared/banco';
@@ -46,6 +47,18 @@ interface Arquivo {
   nome: string;
 }
 
+/** Índice do topo da aba Dados (0.7.97): [id da parte, rótulo]. */
+const INDICE: ReadonlyArray<[string, string]> = [
+  ['dados-conta', 'Conta do CRM'],
+  ['dados-backup', 'Backup'],
+  ['dados-carteira', 'Carteira'],
+  ['dados-verificacao', 'Verificação'],
+  ['dados-sugestoes', 'Sugestões'],
+  ['dados-politica', 'Política'],
+  ['dados-nao-enviar', 'Não enviar mais'],
+  ['restaurar-backup', 'Restaurar arquivo'],
+];
+
 function prepararArquivo(conteudo: string, tipo: string, nome: string): Arquivo {
   return { url: URL.createObjectURL(new Blob([conteudo], { type: tipo })), nome };
 }
@@ -85,6 +98,10 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
       sair();
     };
   }, [db]);
+
+  useEffect(() => {
+    if (!destacarRestauracao) document.getElementById('dados-conta')?.scrollIntoView?.({ block: 'start' });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (destacarRestauracao) restauracaoRef.current?.scrollIntoView?.({ block: 'start' });
@@ -286,6 +303,16 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
 
   return (
     <section>
+      <div id="dados-conta">
+        <ContaCrm crm={crm} />
+      </div>
+      <nav className="indice-dados" aria-label="Ir para uma parte da aba Dados">
+        {INDICE.map(([id, rotulo]) => (
+          <button key={id} type="button" className="pequeno" data-indice={id} onClick={() => document.getElementById(id)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })}>
+            {rotulo}
+          </button>
+        ))}
+      </nav>
       <div className="cartao">
         <h3>Barra superior do WhatsApp</h3>
         <label className="check">
@@ -300,12 +327,22 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
           />
           Mostrar barra superior
         </label>
-        <p className="ajuda">Ligada (padrão): as abas, os lembretes e o login ficam numa barra no topo do WhatsApp Web. Desligada: volta ao layout antigo, com as abas acima da lista de conversas.</p>
+        <ComoFunciona>
+          <p className="ajuda">Ligada (padrão): as abas, os lembretes e o login ficam numa barra no topo do WhatsApp Web. Desligada: volta ao layout antigo, com as abas acima da lista de conversas.</p>
+        </ComoFunciona>
       </div>
-      <div className="cartao" aria-label="Backup no CRM">
+      <div className="cartao" id="dados-backup" aria-label="Backup no CRM">
         <h3>Backup no CRM</h3>
         <p className="ajuda">
-          <b>O backup é automático e fica no CRM: você não precisa salvar nada no computador.</b> O Vita Zap envia sozinho uma cópia compactada dos seus dados ao CRM <b>às 11:45 e às 17:45</b> (horário de Fortaleza) e também <b>depois de sincronizar</b> com o CRM, quando os dados mudaram e já faz mais de 3 horas do último backup. São <b>no máximo 4 por dia</b>. Também sai uma cópia logo depois de atualizar a extensão. Funciona com o painel fechado, desde que o Chrome esteja aberto e você esteja logado no CRM. Ficam guardadas as 4 últimas cópias. Se a extensão abrir vazia e o CRM tiver um backup seu, ele é restaurado sozinho. Nunca clique em <b>Remover a extensão</b>: isso apaga os dados deste computador (o backup no CRM continua lá).
+          <b>O backup é automático e fica no CRM: você não precisa salvar nada no computador.</b>
+        </p>
+        <ComoFunciona>
+          <p className="ajuda">
+            Com o login no CRM, o Vita Zap envia sozinho uma cópia compactada dos seus dados ao CRM <b>às 11:45 e às 17:45</b> (horário de Fortaleza) e também <b>depois de sincronizar</b> com o CRM, quando os dados mudaram e já faz mais de 3 horas do último backup. São <b>no máximo 4 por dia</b>. Também sai uma cópia logo depois de atualizar a extensão. Funciona com o painel fechado, desde que o Chrome esteja aberto. Ficam guardadas as 4 últimas cópias. Se a extensão abrir vazia e o CRM tiver um backup seu, ele é restaurado sozinho.
+          </p>
+        </ComoFunciona>
+        <p className="ajuda">
+          Nunca clique em <b>Remover a extensão</b>: isso apaga os dados deste computador (o backup no CRM continua lá).
         </p>
         <p className={avaliacaoCrm.nivel === 'aviso' ? 'aviso' : 'info'} role="status" data-testid="situacao-backup-crm">
           {avaliacaoCrm.texto}
@@ -352,10 +389,16 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
             )}
           </>
         )}
-        <p className="ajuda">O backup leva campanhas, envios, contatos varridos, follow-up, reativação, funil, sugestões e "não enviar mais". Não leva os arquivos anexados nas campanhas (só o nome deles: anexe de novo depois de restaurar), senha, nem os contatos e notas do CRM (esses já estão no CRM). Ao restaurar a mão, uma cópia dos dados de agora é guardada antes em Downloads.</p>
+        <ComoFunciona titulo="O que vai no backup">
+          <p className="ajuda">O backup leva campanhas, envios, contatos varridos, follow-up, reativação, funil, sugestões, transportadoras e "não enviar mais". Os contatos, etiquetas, notas, lembretes e respostas rápidas feitos na extensão vão junto só para recuperação (cartão "Recuperar etiquetas"): restaurar não substitui essas anotações. Não leva os arquivos anexados nas campanhas (só o nome deles: anexe de novo depois de restaurar) nem senha. Ao restaurar a mão, uma cópia dos dados de agora é guardada antes em Downloads.</p>
+        </ComoFunciona>
       </div>
-      <CarteiraCrm crm={crm} />
-      <Verificacao crm={crm} db={db} />
+      <div id="dados-carteira">
+        <CarteiraCrm crm={crm} />
+      </div>
+      <div id="dados-verificacao">
+        <Verificacao crm={crm} db={db} />
+      </div>
       <RecuperarEtiquetas crm={crm} />
       <div className="cartao" aria-label="Backup em arquivo">
         <h3>Cópia em arquivo no computador (opcional)</h3>
@@ -385,17 +428,20 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
           </button>
         </div>
         {msgBackup && <p className={msgBackup.tipo === 'aviso' ? 'aviso' : 'info'} role="status">{msgBackup.texto}</p>}
+        <ComoFunciona titulo="Onde o arquivo fica">
         <p className="ajuda">
           O arquivo vai para a pasta <b>Downloads</b>, dentro de <b>VitaZap-backups</b>. {backupAuto.frequencia === 'diaria' ? 'No modo "todo dia" são 7 arquivos, com o dia da semana no nome: o de hoje substitui o de 7 dias atrás.' : 'No modo semanal é um arquivo só (vita-zap-backup-semanal.json): o de cada sexta-feira substitui o da anterior.'} Ele leva o mesmo conteúdo do backup do CRM. Para restaurar, use "Importar backup" mais abaixo.
         </p>
+        </ComoFunciona>
       </div>
-      <ContaCrm crm={crm} />
       <CrmBackup crm={crm} />
-      <Sugestoes db={db} crm={crm} />
+      <div id="dados-sugestoes">
+        <Sugestoes db={db} crm={crm} />
+      </div>
       <SugestaoRespostaIa db={db} crm={crm} />
       <PalavrasTransporte crm={crm} />
 
-      <div className="cartao">
+      <div className="cartao" id="dados-politica">
         <h3>Política</h3>
         <label>
           Teto diário de mensagens (máximo {TETO_DIARIO_MAXIMO})
@@ -432,9 +478,12 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
         {msgCfg && <p className="info">{msgCfg}</p>}
       </div>
 
-      <div className="cartao">
+      <div className="cartao" id="dados-nao-enviar">
         <h3>Não enviar mais ({naoEnviarTodos.length})</h3>
-        <p className="ajuda">Vale NESTE computador na hora. Só vale para a equipe e para os outros computadores depois que o CRM confirmar cada contato (o CRM guarda a lista; aqui fica uma cópia). Tirar daqui tira também do CRM. {TEXTO_PAUSA_SO_AQUI}</p>
+        <p className="ajuda">Vale neste computador na hora; para a equipe, depois que o CRM confirmar.</p>
+        <ComoFunciona>
+          <p className="ajuda">Vale NESTE computador na hora. Só vale para a equipe e para os outros computadores depois que o CRM confirmar cada contato (o CRM guarda a lista; aqui fica uma cópia). Tirar daqui tira também do CRM. {TEXTO_PAUSA_SO_AQUI}</p>
+        </ComoFunciona>
         <label>
           Mostrar
           <select aria-label="Filtro de prazo" value={filtroPrazo} onChange={(e) => setFiltroPrazo(e.target.value as FiltroPrazo)}>
@@ -492,10 +541,12 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
       <div className="cartao" id="restaurar-backup" ref={restauracaoRef} style={destacarRestauracao ? { outline: '2px solid var(--aviso)', outlineOffset: 2 } : undefined}>
         <h3>Backup e relatório</h3>
         {destacarRestauracao && <p className="aviso" role="status">Para restaurar: escolha o arquivo em "Importar backup (JSON)", logo abaixo. Procure em Downloads, na pasta VitaZap-backups.</p>}
-        <p className="ajuda">Os dados ficam só neste navegador. Faça backup de vez em quando.</p>
-        <p className="ajuda">
-          <b>Exportar backup (JSON)</b> leva campanhas, envios, contatos varridos, "não enviar mais", política, follow-up, reativação, placar e histórico da IA, resultados por texto e pedidos salvos. Os contatos, notas, etiquetas, lembretes e respostas rápidas do CRM local têm backup à parte (cartão "CRM: backup"). Nenhum dos arquivos leva senha, token nem login. Importar mescla: nada que já existe é sobrescrito por um backup mais velho e ninguém sai da lista "não enviar mais".
-        </p>
+        <p className="ajuda">O backup é automático no CRM. Os arquivos daqui são opcionais.</p>
+        <ComoFunciona titulo="O que cada arquivo leva">
+          <p className="ajuda">
+            <b>Exportar backup (JSON)</b> leva campanhas, envios, contatos varridos, "não enviar mais", política, follow-up, reativação, placar e histórico da IA, resultados por texto e pedidos salvos. Os contatos, notas, etiquetas, lembretes e respostas rápidas do CRM local têm arquivo à parte (cartão "CRM: backup"). Nenhum dos arquivos leva senha, token nem login. Importar mescla: nada que já existe é sobrescrito por um backup mais velho e ninguém sai da lista "não enviar mais".
+          </p>
+        </ComoFunciona>
         <p className="ajuda" data-testid="versao-instalada">Versão instalada da extensão: {versaoInstalada()}</p>
         <div className="botoes">
           <button type="button" onClick={() => void exportarJson()}>

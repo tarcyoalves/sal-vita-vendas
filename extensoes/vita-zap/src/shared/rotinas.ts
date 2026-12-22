@@ -29,12 +29,24 @@ export interface Rotina {
   variacoes: string[];
 }
 
+/** 0.7.97: a rotina guarda o NOME do ícone desenhado. Rotina salva antes guarda um emoji: ele é traduzido na hora de desenhar. */
+export const ICONES_DE_ROTINA = ['raio', 'ciclo', 'ampulheta', 'caixa', 'conversa', 'alvo', 'dinheiro', 'estrela'] as const;
+export type IdIcone = (typeof ICONES_DE_ROTINA)[number];
+const EMOJI_ANTIGO: Record<string, IdIcone> = { '\u{26A1}': 'raio', '\u{1F504}': 'ciclo', '\u{23F3}': 'ampulheta', '\u{1F4E6}': 'caixa', '\u{1F4AC}': 'conversa', '\u{1F3AF}': 'alvo', '\u{1F4B0}': 'dinheiro', '\u{2B50}': 'estrela' };
+
+/** '' = sem ícone (modelos de exemplo); o que não se reconhece vira o raio. */
+export function idDoIcone(icone: string | undefined): IdIcone | null {
+  if (!icone) return null;
+  if ((ICONES_DE_ROTINA as readonly string[]).includes(icone)) return icone as IdIcone;
+  return EMOJI_ANTIGO[icone.replace(/\u{FE0F}/gu, '')] ?? 'raio';
+}
+
 export const ROTINAS_PADRAO: Rotina[] = [
   {
     id: 'reativacao-30d',
     nome: 'Reativação 30d+',
     descricao: 'Clientes sem conversa há mais de 30 dias',
-    icone: '🔄',
+    icone: 'ciclo',
     padrao: true,
     diasSemContato: 30,
     textoBase: 'Boa tarde, {primeiro_nome}, tudo bem? Como estão de sal por aí para este mês?',
@@ -47,7 +59,7 @@ export const ROTINAS_PADRAO: Rotina[] = [
     id: 'cobrar-orcamento',
     nome: 'Cobrar Orçamento',
     descricao: 'Cotação enviada sem resposta há 2+ dias',
-    icone: '⏳',
+    icone: 'ampulheta',
     padrao: true,
     fases: ['orcamento'],
     aguardandoResposta: true,
@@ -62,7 +74,7 @@ export const ROTINAS_PADRAO: Rotina[] = [
     id: 'pos-venda-15d',
     nome: 'Pós-Venda 15d',
     descricao: 'Clientes com pedido fechado há 15+ dias',
-    icone: '📦',
+    icone: 'caixa',
     padrao: true,
     fases: ['fechado'],
     diasSemContato: 15,

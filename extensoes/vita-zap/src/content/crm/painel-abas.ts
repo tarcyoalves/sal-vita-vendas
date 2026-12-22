@@ -137,7 +137,7 @@ export function abrirAjustesFiltro(ancora: HTMLElement, ctx: ContextoAbas): void
     const c = ctx.config();
     const contagens = ctx.contagens();
     pop.corpo.replaceChildren(
-      h('h5', {}, 'Dias sem resposta (aba Aguardando resposta)'),
+      h('h5', {}, 'Dias sem resposta (aba Esperando o cliente)'),
       h(
         'div',
         { class: 'grade' },
@@ -168,7 +168,7 @@ export function abrirAjuda(ancora: HTMLElement): void {
     h(
       'ul',
       { class: 'guia' },
-      h('li', {}, h('strong', {}, 'Abas'), ': filtram a lista de conversas. "Precisa de resposta" = o cliente falou por último; "Aguardando" = você falou por último.'),
+      h('li', {}, h('strong', {}, 'Abas'), ': filtram a lista de conversas. "Cliente esperando você" = o cliente falou por último; "Esperando o cliente" = você falou por último.'),
       h('li', {}, h('strong', {}, 'Ponto verde'), ': a aba tem conversas novas desde a última vez que você clicou nela.'),
       h('li', {}, h('strong', {}, '+'), ': cria uma aba por etiqueta ou fase. O ícone de ajustes escolhe as abas visíveis, os dias sem resposta e oculta grupos.'),
       h('li', {}, h('strong', {}, 'Fases do funil'), ': "Negociando" fica sempre na barra; Novo, Orçamento, Fechado e Perdido aparecem quando há conversas nelas. A fase também aparece como selo na conversa e na lista.'),

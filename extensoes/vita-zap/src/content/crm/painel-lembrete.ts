@@ -167,6 +167,17 @@ export function abrirCentral(ancora: HTMLElement, ctx: ContextoLembretes): void 
     return caixa;
   };
 
+  // 0.7.97: "Adiar" abre as opções; Concluir e Adiar deixam um "Desfazer".
+  let adiando: string | null = null;
+  let desfazer: { texto: string; antes: Lembrete } | null = null;
+  const fazerComDesfazer = async (l: Lembrete, texto: string, acao: () => Promise<unknown>): Promise<void> => {
+    const antes = { ...l };
+    await acao();
+    adiando = null;
+    desfazer = { texto, antes };
+    depois();
+  };
+
   const render = (): void => {
     const agora = ctx.agora();
     const g = agruparLembretes(ctx.estado.dados.lembretes, agora);
@@ -176,7 +187,7 @@ export function abrirCentral(ancora: HTMLElement, ctx: ContextoLembretes): void 
       ...itens.map((l) =>
         h(
           'div',
-          { class: 'item' },
+          { class: adiando === l.id ? 'item com-opcoes' : 'item' },
           h(
             'div',
             { class: 'txt' },
@@ -186,14 +197,34 @@ export function abrirCentral(ancora: HTMLElement, ctx: ContextoLembretes): void 
           ),
           h('div', { class: 'linha2' },
             h('button', { class: 'btn pri', type: 'button', onclick: () => { fecharPopover(); ctx.abrirConversa({ nome: l.nome, telefone: l.telefone, rascunho: l.rascunho, remoto: ehLembreteCrm(l.id) }); } }, 'Abrir'),
-            h('button', { class: 'btn', type: 'button', onclick: () => void concluir(ctx, l.id).then(depois) }, 'Concluir'),
-            h('button', { class: 'btn', type: 'button', title: 'Adiar para amanhã às 9h', onclick: () => void adiar(ctx, l.id, prazoRapido('amanha9h', ctx.agora())).then(depois) }, 'Adiar'),
+            h('button', { class: 'btn', type: 'button', onclick: () => void fazerComDesfazer(l, `Concluído: ${l.nome}`, () => concluir(ctx, l.id)) }, 'Concluir'),
+            h('button', { class: 'btn', type: 'button', 'aria-expanded': adiando === l.id ? 'true' : 'false', onclick: () => { adiando = adiando === l.id ? null : l.id; depois(); } }, 'Adiar'),
           ),
+          adiando === l.id
+            ? h('div', { class: 'linha2 adiar-opcoes', role: 'group', 'aria-label': `Adiar ${l.nome}` }, PRAZOS_RAPIDOS.map((p) => h('button', { class: 'btn', type: 'button', onclick: () => void fazerComDesfazer(l, `Adiado (${p.rotulo}): ${l.nome}`, () => adiar(ctx, l.id, prazoRapido(p.id, ctx.agora()))) }, p.rotulo)))
+            : null,
         ),
       ),
     ];
     const total = g.vencidos.length + g.hoje.length + g.proximos.length;
+    const barra = desfazer
+      ? h(
+          'div',
+          { class: 'linha2', role: 'status' },
+          h('span', { class: 'dica' }, desfazer.texto),
+          h('button', { class: 'btn', type: 'button', onclick: () => {
+            const d = desfazer;
+            if (!d) return;
+            desfazer = null;
+            void ctx.estado.fazer((r) => r.restaurarLembrete(d.antes)).then((ok) => {
+              if (!ok) mostrarAviso('Não consegui desfazer no CRM. Confira a data do lembrete lá.', 'erro');
+              depois();
+            });
+          } }, 'Desfazer'),
+        )
+      : null;
     pop.corpo.replaceChildren(
+      ...[barra].filter((x): x is HTMLDivElement => x !== null),
       ...(total === 0
         ? [h('div', { class: 'vazio' }, 'Nenhum lembrete. Use o botão do relógio no cabeçalho de uma conversa.')]
         : [...secao('Vencidos', g.vencidos, true), ...secao('Hoje', g.hoje), ...secao('Próximos', g.proximos)]),

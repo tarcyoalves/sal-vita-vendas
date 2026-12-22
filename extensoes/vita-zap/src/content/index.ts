@@ -8,7 +8,7 @@ import { abrirConversaPorTelefoneSemRecarregar } from './abrir-por-telefone';
 import { esperarFimDaLeitura, marcarOcupado } from './ocupacao';
 import { diagnosticarRodape } from './envio-humano';
 import { lerTelefoneDaConversa } from './buscar-telefone';
-import { abrirEColar, colarAnexo, consultarEnvio, lerConversa, limparCaixa, pararObservacao, registrarBatimento } from './execucao';
+import { abrirEColar, colarAnexo, colarNaConversaAberta, consultarEnvio, lerConversa, limparCaixa, pararObservacao, registrarBatimento } from './execucao';
 import { ErroSeletor } from './lista';
 import { autotesteWhatsApp } from './autoteste';
 import { gerarRetrato } from './retrato';
@@ -80,6 +80,8 @@ async function tratar(pedido: PedidoConteudo): Promise<RespostaConteudo> {
     case 'pararVarredura':
       pararVarredura();
       return { ok: true };
+    case 'colarNaConversa':
+      return colarNaConversaAberta(pedido.texto, pedido.substituirRascunho === true, pedido.conversa);
     case 'limparCaixa':
       return limparCaixa(pedido.texto);
     case 'varrer': {
@@ -113,7 +115,7 @@ if (!jaCarregado) chrome.runtime.onMessage.addListener((mensagem: PedidoConteudo
     responder({ ok: false, codigo: 'nao_pronto', erro: 'O Vita Zap foi desligado nesta aba ("Usar o WhatsApp sem a extensão"). Recarregue o WhatsApp Web e entre no CRM para usar.' });
     return false;
   }
-  const longo = mensagem.tipo === 'varrer' || mensagem.tipo === 'abrirEColar' || mensagem.tipo === 'abrirPorTelefone' || mensagem.tipo === 'consultarEnvio' || mensagem.tipo === 'lerConversa' || mensagem.tipo === 'lerTelefone' || mensagem.tipo === 'autoteste';
+  const longo = mensagem.tipo === 'varrer' || mensagem.tipo === 'abrirEColar' || mensagem.tipo === 'abrirPorTelefone' || mensagem.tipo === 'consultarEnvio' || mensagem.tipo === 'lerConversa' || mensagem.tipo === 'lerTelefone' || mensagem.tipo === 'autoteste' || mensagem.tipo === 'colarNaConversa';
   if (longo && ocupado) {
     responder({ ok: false, codigo: 'ocupado', erro: 'Outra operação ainda está em andamento.' });
     return false;

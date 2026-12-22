@@ -113,7 +113,7 @@ export function Hoje({ db, ativa, logadoNoCrm, ir, crm, verFase, abrirFunil }: P
               <li key={a.id} className={`hoje-alerta hoje-alerta-${a.tipo}`}>
                 <span className="aviso" role="alert">{a.texto}</span>
                 <div className="botoes">
-                  <button type="button" className="pequeno" onClick={() => ir(a.destino)}>Abrir</button>
+                  <button type="button" className="pequeno" onClick={() => ir(a.destino)}>{a.id === 'crm-login' ? 'Entrar no CRM' : 'Abrir'}</button>
                 </div>
               </li>
             ))}

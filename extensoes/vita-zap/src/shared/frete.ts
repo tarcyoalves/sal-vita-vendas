@@ -65,6 +65,23 @@ export function calcularFrete(t: TabelaFrete, freteMotorista: number, prazoId?: 
   return { prazo, cenarios };
 }
 
+/**
+ * 0.7.97: o texto da cotação para o CLIENTE, colado na conversa (quem envia é o atendente). Só frete: nunca leva o frete do motorista, o adicional nem
+ * preço de produto. Cada cenário vai em um bloco separado (nunca somados). `cenarioId`/`embalagemId` vazios = todos.
+ */
+export function textoDaCotacao(r: ResultadoFreteCalculado, cenarioId = '', embalagemId = ''): string {
+  const blocos = r.cenarios
+    .filter((c) => !cenarioId || c.id === cenarioId)
+    .map((c) =>
+      [
+        c.rotulo,
+        `Frete por tonelada: ${formatarBRL(c.porTonelada)}`,
+        ...c.embalagens.filter((e) => !embalagemId || e.id === embalagemId).map((e) => `Frete por ${e.rotulo}: ${formatarBRL(e.valor)}`),
+      ].join('\n'),
+    );
+  return [`Cotação de frete (prazo: ${r.prazo.rotulo})`, ...blocos].join('\n\n');
+}
+
 /** Centavos inteiros, meio para cima (o pequeno acréscimo evita 1,005 virar 1,00 por causa do ponto flutuante). */
 export const emCentavos = (v: number): number => Math.round(v * 100 + 1e-7);
 

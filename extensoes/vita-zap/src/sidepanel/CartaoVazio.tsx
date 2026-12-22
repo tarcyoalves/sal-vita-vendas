@@ -23,7 +23,7 @@ export function CartaoVazio({ aoRestaurar, aoDispensar, backupCrm, aoRestaurarCr
         </p>
       ) : (
         <p className="ajuda">
-          Se você já usava, restaure o backup. Ele fica em <b>Downloads</b>, na pasta <b>VitaZap-backups</b>. Se está começando agora, é só ignorar este aviso.
+          Se você já usava, restaure o backup. O backup é automático no CRM: entre com a sua conta para ele aparecer aqui. Arquivo no computador é opcional: se você guardou um em <b>Downloads</b>, na pasta <b>VitaZap-backups</b>, dá para restaurar por ele. Se está começando agora, é só ignorar este aviso.
         </p>
       )}
       {mensagemCrm && <p className={mensagemCrm.tipo === 'aviso' ? 'aviso' : 'info'} role="status">{mensagemCrm.texto}</p>}

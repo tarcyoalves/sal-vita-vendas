@@ -35,7 +35,7 @@ export function SecaoFase({ estado, mudar }: { estado: EstadoFiltrosPrevia; muda
       </div>
       <label className="check" style={{ margin: '10px 0 8px 0', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 12, fontWeight: 500 }}>
         <input type="checkbox" checked={estado.aguardandoResposta} onChange={(e) => mudar({ aguardandoResposta: e.target.checked })} />
-        <span>Apenas quem está aguardando resposta (você falou por último)</span>
+        <span>Apenas quem você está esperando (você falou por último)</span>
       </label>
       <FiltroGrupoTriagem valor={estado.extras} aoMudar={(extras) => mudar({ extras })} />
     </>

@@ -3,6 +3,7 @@
 
 import type { AcaoIa, Julgamento, Liberacao, ModoAutomatico } from './automaticos';
 import { ROTULO_MODO } from './automaticos';
+import { fraseDeCrmFora } from './aviso-crm';
 import type { Campanha } from './campanha';
 import type { ContatoVarrido } from './contatos';
 import { ultimoEnvioPorChave } from './filtros';
@@ -163,7 +164,7 @@ export function resumirHoje(e: EntradaHoje): ResumoHoje {
 
   const alertas: AlertaHoje[] = [];
   if (!e.logadoNoCrm) alertas.push({ id: 'crm-login', tipo: 'crm', texto: 'Sem login no CRM: o envio automático não roda e a trava de agendamento não confere. Entre na aba Dados.', destino: 'dados' });
-  else if (e.crmIndisponivel) alertas.push({ id: 'crm', tipo: 'crm', texto: `CRM indisponível (${e.crmIndisponivel}). O "não enviar mais" deste computador vale, mas o envio automático pausa e a campanha manual só avisa.`, destino: 'dados' });
+  else if (e.crmIndisponivel) alertas.push({ id: 'crm', tipo: 'crm', texto: `${fraseDeCrmFora(e.crmIndisponivel)} O "não enviar mais" deste computador vale; o envio automático pausa e a campanha manual só avisa.`, destino: 'dados' });
   const semConfirmar = pendentesDeSincronia(e.naoEnviar);
   if (semConfirmar > 0) alertas.push({ id: 'optout-pendente', tipo: 'crm', texto: `${semConfirmar} contato(s) em "Não enviar mais" estão bloqueados só neste computador (sincronização pendente: o CRM ainda não confirmou). Abra Dados e use "Tentar sincronizar".`, destino: 'dados' });
   if (e.falhaDaIa) alertas.push({ id: 'ia', tipo: 'ia', texto: `IA indisponível desde ${hhmm(e.falhaDaIa.em)} (${e.falhaDaIa.motivo}). Nada é decidido nem cobrado sem ela; a próxima rodada tenta de novo.`, destino: 'automaticos' });
@@ -174,7 +175,7 @@ export function resumirHoje(e: EntradaHoje): ResumoHoje {
     const destino: AbaDoPainel = c.tipo === 'followup' ? 'followup' : c.tipo === 'reativacao' ? 'reativacao' : 'execucao';
     const freio = /problemas seguidos|freio/i.test(c.motivoPausa);
     // CRM indisponível já aparece acima como alerta do CRM; aqui só lembra que a campanha parou.
-    alertas.push({ id: `campanha:${c.id}`, tipo: freio ? 'freio' : /^CRM indisponível/i.test(c.motivoPausa) ? 'crm' : 'pausa', texto: `${freio ? 'Freio acionado' : 'Campanha parada'} — "${c.nome}": ${c.motivoPausa}`, destino });
+    alertas.push({ id: `campanha:${c.id}`, tipo: freio ? 'freio' : /^CRM indisponível/i.test(c.motivoPausa) ? 'crm' : 'pausa', texto: `${freio ? 'Freio acionado' : 'Campanha parada'} — "${c.nome}": ${/^CRM indisponível/i.test(c.motivoPausa) ? fraseDeCrmFora(c.motivoPausa) : c.motivoPausa}`, destino });
   }
   return { cartoes, alertas, precisa };
 }

@@ -2,6 +2,7 @@
 // cor, notas, telefone/vínculo. Também o chip "Etiquetas" da barra: filtro da lista.
 // Os dados passam sempre pelo repositório (estado.fazer); aqui não há acesso direto ao storage.
 
+import { formatarVencimento, PRAZOS_DE_NOVO, prazoRapido } from '../../shared/crm-lembretes';
 import { acharContato, opcoesDeFiltro } from '../../shared/crm-contatos';
 import { chaveDaConversa, classificar, estaDispensada } from '../../shared/crm-regras';
 import { CORES_ETIQUETA, FASES, rotuloDaFase, type Contato, type Etiqueta, type RefContato } from '../../shared/crm-tipos';
@@ -81,11 +82,11 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
     const c = contato();
     if (c && estaDispensada(conversa, c)) {
       secDispensa.replaceChildren(
-        h('div', { class: 'linha2' }, h('span', { class: 'dica' }, 'Dispensada de "Precisa de resposta" até chegar mensagem nova.'), h('button', { class: 'btn', type: 'button', onclick: () => void ctx.estado.fazer((r) => r.reativar(refAtual())).then(() => redesenhar(renderDispensa)) }, 'Voltar para a lista')),
+        h('div', { class: 'linha2' }, h('span', { class: 'dica' }, 'Dispensada de "Cliente esperando você" até chegar mensagem nova.'), h('button', { class: 'btn', type: 'button', onclick: () => void ctx.estado.fazer((r) => r.reativar(refAtual())).then(() => redesenhar(renderDispensa)) }, 'Voltar para a lista')),
       );
     } else if (classificar(conversa, c).precisa) {
       secDispensa.replaceChildren(
-        h('div', { class: 'linha2' }, h('button', { class: 'btn', type: 'button', title: 'Some de "Precisa de resposta" até chegar mensagem nova', onclick: () => void ctx.estado.fazer((r) => r.dispensar(refAtual(), conversa.ass)).then(() => redesenhar(renderDispensa)) }, 'Dispensar: não preciso responder')),
+        h('div', { class: 'linha2' }, h('button', { class: 'btn', type: 'button', title: 'Some de "Cliente esperando você" até chegar mensagem nova', onclick: () => void ctx.estado.fazer((r) => r.dispensar(refAtual(), conversa.ass)).then(() => redesenhar(renderDispensa)) }, 'Dispensar: não preciso responder')),
       );
     } else secDispensa.replaceChildren();
   };
@@ -107,6 +108,31 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
       .catch(() => undefined);
   };
 
+  // ── "Lembrar de novo?" (0.7.97): depois de marcar Orçamento ou Fechado; só cria o lembrete no clique ──
+  let lembrarDeNovo = false;
+  const blocoLembrarDeNovo = (): HTMLElement => {
+    const fechar = (): void => {
+      lembrarDeNovo = false;
+      redesenhar(renderFase);
+    };
+    const criar = (id: (typeof PRAZOS_DE_NOVO)[number]['id']): void => {
+      const agora = new Date();
+      void ctx.estado
+        .fazer((r) => r.criarLembrete({ ref: refAtual(), venceEm: prazoRapido(id, agora) }, agora))
+        .then((r) => {
+          mostrarAviso(r.ok ? `Lembrete criado: ${formatarVencimento(r.lembrete.venceEm, agora)}.` : r.erro, r.ok ? undefined : 'erro');
+          fechar();
+        });
+    };
+    return h(
+      'div',
+      { class: 'linha2 lembrar-de-novo', role: 'group', 'aria-label': 'Lembrar de novo?' },
+      h('span', { class: 'dica' }, 'Lembrar de novo?'),
+      PRAZOS_DE_NOVO.map((p) => h('button', { class: 'btn', type: 'button', onclick: () => criar(p.id) }, p.rotulo)),
+      h('button', { class: 'btn', type: 'button', onclick: fechar }, 'Agora não'),
+    );
+  };
+
   // ── Fase do funil (etiqueta especial) ──
   const renderFase = (): void => {
     const atual = contato()?.fase;
@@ -124,6 +150,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
                 .fazer((r) => r.definirFase(refAtual(), atual === f.id ? null : f.id))
                 .then(() => {
                   mostrarAviso(atual === f.id ? 'Fase removida' : `Fase salva: ${f.rotulo}`);
+                  lembrarDeNovo = atual !== f.id && (f.id === 'orcamento' || f.id === 'fechado');
                   redesenhar(renderFase, renderEquipe);
                   subirFaseAoCrm();
                 }),
@@ -132,6 +159,7 @@ export function abrirPainelCliente(ancora: HTMLElement, ctx: ContextoCliente, re
           f.rotulo,
         ),
       ),
+      ...(lembrarDeNovo ? [blocoLembrarDeNovo()] : []),
     );
   };
 

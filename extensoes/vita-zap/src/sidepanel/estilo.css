@@ -1428,3 +1428,40 @@ button.mini { padding: 1px 8px; font-size: 12px; }
   border-radius: 6px;
   cursor: pointer;
 }
+
+/* 0.7.97: margem dos cartões dentro de listas (".lista li" tirava a margem lateral e a letra encostava na borda). */
+.lista li.cliente-item { padding: 10px 12px; border-bottom: 1px solid var(--borda); }
+.lista li.funil-cartao,
+.funil-cartoes li.funil-cartao { padding: 9px 10px; border-bottom: 1px solid var(--borda); }
+
+/* 0.7.97: ícones desenhados no lugar de emojis */
+.icone { display: inline-block; vertical-align: -2px; flex-shrink: 0; }
+.escolha-icone { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 6px; font-size: 12.5px; color: var(--suave); }
+
+/* 0.7.97: explicação recolhida */
+.como-funciona { margin: 2px 0 6px; font-size: 12px; }
+.como-funciona > summary { font-weight: 500; color: var(--borda-foco); }
+.como-funciona-corpo { padding: 2px 0 0 4px; }
+
+/* 0.7.97: índice da aba Dados */
+.indice-dados { display: flex; flex-wrap: wrap; gap: 4px; }
+#dados-conta, #dados-carteira, #dados-verificacao, #dados-sugestoes, #dados-backup, #dados-politica, #dados-nao-enviar, #restaurar-backup { scroll-margin-top: 8px; }
+
+/* 0.7.97: cartão de cliente compacto */
+.lista li.cliente-item { margin-bottom: 6px; }
+.cliente-item .cliente-topo { margin-bottom: 2px; }
+.cliente-rodape { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.cliente-resumo { min-width: 0; flex: 1; }
+.cliente-resumo .cliente-etiquetas { margin-bottom: 2px; }
+.cliente-rodape > button.mini { flex-shrink: 0; font-size: 11px; color: var(--suave); white-space: nowrap; }
+
+/* 0.7.97: cotação de frete para a conversa */
+.frete-colar { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.frete-colar .botoes { margin-top: 0; }
+
+/* 0.7.97: lembretes */
+.adiar-opcoes { margin-top: 4px; }
+.lista li.lembrete-aberto { border-left: 3px solid var(--borda-foco); padding-left: 8px; }
+.lembrar-de-novo p { margin: 0 0 4px; }
+/* "Lembrar de novo?" fica à vista logo acima do Desfazer, mesmo com o quadro comprido. */
+.cartao.lembrar-de-novo { position: sticky; bottom: 56px; z-index: 2; box-shadow: var(--sombra-hover); }

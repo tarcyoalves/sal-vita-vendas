@@ -146,6 +146,10 @@ minerais. Até lá, não.
 
 ## 5. O que está feito
 
+**Vita Zap 0.7.97 (22/12/2026; SÓ na branch `claude/magical-fermi-wrdxjy`, não publicada no site)**: acabamento visual, explicações
+recolhidas, cotação de frete colada na conversa (só preenche o campo), "Lembrar de novo?", Adiar com opções e Desfazer, "Abrir próximo".
+Detalhes em `extensoes/vita-zap/README.md` 3.30.
+
 **Consumo do Neon: regras (27/10/2026 — CRM Lembretes; plano grátis = 100 CU-h/mês, banco dorme após 5 min SEM consulta)**
 - **Expediente padrão** (`shared/expediente.ts`, America/Fortaleza, fim exclusivo): seg–sex 07:30–18:30, sáb 08:00–12:00,
   domingo fechado. `VITE_EXPEDIENTE` (`07:00-19:00` = faixas todos os dias; `sempre` = nunca pausa; inválido = não pausa)

@@ -6,10 +6,13 @@
 // (no máximo 1 listagem completa a cada 10 min) e o botão "Atualizar do CRM" confere sempre. Cada cartão mostra o responsável; dá para transferir e ver o
 // histórico; o gestor (admin/gerente) escolhe "Meus", "Todos" ou um atendente. Nenhuma chamada ao CRM acontece sozinha: só por ação do usuário.
 
+import { motivoDoCrm } from '../shared/aviso-crm';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { aoMarcarNaoEnviar, lerEstadoFunil, listarNaoEnviar, salvarEstadoFunil, type Banco } from '../shared/banco';
 import { abrirConversaNoWhatsApp } from '../shared/crm-acoes';
-import { corDaFase, rotuloDaFase, type Fase } from '../shared/crm-tipos';
+import { corDaFase, rotuloDaFase, type Fase, type RefContato } from '../shared/crm-tipos';
+import { CampoBusca } from './CampoBusca';
+import { LembrarDeNovo } from './LembrarDeNovo';
 import type { NaoEnviar } from '../shared/exportar';
 import {
   atendentesDosCartoes,
@@ -120,7 +123,7 @@ function AcoesEquipe({ c, dep, gestor, aoTransferir }: EquipeProps) {
     if (atendentes) return;
     const r = await listarAtendentes(dep);
     if (r.ok) setAtendentes(r.itens);
-    else setErro(`Não consegui buscar os atendentes: ${r.motivo}.`);
+    else setErro(`Não consegui buscar os atendentes: ${motivoDoCrm(r.motivo)}.`);
   }
   async function abrirHistorico() {
     setErro(null);
@@ -131,7 +134,7 @@ function AcoesEquipe({ c, dep, gestor, aoTransferir }: EquipeProps) {
     if (r.ok) setEventos(r.itens);
     else {
       setEventos([]);
-      setErro(`Não consegui buscar o histórico: ${r.motivo}.`);
+      setErro(`Não consegui buscar o histórico: ${motivoDoCrm(r.motivo)}.`);
     }
   }
   async function confirmar() {
@@ -278,6 +281,8 @@ export function Funil({ crm, db, etapaInicial }: { crm: CrmPainel; db: Banco; et
   const [limiar, setLimiar] = useState<LimiarParado>(lerLimiar());
   const [filtroResp, setFiltroResp] = useState<FiltroResponsavel>(lerFiltroResponsavel());
   const [busca, setBusca] = useState('');
+  // 0.7.97: "Lembrar de novo?" depois de ir para Orçamento ou Fechado.
+  const [lembrar, setLembrar] = useState<RefContato | null>(null);
   const [soVencidos, setSoVencidos] = useState(false);
   const [limites, setLimites] = useState<Partial<Record<Fase, number>>>({});
   const [naoEnviar, setNaoEnviar] = useState<NaoEnviar[]>([]);
@@ -440,6 +445,7 @@ export function Funil({ crm, db, etapaInicial }: { crm: CrmPainel; db: Banco; et
       const m = destino === 'tirar' ? await funil.tirar(refDoCartao(c)) : await funil.mover(refDoCartao(c), destino);
       await crm.recarregar();
       if (!m) return;
+      setLembrar(destino === 'orcamento' || destino === 'fechado' ? refDoCartao(c) : null);
       if (timer.current) clearTimeout(timer.current);
       setDesfazer({ texto: textoDoMovimento(m), movimento: m });
       timer.current = setTimeout(() => setDesfazer(null), MS_DESFAZER);
@@ -451,6 +457,7 @@ export function Funil({ crm, db, etapaInicial }: { crm: CrmPainel; db: Banco; et
   async function desfazerAgora() {
     const atual = desfazer;
     if (!atual) return;
+    setLembrar(null);
     if (timer.current) clearTimeout(timer.current);
     setDesfazer(null);
     try {
@@ -594,8 +601,7 @@ export function Funil({ crm, db, etapaInicial }: { crm: CrmPainel; db: Banco; et
           </label>
         )}
 
-        <label htmlFor="funil-busca" className="rotulo-campo">Buscar por nome</label>
-        <input id="funil-busca" type="search" value={busca} placeholder="nome, telefone ou cidade" onChange={(ev) => setBusca(ev.target.value)} />
+        <CampoBusca id="funil-busca" rotulo="Buscar por nome" value={busca} onChange={setBusca} placeholder="nome, telefone ou cidade" />
         <div className="funil-controles">
           <label className="funil-campo" htmlFor="funil-ordem">
             Ordenar
@@ -688,6 +694,7 @@ export function Funil({ crm, db, etapaInicial }: { crm: CrmPainel; db: Banco; et
         </>
       )}
 
+      {lembrar && <LembrarDeNovo key={lembrar.nome} crm={crm} contato={lembrar} aoFechar={() => setLembrar(null)} />}
       {desfazer && (
         <div className="funil-desfazer" role="status">
           <span>{desfazer.texto}</span>

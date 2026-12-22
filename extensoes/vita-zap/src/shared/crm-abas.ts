@@ -18,8 +18,8 @@ export interface DefAba {
 export const ABAS_FIXAS: ReadonlyArray<DefAba> = [
   { id: 'todas', rotulo: 'Todas', tipo: 'fixa' },
   { id: 'naoLidas', rotulo: 'Não lidas', tipo: 'fixa' },
-  { id: 'aguardando', rotulo: 'Aguardando resposta', tipo: 'fixa', dica: 'Você falou por último' },
-  { id: 'precisa', rotulo: 'Precisa de resposta', tipo: 'fixa', dica: 'O cliente falou por último (sem grupos nem arquivadas)' },
+  { id: 'aguardando', rotulo: 'Esperando o cliente', tipo: 'fixa', dica: 'Você falou por último' },
+  { id: 'precisa', rotulo: 'Cliente esperando você', tipo: 'fixa', dica: 'O cliente falou por último (sem grupos nem arquivadas)' },
 ];
 
 /** Leads com a etiqueta "Acompanhar" do CRM: filtra a lista do WhatsApp pelas conversas desses leads. Só existe com login no CRM. */

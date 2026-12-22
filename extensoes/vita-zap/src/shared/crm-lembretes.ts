@@ -24,6 +24,9 @@ export const PRAZOS_RAPIDOS: ReadonlyArray<{ id: PrazoRapido; rotulo: string }> 
   { id: '60dias', rotulo: 'Em 60 dias' },
 ];
 
+/** 0.7.97: "Lembrar de novo?" ao marcar Orçamento ou Fechado. */
+export const PRAZOS_DE_NOVO = PRAZOS_RAPIDOS.filter((p): p is { id: '3dias' | '30dias' | '45dias' | '60dias'; rotulo: string } => ['3dias', '30dias', '45dias', '60dias'].includes(p.id));
+
 /** Os prazos rápidos caem sempre às 9h (de Fortaleza) do dia escolhido. */
 /** "atualizado há 12 min" (para o botão Atualizar do CRM). `em` = instante da última busca bem-sucedida. */
 export function textoAtualizadoHa(em: number | null, agora: number): string {

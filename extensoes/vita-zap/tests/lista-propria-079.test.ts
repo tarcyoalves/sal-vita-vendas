@@ -218,7 +218,7 @@ describe('qual aba usa lista própria e qual filtra a lista nativa', () => {
     expect(listaPropria()!.querySelector('.fase-linha')?.textContent).toBe('Negociando');
   });
 
-  it('aba fixa nativa (Precisa de resposta): continua filtrando as linhas da lista do WhatsApp, sem lista própria', async () => {
+  it('aba fixa nativa (Cliente esperando você): continua filtrando as linhas da lista do WhatsApp, sem lista própria', async () => {
     preparar({ aba: 'precisa' });
     await iniciar();
     expect(listaPropria()).toBeNull();

@@ -65,22 +65,22 @@ describe('barra de abas injetada', () => {
     expect(host.shadowRoot).not.toBeNull();
     // o CSS do WhatsApp não vê o conteúdo: nada da barra está no DOM "normal"
     expect(document.querySelectorAll('.aba').length).toBe(0);
-    expect(abas()).toEqual({ Todas: 6, 'Não lidas': 1, 'Precisa de resposta': 3, 'Aguardando resposta': 2 });
+    expect(abas()).toEqual({ Todas: 6, 'Não lidas': 1, 'Cliente esperando você': 3, 'Esperando o cliente': 2 });
     expect(barra().textContent).toMatch(/já vistas/);
   });
 
   it('não mexe na ordem do DOM do WhatsApp', async () => {
     const antes = [...document.querySelectorAll('#lista > [role="listitem"]')].map((el) => el.getAttribute('data-nome'));
     const c = await iniciar();
-    clicarAba('Precisa de resposta');
+    clicarAba('Cliente esperando você');
     c.ciclo();
     const depois = [...document.querySelectorAll('#lista > [role="listitem"]')].map((el) => el.getAttribute('data-nome'));
     expect(depois).toEqual(antes);
   });
 
-  it('"Precisa de resposta": esconde as linhas que não batem (minhas, grupo) e encosta as outras no topo', async () => {
+  it('"Cliente esperando você": esconde as linhas que não batem (minhas, grupo) e encosta as outras no topo', async () => {
     await iniciar();
-    clicarAba('Precisa de resposta');
+    clicarAba('Cliente esperando você');
     expect(nomesVisiveis()).toEqual(['Ana Souza', 'Carla Dias', 'Fábio Reis']);
     const pos = (nome: string) => (document.querySelector(`[data-nome="${nome}"]`) as HTMLElement).style.transform;
     expect(pos('Ana Souza')).toBe('translateY(0px)');
@@ -88,9 +88,9 @@ describe('barra de abas injetada', () => {
     expect(pos('Fábio Reis')).toBe('translateY(144px)');
   });
 
-  it('"Aguardando resposta" mostra só as minhas, com o tempo decorrido na linha', async () => {
+  it('"Esperando o cliente" mostra só as minhas, com o tempo decorrido na linha', async () => {
     await iniciar();
-    clicarAba('Aguardando resposta');
+    clicarAba('Esperando o cliente');
     expect(nomesVisiveis()).toEqual(['Bruno Lima', 'Eva Prado']);
     const selo = (nome: string) => (document.querySelector(`[data-nome="${nome}"] [data-vita-zap-linha]`) as HTMLElement | null)?.shadowRoot?.textContent ?? '';
     expect(selo('Bruno Lima')).toContain('há 7 dias');
@@ -108,19 +108,19 @@ describe('barra de abas injetada', () => {
     expect(document.querySelectorAll('[data-vita-zap-linha]').length).toBe(0);
   });
 
-  it('"dispensar" tira a conversa de "Precisa de resposta" e o contador cai', async () => {
+  it('"dispensar" tira a conversa de "Cliente esperando você" e o contador cai', async () => {
     await iniciar();
-    clicarAba('Precisa de resposta');
+    clicarAba('Cliente esperando você');
     const dispensar = (document.querySelector('[data-nome="Ana Souza"] [data-vita-zap-linha]') as HTMLElement).shadowRoot?.querySelector<HTMLButtonElement>('button');
     expect(dispensar?.textContent).toBe('dispensar');
     dispensar?.click();
     await vi.waitFor(() => expect(nomesVisiveis()).toEqual(['Carla Dias', 'Fábio Reis']));
-    expect(abas()['Precisa de resposta']).toBe(2);
+    expect(abas()['Cliente esperando você']).toBe(2);
   });
 
   it('o filtro "sem resposta há X dias" aparece na aba Aguardando e esconde as mais novas', async () => {
     await iniciar();
-    clicarAba('Aguardando resposta');
+    clicarAba('Esperando o cliente');
     const chips = [...barra().querySelectorAll<HTMLButtonElement>('.chip')].map((c) => c.textContent?.trim());
     expect(chips).toEqual(expect.arrayContaining(['qualquer prazo', '1 dia', '3 dias', '7 dias', '15 dias']));
     [...barra().querySelectorAll<HTMLButtonElement>('.chip')].find((c) => c.textContent?.trim() === '3 dias')?.click();
@@ -131,7 +131,7 @@ describe('barra de abas injetada', () => {
 
   it('o filtro não se aplica enquanto a busca do WhatsApp está com texto', async () => {
     const c = await iniciar();
-    clicarAba('Precisa de resposta');
+    clicarAba('Cliente esperando você');
     expect(nomesVisiveis()).toHaveLength(3);
     (document.querySelector('input[role="textbox"]') as HTMLInputElement).value = 'ana';
     c.ciclo();

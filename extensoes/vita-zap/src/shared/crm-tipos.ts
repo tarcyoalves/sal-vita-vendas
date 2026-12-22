@@ -32,8 +32,8 @@ export type AbaId = 'todas' | 'naoLidas' | 'precisa' | 'aguardando' | 'acompanha
 export const ABAS: ReadonlyArray<{ id: AbaId; rotulo: string }> = [
   { id: 'todas', rotulo: 'Todas' },
   { id: 'naoLidas', rotulo: 'Não lidas' },
-  { id: 'precisa', rotulo: 'Precisa de resposta' },
-  { id: 'aguardando', rotulo: 'Aguardando resposta' },
+  { id: 'precisa', rotulo: 'Cliente esperando você' },
+  { id: 'aguardando', rotulo: 'Esperando o cliente' },
 ];
 
 /** Opções do filtro "sem resposta há X dias" na aba Aguardando resposta. */

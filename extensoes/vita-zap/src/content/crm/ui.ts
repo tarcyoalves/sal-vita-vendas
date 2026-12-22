@@ -36,6 +36,7 @@ const ICONES = {
   relogio: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
   seta: '<path d="M7 10l5 5 5-5"/>',
   mais: '<path d="M12 5v14M5 12h14"/>',
+  cadeado: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   raio: '<path d="M13 3L5.5 13.5H11l-1 7.5 7.5-10.5H12z"/>',
   relogioCalendario: '<path d="M15 11V6.5a2 2 0 0 0-2-2H5.5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2H10"/><path d="M3.5 9H15M7 3v3M12 3v3"/><circle cx="16.5" cy="16.5" r="4.5"/><path d="M16.5 14v2.7l1.8 1"/>',
   ajustes: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',

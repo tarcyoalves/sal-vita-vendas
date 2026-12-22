@@ -118,6 +118,8 @@ export interface RepositorioContatos {
   atualizarLembrete(id: string, patch: Partial<Pick<Lembrete, 'status' | 'rascunho' | 'disparadoEm'>>): Promise<void>;
   /** Volta a "pendente" no novo horário. */
   adiarLembrete(id: string, venceEm: number, agora: Date): Promise<void>;
+  /** 0.7.97, "Desfazer": devolve o lembrete ao que era antes de Concluir ou Adiar. `false` = não consegui (nada foi desfeito no CRM). */
+  restaurarLembrete(antes: Lembrete): Promise<boolean>;
   excluirLembrete(id: string): Promise<void>;
 
   // ── Respostas rápidas ──

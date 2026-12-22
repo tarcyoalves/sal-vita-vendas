@@ -21,10 +21,10 @@ const contatoDe = (c: Conversa) => [ana, bruno].find((x) => x.nome === c.nome);
 const cfg = (extra: Partial<ConfigCrm> = {}): ConfigCrm => ({ ...CONFIG_PADRAO, ...extra });
 
 describe('abas da barra superior', () => {
-  it('a ordem fixa é Todas, Não lidas, Aguardando resposta, Precisa de resposta, Acompanhar, depois o funil e as personalizadas', () => {
-    expect(ABAS_FIXAS.map((a) => a.rotulo)).toEqual(['Todas', 'Não lidas', 'Aguardando resposta', 'Precisa de resposta']);
+  it('a ordem fixa é Todas, Não lidas, Esperando o cliente, Cliente esperando você, Acompanhar, depois o funil e as personalizadas', () => {
+    expect(ABAS_FIXAS.map((a) => a.rotulo)).toEqual(['Todas', 'Não lidas', 'Esperando o cliente', 'Cliente esperando você']);
     const todas = todasAsAbas(cfg({ abasPersonalizadas: [{ id: 'x1', nome: 'Padarias', etiquetas: ['quente'], fases: [] }] })).map((a) => a.rotulo);
-    expect(todas).toEqual(['Todas', 'Não lidas', 'Aguardando resposta', 'Precisa de resposta', 'Acompanhar', 'Novo', 'Orçamento', 'Negociando', 'Fechado', 'Perdido', 'Padarias']);
+    expect(todas).toEqual(['Todas', 'Não lidas', 'Esperando o cliente', 'Cliente esperando você', 'Acompanhar', 'Novo', 'Orçamento', 'Negociando', 'Fechado', 'Perdido', 'Padarias']);
   });
 
   it('aba Acompanhar: só existe com login no CRM, filtra pelas conversas dos leads e volta para Todas sem login', () => {

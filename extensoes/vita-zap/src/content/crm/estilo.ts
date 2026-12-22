@@ -114,6 +114,8 @@ textarea.campo { resize: vertical; min-height: 60px; }
 /* Itens (notas, lembretes, modelos): cartões brancos de raio 8px */
 .item { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 8px 10px; margin-bottom: 6px; background: var(--fundo); border: 1px solid var(--borda); border-radius: 8px; box-shadow: 0 1px 1px rgba(11,20,26,.06); }
 .item:last-child { margin-bottom: 0; }
+.item.com-opcoes { flex-wrap: wrap; }
+.item > .adiar-opcoes { flex-basis: 100%; margin: 0; }
 .item .txt { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .item small, .dica { color: var(--suave); font-size: 11.5px; }
 .vencido { color: var(--perigo); font-weight: 600; }

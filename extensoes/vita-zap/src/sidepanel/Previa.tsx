@@ -26,7 +26,9 @@ import { ConferenciaAuto } from './ConferenciaAuto';
 import { conferirAutomaticamente, useConferenciaAuto } from './conferencia-automatica';
 import type { Fase } from '../shared/crm-tipos';
 import { chaveDaConversa } from '../shared/crm-regras';
-import { novaRotina, type Rotina } from '../shared/rotinas';
+import { ICONES_DE_ROTINA, novaRotina, type Rotina } from '../shared/rotinas';
+import { IconeAlerta, IconeDisquete, IconeRaio, IconeRotina } from './icones';
+import { motivoDoCrm } from '../shared/aviso-crm';
 import { CAMPANHA_ULTIMA, temExtras, type FiltrosExtras, type GrupoFiltravel } from '../shared/filtros-avancados';
 import type { SituacaoRelatorio } from '../shared/relatorio-campanha';
 import { ESTADO_EXTRAS_VAZIO, estadoDeExtras, paraFiltrosExtras, type EstadoExtras, type SituacaoDasCompras } from './FiltrosAvancados';
@@ -204,7 +206,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
 
   const [novaRotinaNome, setNovaRotinaNome] = useState('');
   const [novaRotinaDesc, setNovaRotinaDesc] = useState('');
-  const [novaRotinaIcone, setNovaRotinaIcone] = useState('⚡');
+  const [novaRotinaIcone, setNovaRotinaIcone] = useState('raio');
   const [novaRotinaDias, setNovaRotinaDias] = useState<number | ''>(30);
   const [novaRotinaAguardando, setNovaRotinaAguardando] = useState(false);
   const [novaRotinaTextoBase, setNovaRotinaTextoBase] = useState(base);
@@ -982,7 +984,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
             cursor: 'pointer',
           }}
         >
-          {r.icone ? <span>{r.icone}</span> : null}
+          <IconeRotina icone={r.icone} />
           <span>{r.nome}</span>
           <span
             style={{
@@ -1033,7 +1035,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
       )}
       {travaIndisponivel && (
         <p className="aviso" role="alert">
-          Não consegui conferir os agendamentos do CRM ({travaIndisponivel.motivo}). Confira antes de enviar: o envio automático NÃO envia sem conferir, e o manual só avisa.
+          Não consegui conferir os agendamentos do CRM ({motivoDoCrm(travaIndisponivel.motivo)}). Confira antes de enviar: o envio automático NÃO envia sem conferir, e o manual só avisa.
         </p>
       )}
       {[...travas.values()].some((t) => t.tipo === 'agendado') && (
@@ -1044,7 +1046,8 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
       <div className="cartao" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
           <h3 style={{ margin: 0, color: '#166534', display: 'flex', alignItems: 'center', gap: 6, fontSize: 14 }}>
-            <span>⚡ Rotinas Rápidas</span>
+            <IconeRaio />
+            <span>Rotinas Rápidas</span>
             <span style={{ fontSize: 11, background: '#dcfce7', color: '#15803d', padding: '1px 6px', borderRadius: 10, fontWeight: 600 }}>1 clique</span>
           </h3>
           <button
@@ -1083,7 +1086,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
           <div style={{ marginTop: 10, padding: '8px 10px', background: '#fff', border: '1px solid #86efac', borderRadius: 6, fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
               <span style={{ fontWeight: 700, color: '#166534' }}>
-                {rotinas.find((x) => x.id === rotinaAtivaId)?.icone} {rotinas.find((x) => x.id === rotinaAtivaId)?.nome} ativa:
+                <IconeRotina icone={rotinas.find((x) => x.id === rotinaAtivaId)?.icone ?? ''} /> {rotinas.find((x) => x.id === rotinaAtivaId)?.nome} ativa:
               </span>{' '}
               <span style={{ color: '#374151' }}>{rotinas.find((x) => x.id === rotinaAtivaId)?.descricao}</span>
             </div>
@@ -1126,15 +1129,15 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
             />
           </label>
 
-          <div className="linha2" style={{ marginBottom: 6 }}>
-            <label>
-              Ícone
-              <select value={novaRotinaIcone} onChange={(e) => setNovaRotinaIcone(e.target.value)}>
-                {['⚡', '🔄', '⏳', '📦', '💬', '🎯', '💰', '⭐'].map((ic) => (
-                  <option key={ic} value={ic}>{ic}</option>
-                ))}
-              </select>
-            </label>
+          <div className="escolha-icone" role="radiogroup" aria-label="Ícone">
+            <span>Ícone</span>
+            {ICONES_DE_ROTINA.map((ic) => (
+              <button key={ic} type="button" role="radio" aria-checked={novaRotinaIcone === ic} aria-label={ic} title={ic} className={`pequeno${novaRotinaIcone === ic ? ' primario' : ''}`} onClick={() => setNovaRotinaIcone(ic)}>
+                <IconeRotina icone={ic} />
+              </button>
+            ))}
+          </div>
+          <div style={{ marginBottom: 6 }}>
             <label>
               Dias sem contato (opcional)
               <input
@@ -1163,7 +1166,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
               checked={novaRotinaAguardando}
               onChange={(e) => setNovaRotinaAguardando(e.target.checked)}
             />
-            <span>Apenas se estiver aguardando resposta (atendente falou por último)</span>
+            <span>Apenas se estiver esperando o cliente (atendente falou por último)</span>
           </label>
 
           <label style={{ display: 'block', marginBottom: 6 }}>
@@ -1264,7 +1267,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
       >
         {contatosLegados > 0 && (
           <p className="aviso" style={{ fontSize: 12, margin: '6px 0 0 0' }}>
-            ⚠️ {contatosLegados} contato{contatosLegados > 1 ? 's foram varridos' : ' foi varrido'} antes da 0.7.21; varra de novo para o filtro 'conversa feita por mim' funcionar.
+            <IconeAlerta /> {contatosLegados} contato{contatosLegados > 1 ? 's foram varridos' : ' foi varrido'} antes da 0.7.21; varra de novo para o filtro 'conversa feita por mim' funcionar.
           </p>
         )}
         <p className="info">
@@ -1374,7 +1377,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
             </ul>
             {todosExcluidosPorNome && contem.trim() !== '' && (
               <p style={{ margin: '6px 0 0 0', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <span>👉 Seus contatos não têm "{contem}" no nome.</span>
+                <span>Seus contatos não têm "{contem}" no nome.</span>
                 <button
                   type="button"
                   style={{ fontSize: 11, padding: '2px 8px', cursor: 'pointer', background: '#fff', border: '1px solid #dc2626', borderRadius: 4, color: '#dc2626', fontWeight: 600 }}
@@ -1471,7 +1474,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
             }}
             style={{ fontSize: 11, background: '#f0fdf4', border: '1px solid #86efac', color: '#166534', fontWeight: 600, borderRadius: 4, padding: '4px 8px', cursor: 'pointer' }}
           >
-            💾 Salvar estes filtros e mensagens como uma nova Rotina
+            <IconeDisquete /> Salvar estes filtros e mensagens como uma nova Rotina
           </button>
         </div>
         <button type="button" style={{ display: 'none' }}>

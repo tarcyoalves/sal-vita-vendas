@@ -2,6 +2,7 @@
 // Mostra o estado (o que está pendente, última sincronização), os dois botões ("Enviar agora" e "Atualizar do CRM"), os contatos que o CRM não aceitou e a lista de
 // etiquetas com o tipo de cada uma (de cliente ou interna) e "Tornar etiqueta de cliente" nas internas. Nada aqui envia mensagem de WhatsApp.
 
+import { motivoDoCrm } from '../shared/aviso-crm';
 import { useCallback, useEffect, useState } from 'react';
 import { contarPendentesDaCarteira, enviarCarteira, lerEstadoCarteira, repoDaCarteira, sincronizarCarteira, type EstadoCarteira } from '../shared/carteira-sync';
 import { DICA_ORIGEM, origemDaEtiqueta, ROTULO_ORIGEM, textoPendentesCarteira } from '../shared/carteira-remoto';
@@ -88,7 +89,7 @@ export function CarteiraCrm({ crm }: { crm: CrmPainel }) {
         {estado?.sincronizadoEm ? ` Última conferência: ${quandoCurto(estado.sincronizadoEm)}.` : ''}
       </p>
       {estado?.ultimoResumo && <p className="ajuda">{estado.ultimoResumo.texto}</p>}
-      {estado?.ultimoErro && <p className="aviso">Não consegui falar com o CRM: {estado.ultimoErro.motivo}. O que ficou pendente sobe na próxima vez.</p>}
+      {estado?.ultimoErro && <p className="aviso">Não consegui falar com o CRM: {motivoDoCrm(estado.ultimoErro.motivo)}. O que ficou pendente sobe na próxima vez.</p>}
       <div className="botoes">
         <button type="button" onClick={() => void atualizarDoCrm()} disabled={ocupado} data-testid="carteira-atualizar">
           Atualizar do CRM

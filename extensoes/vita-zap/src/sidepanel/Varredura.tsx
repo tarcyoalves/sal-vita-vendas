@@ -22,6 +22,8 @@ import { conferirAutomaticamente, type DependenciasAuto } from './conferencia-au
 import { donoDaTrava, assinarTrava, liberar, ROTULO_DONO, tentarTravar } from './trava-whatsapp';
 import { resumoDaTriagem, varreduraCompleta } from '../shared/triagem';
 import { atualizarCrmDaTriagem, montarTriagem } from './triagem-motor';
+import { ComoFunciona } from './ComoFunciona';
+import { IconeAlerta, IconeDisquete, IconePausa } from './icones';
 
 interface Props {
   db: Banco;
@@ -271,7 +273,7 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
       </div>
       {termo !== '' && (
         <div style={{ background: '#fef3c7', border: '1px solid #fde68a', borderRadius: 6, padding: '6px 10px', margin: '4px 0 8px 0', fontSize: 11, color: '#92400e' }}>
-          ⚠️ <strong>Atenção:</strong> Ao buscar "{termo}" no WhatsApp, ele mostra apenas ~6 conversas recentes e o restante como contatos sem data.
+          <IconeAlerta /> <strong>Atenção:</strong> Ao buscar "{termo}" no WhatsApp, ele mostra apenas ~6 conversas recentes e o restante como contatos sem data.
           <br />
           Para varrer <strong>todas as suas 700+ conversas</strong> e incluir clientes de agosto e meses anteriores, use <strong>"Varrer todas as conversas (recomendado)"</strong>. Na aba <strong>Prévia</strong> você filtra por "{termo}" sem perder ninguém!
         </div>
@@ -287,9 +289,12 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
         />
         <span>
           Só contatos com conversa já feita por mim (atendente)
-          <small className="ajuda" style={{ display: 'block', fontWeight: 400 }}>{TEXTO_AJUDA_SO_MINHA}</small>
+          <small className="ajuda" style={{ display: 'block', fontWeight: 400 }}>Entra quem tem sinal de que você já mandou mensagem; os duvidosos vão para "revisar".</small>
         </span>
       </label>
+      <ComoFunciona titulo="Como funciona este filtro">
+        <p className="ajuda">{TEXTO_AJUDA_SO_MINHA}</p>
+      </ComoFunciona>
       <label className="check" style={{ display: 'flex', alignItems: 'flex-start', gap: 6, cursor: 'pointer', fontSize: 12, fontWeight: 500, margin: '0 0 8px 0' }}>
         <input
           type="checkbox"
@@ -301,11 +306,12 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
         />
         <span>
           Conferir automaticamente depois da varredura
-          <small className="ajuda" style={{ display: 'block', fontWeight: 400 }}>
-            Só abre as conversas para ler: não escreve nem envia nada. Vale só com "Só contatos com conversa já feita por mim" ligado e depois de uma varredura completa; confere até 60 por vez e para se você tocar em Parar.
-          </small>
+          <small className="ajuda" style={{ display: 'block', fontWeight: 400 }}>Só abre as conversas para ler: não escreve nem envia nada.</small>
         </span>
       </label>
+      <ComoFunciona titulo="Como funciona a conferência">
+        <p className="ajuda">Vale só com "Só contatos com conversa já feita por mim" ligado e depois de uma varredura completa; confere até 60 por vez e para se você tocar em Parar.</p>
+      </ComoFunciona>
       <label className="check" style={{ display: 'flex', alignItems: 'flex-start', gap: 6, cursor: 'pointer', fontSize: 12, fontWeight: 500, margin: '0 0 8px 0' }}>
         <input
           type="checkbox"
@@ -319,11 +325,12 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
         />
         <span>
           Depois da varredura, buscar os números que faltam (clientes e transportes)
-          <small className="ajuda" style={{ display: 'block', fontWeight: 400 }}>
-            Só abre as conversas para ler o número: não escreve nem envia nada. Vai até {TETO_NUMEROS_POS_VARREDURA} conversas por varredura, uma por vez e com pausa; o que passar disso fica para a próxima varredura. Você pode tocar em Parar.
-          </small>
+          <small className="ajuda" style={{ display: 'block', fontWeight: 400 }}>Lê os números de quem está sem; não envia nada.</small>
         </span>
       </label>
+      <ComoFunciona titulo="Como funciona a busca dos números">
+        <p className="ajuda">Só abre as conversas para ler o número: não escreve nem envia nada. Vai até {TETO_NUMEROS_POS_VARREDURA} conversas por varredura, uma por vez e com pausa; o que passar disso fica para a próxima varredura. Você pode tocar em Parar.</p>
+      </ComoFunciona>
       <div style={{ display: 'flex', gap: 8, margin: '8px 0' }}>
         <button type="button" className="primario" onClick={() => void varrer()} disabled={rodando || etapasDoFim}>
           {rodando || etapasDoFim ? 'Varrendo…' : 'Varrer conversas'}
@@ -341,7 +348,7 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
               pararConferenciaAuto();
             }}
           >
-            ⏸ Pausar varredura
+            <IconePausa /> Pausar varredura
           </button>
         )}
         {rodando && (
@@ -370,7 +377,7 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
             }}
             disabled={pausando}
           >
-            {pausando ? 'Pausando…' : '⏸ Pausar varredura'}
+            {pausando ? 'Pausando…' : <><IconePausa /> Pausar varredura</>}
           </button>
         )}
       </div>
@@ -413,7 +420,7 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
       {resumo.total > 0 && (
         <div className="cartao">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <h3 style={{ margin: 0 }}>💾 Contatos na memória ({resumo.total})</h3>
+            <h3 style={{ margin: 0 }}><IconeDisquete /> Contatos na memória ({resumo.total})</h3>
             <div style={{ display: 'flex', gap: 6 }}>
               <button
                 type="button"

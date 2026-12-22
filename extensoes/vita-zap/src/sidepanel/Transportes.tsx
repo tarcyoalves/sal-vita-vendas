@@ -3,6 +3,7 @@
 // estado, busca. "Abrir conversa" usa o caminho de sempre (confere o cabeçalho); "Nova campanha" leva a lista filtrada para a Prévia, onde valem todas as travas
 // e o envio continua manual. Nada aqui envia mensagem.
 
+import { CampoBusca } from './CampoBusca';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MODO_ETIQUETA_VAZIO, type ModoEtiqueta } from '../shared/campanha-etiqueta';
 import { abrirConversaNoWhatsApp, abrirConversaPorTelefone } from '../shared/crm-acoes';
@@ -248,7 +249,7 @@ export function Transportes({ crm, aoCampanha }: { crm: CrmPainel; aoCampanha: (
             </select>
           </label>
         </div>
-        <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome, cidade ou telefone" aria-label="Buscar transportadora ou motorista" data-testid="filtro-busca" />
+        <CampoBusca id="transportes-busca" value={busca} onChange={setBusca} placeholder="Buscar por nome, cidade ou telefone" aria-label="Buscar transportadora ou motorista" data-testid="filtro-busca" />
         {fonte === 'empresa' && <div className="botoes"><button type="button" onClick={() => void pedidoDaEmpresa()} disabled={carregando}>{carregando ? 'Buscando...' : 'Buscar com estes filtros'}</button></div>}
         {ufsComContato.length > 0 && (
           <div className="chips-uf" aria-label="Quantos há em cada estado">

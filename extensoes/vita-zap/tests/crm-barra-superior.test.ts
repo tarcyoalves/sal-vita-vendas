@@ -103,13 +103,13 @@ describe('barra superior: aparece e empurra o WhatsApp', () => {
     expect(host.parentElement).toBe(document.body);
     expect(host.style.position).toBe('fixed');
     expect(host.style.height).toBe('48px');
-    expect(rotulos().slice(0, 4)).toEqual(['Todas', 'Não lidas', 'Aguardando resposta', 'Precisa de resposta']);
+    expect(rotulos().slice(0, 4)).toEqual(['Todas', 'Não lidas', 'Esperando o cliente', 'Cliente esperando você']);
     // 0.7.70: "Negociando" sempre; as outras fases só quando têm conversas (aqui só o Fábio está numa fase).
     expect(rotulos().slice(4)).toEqual(['Negociando']);
     expect(Number(aba('Todas').querySelector('.n')?.textContent)).toBe(6);
     expect(Number(aba('Não lidas').querySelector('.n')?.textContent)).toBe(1);
-    expect(Number(aba('Aguardando resposta').querySelector('.n')?.textContent)).toBe(2);
-    expect(Number(aba('Precisa de resposta').querySelector('.n')?.textContent)).toBe(3);
+    expect(Number(aba('Esperando o cliente').querySelector('.n')?.textContent)).toBe(2);
+    expect(Number(aba('Cliente esperando você').querySelector('.n')?.textContent)).toBe(3);
     expect(Number(aba('Negociando').querySelector('.n')?.textContent)).toBe(1);
     expect(aba('Todas').getAttribute('aria-selected')).toBe('true');
     expect(topo().querySelector('.logo svg')).not.toBeNull();
@@ -172,12 +172,12 @@ describe('barra superior: aparece e empurra o WhatsApp', () => {
 });
 
 describe('barra superior: abas', () => {
-  it('"Precisa de resposta" e "Aguardando resposta" filtram a lista; "Todas" restaura', async () => {
+  it('"Cliente esperando você" e "Esperando o cliente" filtram a lista; "Todas" restaura', async () => {
     await iniciar();
-    aba('Precisa de resposta').click();
+    aba('Cliente esperando você').click();
     expect(nomesVisiveis()).toEqual(['Ana Souza', 'Carla Dias', 'Fábio Reis']);
-    expect(aba('Precisa de resposta').getAttribute('aria-selected')).toBe('true');
-    aba('Aguardando resposta').click();
+    expect(aba('Cliente esperando você').getAttribute('aria-selected')).toBe('true');
+    aba('Esperando o cliente').click();
     expect(nomesVisiveis()).toEqual(['Bruno Lima', 'Eva Prado']);
     aba('Todas').click();
     expect(nomesVisiveis()).toHaveLength(6);
@@ -235,12 +235,12 @@ describe('barra superior: abas', () => {
     const c = await iniciar();
     aba('Não lidas').click(); // guarda a base (1)
     expect(aba('Não lidas').querySelector('.ponto')).toBeNull();
-    expect(aba('Precisa de resposta').querySelector('.ponto')).toBeNull(); // nunca clicada: sem base, sem ponto
-    aba('Precisa de resposta').click();
+    expect(aba('Cliente esperando você').querySelector('.ponto')).toBeNull(); // nunca clicada: sem base, sem ponto
+    aba('Cliente esperando você').click();
     montarWhatsApp([...LINHAS, { nome: 'Gil Neto', data: '12:00', previa: 'oi?', naoLidas: 1 }], 'Ana Souza');
     c.ciclo();
     expect(aba('Não lidas').querySelector('.ponto')).not.toBeNull();
-    expect(aba('Precisa de resposta').querySelector('.ponto')).not.toBeNull();
+    expect(aba('Cliente esperando você').querySelector('.ponto')).not.toBeNull();
     expect(aba('Todas').querySelector('.ponto')).toBeNull();
     aba('Não lidas').click();
     expect(aba('Não lidas').querySelector('.ponto')).toBeNull();

@@ -12,6 +12,7 @@ import { Acompanhar, resumoDoPainel, rotuloDaAbaAcompanhar, useAcompanhando } fr
 import { CalculadoraFrete } from './CalculadoraFrete';
 import { Clientes } from './Clientes';
 import { ContaCrm } from './ContaCrm';
+import { IconeCadeado } from './icones';
 import { AvisoVersao } from './AvisoVersao';
 import { extensaoVazia } from '../shared/backup-automatico';
 import { useBackupAutomatico } from './backup-automatico';
@@ -277,7 +278,7 @@ export function App() {
       {conta && !conta.usuario && (
         <div className="painel-bloqueio-overlay" role="dialog" aria-modal="true">
           <div className="painel-bloqueio-card">
-            <div className="painel-bloqueio-icone" aria-hidden="true">🔒</div>
+            <div className="painel-bloqueio-icone" aria-hidden="true"><IconeCadeado /></div>
             <h2 className="painel-bloqueio-titulo">Acesso Protegido</h2>
             <p className="painel-bloqueio-desc">
               Autentique-se com sua conta do CRM Sal Vita para desbloquear os recursos do Vita Zap.

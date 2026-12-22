@@ -141,8 +141,8 @@ describe('a seção na aba Hoje', () => {
   it('mostra a linha-resumo, os grupos com contagem, sem emoji, e NÃO consulta o CRM ao abrir (só lê o que está guardado)', async () => {
     await salvarContatos(db, [esperando('Ana'), esperando('Bia'), varrido('Caio', { ultimaConversa: dataHa(50) }), varrido('Dora')]);
     await montar();
-    expect(el.querySelector('[data-triagem-resumo]')?.textContent).toBe('2 esperando resposta · 1 sumido');
-    expect(grupo('esperando').textContent).toContain('Cliente esperando resposta');
+    expect(el.querySelector('[data-triagem-resumo]')?.textContent).toBe('2 esperando você (até 7 dias) · 1 sumido');
+    expect(grupo('esperando').textContent).toContain('Cliente esperando você (até 7 dias)');
     expect(grupo('esperando').querySelector('.hoje-numero')?.textContent).toBe('2');
     expect(grupo('emDia').querySelector('.hoje-numero')?.textContent).toBe('1');
     expect(el.querySelector('[data-triagem]')?.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
@@ -180,7 +180,7 @@ describe('a seção na aba Hoje', () => {
     await clicar(botao('Atualizar'));
     expect(el.querySelector('[data-triagem-crm]')?.textContent).toMatch(/Sem login no CRM.*Lembrete vencido.*Já agendado/);
     expect(botao(/Analisar com IA/).disabled).toBe(true);
-    expect(el.querySelector('[data-triagem-resumo]')?.textContent).toBe('1 esperando resposta'); // a camada 1 continua
+    expect(el.querySelector('[data-triagem-resumo]')?.textContent).toBe('1 esperando você (até 7 dias)'); // a camada 1 continua
   });
 });
 
@@ -215,7 +215,7 @@ describe('Atualizar: a única consulta ao CRM', () => {
     await montar();
     await clicar(botao('Atualizar'));
     expect(el.querySelector('[data-triagem-crm]')?.textContent).toMatch(/Não consegui consultar o CRM \(CRM indisponível \(rede caiu\)\)/);
-    expect(el.querySelector('[data-triagem-resumo]')?.textContent).toBe('1 esperando resposta');
+    expect(el.querySelector('[data-triagem-resumo]')?.textContent).toBe('1 esperando você (até 7 dias)');
   });
 });
 
@@ -383,7 +383,7 @@ describe('camada 2: Analisar com IA', () => {
     await clicar(botao(/Analisar com IA/, grupo('esperando')));
     await pausa(100);
     expect(el.querySelector('[data-triagem-fim]')?.textContent).toMatch(/1 analisada\(s\).*A IA está indisponível agora\./);
-    expect(el.querySelector('[data-triagem-resumo]')?.textContent).toBe('2 esperando resposta');
+    expect(el.querySelector('[data-triagem-resumo]')?.textContent).toBe('2 esperando você (até 7 dias)');
   });
 
   it('não reanalisa sozinho (resultado vale 7 dias); "Analisar de novo" refaz só aquele contato', async () => {
@@ -458,7 +458,7 @@ describe('fim da varredura', () => {
   it('varredura completa: UMA consulta ao CRM e o aviso "Triagem pronta: ... Ver na aba Hoje"', async () => {
     const irParaHoje = await varrer([]);
     expect(ctl.situacao).toHaveLength(1);
-    expect(el.querySelector('[data-triagem-pronta]')?.textContent).toMatch(/^Triagem pronta: 2 esperando resposta · 1 sumido/);
+    expect(el.querySelector('[data-triagem-pronta]')?.textContent).toMatch(/^Triagem pronta: 2 esperando você \(até 7 dias\) · 1 sumido/);
     expect(lidos().map((p) => p.tipo)).toEqual(['verificar', 'varrer']); // nenhuma conversa aberta, nenhuma IA
     expect(ctl.triar).toHaveLength(0);
     await clicar(botao('Ver na aba Hoje'));
@@ -475,7 +475,7 @@ describe('fim da varredura', () => {
     ctl.resposta = () => ({ ok: false, situacao: 'sem-login', motivo: 'sem login no CRM' });
     await varrer([]);
     expect(ctl.situacao).toHaveLength(1);
-    expect(el.querySelector('[data-triagem-pronta]')?.textContent).toMatch(/2 esperando resposta/);
+    expect(el.querySelector('[data-triagem-pronta]')?.textContent).toMatch(/2 esperando você \(até 7 dias\)/);
     expect((await lerEstadoTriagem(db)).situacaoCrm).toBe('sem-login');
   });
 

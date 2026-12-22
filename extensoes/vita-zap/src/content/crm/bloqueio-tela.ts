@@ -5,7 +5,7 @@
 // exibindo apenas um card central de login seguro para autenticação com a conta do CRM Sal Vita.
 // Só libera o WhatsApp Web e as ferramentas da extensão para quem estiver logado corretamente no CRM.
 
-import { criarHost, h, isolarCliques, logoVz, sincronizarTema, type Host } from './ui';
+import { criarHost, h, icone, isolarCliques, logoVz, sincronizarTema, type Host } from './ui';
 
 export interface PropsBloqueio {
   logado: boolean;
@@ -194,7 +194,8 @@ export class BloqueioTelaCrm {
           }
         },
       },
-      '⚡ Conectar com sessão ativa do CRM',
+      icone('raio', 16),
+      ' Conectar com sessão ativa do CRM',
     );
 
     const card = h(
@@ -207,7 +208,7 @@ export class BloqueioTelaCrm {
           'div',
           { class: 'bloqueio-logo-wrapper' },
           logoVz(48),
-          h('span', { class: 'bloqueio-cadeado', title: 'Segurança Obrigatória' }, '🔒'),
+          h('span', { class: 'bloqueio-cadeado', title: 'Segurança Obrigatória' }, icone('cadeado', 16)),
         ),
         h('h2', { class: 'bloqueio-titulo' }, 'Vita Zap', h('span', { class: 'bloqueio-badge' }, 'CRM Sal Vita')),
       ),
@@ -231,7 +232,7 @@ export class BloqueioTelaCrm {
             class: 'bloqueio-link-externo',
             style: 'color: var(--vz-primaria, #25d366); font-size: 12px; text-decoration: underline;'
           },
-          'Abrir CRM Sal Vita em outra aba ↗'
+          'Abrir CRM Sal Vita em outra aba'
         )
       ),
       props.aoUsarSemExtensao
@@ -259,7 +260,7 @@ export class BloqueioTelaCrm {
       h(
         'div',
         { class: 'bloqueio-rodape' },
-        h('span', {}, '🔒 Sal Vita · Segurança e Proteção Comercial'),
+        h('span', {}, 'Sal Vita · Segurança e Proteção Comercial'),
       ),
     );
 

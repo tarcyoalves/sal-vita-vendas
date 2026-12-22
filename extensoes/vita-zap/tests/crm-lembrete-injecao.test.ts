@@ -186,6 +186,7 @@ describe('central de lembretes (sino da barra)', () => {
     await iniciar();
     (sombra('vita-zap-barra').querySelector('[title^="Lembretes"]') as HTMLButtonElement).click();
     botao(popover(), 'Adiar').click();
+    botao(popover(), 'Amanhã 9h').click();
     await vi.waitFor(() => expect((chrome.dados.get('vz.lembretes') as Lembrete[]).find((l) => l.id === 'v1')).toMatchObject({ status: 'pendente', venceEm: prazoRapido('amanha9h', AGORA) }));
   });
 

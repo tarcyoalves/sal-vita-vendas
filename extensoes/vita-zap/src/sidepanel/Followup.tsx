@@ -5,6 +5,7 @@
 // - Precisa de você: NUNCA sai sozinho. "Abrir e colar" só cola o texto; quem envia é você (Enter).
 // - Fica sempre montado (como a aba de envio): trocar de aba não interrompe a cobrança em andamento.
 
+import { ComoFunciona } from './ComoFunciona';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Banco } from '../shared/banco';
 import {
@@ -438,12 +439,14 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
       <div className="cartao">
         <h3>Follow-up com IA</h3>
         <p className="ajuda">Depois de um disparo, o Vita Zap lê as conversas. Ele só lê: não escreve nada sem as regras de segurança.</p>
+        <ComoFunciona>
         <ul className="ajuda" style={{ margin: '4px 0 4px 18px', padding: 0 }}>
           <li>Quem <b>não respondeu</b> é cobrado sozinho depois de {config.dias} dia(s), no máximo {MAX_COBRANCAS} vezes.</li>
           <li>Quem <b>respondeu</b> e precisa de atenção (preço, interesse, reclamação, pergunta, compra depois) vai para <b>Precisa de você</b>, com uma resposta sugerida. Você confere e envia.</li>
           <li>Quem pede para sair vai para "Não enviar mais".</li>
         </ul>
         <p className="ajuda">As <b>Orientações para a IA</b> (aba "Pedir à IA") valem aqui também, sempre abaixo das regras de segurança.</p>
+        </ComoFunciona>
         <p style={{ fontSize: 13, fontWeight: 600, margin: '4px 0' }}>
           Cobrança automática: <span aria-label="Modo atual">{ROTULO_MODO[config.automatico]}</span>
           {aoAbrirAutomaticos && (
@@ -477,7 +480,9 @@ export function Followup({ db, crm, ativa, aoAbrirAutomaticos }: Props) {
           </select>
           <span>dias</span>
         </div>
-        <p className="ajuda">Disparos mais antigos que isso não são acompanhados. Se você aumentar, os disparos antigos que cabem no novo período passam a ser acompanhados na próxima verificação. Cobrar conversa muito antiga pode soar estranho; a IA lê a conversa antes e quem respondeu nunca recebe nada sozinho.</p>
+        <ComoFunciona titulo="Sobre o período">
+          <p className="ajuda">Disparos mais antigos que isso não são acompanhados. Se você aumentar, os disparos antigos que cabem no novo período passam a ser acompanhados na próxima verificação. Cobrar conversa muito antiga pode soar estranho; a IA lê a conversa antes e quem respondeu nunca recebe nada sozinho.</p>
+        </ComoFunciona>
         <p className="aviso" style={{ marginTop: 8 }}>Atenção: o envio automático pelo WhatsApp Web viola os Termos de Serviço do WhatsApp e pode levar ao bloqueio ou banimento do número. Os limites do Vita Zap reduzem o risco, mas não o eliminam. Quem respondeu NUNCA recebe nada sozinho: você revisa e envia.</p>
         <div className="botoes">
           <button type="button" className="primario" disabled={trabalhando || bloqueadoPor != null} onClick={() => void verificarAgora()} title="Lê agora as conversas dos disparos enviados há mais de 2 horas e manda as respostas para a IA">

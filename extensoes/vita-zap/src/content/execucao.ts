@@ -923,6 +923,38 @@ export function limparCaixa(texto: string): RespostaConteudo {
 }
 
 /**
+ * 0.7.97: preenche a caixa da conversa que está ABERTA (não abre nem busca outra) e para aí. Rascunho diferente do atendente não é tocado sem o
+ * "substituir" explícito, e a substituição só vale se a conversa ainda é a mesma do aviso. Devolve o nome da conversa em `nome`.
+ */
+export async function colarNaConversaAberta(texto: string, substituirRascunho = false, conversa?: string): Promise<RespostaConteudo> {
+  const titulo = tituloAberto();
+  if (!titulo) return erro('cabecalho', 'Abra a conversa do cliente no WhatsApp Web e tente de novo.');
+  if (conversa && titulo !== conversa) return erro('cabecalho', `A conversa aberta agora é "${titulo}". Não mexi em nada.`);
+  const caixa = encontrar(document, 'caixaMensagem');
+  if (!caixa) return erro('seletor', 'Caixa de mensagem não encontrada.');
+  const situacao = situacaoDaCaixa(caixa, texto);
+  if (situacao === 'diferente' && !substituirRascunho) return erro('rascunho_diferente', MSG_RASCUNHO(titulo));
+  if (situacao === 'igual') return { ok: true, nome: titulo };
+  if (situacao === 'diferente') limparCampo(caixa);
+  inserido = null;
+  const alvo = normalizarParaComparar(texto);
+  const entrou = () => (normalizarParaComparar(textoDoCampoComEmoji(caixa)) === alvo ? true : null);
+  escreverNoCampo(caixa, texto);
+  let colou = await esperarAte(entrou, 1200, 100);
+  if (!colou) {
+    colarComClipboard(caixa, texto);
+    colou = await esperarAte(entrou, 1200, 100);
+  }
+  if (!colou) {
+    colarDiretoNoParagrafo(caixa, texto);
+    colou = await esperarAte(entrou, 1100, 100);
+  }
+  if (!colou) return erro('colar_falhou', 'O texto não ficou na caixa de mensagem. Use "Copiar" e cole você mesmo.');
+  caixa.focus();
+  return { ok: true, nome: titulo };
+}
+
+/**
  * Lembrete de follow-up: abre a conversa e COLA o rascunho na caixa (se houver). Para aí:
  * o usuário confere e aperta Enter. Não observa nem registra envio. Não sobrescreve texto
  * que o usuário já tenha na caixa.

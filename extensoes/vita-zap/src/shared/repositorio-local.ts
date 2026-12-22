@@ -406,6 +406,14 @@ export class RepositorioLocal implements RepositorioContatos, ArmazemChaves {
     });
   }
 
+  restaurarLembrete(antes: Lembrete): Promise<boolean> {
+    return this.mutar((d) => {
+      const i = d.lembretes.findIndex((x) => x.id === antes.id);
+      if (i >= 0) d.lembretes[i] = { ...antes };
+      return i >= 0;
+    });
+  }
+
   excluirLembrete(id: string): Promise<void> {
     return this.mutar((d) => {
       d.lembretes = d.lembretes.filter((l) => l.id !== id);

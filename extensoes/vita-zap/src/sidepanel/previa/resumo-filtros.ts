@@ -59,7 +59,7 @@ export function ativosPorSecao(e: EstadoFiltrosPrevia): Record<IdSecao, string[]
 
   const fase: string[] = [];
   if (e.fasesSelecionadas.length > 0) fase.push(`fase: ${e.fasesSelecionadas.map((f) => FASES.find((y) => y.id === f)?.rotulo ?? f).join(', ')}`);
-  if (e.aguardandoResposta) fase.push('aguardando resposta');
+  if (e.aguardandoResposta) fase.push('esperando o cliente');
   if (x.grupos.length > 0) fase.push(`grupo: ${x.grupos.map((g) => ROTULO_GRUPO_FILTRO[g]).join(', ')}`);
 
   const campanhas: string[] = [];

@@ -73,7 +73,7 @@ describe('resumo de uma linha', () => {
       'com a tag: Ativo',
       'sem a tag: Perdido',
       'fase: Negociando',
-      'aguardando resposta',
+      'esperando o cliente',
       'sem campanha há 30 dias',
       'campanha anterior: não respondeu',
       'com contatos da agenda',

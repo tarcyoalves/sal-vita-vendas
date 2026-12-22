@@ -82,6 +82,23 @@ export class RepositorioCRM {
     else if (patch.status === 'concluido') await this.marcar(CHAVES_CRM.dispensados, id, this.relogio());
   }
 
+  async restaurarLembrete(antes: Lembrete): Promise<boolean> {
+    const taskId = taskIdDoLembrete(antes.id);
+    if (taskId == null) return this.local.restaurarLembrete(antes);
+    // Se foi adiado, a data no CRM mudou: volta à anterior (ação do usuário, uma chamada). Concluir não mexeu no CRM: basta tirar o "dispensei".
+    const atual = (await this.local.lerChave<{ itens: LembreteCrm[] }>(CHAVES_CRM.lembretes))?.itens.find((l) => l.taskId === taskId);
+    if (!atual || atual.venceEm !== antes.venceEm) {
+      const r = await this.servico.reagendarTask(taskId, antes.venceEm);
+      if (!r.ok) return false;
+    }
+    const mapa = (await this.local.lerChave<Record<string, number>>(CHAVES_CRM.dispensados)) ?? {};
+    if (antes.id in mapa) {
+      delete mapa[antes.id];
+      await this.local.gravarChave(CHAVES_CRM.dispensados, mapa);
+    }
+    return true;
+  }
+
   async excluirLembrete(id: string): Promise<void> {
     if (!ehLembreteCrm(id)) return this.local.excluirLembrete(id);
     await this.marcar(CHAVES_CRM.dispensados, id, this.relogio());

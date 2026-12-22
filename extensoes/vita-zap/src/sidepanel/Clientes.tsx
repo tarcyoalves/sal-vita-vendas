@@ -14,6 +14,7 @@ import { montarClientes, ORDENS, type OrdemClientes } from '../shared/crm-client
 import { formatarVencimento } from '../shared/crm-lembretes';
 import { CORES_ETIQUETA, corDaFase, FASES, rotuloDaFase, type Fase } from '../shared/crm-tipos';
 import type { CrmPainel } from './crm';
+import { CampoBusca } from './CampoBusca';
 import { EscolherBloqueio } from './EscolherBloqueio';
 import { useVersaoEquipe, type EquipeDoPainel } from './equipe';
 import { Repetidos } from './Repetidos';
@@ -213,35 +214,7 @@ export function Clientes({ crm, faseInicial, db = null, equipe = null, aoMudar }
   return (
     <section>
       <div className="cartao">
-        <div className="busca-bloco">
-          <label htmlFor="busca-cliente" className="rotulo-campo">Buscar cliente</label>
-          <div className="campo-com-icone">
-            <span className="icone-busca" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-              </svg>
-            </span>
-            <input
-              id="busca-cliente"
-              type="search"
-              value={busca}
-              placeholder="nome, telefone, etiqueta ou nota"
-              onChange={(e) => setBusca(e.target.value)}
-            />
-            {busca && (
-              <button
-                type="button"
-                className="btn-limpar-busca"
-                onClick={() => setBusca('')}
-                title="Limpar busca"
-                aria-label="Limpar busca"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-        </div>
+        <CampoBusca id="busca-cliente" rotulo="Buscar cliente" value={busca} onChange={setBusca} placeholder="nome, telefone, etiqueta ou nota" />
 
         <div className="filtros-grid">
           <div className="filtro-campo">
@@ -355,56 +328,56 @@ export function Clientes({ crm, faseInicial, db = null, equipe = null, aoMudar }
                     Abrir
                   </button>
                 </div>
-                {bloqueio && (
-                  <div className="cliente-etiquetas">
-                    <span className="etq" data-selo-bloqueio style={{ background: '#6b1f1f' }}>{seloDoBloqueio(bloqueio)}</span>
+                <div className="cliente-rodape">
+                  <div className="cliente-resumo">
+                    {(bloqueio || c.fase || c.etiquetas.length > 0 || c.precisaResposta) && (
+                      <div className="cliente-etiquetas">
+                        {bloqueio && <span className="etq" data-selo-bloqueio style={{ background: '#6b1f1f' }}>{seloDoBloqueio(bloqueio)}</span>}
+                        {c.fase && (
+                          <span className="etq etq-fase" style={{ background: corDaFase(c.fase) }}>
+                            {rotuloDaFase(c.fase)}
+                          </span>
+                        )}
+                        {c.etiquetas.map((e) => (
+                          <span key={e.id} className="etq" style={{ background: e.cor }}>
+                            {e.nome}
+                          </span>
+                        ))}
+                        {c.precisaResposta && (
+                          <span className="badge-precisa-resposta">
+                            <span className="ponto-alerta" aria-hidden="true">●</span> cliente esperando você
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    <div className="suave cliente-meta">
+                      <span className="meta-interacao">
+                        Última interação: {c.ultimaInteracaoTexto || 'ainda não vista na lista'}
+                      </span>
+                      {c.telefone && <span className="meta-telefone">{' · '}{c.telefone}</span>}
+                      {c.proximoLembrete && (
+                        <span className={`meta-lembrete ${c.proximoLembrete.venceEm <= crm.agora.getTime() ? 'vencido' : ''}`}>
+                          {' · '}Próximo lembrete: {formatarVencimento(c.proximoLembrete.venceEm, crm.agora)}
+                        </span>
+                      )}
+                      {c.notas > 0 && (
+                        <span className="meta-notas">
+                          {' · '}{c.notas} nota{c.notas === 1 ? '' : 's'}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                )}
-                <div className="cliente-etiquetas">
-                  {c.fase && (
-                    <span className="etq etq-fase" style={{ background: corDaFase(c.fase) }}>
-                      {rotuloDaFase(c.fase)}
-                    </span>
-                  )}
-                  {c.etiquetas.map((e) => (
-                    <span key={e.id} className="etq" style={{ background: e.cor }}>
-                      {e.nome}
-                    </span>
-                  ))}
-                  {c.precisaResposta && (
-                    <span className="badge-precisa-resposta">
-                      <span className="ponto-alerta" aria-hidden="true">●</span> precisa de resposta
-                    </span>
-                  )}
-                </div>
-                <div className="suave cliente-meta">
-                  <span className="meta-interacao">
-                    Última interação: {c.ultimaInteracaoTexto || 'ainda não vista na lista'}
-                  </span>
-                  {c.proximoLembrete && (
-                    <span className={`meta-lembrete ${c.proximoLembrete.venceEm <= crm.agora.getTime() ? 'vencido' : ''}`}>
-                      {' · '}Próximo lembrete: {formatarVencimento(c.proximoLembrete.venceEm, crm.agora)}
-                    </span>
-                  )}
-                  {c.notas > 0 && (
-                    <span className="meta-notas">
-                      {' · '}{c.notas} nota{c.notas === 1 ? '' : 's'}
-                    </span>
-                  )}
-                </div>
-                {db && (
-                  <div className="botoes" style={{ marginTop: 4 }}>
-                    {bloqueio ? (
-                      <button type="button" className="pequeno" onClick={() => void desbloquear(bloqueio)}>
+                  {db &&
+                    (bloqueio ? (
+                      <button type="button" className="mini" onClick={() => void desbloquear(bloqueio)}>
                         Desbloquear
                       </button>
                     ) : (
-                      <button type="button" className="pequeno" data-bloquear onClick={() => setEscolhendo({ chave: chaveBloqueio, nome: c.nome })}>
+                      <button type="button" className="mini" data-bloquear onClick={() => setEscolhendo({ chave: chaveBloqueio, nome: c.nome })}>
                         Bloquear envios
                       </button>
-                    )}
-                  </div>
-                )}
+                    ))}
+                </div>
                 {escolhendo?.chave === chaveBloqueio && (
                   <EscolherBloqueio
                     titulo="Bloquear envios"

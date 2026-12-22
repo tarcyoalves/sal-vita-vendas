@@ -18,6 +18,11 @@ export type PedidoConteudo =
   | { tipo: 'abrirEColar'; nome: string; texto: string; envioAutomatico?: boolean; substituirRascunho?: boolean }
   | { tipo: 'abrirPorTelefone'; telefone: string; nomeDica?: string }
   | { tipo: 'limparCaixa'; texto: string }
+  /**
+   * 0.7.97: põe o texto na caixa da conversa ABERTA (cotação de frete). Só preenche o campo: quem manda é o atendente. Caixa com rascunho diferente
+   * devolve 'rascunho_diferente' sem mexer; `substituirRascunho` só vai depois da confirmação dele, com `conversa` = o nome que o aviso mostrou.
+   */
+  | { tipo: 'colarNaConversa'; texto: string; substituirRascunho?: boolean; conversa?: string }
   | { tipo: 'pararObservacao' }
   | { tipo: 'pararVarredura' }
   /** Batimento do painel: sem ele por ~45 s o content script não clica no envio automático. */

@@ -4,6 +4,7 @@
 // Nada aqui envia mensagem: o envio é sempre do Executor (e só no modo Ligado). Esta tela só muda o modo, guarda julgamentos e
 // desfaz ações da IA (opt-out e o agendamento que ELA criou no CRM).
 
+import { ComoFunciona } from './ComoFunciona';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   type DecisaoCerta,
@@ -174,9 +175,11 @@ export function Automaticos({ db, crm, ativa, ir }: Props) {
         <p className="ajuda">
           Cobrança do Follow-up: <b>{ROTULO_MODO[visao.followup.automatico]}</b> · Reativação: <b>{ROTULO_MODO[visao.reativacao.automatico]}</b>
         </p>
+        <ComoFunciona titulo="O que é julgar">
         <p className="ajuda">
           <b>Julgar</b> é dizer se a decisão da IA estava certa. No cartão "O que a IA faria", mais abaixo, clique em <b>Acertou</b> ou <b>Errou</b> em cada decisão. Só depois de bastante acerto o envio automático pode ser ligado.
         </p>
+        </ComoFunciona>
         <p className={liberacao.liberado || aprovadoAntes ? 'info' : 'ajuda'}>
           {visao.aprovacao === 'anterior'
             ? 'Aprovado anteriormente (registro antigo, de antes do controle das Orientações para a IA). Se você mudar as Orientações, a aprovação é cancelada e o placar recomeça.'
@@ -194,9 +197,11 @@ export function Automaticos({ db, crm, ativa, ir }: Props) {
       <div className="cartao" aria-label="Fila de hoje">
         <h3>Fila de hoje</h3>
         <p><b>{textoDaPrevisao(fila)}</b></p>
+        <ComoFunciona titulo="O que é a fila e o teto">
         <p className="ajuda">
           "Fila" é a lista de quem vai receber mensagem. "Teto" é o máximo de mensagens por dia (você muda na aba Dados, em "Teto diário"); ele vale para tudo junto. Ordem de prioridade, sempre a mesma:
         </p>
+        </ComoFunciona>
         <ol className="ajuda" style={{ margin: '4px 0 4px 18px', padding: 0 }}>
           {ORDEM_DA_FILA.map((g) => (
             <li key={g}>
