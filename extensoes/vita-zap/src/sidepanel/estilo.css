@@ -1434,6 +1434,9 @@ button.mini { padding: 1px 8px; font-size: 12px; }
 [data-grupo='emDia'] { --ponto: #22895c; }
 [data-zero] { --ponto: var(--borda); }
 .linha-cartao > .botoes, .linha-cartao > .ajuda { margin: 0 0 8px; }
+.linha-cartao > .botoes .primario { background: var(--azul-suave); border-color: transparent; color: var(--link); }
+.linha-cartao > .botoes .primario:hover:not(:disabled) { background: var(--azul); color: #fff; }
+[data-grupo] > .botoes, [data-grupo] > .ajuda { margin-left: 16px; }
 
 /* Avisos: uma linha e o atalho. */
 .hoje-alertas { background: var(--aviso-fundo); border-color: transparent; padding: 8px 12px; }
