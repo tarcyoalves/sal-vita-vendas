@@ -27,7 +27,7 @@ import { conferirAutomaticamente, useConferenciaAuto } from './conferencia-autom
 import type { Fase } from '../shared/crm-tipos';
 import { chaveDaConversa } from '../shared/crm-regras';
 import { ICONES_DE_ROTINA, novaRotina, type Rotina } from '../shared/rotinas';
-import { IconeAlerta, IconeDisquete, IconeRaio, IconeRotina } from './icones';
+import { IconeAlerta, IconeDisquete, IconeRotina } from './icones';
 import { motivoDoCrm } from '../shared/aviso-crm';
 import { CAMPANHA_ULTIMA, temExtras, type FiltrosExtras, type GrupoFiltravel } from '../shared/filtros-avancados';
 import type { SituacaoRelatorio } from '../shared/relatorio-campanha';
@@ -956,46 +956,16 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
     return (
       <div
         key={r.id}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          background: ativa ? '#166534' : '#fff',
-          color: ativa ? '#fff' : '#166534',
-          border: `1px solid ${ativa ? '#166534' : '#86efac'}`,
-          borderRadius: 6,
-          overflow: 'hidden',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-        }}
+        className={ativa ? 'rotina rotina-ativa' : 'rotina'}
       >
         <button
           type="button"
           onClick={() => aplicarRotina(r)}
           title={r.descricao}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '6px 10px',
-            fontSize: 12,
-            fontWeight: 600,
-            background: 'transparent',
-            border: 'none',
-            color: 'inherit',
-            cursor: 'pointer',
-          }}
         >
           <IconeRotina icone={r.icone} />
           <span>{r.nome}</span>
-          <span
-            style={{
-              fontSize: 11,
-              background: ativa ? '#15803d' : '#dcfce7',
-              color: ativa ? '#fff' : '#166534',
-              padding: '1px 6px',
-              borderRadius: 10,
-              fontWeight: 700,
-            }}
-          >
+          <span className="rotina-qtd">
             {qtd ?? '—'}
           </span>
         </button>
@@ -1007,15 +977,7 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
               removerRotinaCustom(r.id);
             }}
             title="Excluir rotina"
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: ativa ? '#fff' : '#991b1b',
-              padding: '4px 8px',
-              cursor: 'pointer',
-              fontSize: 12,
-              fontWeight: 700,
-            }}
+            aria-label="Excluir rotina"
           >
             ×
           </button>
@@ -1043,37 +1005,26 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
           {[...travas.values()].filter((t) => t.tipo === 'agendado').length} contato(s) com agendamento futuro no CRM ficam de fora (o agendamento prevalece): veja o motivo em "Excluídos".
         </p>
       )}
-      <div className="cartao" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-          <h3 style={{ margin: 0, color: '#166534', display: 'flex', alignItems: 'center', gap: 6, fontSize: 14 }}>
-            <IconeRaio />
-            <span>Rotinas Rápidas</span>
-            <span style={{ fontSize: 11, background: '#dcfce7', color: '#15803d', padding: '1px 6px', borderRadius: 10, fontWeight: 600 }}>1 clique</span>
-          </h3>
-          <button
-            type="button"
-            className="pequeno"
-            onClick={() => setModalCriarRotina(!modalCriarRotina)}
-            style={{ fontSize: 11, padding: '2px 8px', background: '#16a34a', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 600 }}
-          >
+      <div className="cartao">
+        <div className="hoje-topo">
+          <h3>Rotinas Rápidas</h3>
+          <button type="button" className="pequeno" onClick={() => setModalCriarRotina(!modalCriarRotina)}>
             {modalCriarRotina ? 'Fechar' : '+ Nova Rotina'}
           </button>
         </div>
-        <p style={{ margin: '0 0 10px 0', fontSize: 12, color: '#15803d' }}>
-          Execute rotinas automáticas de vendas com filtros e mensagens prontas:
-        </p>
+        <p className="ajuda">Execute rotinas automáticas de vendas com filtros e mensagens prontas.</p>
 
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <div className="botoes">
           {rotinas.filter((r) => !r.exemplo).map(chipDaRotina)}
         </div>
 
         {rotinas.some((r) => r.exemplo) && (
           <details data-rotinas-exemplo style={{ marginTop: 8 }}>
-            <summary style={{ fontSize: 12, fontWeight: 600, color: '#166534', cursor: 'pointer' }}>Modelos de exemplo ({rotinas.filter((r) => r.exemplo).length})</summary>
-            <p style={{ margin: '4px 0 6px', fontSize: 12, color: '#15803d' }}>
+            <summary>Modelos de exemplo ({rotinas.filter((r) => r.exemplo).length})</summary>
+            <p className="ajuda">
               Eles só abrem os filtros e o texto para você conferir. Nada é gerado nem enviado até você clicar em Gerar prévia.
             </p>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{rotinas.filter((r) => r.exemplo).map(chipDaRotina)}</div>
+            <div className="botoes">{rotinas.filter((r) => r.exemplo).map(chipDaRotina)}</div>
           </details>
         )}
         {avisoRotina && (
@@ -1083,17 +1034,17 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
         )}
 
         {rotinaAtivaId && (
-          <div style={{ marginTop: 10, padding: '8px 10px', background: '#fff', border: '1px solid #86efac', borderRadius: 6, fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="rotina-em-uso">
             <div>
-              <span style={{ fontWeight: 700, color: '#166534' }}>
+              <span>
                 <IconeRotina icone={rotinas.find((x) => x.id === rotinaAtivaId)?.icone ?? ''} /> {rotinas.find((x) => x.id === rotinaAtivaId)?.nome} ativa:
               </span>{' '}
-              <span style={{ color: '#374151' }}>{rotinas.find((x) => x.id === rotinaAtivaId)?.descricao}</span>
+              <span>{rotinas.find((x) => x.id === rotinaAtivaId)?.descricao}</span>
             </div>
             <button
               type="button"
+              className="pequeno"
               onClick={() => desativarRotina()}
-              style={{ background: 'none', border: 'none', color: '#6b7280', fontSize: 11, cursor: 'pointer', textDecoration: 'underline' }}
             >
               Limpar rotina
             </button>
@@ -1102,9 +1053,9 @@ export function Previa({ db, dados, aoAprovar, crm, aoIrParaVarredura, aoMudar, 
       </div>
 
       {modalCriarRotina && (
-        <div className="cartao" style={{ background: '#f8fafc', border: '2px solid #16a34a', padding: 12, marginBottom: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <h4 style={{ margin: 0, color: '#166534', fontSize: 13, fontWeight: 700 }}>+ Nova Rotina de Vendas</h4>
+        <div className="cartao">
+          <div className="hoje-topo">
+            <h3>Nova Rotina de Vendas</h3>
             <button
               type="button"
               className="pequeno"

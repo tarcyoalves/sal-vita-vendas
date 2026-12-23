@@ -5,6 +5,7 @@
 // cada um com "Abrir conversa" e fechar. O mesmo lembrete nunca aparece duas vezes e, depois de fechado, não volta
 // até o próximo disparo (outro `disparadoEm`).
 
+import { nomeCurto } from '../../shared/nome-exibido';
 import { h, icone } from './ui';
 import { overlayDaPagina } from './popover';
 
@@ -33,7 +34,7 @@ export interface PilhaLembretes {
 }
 
 export function textoDoAviso(l: AvisoLembrete): string {
-  return `Lembrete de ${l.nome}: hora de retomar a conversa.`;
+  return `${nomeCurto(l.nome)}: hora de retomar a conversa.`;
 }
 
 const chaveDe = (l: AvisoLembrete): string => `${l.id}@${l.disparadoEm ?? 0}`;
@@ -67,7 +68,7 @@ export function criarPilhaLembretes(op: OpcoesPilha): PilhaLembretes {
       op.abrirConversa(l);
     } }, 'Abrir conversa');
     const x = h('button', { class: 'al-fechar', type: 'button', title: 'Fechar', 'aria-label': 'Fechar este lembrete', onclick: () => fechar(l.id) }, icone('fechar', 14));
-    return h('div', { class: 'aviso-lembrete', role: 'status', 'data-lembrete': l.id },
+    return h('div', { class: 'aviso-lembrete', role: 'status', title: l.nome, 'data-lembrete': l.id },
       h('span', { class: 'al-icone' }, icone('relogio', 18)),
       h('div', { class: 'al-corpo' }, h('div', { class: 'al-texto' }, textoDoAviso(l)), h('div', { class: 'al-acoes' }, abrir)),
       x,

@@ -56,3 +56,20 @@ export const IconeAlerta = () => (
     <path d="M12 3L2 20h20zM12 10v5M12 18h.01" />
   </Svg>
 );
+
+// 0.8.0: navegação e ações de linha (mesmo traço dos demais).
+const NAV: Record<'hoje' | 'lembretes' | 'clientes' | 'funil' | 'campanha' | 'automatico' | 'dados', ReactNode> = {
+  hoje: <path d="M4 12a8 8 0 1 1 16 0 8 8 0 0 1-16 0zM12 8v4l3 2" />,
+  lembretes: <path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8zM10 20.5h4" />,
+  clientes: <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5a6.5 6.5 0 0 1 3.5 5.5" />,
+  funil: <path d="M3 5h18l-7 8.5V20l-4-2v-4.5z" />,
+  campanha: <path d="M21 3L10 14M21 3l-7 18-4-7-7-4z" />,
+  automatico: <path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5" />,
+  dados: <path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 7m-2.5 0a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M8 17m-2.5 0a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0" />,
+};
+export const IconeNav = ({ id }: { id: keyof typeof NAV }) => <Svg tamanho={19}>{NAV[id]}</Svg>;
+export const IconeCheck = () => <Svg tamanho={16}><path d="M4.5 12.5l5 5 10-11" /></Svg>;
+export const IconeRelogio = () => <Svg tamanho={16}>{NAV.hoje}</Svg>;
+export const IconeLixeira = () => <Svg tamanho={16}><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" /></Svg>;
+export const IconeBloquear = () => <Svg tamanho={16}><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></Svg>;
+export const IconeSeta = () => <Svg tamanho={16}><path d="M9 6l6 6-6 6" /></Svg>;

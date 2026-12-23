@@ -30,7 +30,10 @@ import { useCarteiraAoAbrir, useTravaDoPainelParaOWhatsapp } from './carteira';
 import { useCrm } from './crm';
 import { aoLerConversa } from './whatsapp';
 import { guardarSugestaoDeRetorno, guardarTelefoneLido } from './memoria-crm';
-import { ABA_INICIAL, ABAS, LINHAS_DE_ABAS, type Aba } from './abas';
+import { ABA_INICIAL, type Aba } from './abas';
+import { Navegacao } from './Navegacao';
+import { abrirExplicacao, useExplicacoes } from './explicacoes';
+import { contarVencidos } from '../shared/crm-lembretes';
 import { Dados } from './Dados';
 import { useEquipe } from './equipe';
 import { Execucao } from './Execucao';
@@ -58,6 +61,7 @@ export function App() {
   const [erro, setErro] = useState<string | null>(null);
   const [aba, setAba] = useState<Aba>(ABA_INICIAL);
   const crm = useCrm();
+  const { explicar, alternarExplicacoes } = useExplicacoes();
   // "Ver todos" da aba Hoje: a aba Clientes abre já filtrada nessa fase (vale só para essa visita).
   const [faseClientes, setFaseClientes] = useState<Fase | null>(null);
   useEffect(() => {
@@ -274,7 +278,7 @@ export function App() {
   if (!db) return <div className="carregando">Carregando…</div>;
 
   return (
-    <div className="app">
+    <div className={explicar ? 'app explicado' : 'app'}>
       {conta && !conta.usuario && (
         <div className="painel-bloqueio-overlay" role="dialog" aria-modal="true">
           <div className="painel-bloqueio-card">
@@ -288,14 +292,14 @@ export function App() {
         </div>
       )}
       <header className="topo">
-        <div className="topo-marca">
+        <div className="topo-marca" title="Quem envia é você: a extensão abre a conversa e cola o texto, e você aperta o Enter.">
           <span className="topo-logo" aria-hidden="true">VZ</span>
           <strong>Vita Zap</strong>
           <small className="topo-versao" title="Versão instalada da extensão">v{versaoInstalada()}</small>
         </div>
-        <span className="selo">CRM · você aperta o Enter</span>
+        <CalculadoraFrete servico={crm.repo} />
+        <button type="button" className="topo-ajuda" aria-pressed={explicar} title={explicar ? 'Esconder as explicações' : 'Mostrar as explicações de cada tela'} aria-label="Explicações" onClick={alternarExplicacoes}>?</button>
       </header>
-      <CalculadoraFrete servico={crm.repo} />
       <AvisoVersao />
       {avisoAutoRestauracao && (
         <div className="cartao" role="status" aria-label="Dados restaurados do CRM" style={{ margin: '8px 12px' }}>
@@ -318,28 +322,8 @@ export function App() {
           aoDispensar={() => setVazioDispensado(true)}
         />
       )}
-      <nav className="abas" aria-label="Navegação do painel">
-        {LINHAS_DE_ABAS.map((linha) => (
-          <div key={linha.ids[0]} className={linha.classe}>
-            {linha.ids.map((id) => {
-              const a = ABAS.find((x) => x.id === id)!;
-              const alerta = a.id === 'acompanhar' && (resumoAcomp?.vencidos ?? 0) > 0;
-              return (
-                <button
-                  key={a.id}
-                  type="button"
-                  className={`${a.id === aba ? 'ativa' : ''}${alerta ? ' alerta' : ''}`.trim()}
-                  title={alerta ? 'Há cliente em acompanhamento com lembrete vencido' : undefined}
-                  onClick={() => setAba(a.id)}
-                >
-                  {a.id === 'acompanhar' ? rotuloDaAbaAcompanhar(resumoAcomp) : a.rotulo}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
-      <main>
+      <Navegacao aba={aba} aoIr={setAba} vencidos={crm.dados ? contarVencidos(crm.dados.lembretes, crm.agora) : 0} alertaAcompanhar={(resumoAcomp?.vencidos ?? 0) > 0} rotuloAcompanhar={rotuloDaAbaAcompanhar(resumoAcomp)} />
+      <main onClick={abrirExplicacao}>
         <ProvedorResultadosTexto db={db} versao={aba}>
         {/* Sempre montada: o resumo se atualiza sozinho e a troca de aba não perde nada. */}
         <div hidden={aba !== 'hoje'}>

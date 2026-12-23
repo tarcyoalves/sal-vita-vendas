@@ -2,6 +2,7 @@
 // (copia de rodar.mjs com outras conversas)
 // E2E com a extensão REAL carregada no Chrome, o content script real, e um WhatsApp falso (dev/harness.html servido em https://web.whatsapp.com/).
 
+import { irPara } from './navegar.mjs';
 import { readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -59,8 +60,8 @@ painel.on('pageerror', (e) => console.log('[painel pageerror]', e.message));
 painel.on('console', (m) => { if (m.type() === 'error') console.log('[painel erro]', m.text().slice(0, 200)); });
 await painel.goto(`chrome-extension://${id}/sidepanel.html`);
 await painel.addStyleTag({ content: '.painel-bloqueio-overlay{display:none!important}' }); // sem CRM falso rodando: só esconde o aviso de login (não muda nada do que é testado)
-await painel.getByRole('button', { name: '1. Varredura' }).waitFor({ timeout: 15000 });
-await painel.getByRole('button', { name: '1. Varredura' }).click();
+await painel.locator('nav.abas').waitFor({ timeout: 15000 });
+await irPara(painel, 'varredura');
 
 async function varrer() {
   await painel.getByRole('button', { name: /Varrer todas as conversas/ }).click().catch(() => undefined);
@@ -70,7 +71,7 @@ async function varrer() {
 }
 
 await varrer();
-await painel.getByRole('button', { name: 'Transportes' }).click();
+await irPara(painel, 'transportes');
 await painel.waitForSelector('[data-testid="aba-transportes"]', { timeout: 15000 });
 await painel.waitForSelector('[data-transporte="Juliano"]', { timeout: 15000 });
 const texto = await painel.locator('[data-testid="aba-transportes"]').innerText();
@@ -83,7 +84,8 @@ if (/Motorola/.test(texto)) falhas.push('Motorola apareceu (falso positivo)');
 if (!/^2 contatos/m.test(await painel.locator('[data-testid="transportes-total"]').innerText())) falhas.push('total esperado: 2 contatos');
 await painel.locator('[data-chip-uf="SE"]').click();
 if ((await painel.locator('[data-transporte]').count()) !== 1) falhas.push('filtro por SE devia deixar 1');
-await painel.getByRole('button', { name: 'Dados' }).first().click();
+await irPara(painel, 'dados');
+await painel.locator('#dados-ajustes > summary').click();
 await painel.waitForSelector('[data-testid="palavras-transporte"]', { timeout: 15000 });
 console.log(falhas.length === 0 ? 'E2E TRANSPORTES: OK' : 'E2E TRANSPORTES: FALHOU\n' + falhas.join('\n'));
 await ctx.close();

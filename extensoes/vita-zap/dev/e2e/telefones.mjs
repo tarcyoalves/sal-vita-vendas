@@ -1,6 +1,7 @@
 // E2E 0.7.83: botão "Buscar telefones dos clientes sem número" com a extensão REAL (dist de produção) e um WhatsApp falso (dev/falso-whatsapp-fiel.html)
 // ao qual se acrescenta um painel "Dados do contato" com o número dentro de span com filhos e marcas invisíveis. Os ids das mensagens são @lid (sem telefone).
 
+import { irPara } from './navegar.mjs';
 import { readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -74,7 +75,8 @@ painel.on('pageerror', (e) => console.log('[painel pageerror]', e.message));
 await painel.setViewportSize({ width: 430, height: 900 });
 await painel.goto(`chrome-extension://${id}/sidepanel.html`);
 await painel.addStyleTag({ content: '.painel-bloqueio-overlay{display:none!important}' });
-await painel.getByRole('button', { name: 'Dados', exact: true }).first().click();
+await irPara(painel, 'dados');
+await painel.locator('#dados-carteira > summary').click();
 const botao = painel.getByRole('button', { name: 'Buscar telefones dos clientes sem número' });
 await botao.waitFor({ timeout: 15000 });
 console.log('texto antes:', (await painel.locator('[data-buscar-telefones]').innerText()).replace(/\n+/g, ' | '));

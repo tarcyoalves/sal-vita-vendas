@@ -7,6 +7,8 @@ import { CHAVES_CRM, type LeadCrm } from '../shared/crm-remoto';
 import { abrirConversaNoWhatsApp } from '../shared/crm-acoes';
 import { corDaFase, type Fase } from '../shared/crm-tipos';
 import type { CrmPainel } from './crm';
+import { corEtq } from './cor-etiqueta';
+import { Nome } from './Nome';
 import { Repetidos } from './Repetidos';
 
 export const LIMITE_NA_FASE = 20;
@@ -74,7 +76,7 @@ export function NaFase({ crm, fase, titulo, mostrarVazio, verTodos, abrirFunil }
     <div className="cartao hoje-cartao" aria-label={titulo} data-fase-bloco={fase}>
       <div className="hoje-topo">
         <h3>
-          <span className="etq etq-fase" style={{ background: corDaFase(fase), marginRight: 6 }} aria-hidden="true">&nbsp;</span>
+          <span className="linha-ponto" style={corEtq(corDaFase(fase))} aria-hidden="true" />
           {titulo} ({total})
           {agendados.length > 0 && <span className="suave" data-na-fase-agendados-contagem> · {agendados.length} {agendados.length === 1 ? 'agendado' : 'agendados'}</span>}
         </h3>
@@ -93,8 +95,8 @@ export function NaFase({ crm, fase, titulo, mostrarVazio, verTodos, abrirFunil }
           {linhas.map((l) => (
             <li key={l.id} className="cliente-item" data-na-fase={l.id}>
               <div className="cliente-topo">
-                <b title={l.nome}>{l.nome}</b>
-                <button type="button" className="pequeno primario" onClick={() => void abrir(l.nome, l.telefone)}>
+                <Nome nome={l.nome} />
+                <button type="button" className="pequeno abrir" onClick={() => void abrir(l.nome, l.telefone)}>
                   Abrir conversa
                 </button>
               </div>
@@ -114,7 +116,7 @@ export function NaFase({ crm, fase, titulo, mostrarVazio, verTodos, abrirFunil }
             {agendados.map((l) => (
               <li key={l.id} className="cliente-item" data-agendado={l.id}>
                 <div className="cliente-topo">
-                  <b title={l.nome}>{l.nome}</b>
+                  <Nome nome={l.nome} />
                   <button type="button" className="pequeno" onClick={() => void abrir(l.nome, l.telefone)}>
                     Abrir conversa
                   </button>

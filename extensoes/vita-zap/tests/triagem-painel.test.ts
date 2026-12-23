@@ -119,16 +119,16 @@ afterEach(async () => {
 });
 
 describe('a seção na aba Hoje', () => {
-  it('fica NO TOPO da aba Hoje (logo depois dos avisos de erro e antes dos blocos de fase e dos cartões)', async () => {
+  it('fica NO TOPO da aba Hoje (logo depois da fila "Agora" e dos avisos de erro e antes dos blocos de fase e dos cartões)', async () => {
     await salvarContatos(db, [esperando('Ana')]);
     chrome.dados.set('vz.contatos', porId(contato('Bia', { id: 'b', fase: 'negociando', faseDesde: isoHa(1) })));
     await act(async () => raiz.render(createElement(TelaHoje)));
     await pausa(80);
-    const filhos = [...(el.querySelector('section[aria-label="Hoje"]') as HTMLElement).children].map((c) => c.getAttribute('data-triagem') !== null ? 'triagem' : c.getAttribute('data-fase-bloco') ? 'fase' : c.getAttribute('data-cartao') ? 'cartao' : c.className);
-    expect(filhos.indexOf('triagem')).toBeLessThanOrEqual(1);
+    const filhos = [...(el.querySelector('section[aria-label="Hoje"]') as HTMLElement).children].map((c) => c.getAttribute('data-triagem') !== null ? 'triagem' : c.getAttribute('data-fase-bloco') ? 'fase' : c.querySelector('[data-cartao]') ? 'cartao' : c.className);
+    expect(filhos.indexOf('triagem')).toBeLessThanOrEqual(2);
     expect(filhos.indexOf('triagem')).toBeLessThan(filhos.indexOf('fase'));
     expect(filhos.indexOf('triagem')).toBeLessThan(filhos.indexOf('cartao'));
-    expect(el.querySelector('[data-triagem] h3')?.textContent).toBe('Triagem da última varredura');
+    expect(el.querySelector('[data-triagem] h3')?.textContent).toBe('Triagem');
   });
 
   it('sem varredura guardada: diz o que fazer; não consulta o CRM nem o WhatsApp sozinha', async () => {
@@ -154,18 +154,18 @@ describe('a seção na aba Hoje', () => {
     await salvarContatos(db, Array.from({ length: 120 }, (_, i) => esperando(`Cliente ${String(i).padStart(3, '0')}`)));
     await montar();
     expect(grupo('esperando').querySelectorAll('li')).toHaveLength(0);
-    await clicar(botao('Ver', grupo('esperando')));
+    await clicar(botao(/./, grupo('esperando')));
     expect(grupo('esperando').querySelectorAll('li')).toHaveLength(50);
     await clicar(botao(/Ver mais \(70 restantes\)/, grupo('esperando')));
     expect(grupo('esperando').querySelectorAll('li')).toHaveLength(100);
-    await clicar(botao('Fechar', grupo('esperando')));
+    await clicar(botao(/./, grupo('esperando')));
     expect(grupo('esperando').querySelectorAll('li')).toHaveLength(0);
   });
 
   it('cada linha: nome, motivo em palavras simples, data da última conversa e as quatro ações', async () => {
     await salvarContatos(db, [esperando('Ana')]);
     await montar();
-    await clicar(botao('Ver', grupo('esperando')));
+    await clicar(botao(/./, grupo('esperando')));
     const l = linhaDe('Ana');
     expect(l.textContent).toMatch(/O cliente escreveu por último, ontem\./);
     expect(l.textContent).toMatch(/Última conversa: \d\d\/\d\d\/\d{4}/);
@@ -202,7 +202,7 @@ describe('Atualizar: a única consulta ao CRM', () => {
     expect(el.querySelector('[data-triagem]')?.textContent).toMatch(/Lembretes do CRM consultados às/);
     expect((await lerEstadoTriagem(db)).crm?.itens).toHaveLength(2);
     // "Já agendado": o agendamento prevalece, então a linha não oferece "Criar lembrete"
-    await clicar(botao('Ver', grupo('agendado')));
+    await clicar(botao(/./, grupo('agendado')));
     expect([...linhaDe('Bia Lima').querySelectorAll('.botoes button')].map((b) => b.textContent?.trim())).not.toContain('Criar lembrete');
     // abrir e recarregar a aba não consulta de novo
     await montar();
@@ -223,7 +223,7 @@ describe('ações: cada uma é um clique', () => {
   async function abrirAna() {
     await salvarContatos(db, [esperando('Ana')]);
     await montar();
-    await clicar(botao('Ver', grupo('esperando')));
+    await clicar(botao(/./, grupo('esperando')));
   }
 
   it('Abrir conversa só abre (nenhum rascunho) e não toca no WhatsApp pelo painel', async () => {
@@ -254,7 +254,7 @@ describe('ações: cada uma é um clique', () => {
     chrome.dados.set('vz.contatos', porId(contato('Ana Souza', { id: 'a', telefone: '5584999990000' })));
     await montar();
     await clicar(botao('Atualizar'));
-    await clicar(botao('Ver', grupo('esperando')));
+    await clicar(botao(/./, grupo('esperando')));
     await clicar(botao('Criar lembrete', linhaDe('Ana Souza')));
     await clicar(botao('Em 3 dias', linhaDe('Ana Souza')));
     expect(ctl.reagendar).toHaveLength(1);
@@ -306,7 +306,7 @@ describe('camada 2: Analisar com IA', () => {
     expect(lidos().map((p) => p.tipo)).toEqual(['lerConversa', 'lerConversa']);
     expect(ctl.triar).toHaveLength(2);
     expect(JSON.stringify(ctl.triar)).not.toContain('123.456.789-09');
-    await clicar(botao('Ver', grupo('esperando')));
+    await clicar(botao(/./, grupo('esperando')));
     const t = linhaDe('Ana').textContent ?? '';
     expect(t).toMatch(/O cliente quer: Quer 10 sacos\./);
     expect(t).toMatch(/Precisa de contato agora: Sim/);
@@ -393,7 +393,7 @@ describe('camada 2: Analisar com IA', () => {
     await clicar(botao(/Analisar com IA/, grupo('esperando')));
     expect(ctl.triar).toHaveLength(1);
     expect(el.querySelector('[data-grupo="esperando"]')?.textContent).toMatch(/1 já analisado\(s\) nos últimos 7 dias/);
-    await clicar(botao('Ver', grupo('esperando')));
+    await clicar(botao(/./, grupo('esperando')));
     await clicar(botao('Analisar de novo', linhaDe('Ana')));
     expect(ctl.triar).toHaveLength(2);
   });
@@ -404,7 +404,7 @@ describe('camada 2: Analisar com IA', () => {
     await pronto(['Ana']);
     await clicar(botao(/Analisar com IA/, grupo('esperando')));
     expect((await repo.listarLembretes()).filter((l) => l.nome === 'Ana')).toHaveLength(0); // nada agendado só por analisar
-    await clicar(botao('Ver', grupo('esperando')));
+    await clicar(botao(/./, grupo('esperando')));
     await clicar(botao(/^Criar lembrete para \d\d\/\d\d\/\d{4}$/, linhaDe('Ana')));
     const l = (await repo.listarLembretes()).filter((x) => x.nome === 'Ana');
     expect(l).toHaveLength(1);
@@ -419,7 +419,7 @@ describe('camada 2: Analisar com IA', () => {
     ctl.ia = () => ({ ok: true, valor: BOA(porNome[['Ana', 'Bia', 'Caio', 'Dora'][ctl.triar.length - 1]]) });
     await clicar(botao(/Analisar com IA/, grupo('esperando')));
     await pausa(120);
-    await clicar(botao('Ver', grupo('esperando')));
+    await clicar(botao(/./, grupo('esperando')));
     await clicar(botao('Mover para Fechado', linhaDe('Ana')));
     expect((await repo.listarContatos()).find((c) => c.nome === 'Ana')?.fase).toBe('fechado');
     await clicar(botao('Abrir conversa para responder', linhaDe('Bia')));

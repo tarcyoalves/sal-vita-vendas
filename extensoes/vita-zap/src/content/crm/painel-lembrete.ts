@@ -197,7 +197,7 @@ export function abrirCentral(ancora: HTMLElement, ctx: ContextoLembretes): void 
           ),
           h('div', { class: 'linha2' },
             h('button', { class: 'btn pri', type: 'button', onclick: () => { fecharPopover(); ctx.abrirConversa({ nome: l.nome, telefone: l.telefone, rascunho: l.rascunho, remoto: ehLembreteCrm(l.id) }); } }, 'Abrir'),
-            h('button', { class: 'btn', type: 'button', onclick: () => void fazerComDesfazer(l, `Concluído: ${l.nome}`, () => concluir(ctx, l.id)) }, 'Concluir'),
+            h('button', { class: 'btn', type: 'button', onclick: () => void fazerComDesfazer(l, `${ehLembreteCrm(l.id) ? 'Concluído só na extensão (no CRM continua aberto)' : 'Concluído'}: ${l.nome}`, () => concluir(ctx, l.id)) }, 'Concluir'),
             h('button', { class: 'btn', type: 'button', 'aria-expanded': adiando === l.id ? 'true' : 'false', onclick: () => { adiando = adiando === l.id ? null : l.id; depois(); } }, 'Adiar'),
           ),
           adiando === l.id

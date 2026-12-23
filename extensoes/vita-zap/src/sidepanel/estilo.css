@@ -3,11 +3,11 @@
   --azul-hover: #144ba6;
   --azul-suave: #ebf3ff;
   --azul-borda: #bfdbfe;
-  --fundo: #f1f2f4;
+  --fundo: #f3f4f6;
   --cartao: #ffffff;
-  --texto: #161c2a;
-  --suave: #586172;
-  --borda: #e4e7ec;
+  --texto: #17202e;
+  --suave: #566072;
+  --borda: #e3e6eb;
   --borda-foco: #2563eb;
   --erro: #dc2626;
   --erro-fundo: #fef2f2;
@@ -22,21 +22,26 @@
   --sombra-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
   --sombra-card: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03);
   --sombra-hover: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
-  --transicao: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  --transicao: background-color 0.15s ease-out, border-color 0.15s ease-out, color 0.15s ease-out;
+  --agora: #0c3680;
+  --agora-suave: #c3d3f3;
+  --link: #0c3680;
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --azul: #2563eb;
+    --azul: #2f62d0;
+    --agora: #17346f;
+    --link: #9dbcff;
     --azul-hover: #3b82f6;
-    --azul-suave: #1e293b;
+    --azul-suave: #1d2c4d;
     --azul-borda: #1e3a8a;
-    --fundo: #0f172a;
-    --cartao: #1e293b;
-    --texto: #f1f5f9;
-    --suave: #94a3b8;
-    --borda: #334155;
+    --fundo: #12161d;
+    --cartao: #1b212b;
+    --texto: #e8ebf0;
+    --suave: #9aa5b5;
+    --borda: #2d3542;
     --borda-foco: #60a5fa;
     --erro: #ef4444;
     --erro-fundo: #450a0a;
@@ -71,62 +76,14 @@ body {
   max-width: 100%;
 }
 
-/* Cabeçalho */
-.topo {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-.topo-marca {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.topo-logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 27px;
-  height: 27px;
-  border-radius: 9px;
-  background: var(--azul);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.topo strong {
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--azul);
-  letter-spacing: -0.02em;
-}
-
-@media (prefers-color-scheme: dark) {
-  .topo strong {
-    color: #93c5fd;
-  }
-}
-
-.topo-versao {
-  margin-left: 6px;
-  opacity: 0.6;
-  font-size: 10px;
-}
-.selo {
-  font-size: 11px;
-  color: var(--suave);
-  background: var(--cartao);
-  padding: 4px 9px;
-  border-radius: 12px;
-  white-space: nowrap;
-}
+/* Cabeçalho (0.8.0): marca, frete e "?" numa linha só. A calculadora de frete abre embaixo, na largura toda. */
+.topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.topo-marca { display: flex; align-items: center; gap: 8px; margin-right: auto; }
+.topo-logo { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: var(--azul); color: #fff; font-size: 11px; font-weight: 700; }
+.topo strong { font-size: 15px; font-weight: 600; }
+.topo-versao { color: var(--suave); font-size: 11px; }
+.topo-ajuda { width: 28px; height: 28px; padding: 0; border-radius: 50%; color: var(--suave); font-weight: 600; }
+.topo-ajuda[aria-pressed='true'] { background: var(--azul); border-color: var(--azul); color: #fff; }
 
 /* Faixa de versão */
 .aviso-versao {
@@ -154,95 +111,30 @@ body {
   }
 }
 
-/* Abas de Navegação (2 linhas organizadas: CRM no topo, Campanhas/Dados embaixo) */
-.abas {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 14px;
-}
+/* Navegação (0.8.0): sete áreas com ícone; as abas da área aberta vêm embaixo. */
+.abas { margin-bottom: 12px; }
+.areas { display: flex; padding: 4px; border-radius: 12px; background: var(--cartao); }
+.areas button { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 4px; border: 0; border-radius: 8px; background: transparent; color: var(--suave); }
+.areas button:hover { background: var(--fundo); color: var(--texto); }
+.areas button.ativa { background: var(--azul-suave); color: var(--link); }
+.area-icone { position: relative; display: inline-flex; }
+.area-icone .icone { vertical-align: 0; }
+.area-rotulo { font-size: 10.5px; line-height: 14px; font-weight: 500; white-space: nowrap; }
+.areas button.ativa .area-rotulo { font-weight: 600; }
+.area-selo { position: absolute; top: -5px; left: 11px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: #c8203a; color: #fff; font-size: 10px; font-weight: 600; line-height: 16px; text-align: center; }
+.area-ponto { position: absolute; top: -1px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: #c8203a; }
+.subabas { display: flex; gap: 4px; margin-top: 8px; border-bottom: 1px solid var(--borda); }
+.subabas[hidden] { display: none; }
+.subabas button { flex: 0 1 auto; padding: 6px 8px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--suave); font-size: 12.5px; white-space: nowrap; }
+.subabas button:hover { color: var(--texto); }
+.subabas button.ativa { color: var(--link); border-bottom-color: currentColor; font-weight: 600; }
+.subabas button.alerta { color: var(--erro-texto); }
 
-/* 0.7.98: cada linha é um trilho branco; a aba aberta é uma pastilha cheia. */
-.abas-linha {
-  display: flex;
-  gap: 2px;
-  width: 100%;
-  padding: 3px;
-  border-radius: 18px;
-  background: var(--cartao);
-  box-shadow: var(--sombra-sm);
-}
-
-.abas button {
-  /* 0.7.60: o texto da aba NUNCA é cortado (a barra tem duas linhas de campanha para caber em 400 px). */
-  flex: 1 1 auto;
-  min-width: 0;
-  white-space: nowrap;
-  padding: 6px 5px;
-  font-size: 12px;
-  font-weight: 500;
-  border-radius: 15px;
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--texto);
-  cursor: pointer;
-  transition: var(--transicao);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  overflow: visible;
-  line-height: 1.25;
-}
-
-.abas button:hover:not(:disabled) {
-  background: var(--fundo);
-  border-color: transparent;
-}
-
-.abas button.ativa,
-.abas button.ativa:hover:not(:disabled) {
-  background: var(--azul);
-  color: #ffffff;
-  font-weight: 600;
-}
-
-.abas button.alerta {
-  background: var(--erro-fundo);
-  color: var(--erro-texto);
-  font-weight: 600;
-}
-
-.abas button.ativa.alerta,
-.abas button.ativa.alerta:hover:not(:disabled) {
-  background: #b31032;
-  color: #ffffff;
-}
-
-/* Janela larga: os três trilhos ficam lado a lado enquanto couberem. */
-@media (min-width: 750px) {
-  .abas {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .abas-linha {
-    width: auto;
-    flex: 1 0 max-content;
-  }
-  .abas button {
-    padding-inline: 8px;
-  }
-}
-
-@media (max-width: 399px) {
-  .app {
-    padding: 9px;
-  }
-  .abas button {
-    font-size: 11.5px;
-    padding-inline: 2px;
-  }
+@media (max-width: 379px) {
+  .app { padding: 8px; }
+  .areas { padding: 4px 2px; }
+  .area-rotulo { font-size: 10px; }
+  .subabas button { padding-inline: 6px; font-size: 12px; }
 }
 
 :focus-visible {
@@ -258,9 +150,8 @@ section > * + * {
 .cartao {
   background: var(--cartao);
   border: 1px solid var(--borda);
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 12px;
-  box-shadow: var(--sombra-sm);
 }
 
 .cartao h3 {
@@ -484,13 +375,12 @@ button.pequeno {
 /* CRM: Tags / Etiquetas */
 .etq {
   display: inline-block;
-  padding: 1px 7px;
-  margin: 0 4px 3px 0;
-  border-radius: 10px;
-  color: #ffffff;
-  font-size: 11px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
   font-weight: 500;
-  line-height: 16px;
+  background: color-mix(in srgb, var(--cor, #64748b) 14%, var(--cartao));
+  color: color-mix(in srgb, var(--cor, #64748b) 62%, var(--texto));
 }
 
 .suave {
@@ -669,8 +559,6 @@ button.pequeno {
 
 .cliente-item:hover {
   border-color: #cbd5e1;
-  box-shadow: var(--sombra-hover);
-  transform: translateY(-1px);
 }
 
 .cliente-topo {
@@ -819,10 +707,7 @@ button.pequeno {
 }
 
 /* Lembretes e Acompanhamento */
-.acomp-vencido {
-  border-left: 3px solid var(--erro);
-  padding-left: 8px;
-}
+.acomp-vencido { background: var(--erro-fundo); border-radius: 8px; padding: 8px; }
 
 /* Bloqueio de Segurança — Frosted Glass no Painel Lateral */
 .painel-bloqueio-overlay {
@@ -895,25 +780,11 @@ button.pequeno {
 }
 
 
-/* Tela "Hoje" (0.7.60) */
-.hoje-topo {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-}
-.hoje-topo h3 {
-  margin: 0;
-}
-.hoje-numero {
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.1;
-  color: var(--texto);
-}
-.hoje-alerta {
-  margin-bottom: 8px;
-}
+/* Tela "Hoje" */
+.hoje-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.hoje-topo h3 { margin: 0; }
+.hoje-topo .botoes { margin: 0; }
+.hoje-numero { font-size: 15px; font-weight: 600; color: var(--texto); }
 
 /* Passo a passo do Follow-up (0.7.69): o passo de agora fica em destaque. */
 .passos {
@@ -932,12 +803,7 @@ button.pequeno {
   color: var(--suave);
 }
 
-.passos li.passo-atual {
-  background: var(--aviso-fundo);
-  color: var(--aviso);
-  font-weight: 700;
-  border-left: 4px solid var(--aviso);
-}
+.passos li.passo-atual { background: var(--aviso-fundo); color: var(--aviso); font-weight: 600; }
 
 /* ── Funil (0.7.71): quadro por etapa. Padrão: uma etapa por vez, sem rolagem para o lado em 360 px. ── */
 .abas-linha-campanha button {
@@ -1331,41 +1197,16 @@ button.mini { padding: 1px 8px; font-size: 12px; }
 .atalhos-dias button[aria-pressed='true'] { background: var(--azul); color: #fff; border-color: var(--azul); }
 
 /* Calculadora de frete (0.7.95): linha fina abaixo do logo, recolhida por padrão. Só variáveis do tema (claro e escuro). */
-.frete {
-  margin: -4px 0 10px;
-  border: 1px solid var(--borda);
-  border-radius: 8px;
-  background: var(--cartao);
-}
-.frete-cabeca {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 4px 8px;
-  border: 0;
-  background: transparent;
-  color: var(--suave);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
-}
-.frete-cabeca span {
-  flex: 1;
-}
+.frete { display: contents; }
+.frete-cabeca { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 14px; color: var(--texto); font-size: 12px; font-weight: 500; }
+.frete-cabeca[aria-expanded='true'] { background: var(--azul-suave); color: var(--link); }
 .frete-cabeca:hover {
   color: var(--azul);
 }
 .frete-seta {
   transition: transform 0.15s;
 }
-.frete-corpo {
-  padding: 4px 8px 8px;
-  border-top: 1px solid var(--borda);
-  min-width: 0;
-}
+.frete-corpo { order: 9; flex: 1 0 100%; padding: 12px; border-radius: 12px; background: var(--cartao); min-width: 0; }
 .frete-campos {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1499,11 +1340,11 @@ button.mini { padding: 1px 8px; font-size: 12px; }
 
 /* 0.7.97: explicação recolhida */
 .como-funciona { margin: 2px 0 6px; font-size: 12px; }
-.como-funciona > summary { font-weight: 500; color: var(--borda-foco); }
+.como-funciona > summary { font-weight: 400; color: var(--suave); }
+.como-funciona > summary:hover { color: var(--link); }
 .como-funciona-corpo { padding: 2px 0 0 4px; }
 
 /* 0.7.97: índice da aba Dados */
-.indice-dados { display: flex; flex-wrap: wrap; gap: 4px; }
 #dados-conta, #dados-carteira, #dados-verificacao, #dados-sugestoes, #dados-backup, #dados-politica, #dados-nao-enviar, #restaurar-backup { scroll-margin-top: 8px; }
 
 /* 0.7.97: cartão de cliente compacto */
@@ -1520,7 +1361,7 @@ button.mini { padding: 1px 8px; font-size: 12px; }
 
 /* 0.7.97: lembretes */
 .adiar-opcoes { margin-top: 4px; }
-.lista li.lembrete-aberto { border-left: 3px solid var(--borda-foco); padding-left: 8px; }
+.lista li.lembrete-aberto .nome { color: var(--suave); }
 .lembrar-de-novo p { margin: 0 0 4px; }
 /* "Lembrar de novo?" fica à vista logo acima do Desfazer, mesmo com o quadro comprido. */
 .cartao.lembrar-de-novo { position: sticky; bottom: 56px; z-index: 2; box-shadow: var(--sombra-hover); }
@@ -1529,40 +1370,7 @@ button.mini { padding: 1px 8px; font-size: 12px; }
 .vz-titulo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; margin-bottom: 10px; }
 .vz-titulo h2 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.25; letter-spacing: -0.03em; }
 .vz-titulo time { color: var(--suave); font-size: 12px; }
-.frete { border-radius: 12px; }
 .funil-total strong { font-size: 24px; letter-spacing: -0.02em; }
-.hoje-alertas { border-color: var(--erro-borda); }
-.hoje-alertas h3 { color: var(--erro-texto); }
-
-/* 0.7.98: os indicadores de Hoje em grade. Cada quadro segue com o texto de contexto e todos os botões;
-   o número também é um atalho. Os quadros são filhos diretos da seção, que vira a grade. */
-section[aria-label='Hoje'] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-section[aria-label='Hoje'] > * { grid-column: 1 / -1; min-width: 0; margin: 0; }
-section[aria-label='Hoje'] > [data-cartao] { --tinta: #2f6fd6; position: relative; display: flex; flex-direction: column; gap: 4px; grid-column: span 1; padding: 10px; }
-section[aria-label='Hoje'] > [data-cartao='sai'] { grid-column: 1 / -1; --tinta: #22895c; }
-section[aria-label='Hoje'] > [data-cartao='precisa'] { --tinta: #e8731c; }
-section[aria-label='Hoje'] > [data-cartao='julgar'] { --tinta: #8562d5; }
-section[aria-label='Hoje'] > [data-cartao='sumindo'] { --tinta: #d9447a; }
-[data-cartao] .hoje-topo { flex-direction: column; align-items: flex-start; gap: 2px; }
-[data-cartao] .hoje-topo h3 { margin: 0; font-size: 12px; color: var(--suave); }
-[data-cartao] button.hoje-numero { padding: 0 6px 0 0; border: 0; background: transparent; font-size: 26px; font-weight: 700; }
-[data-cartao] button.hoje-numero:hover { color: var(--azul); }
-[data-cartao] .ajuda { margin: 0; font-size: 11.5px; overflow-wrap: anywhere; }
-[data-cartao] .botoes { margin-top: auto; padding-top: 4px; }
-[data-cartao]::after { content: ''; position: absolute; top: 34px; right: 9px; width: 48px; height: 24px; pointer-events: none;
-  background: radial-gradient(circle, var(--tinta) 1.45px, transparent 1.7px) 100% 100% / 6px 6px;
-  mask-image: linear-gradient(145deg, transparent 6%, rgba(0, 0, 0, 0.15) 35%, black 87%); }
-@media (prefers-color-scheme: dark) {
-  [data-cartao] button.hoje-numero:hover { color: #93c5fd; }
-}
-@media (min-width: 750px) {
-  section[aria-label='Hoje'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  section[aria-label='Hoje'] > [data-cartao='sai'] { grid-column: 1 / -1; }
-}
-@media (min-width: 940px) {
-  section[aria-label='Hoje'] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  section[aria-label='Hoje'] > [data-cartao='sai'] { grid-column: span 1; }
-}
 
 /* 0.7.98: topo do Funil em duas colunas na janela larga */
 @media (min-width: 750px) {
@@ -1572,5 +1380,137 @@ section[aria-label='Hoje'] > [data-cartao='sumindo'] { --tinta: #d9447a; }
 }
 .hoje-alertas .lista { margin: 0; }
 .hoje-alertas .lista li { padding: 0; }
-.hoje-alertas .aviso { display: block; }
 .funil-parados select { color: var(--texto); background: var(--fundo); border: 1px solid var(--borda); border-radius: 8px; }
+
+/* ── 0.8.0 ─────────────────────────────────────────────────────────────────── */
+.so-leitor { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+::selection { background: var(--azul-borda); }
+
+/* Ajuda numa linha: clique abre inteira; "?" no topo abre todas. */
+.app:not(.explicado) main p.ajuda:not(.aberta, :has(button, a, input, select)),
+.app:not(.explicado) main p.ajuda-curta:not(.aberta) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; cursor: pointer; }
+.app:not(.explicado) main .como-funciona-corpo p.ajuda { display: block; cursor: auto; }
+.ajuda-aviso { color: var(--aviso); }
+
+/* Nome do contato: quem é em destaque, o lugar embaixo. */
+.nome { display: block; min-width: 0; font-size: 13.5px; font-weight: 600; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nome-resto { font-weight: 400; color: var(--suave); }
+
+/* Agora: o único bloco de cor da tela. */
+.agora { padding: 16px; border-radius: 16px; background: var(--agora); color: #fff; }
+.agora p, .agora h3 { margin: 0; }
+.agora-topo { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--agora-suave); }
+.agora-motivo { color: #fff; font-weight: 600; }
+.agora-nome { margin-top: 8px !important; font-size: 21px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
+.agora-porque { margin-top: 4px !important; font-size: 12.5px; color: var(--agora-suave); }
+.agora-rascunho { margin-top: 12px !important; padding: 8px 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.1); font-size: 12.5px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.agora-acoes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
+.agora-acoes button { height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.agora-acoes button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
+.agora-acoes .agora-principal { flex: 1 1 auto; padding: 0 14px; background: #fff; color: #0c3680; font-weight: 600; }
+.agora-acoes .agora-principal:hover:not(:disabled) { background: #e3ebfb; }
+.agora-contagem { margin-top: 12px !important; font-size: 12px; color: var(--agora-suave); }
+.agora-recado { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px !important; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.18); font-size: 12.5px; }
+.agora-recado button { flex: none; padding: 4px 10px; border: 0; border-radius: 8px; background: #fff; color: #0c3680; font-size: 12px; font-weight: 600; }
+.agora :focus-visible { outline-color: #fff; }
+
+/* Linhas com número: a linha inteira é o botão. */
+.linha-cartao { border-top: 1px solid var(--borda); }
+.hoje-topo + .linha-cartao, .automacao > h3 + .linha-cartao { border-top: 0; }
+.linha-acao { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px 0; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+.linha-acao:hover:not(:disabled) .linha-titulo { color: var(--link); }
+.linha-acao:disabled { opacity: 1; cursor: default; }
+.linha-titulo { flex: 1; min-width: 0; font-weight: 500; }
+.linha-acao .icone { color: var(--suave); transition: transform 0.15s ease-out; }
+.linha-acao[aria-expanded='true'] .icone { transform: rotate(90deg); }
+[data-zero] .linha-titulo, [data-zero] .hoje-numero { color: var(--suave); font-weight: 400; }
+[data-zero] .linha-acao:disabled .icone { visibility: hidden; }
+.linha-ponto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ponto, #8a94a6); }
+[style*='--cor'].linha-ponto { background: var(--cor); }
+[data-grupo='esperando'] { --ponto: #d9650f; }
+[data-grupo='vencido'] { --ponto: #c8203a; }
+[data-grupo='parada'] { --ponto: #8e24aa; }
+[data-grupo='agendado'] { --ponto: #2f6fd6; }
+[data-grupo='emDia'] { --ponto: #22895c; }
+[data-zero] { --ponto: var(--borda); }
+.linha-cartao > .botoes, .linha-cartao > .ajuda { margin: 0 0 8px; }
+
+/* Avisos: uma linha e o atalho. */
+.hoje-alertas { background: var(--aviso-fundo); border-color: transparent; padding: 8px 12px; }
+.hoje-alertas h3 { margin: 0; font-size: 12px; color: var(--aviso); }
+.hoje-alerta { display: flex; align-items: center; gap: 8px; margin: 0; }
+.hoje-alerta .botoes { margin: 0; }
+.alerta-texto { flex: 1; min-width: 0; font-size: 12.5px; }
+.app:not(.explicado) .alerta-texto { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* Cliente dentro de um cartão: linha, não cartão dentro de cartão. */
+.cartao .lista { margin: 4px 0 0; }
+.cartao .lista li.cliente-item { margin: 0; padding: 8px 0; border: 0; border-top: 1px solid var(--borda); border-radius: 0; box-shadow: none; }
+.cartao .lista li.cliente-item:first-child { border-top: 0; }
+.cliente-topo > .nome { flex: 1; }
+.cliente-topo > button { flex: none; white-space: nowrap; }
+.cliente-item, .funil-cartao { box-shadow: none; }
+.cliente-avatar { background: var(--azul-suave); color: var(--link); font-weight: 600; }
+.btn-abrir-conversa, .btn-abrir-conversa:hover { box-shadow: none; }
+button.so-icone { display: inline-flex; padding: 4px; border-color: transparent; background: transparent; position: relative; }
+button.so-icone:hover { color: var(--erro) !important; }
+.clientes-resumo-barra { padding: 0; border: 0; background: transparent; }
+
+/* Lembrete numa linha: nome e hora, ações em ícone, Abrir. */
+[data-secao][data-vazia] { display: none; }
+[data-secao] > h3 { margin-bottom: 0; }
+[data-secao] { position: relative; }
+[data-secao] > .botoes { align-items: center; margin-top: 8px; }
+.lembrete-linha { display: flex; align-items: center; gap: 8px; }
+.lembrete-texto { flex: 1; min-width: 0; }
+.lembrete .quando { font-size: 12px; color: var(--suave); }
+.lembrete .quando.vencido { color: var(--erro-texto); font-weight: 500; }
+.acoes-icone { display: flex; flex: none; }
+.acoes-icone button { position: relative; display: inline-flex; padding: 6px; border: 0; background: transparent; color: var(--suave); }
+.acoes-icone button:hover, .acoes-icone button[aria-expanded='true'] { background: var(--azul-suave); color: var(--link); }
+.acoes-icone button.excluir:hover { background: var(--erro-fundo); color: var(--erro-texto); }
+/* O botão de abrir se repete em toda linha: fica claro, para o azul cheio marcar só a ação principal da tela. */
+button.abrir, .cliente-topo > .btn-abrir-conversa, .funil-acoes > .primario { position: relative; flex: none; height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--azul-suave); color: var(--link); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+button.abrir:hover, .cliente-topo > .btn-abrir-conversa:hover, .funil-acoes > .primario:hover { background: var(--azul); color: #fff; }
+.rascunho { margin-top: 4px; font-size: 12px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rascunho::before { content: 'Rascunho: '; font-weight: 500; }
+.hoje-topo h3 .linha-ponto { display: inline-block; margin-right: 8px; vertical-align: 1px; }
+
+/* Avisos longos: duas linhas, clique abre. Erro nunca é cortado. */
+.app:not(.explicado) main p.aviso:not(.aberta, :has(button, a, input, select)) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; cursor: pointer; padding-block: 0; border-block: 6px solid transparent; background-clip: border-box; }
+.app:not(.explicado) main label.check small.ajuda { display: none; }
+
+/* Campos soltos (fora de um rótulo) seguem o mesmo desenho dos outros. */
+main :is(select, textarea, input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'])) { padding: 6px 8px; border: 1px solid var(--borda); border-radius: 8px; background: var(--fundo); color: var(--texto); font: inherit; font-size: 13px; }
+main textarea { width: 100%; box-sizing: border-box; min-height: 60px; }
+main input[type='file'] { max-width: 100%; font-size: 12px; }
+
+/* Escolhas lado a lado: a ligada fica marcada. */
+.escolha button[aria-pressed='true'] { background: var(--azul-suave); border-color: var(--azul-borda); color: var(--link); font-weight: 600; }
+
+/* Rotinas da Prévia */
+.rotina { display: inline-flex; border: 1px solid var(--borda); border-radius: 8px; overflow: hidden; }
+.rotina button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 0; border-radius: 0; background: transparent; font-size: 12.5px; font-weight: 500; }
+.rotina-qtd { color: var(--suave); }
+.rotina-ativa { background: var(--azul-suave); border-color: var(--azul-borda); }
+.rotina-ativa button { color: var(--link); }
+.rotina-em-uso { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; }
+.memoria-topo h3 { margin: 0; }
+
+/* Aba Dados: títulos que abrem. */
+.grupo { margin-bottom: 8px; }
+.grupo > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 12px; background: var(--cartao); list-style: none; scroll-margin-top: 8px; }
+.grupo > summary::-webkit-details-marker { display: none; }
+.grupo > summary::after { content: ''; flex: none; width: 6px; height: 6px; margin-right: 4px; border: solid var(--suave); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.grupo[open] > summary::after { transform: rotate(45deg); }
+.grupo > summary:hover { border-color: var(--azul-borda); }
+.grupo[open] > summary { margin-bottom: 8px; border-color: var(--azul-borda); }
+.grupo > :not(summary) { margin-left: 8px; }
+.grupo-situacao { font-size: 12px; font-weight: 400; color: var(--suave); }
+.grupo-alerta { color: var(--aviso); font-weight: 500; }
+
+.cliente-rodape { align-items: flex-start; }
+.meta-lembrete { display: block; }
+.filtros-rodape > button { flex: none; white-space: nowrap; }
+.funil-cartao .nome { flex: 1; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

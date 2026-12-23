@@ -130,7 +130,7 @@ describe('arquitetura do frete', () => {
   const sem = (t: string): string => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
   it('"zapFrete." só em servico-frete.ts', () => {
-    const achados = todos(SRC).filter((a) => /zapFrete\./.test(sem(readFileSync(a, 'utf8')))).map((a) => a.slice(SRC.length + 1));
+    const achados = todos(SRC).filter((a) => /zapFrete\./.test(sem(readFileSync(a, 'utf8')))).map((a) => a.slice(SRC.length + 1).replaceAll('\\', '/'));
     expect(achados).toEqual(['shared/servico-frete.ts']);
   });
 

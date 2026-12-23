@@ -2,6 +2,7 @@
 // Faz uma varredura (sem a busca de números), abre a Prévia e confere: topo essencial, resumo de uma linha, cinco seções fechadas, atalho de 45 dias, selo e
 // abertura automática de uma seção, "Limpar". Tira capturas de tela em SAIDA_E2E. Dados fictícios.
 
+import { irPara } from './navegar.mjs';
 import { readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -60,13 +61,14 @@ const wa = await ctx.newPage();
 await wa.goto('https://web.whatsapp.com/');
 await wa.waitForSelector('[role=listitem]', { state: 'attached', timeout: 8000 });
 await painel.bringToFront();
-await painel.getByRole('button', { name: '1. Varredura' }).click();
+await irPara(painel, 'varredura');
 await painel.locator('[data-testid="numeros-depois"]').uncheck().catch(() => undefined); // esta prova é só dos filtros
+await painel.getByLabel(/Conferir automaticamente/).uncheck().catch(() => undefined); // a conferência tem pausas humanas e passa do limite de espera
 await painel.getByRole('button', { name: /Varrer todas as conversas/ }).click().catch(() => undefined);
 await painel.getByRole('button', { name: 'Varrer conversas' }).click();
 await painel.getByRole('button', { name: 'Varrer conversas' }).waitFor({ timeout: 90000 });
 await painel.waitForTimeout(1200);
-await painel.getByRole('button', { name: '2. Prévia' }).click();
+await irPara(painel, 'previa');
 await painel.locator('[data-filtros-previa]').waitFor({ timeout: 15000 });
 const resumo = async () => (await painel.locator('[data-resumo-filtros]').innerText()).replace(/\s+/g, ' ');
 const abertas = async () => painel.evaluate(() => [...document.querySelectorAll('details[data-secao-filtro]')].map((d) => `${d.getAttribute('data-secao-filtro')}:${d.open ? 'aberta' : 'fechada'}:${d.querySelector('[data-selo-secao]')?.textContent ?? '-'}`));

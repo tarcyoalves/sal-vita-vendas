@@ -25,6 +25,7 @@ import type { DadosLocais } from './App';
 import { ContaCrm } from './ContaCrm';
 import { CrmBackup } from './CrmBackup';
 import { CarteiraCrm } from './CarteiraCrm';
+import { Grupo } from './Grupo';
 import { RecuperarEtiquetas } from './RecuperarEtiquetas';
 import type { CrmPainel } from './crm';
 import { useEquipe } from './equipe';
@@ -48,17 +49,6 @@ interface Arquivo {
 }
 
 /** Índice do topo da aba Dados (0.7.97): [id da parte, rótulo]. */
-const INDICE: ReadonlyArray<[string, string]> = [
-  ['dados-conta', 'Conta do CRM'],
-  ['dados-backup', 'Backup'],
-  ['dados-carteira', 'Carteira'],
-  ['dados-verificacao', 'Verificação'],
-  ['dados-sugestoes', 'Sugestões'],
-  ['dados-politica', 'Política'],
-  ['dados-nao-enviar', 'Não enviar mais'],
-  ['restaurar-backup', 'Restaurar arquivo'],
-];
-
 function prepararArquivo(conteudo: string, tipo: string, nome: string): Arquivo {
   return { url: URL.createObjectURL(new Blob([conteudo], { type: tipo })), nome };
 }
@@ -82,7 +72,7 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
   const [msgImport, setMsgImport] = useState<string | null>(null);
   const [msgNaoEnviar, setMsgNaoEnviar] = useState<string | null>(null);
   const equipe = useEquipe(db, crm);
-  const restauracaoRef = useRef<HTMLDivElement | null>(null);
+  const restauracaoRef = useRef<HTMLDetailsElement | null>(null);
 
   // Backup automático diário (0.7.69): estado deste computador + botão "Fazer backup agora".
   const [backupAuto, setBackupAuto] = useState<EstadoBackupAuto>(ESTADO_BACKUP_PADRAO);
@@ -306,32 +296,8 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
       <div id="dados-conta">
         <ContaCrm crm={crm} />
       </div>
-      <nav className="indice-dados" aria-label="Ir para uma parte da aba Dados">
-        {INDICE.map(([id, rotulo]) => (
-          <button key={id} type="button" className="pequeno" data-indice={id} onClick={() => document.getElementById(id)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })}>
-            {rotulo}
-          </button>
-        ))}
-      </nav>
-      <div className="cartao">
-        <h3>Barra superior do WhatsApp</h3>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={crm.dados?.config.barraSuperior !== false}
-            disabled={!crm.dados}
-            onChange={(e) => {
-              const cfg = crm.dados?.config;
-              if (cfg) void crm.fazer((r) => r.salvarConfig({ ...cfg, barraSuperior: e.target.checked }));
-            }}
-          />
-          Mostrar barra superior
-        </label>
-        <ComoFunciona>
-          <p className="ajuda">Ligada (padrão): as abas, os lembretes e o login ficam numa barra no topo do WhatsApp Web. Desligada: volta ao layout antigo, com as abas acima da lista de conversas.</p>
-        </ComoFunciona>
-      </div>
-      <div className="cartao" id="dados-backup" aria-label="Backup no CRM">
+      <Grupo id="dados-backup" titulo="Backup" situacao={avaliacaoCrm.nivel === 'aviso' ? 'precisa de atenção' : 'em dia'} alerta={avaliacaoCrm.nivel === 'aviso'}>
+      <div className="cartao" aria-label="Backup no CRM">
         <h3>Backup no CRM</h3>
         <p className="ajuda">
           <b>O backup é automático e fica no CRM: você não precisa salvar nada no computador.</b>
@@ -393,13 +359,7 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
           <p className="ajuda">O backup leva campanhas, envios, contatos varridos, follow-up, reativação, funil, sugestões, transportadoras e "não enviar mais". Os contatos, etiquetas, notas, lembretes e respostas rápidas feitos na extensão vão junto só para recuperação (cartão "Recuperar etiquetas"): restaurar não substitui essas anotações. Não leva os arquivos anexados nas campanhas (só o nome deles: anexe de novo depois de restaurar) nem senha. Ao restaurar a mão, uma cópia dos dados de agora é guardada antes em Downloads.</p>
         </ComoFunciona>
       </div>
-      <div id="dados-carteira">
-        <CarteiraCrm crm={crm} />
-      </div>
-      <div id="dados-verificacao">
-        <Verificacao crm={crm} db={db} />
-      </div>
-      <RecuperarEtiquetas crm={crm} />
+        <RecuperarEtiquetas crm={crm} />
       <div className="cartao" aria-label="Backup em arquivo">
         <h3>Cópia em arquivo no computador (opcional)</h3>
         <p className="ajuda" role="note" data-testid="explica-arquivo-opcional">
@@ -434,51 +394,9 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
         </p>
         </ComoFunciona>
       </div>
-      <CrmBackup crm={crm} />
-      <div id="dados-sugestoes">
-        <Sugestoes db={db} crm={crm} />
-      </div>
-      <SugestaoRespostaIa db={db} crm={crm} />
-      <PalavrasTransporte crm={crm} />
-
-      <div className="cartao" id="dados-politica">
-        <h3>Política</h3>
-        <label>
-          Teto diário de mensagens (máximo {TETO_DIARIO_MAXIMO})
-          <input
-            type="number"
-            min={1}
-            max={TETO_DIARIO_MAXIMO}
-            value={cfg.tetoDiario}
-            onChange={(e) => setCfg({ ...cfg, tetoDiario: Number(e.target.value) })}
-          />
-        </label>
-        <div className="linha2">
-          <label>
-            Intervalo mínimo (s, ≥ {INTERVALO_MIN_SEG})
-            <input type="number" min={INTERVALO_MIN_SEG} value={cfg.intervaloMinSeg} onChange={(e) => setCfg({ ...cfg, intervaloMinSeg: Number(e.target.value) })} />
-          </label>
-          <label>
-            Intervalo máximo (s)
-            <input type="number" value={cfg.intervaloMaxSeg} onChange={(e) => setCfg({ ...cfg, intervaloMaxSeg: Number(e.target.value) })} />
-          </label>
-        </div>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={cfg.numeroComMaisDe30Dias}
-            onChange={(e) => setCfg({ ...cfg, numeroComMaisDe30Dias: e.target.checked })}
-          />
-          Este número de WhatsApp tem mais de 30 dias de uso (número novo não roda campanha)
-        </label>
-        <p className="ajuda">Horário fixo: seg–sex 8h–18h, sáb 8h–12h (Fortaleza). Freio: 3 problemas seguidos pausam.</p>
-        <button type="button" onClick={() => void gravarConfig()}>
-          Salvar política
-        </button>
-        {msgCfg && <p className="info">{msgCfg}</p>}
-      </div>
-
-      <div className="cartao" id="dados-nao-enviar">
+      </Grupo>
+      <Grupo id="dados-nao-enviar" titulo="Não enviar mais" situacao={String(naoEnviarTodos.length)}>
+      <div className="cartao">
         <h3>Não enviar mais ({naoEnviarTodos.length})</h3>
         <p className="ajuda">Vale neste computador na hora; para a equipe, depois que o CRM confirmar.</p>
         <ComoFunciona>
@@ -537,8 +455,75 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
           ))}
         </ul>
       </div>
-
-      <div className="cartao" id="restaurar-backup" ref={restauracaoRef} style={destacarRestauracao ? { outline: '2px solid var(--aviso)', outlineOffset: 2 } : undefined}>
+      </Grupo>
+      <Grupo id="dados-politica" titulo="Limites de envio" situacao={`até ${cfg.tetoDiario} por dia`}>
+      <div className="cartao">
+        <h3>Política</h3>
+        <label>
+          Teto diário de mensagens (máximo {TETO_DIARIO_MAXIMO})
+          <input
+            type="number"
+            min={1}
+            max={TETO_DIARIO_MAXIMO}
+            value={cfg.tetoDiario}
+            onChange={(e) => setCfg({ ...cfg, tetoDiario: Number(e.target.value) })}
+          />
+        </label>
+        <div className="linha2">
+          <label>
+            Intervalo mínimo (s, ≥ {INTERVALO_MIN_SEG})
+            <input type="number" min={INTERVALO_MIN_SEG} value={cfg.intervaloMinSeg} onChange={(e) => setCfg({ ...cfg, intervaloMinSeg: Number(e.target.value) })} />
+          </label>
+          <label>
+            Intervalo máximo (s)
+            <input type="number" value={cfg.intervaloMaxSeg} onChange={(e) => setCfg({ ...cfg, intervaloMaxSeg: Number(e.target.value) })} />
+          </label>
+        </div>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={cfg.numeroComMaisDe30Dias}
+            onChange={(e) => setCfg({ ...cfg, numeroComMaisDe30Dias: e.target.checked })}
+          />
+          Este número de WhatsApp tem mais de 30 dias de uso (número novo não roda campanha)
+        </label>
+        <p className="ajuda">Horário fixo: seg–sex 8h–18h, sáb 8h–12h (Fortaleza). Freio: 3 problemas seguidos pausam.</p>
+        <button type="button" onClick={() => void gravarConfig()}>
+          Salvar política
+        </button>
+        {msgCfg && <p className="info">{msgCfg}</p>}
+      </div>
+      </Grupo>
+      <Grupo id="dados-carteira" titulo="Carteira e etiquetas">
+        <CarteiraCrm crm={crm} />
+      </Grupo>
+      <Grupo id="dados-sugestoes" titulo="Sugestões e IA">
+        <Sugestoes db={db} crm={crm} />
+        <SugestaoRespostaIa db={db} crm={crm} />
+      </Grupo>
+      <Grupo id="dados-ajustes" titulo="Barra do WhatsApp e transportadoras">
+      <div className="cartao">
+        <h3>Barra superior do WhatsApp</h3>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={crm.dados?.config.barraSuperior !== false}
+            disabled={!crm.dados}
+            onChange={(e) => {
+              const cfg = crm.dados?.config;
+              if (cfg) void crm.fazer((r) => r.salvarConfig({ ...cfg, barraSuperior: e.target.checked }));
+            }}
+          />
+          Mostrar barra superior
+        </label>
+        <ComoFunciona>
+          <p className="ajuda">Ligada (padrão): as abas, os lembretes e o login ficam numa barra no topo do WhatsApp Web. Desligada: volta ao layout antigo, com as abas acima da lista de conversas.</p>
+        </ComoFunciona>
+      </div>
+        <PalavrasTransporte crm={crm} />
+      </Grupo>
+      <Grupo id="restaurar-backup" titulo="Exportar e importar arquivos" abrir={destacarRestauracao} refGrupo={restauracaoRef}>
+      <div className="cartao" style={destacarRestauracao ? { outline: '2px solid var(--aviso)', outlineOffset: 2 } : undefined}>
         <h3>Backup e relatório</h3>
         {destacarRestauracao && <p className="aviso" role="status">Para restaurar: escolha o arquivo em "Importar backup (JSON)", logo abaixo. Procure em Downloads, na pasta VitaZap-backups.</p>}
         <p className="ajuda">O backup é automático no CRM. Os arquivos daqui são opcionais.</p>
@@ -576,6 +561,11 @@ export function Dados({ db, dados, aoMudar, crm, destacarRestauracao }: Props) {
         </label>
         {msgImport && <p className="info">{msgImport}</p>}
       </div>
+        <CrmBackup crm={crm} />
+      </Grupo>
+      <Grupo id="dados-verificacao" titulo="Verificar se está tudo funcionando">
+        <Verificacao crm={crm} db={db} />
+      </Grupo>
     </section>
   );
 }

@@ -23,7 +23,7 @@ import { donoDaTrava, assinarTrava, liberar, ROTULO_DONO, tentarTravar } from '.
 import { resumoDaTriagem, varreduraCompleta } from '../shared/triagem';
 import { atualizarCrmDaTriagem, montarTriagem } from './triagem-motor';
 import { ComoFunciona } from './ComoFunciona';
-import { IconeAlerta, IconeDisquete, IconePausa } from './icones';
+import { IconeAlerta, IconePausa } from './icones';
 
 interface Props {
   db: Banco;
@@ -251,20 +251,20 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
         Termo de busca no WhatsApp
         <input value={termo} onChange={(e) => setTermo(e.target.value)} placeholder="deixe vazio para varrer TODA a lista de conversas (recomendado)" disabled={rodando} />
       </label>
-      <div style={{ display: 'flex', gap: 8, margin: '2px 0 6px 0', flexWrap: 'wrap' }}>
+      <div className="botoes escolha">
         <button
           type="button"
           className="pequeno"
-          style={{ fontSize: 11, padding: '4px 8px', fontWeight: 600, background: termo === '' ? '#dcfce7' : '#f3f4f6', color: termo === '' ? '#166534' : '#374151', border: termo === '' ? '1px solid #86efac' : '1px solid #d1d5db' }}
+          aria-pressed={termo === ''}
           onClick={() => setTermo('')}
           disabled={rodando}
         >
-          {termo === '' ? '✓ Todas as conversas (ativo)' : 'Varrer todas as conversas (recomendado)'}
+          {termo === '' ? 'Todas as conversas (ativo)' : 'Varrer todas as conversas (recomendado)'}
         </button>
         <button
           type="button"
           className="pequeno"
-          style={{ fontSize: 11, padding: '4px 8px', background: termo === 'CLIENTE' ? '#dcfce7' : '#f3f4f6', color: termo === 'CLIENTE' ? '#166534' : '#374151', border: termo === 'CLIENTE' ? '1px solid #86efac' : '1px solid #d1d5db' }}
+          aria-pressed={termo === 'CLIENTE'}
           onClick={() => setTermo('CLIENTE')}
           disabled={rodando}
         >
@@ -272,13 +272,11 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
         </button>
       </div>
       {termo !== '' && (
-        <div style={{ background: '#fef3c7', border: '1px solid #fde68a', borderRadius: 6, padding: '6px 10px', margin: '4px 0 8px 0', fontSize: 11, color: '#92400e' }}>
-          <IconeAlerta /> <strong>Atenção:</strong> Ao buscar "{termo}" no WhatsApp, ele mostra apenas ~6 conversas recentes e o restante como contatos sem data.
-          <br />
-          Para varrer <strong>todas as suas 700+ conversas</strong> e incluir clientes de agosto e meses anteriores, use <strong>"Varrer todas as conversas (recomendado)"</strong>. Na aba <strong>Prévia</strong> você filtra por "{termo}" sem perder ninguém!
-        </div>
+        <p className="aviso">
+          <IconeAlerta /> Buscando "{termo}", o WhatsApp mostra só as ~6 conversas mais recentes. Para pegar todos, use <strong>Varrer todas as conversas</strong> e filtre por "{termo}" na Prévia.
+        </p>
       )}
-      <label className="check" style={{ display: 'flex', alignItems: 'flex-start', gap: 6, cursor: 'pointer', fontSize: 12, fontWeight: 500, margin: '0 0 8px 0' }}>
+      <label className="check">
         <input
           type="checkbox"
           checked={soMinha}
@@ -289,13 +287,13 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
         />
         <span>
           Só contatos com conversa já feita por mim (atendente)
-          <small className="ajuda" style={{ display: 'block', fontWeight: 400 }}>Entra quem tem sinal de que você já mandou mensagem; os duvidosos vão para "revisar".</small>
+          <small className="ajuda">Entra quem tem sinal de que você já mandou mensagem; os duvidosos vão para "revisar".</small>
         </span>
       </label>
       <ComoFunciona titulo="Como funciona este filtro">
         <p className="ajuda">{TEXTO_AJUDA_SO_MINHA}</p>
       </ComoFunciona>
-      <label className="check" style={{ display: 'flex', alignItems: 'flex-start', gap: 6, cursor: 'pointer', fontSize: 12, fontWeight: 500, margin: '0 0 8px 0' }}>
+      <label className="check">
         <input
           type="checkbox"
           checked={conferirAuto}
@@ -306,13 +304,13 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
         />
         <span>
           Conferir automaticamente depois da varredura
-          <small className="ajuda" style={{ display: 'block', fontWeight: 400 }}>Só abre as conversas para ler: não escreve nem envia nada.</small>
+          <small className="ajuda">Só abre as conversas para ler: não escreve nem envia nada.</small>
         </span>
       </label>
       <ComoFunciona titulo="Como funciona a conferência">
         <p className="ajuda">Vale só com "Só contatos com conversa já feita por mim" ligado e depois de uma varredura completa; confere até 60 por vez e para se você tocar em Parar.</p>
       </ComoFunciona>
-      <label className="check" style={{ display: 'flex', alignItems: 'flex-start', gap: 6, cursor: 'pointer', fontSize: 12, fontWeight: 500, margin: '0 0 8px 0' }}>
+      <label className="check">
         <input
           type="checkbox"
           data-testid="numeros-depois"
@@ -325,7 +323,7 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
         />
         <span>
           Depois da varredura, buscar os números que faltam (clientes e transportes)
-          <small className="ajuda" style={{ display: 'block', fontWeight: 400 }}>Lê os números de quem está sem; não envia nada.</small>
+          <small className="ajuda">Lê os números de quem está sem; não envia nada.</small>
         </span>
       </label>
       <ComoFunciona titulo="Como funciona a busca dos números">
@@ -419,13 +417,12 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
 
       {resumo.total > 0 && (
         <div className="cartao">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <h3 style={{ margin: 0 }}><IconeDisquete /> Contatos na memória ({resumo.total})</h3>
-            <div style={{ display: 'flex', gap: 6 }}>
+          <div className="memoria-topo">
+            <h3>Contatos na memória ({resumo.total})</h3>
+            <div className="botoes">
               <button
                 type="button"
-                className="pequeno"
-                style={{ fontSize: 11, color: '#dc2626' }}
+                className="pequeno perigo"
                 data-limpar-lista
                 onClick={async () => {
                   const aviso = resumo.comMemoria > 0
@@ -442,8 +439,7 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
               {resumo.comMemoria > 0 && (
                 <button
                   type="button"
-                  className="pequeno"
-                  style={{ fontSize: 11, color: '#dc2626' }}
+                  className="pequeno perigo"
                   data-apagar-memoria
                   onClick={async () => {
                     const aviso = `Apagar TUDO, inclusive a memória? Você vai perder a data e o histórico de ${resumo.comMemoria} contatos que já tiveram conversa. Se o WhatsApp Web já não mostra essas conversas, não há como recuperar essas datas depois (só por um backup). Esta ação não pode ser desfeita.`;
@@ -458,7 +454,7 @@ export function Varredura({ db, dados, aoMudar, aoContinuar, crm, irParaHoje, de
               )}
             </div>
           </div>
-          <p className="ajuda" style={{ margin: '0 0 8px 0', fontSize: 12 }}>
+          <p className="ajuda">
             {varridoEm ? `Gravados em ${varridoEm}. ` : ''}Ficam salvos aqui para envio geral: você não precisa varrer a cada envio nem no mesmo dia. Quem já teve conversa continua guardado com a data, mesmo quando o WhatsApp Web deixa de mostrar a conversa.
           </p>
           <ul className="numeros">

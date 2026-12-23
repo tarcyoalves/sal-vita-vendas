@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { abrirBanco, marcarNaoEnviar, type Banco } from '../src/shared/banco';
 import { CHAVE_ACAO_PENDENTE } from '../src/shared/crm-store';
 import type { Conversa, Fase } from '../src/shared/crm-tipos';
-import { ABAS, LINHAS_DE_ABAS } from '../src/sidepanel/abas';
+import { ABAS, AREAS } from '../src/sidepanel/abas';
 import { App } from '../src/sidepanel/App';
 import { Funil, MS_DESFAZER, POR_COLUNA, TEXTO_COLUNA_VAZIA } from '../src/sidepanel/Funil';
 import { Hoje } from '../src/sidepanel/Hoje';
@@ -90,10 +90,10 @@ afterEach(async () => {
 
 describe('navegação', () => {
   it('"Funil" é a aba logo depois de "Hoje" e cabe em linhas de no máximo 5', () => {
-    const ids = LINHAS_DE_ABAS.flatMap((l) => l.ids);
+    const ids = AREAS.flatMap((a) => [...a.abas]);
     expect(ids[ids.indexOf('hoje') + 1]).toBe('funil');
     expect(ABAS.find((a) => a.id === 'funil')?.rotulo).toBe('Funil');
-    for (const l of LINHAS_DE_ABAS) expect(l.ids.length).toBeLessThanOrEqual(5);
+    for (const a of AREAS) expect(a.abas.length).toBeLessThanOrEqual(5);
   });
 
   it('no painel: clicar em "Funil" abre o quadro; "Abrir o Funil" da aba Hoje abre já em Negociando', async () => {

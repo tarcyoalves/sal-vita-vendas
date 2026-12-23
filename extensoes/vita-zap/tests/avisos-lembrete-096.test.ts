@@ -3,6 +3,7 @@
 // 0.7.96: avisos de lembrete vencido empilhados (antes cada um era um toast no mesmo lugar e os textos se sobrepunham).
 // Máximo 3 visíveis + "e mais N lembretes"; fechar e "Abrir conversa" em cada um; sem repetição; fechado não volta até o próximo disparo.
 
+import { nomeCurto } from '../src/shared/nome-exibido';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { iniciarCrm, type ControladorCrm } from '../src/content/crm';
 import { criarPilhaLembretes, type AvisoLembrete, type PilhaLembretes } from '../src/content/crm/avisos-lembrete';
@@ -47,7 +48,8 @@ describe('pilha de avisos de lembrete', () => {
     expect(ESTILO).toMatch(/\.pilha-lembretes\s*\{[^}]*flex-direction:\s*column/);
     expect(maisBotao()?.textContent).toBe('e mais 2 lembretes');
     // cada cartão mantém toda a informação que o aviso já mostrava
-    expect(lista[0].textContent).toContain(`Lembrete de ${aviso(1).nome}: hora de retomar a conversa.`);
+    expect(lista[0].textContent).toContain(`${nomeCurto(aviso(1).nome)}: hora de retomar a conversa.`);
+    expect(lista[0].title).toBe(aviso(1).nome); // 0.8.0: curto na tela, nome inteiro ao passar o mouse
     expect(lista[0].textContent).toContain('hora de retomar a conversa.');
     expect(lista[0].querySelector('svg')).not.toBeNull(); // relógio em SVG, sem emoji
     expect(lista[0].textContent).not.toContain('⏰');

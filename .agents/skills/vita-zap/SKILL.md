@@ -21,6 +21,7 @@ Responda em português do Brasil, simples e direto (o dono não é programador, 
 | Seletores do WhatsApp (todos) | `src/content/selectors.ts` |
 | Abrir conversa (cliques simulados, único) | `src/content/abrir-conversa.ts`; abertura estrita: `abrirConversaEstrita` em `src/content/execucao.ts` |
 | Envio automático opcional (único) | `src/content/envio-humano.ts` |
+| Navegação do painel, fila "Agora", nome curto, textos recolhidos (0.8.0) | `src/sidepanel/` (`abas.ts` com `AREAS`, `Navegacao.tsx`, `Agora.tsx`, `Nome.tsx`, `Grupo.tsx`, `explicacoes.ts`), `src/shared/fila-do-dia.ts`, `src/shared/nome-exibido.ts`; telas: `node dev/e2e/telas.mjs` |
 | Barra VZ, faixa do lead, abas, lista própria, painéis | `src/content/crm/` (`barra-superior.ts`, `faixa-lead.ts`, `lista-propria.ts`, `painel-*.ts`, `dados-do-contato.ts`, `telefone-automatico.ts`) |
 | Varredura e leitura da lista | `src/content/varredura.ts`, `extrair.ts`, `lista.ts` |
 | Diagnóstico | `src/content/autoteste.ts`, `retrato.ts`, `src/shared/autoteste.ts`, `src/sidepanel/autoteste-motor.ts` |

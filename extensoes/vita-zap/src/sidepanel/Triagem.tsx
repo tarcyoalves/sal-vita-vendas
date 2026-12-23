@@ -34,6 +34,8 @@ import { lerConfigTriagem, salvarConfigTriagem } from './preferencias';
 import { assinarTrava, donoDaTrava, liberar, ROTULO_DONO, tentarTravar } from './trava-whatsapp';
 import { atualizarCrmDaTriagem, montarTriagem, MotorTriagemIa, type ResumoAnalise, type TriagemMontada } from './triagem-motor';
 import { pedir } from './whatsapp';
+import { IconeSeta } from './icones';
+import { Nome } from './Nome';
 import { RetornosSugeridos } from './RetornosSugeridos';
 
 interface Props {
@@ -41,6 +43,8 @@ interface Props {
   crm: CrmPainel;
   /** A aba está à vista: recarrega a triagem (a varredura grava com a aba escondida). */
   ativa?: boolean;
+  /** 0.8.0: entrega a triagem montada (a fila "Agora" usa a mesma). */
+  aoMontar?: (m: TriagemMontada) => void;
   /** A pausa entre uma conversa e a próxima. Só os testes trocam (o padrão é esperar de verdade). */
   esperar?: (ms: number) => Promise<void>;
 }
@@ -55,7 +59,7 @@ function dataCurta(iso: string | null): string {
   return iso ? formatarDataBr(iso) : 'não lida';
 }
 
-export function Triagem({ db, crm, ativa, esperar }: Props) {
+export function Triagem({ db, crm, ativa, aoMontar, esperar }: Props) {
   const [config, setConfig] = useState<ConfigTriagem>(lerConfigTriagem);
   const [montada, setMontada] = useState<TriagemMontada | null>(null);
   const [aberto, setAberto] = useState<GrupoTriagem | null>(null);
@@ -83,11 +87,14 @@ export function Triagem({ db, crm, ativa, esperar }: Props) {
   const recarregar = useCallback(async () => {
     try {
       const m = await montarTriagem(db, crm.repo, config, new Date());
-      if (vivo.current) setMontada(m);
+      if (vivo.current) {
+        setMontada(m);
+        aoMontar?.(m);
+      }
     } catch (e) {
       if (vivo.current) setErro(e instanceof Error ? e.message : String(e));
     }
-  }, [db, crm.repo, config]);
+  }, [db, crm.repo, config, aoMontar]);
 
   // Recalcula ao abrir a aba, quando o CRM local muda (lembretes, etapas) e quando os ajustes mudam. Nunca consulta o CRM sozinho.
   useEffect(() => {
@@ -241,7 +248,7 @@ export function Triagem({ db, crm, ativa, esperar }: Props) {
   return (
     <div className="cartao" aria-label="Triagem da última varredura" data-triagem>
       <div className="hoje-topo">
-        <h3>Triagem da última varredura</h3>
+        <h3>Triagem</h3>
         <div className="botoes">
           <button type="button" className="pequeno" onClick={() => setAjustes((x) => !x)} aria-expanded={ajustes}>
             Ajustes
@@ -256,14 +263,14 @@ export function Triagem({ db, crm, ativa, esperar }: Props) {
         <p className="ajuda">Ainda não há varredura guardada. Faça a varredura na aba Varredura e a triagem aparece aqui.</p>
       ) : (
         <>
-          <p className="info" data-triagem-resumo>{resumoDaTriagem(resultado.contagens)}</p>
+          <p className="so-leitor" data-triagem-resumo>{resumoDaTriagem(resultado.contagens)}</p>
           <p className="ajuda">
             Só lê a lista de conversas já varrida: nenhuma conversa foi aberta. {resultado.ignorados > 0 ? `${resultado.ignorados} contato(s) ficaram de fora (sem conversa, só número, grupo ou fora do filtro). ` : ''}
             A lista não mostra mensagens não lidas: "esperando" vale para quem escreveu por último há até 7 dias.
           </p>
         </>
       )}
-      {aviso && <p className="aviso" data-triagem-crm>{aviso}</p>}
+      {aviso && <p className="ajuda ajuda-aviso" data-triagem-crm>{aviso}</p>}
       {estado.situacaoCrm === 'falhou' && estado.crm && <p className="ajuda">Mostrando a última lista do CRM que deu certo.</p>}
       {resultado.crmIncompleto && <p className="aviso">A lista de lembretes do CRM veio cortada (limite de 3.000): "Lembrete vencido" e "Já agendado" podem estar incompletos.</p>}
       {consulta && <p className="ajuda">{consulta}</p>}
@@ -330,16 +337,15 @@ export function Triagem({ db, crm, ativa, esperar }: Props) {
           const comIa = (GRUPOS_COM_IA as readonly string[]).includes(g);
           const nVigentes = itens.filter((i) => resultadoVigente(estado.ia[i.chave], agoraMs)).length;
           return (
-            <div key={g} data-grupo={g} style={{ borderTop: '1px solid #e5e7eb', paddingTop: 6, marginTop: 6 }}>
-              <div className="hoje-topo">
-                <button type="button" className="pequeno" aria-expanded={abertoAqui} onClick={() => setAberto(abertoAqui ? null : g)} disabled={itens.length === 0}>
-                  {abertoAqui ? 'Fechar' : 'Ver'}
-                </button>
-                <b style={{ flex: 1, marginLeft: 8 }}>{ROTULO_GRUPO[g]}</b>
-                <span className="hoje-numero" aria-label={`${itens.length} em ${ROTULO_GRUPO[g]}`}>{itens.length}</span>
-              </div>
-              {g === 'agendado' && itens.length > 0 && <p className="ajuda">Já tem lembrete no CRM: o agendamento prevalece, não mexa.</p>}
-              {g === 'naoEnviar' && itens.length > 0 && <p className="ajuda">Fora de tudo: não entram em nenhum outro grupo.</p>}
+            <div key={g} data-grupo={g} className="linha-cartao" data-zero={itens.length === 0 ? '' : undefined}>
+              <button type="button" className="linha-acao" aria-expanded={abertoAqui} aria-label={`${abertoAqui ? 'Fechar' : 'Ver'}: ${itens.length} em ${ROTULO_GRUPO[g]}`} onClick={() => setAberto(abertoAqui ? null : g)} disabled={itens.length === 0}>
+                <span className="linha-ponto" />
+                <span className="linha-titulo">{ROTULO_GRUPO[g]}</span>
+                <span className="hoje-numero">{itens.length}</span>
+                <IconeSeta />
+              </button>
+              {abertoAqui && g === 'agendado' && itens.length > 0 && <p className="ajuda">Já tem lembrete no CRM: o agendamento prevalece, não mexa.</p>}
+              {abertoAqui && g === 'naoEnviar' && itens.length > 0 && <p className="ajuda">Fora de tudo: não entram em nenhum outro grupo.</p>}
               {comIa && itens.length > 0 && (
                 <div className="botoes">
                   {analisando ? (
@@ -352,7 +358,7 @@ export function Triagem({ db, crm, ativa, esperar }: Props) {
                   {nVigentes > 0 && <span className="ajuda">{nVigentes} já analisado(s) nos últimos 7 dias (não repete sozinho).</span>}
                 </div>
               )}
-              {comIa && itens.length > 0 && <p className="ajuda">A IA abre cada conversa só para ler e mostra o que sugere. Você decide cada passo; nada é enviado.</p>}
+              {abertoAqui && comIa && itens.length > 0 && <p className="ajuda">A IA abre cada conversa só para ler e mostra o que sugere. Você decide cada passo; nada é enviado.</p>}
               {abertoAqui && (
                 <>
                   <ul className="lista" style={{ maxHeight: 'none' }}>
@@ -363,7 +369,7 @@ export function Triagem({ db, crm, ativa, esperar }: Props) {
                       return (
                         <li key={i.chave} className="cliente-item" data-triagem-item={i.chave}>
                           <div className="cliente-topo">
-                            <b title={i.nome}>{i.nome}</b>
+                            <Nome nome={i.nome} />
                           </div>
                           <div className="suave cliente-meta">
                             <span>{i.motivo}</span>

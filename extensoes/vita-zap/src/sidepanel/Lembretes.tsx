@@ -2,13 +2,13 @@
 // COLA o rascunho na caixa (quem envia é você, com Enter).
 
 import { useEffect, useState } from 'react';
-import { abrirConversaNoWhatsApp, abrirConversaPorTelefone, textoDaAbertura } from '../shared/crm-acoes';
-import { ehLembreteCrm } from '../shared/crm-remoto';
-import { telefoneDoNomeExibido } from '../shared/telefone';
-import { agruparLembretes, formatarVencimento, PRAZOS_RAPIDOS, prazoRapido, textoAtualizadoHa, type PrazoRapido } from '../shared/crm-lembretes';
+import { agruparLembretes, formatarVencimento, PRAZOS_RAPIDOS, textoAtualizadoHa, type PrazoRapido } from '../shared/crm-lembretes';
 import type { EstadoConta } from '../shared/leads';
 import type { Lembrete } from '../shared/crm-tipos';
 import type { CrmPainel } from './crm';
+import { IconeCheck, IconeLixeira, IconeRelogio } from './icones';
+import { useAcoesLembrete } from './lembretes-acoes';
+import { Nome } from './Nome';
 
 interface PropsSecao {
   titulo: string;
@@ -28,7 +28,7 @@ function Secao({ titulo, itens, vencidos, crm, aoAbrir, aoConcluir, aoAdiar, abe
   const proximo = abertos ? itens.find((l) => !abertos.has(l.id)) : undefined;
   const jaAbertos = abertos ? itens.filter((l) => abertos.has(l.id)).length : 0;
   return (
-    <div className="cartao" data-secao={titulo}>
+    <div className="cartao" data-secao={titulo} data-vazia={itens.length === 0 ? '' : undefined}>
       <h3>
         {titulo} <small className="ajuda">({itens.length})</small>
       </h3>
@@ -47,33 +47,41 @@ function Secao({ titulo, itens, vencidos, crm, aoAbrir, aoConcluir, aoAdiar, abe
       ) : (
         <ul className="lista">
           {itens.map((l) => (
-            <li key={l.id} className={abertos?.has(l.id) ? 'lembrete-aberto' : undefined}>
-              <div>
-                <b>{l.nome}</b>
-                {abertos?.has(l.id) && <span className="suave"> · já aberto</span>}
+            <li key={l.id} className={abertos?.has(l.id) ? 'lembrete lembrete-aberto' : 'lembrete'}>
+              <div className="lembrete-linha">
+                <div className="lembrete-texto">
+                  <Nome nome={l.nome} />
+                  <div className={vencidos ? 'quando vencido' : 'quando'}>
+                    {formatarVencimento(l.venceEm, crm.agora)}
+                    {abertos?.has(l.id) && ' · já aberto'}
+                  </div>
+                </div>
+                <div className="acoes-icone">
+                  <button type="button" title="Concluir" onClick={() => aoConcluir(l)}>
+                    <IconeCheck />
+                    <span className="so-leitor">Concluir</span>
+                  </button>
+                  <button type="button" title="Adiar" aria-expanded={adiando === l.id} onClick={() => setAdiando(adiando === l.id ? null : l.id)}>
+                    <IconeRelogio />
+                    <span className="so-leitor">Adiar</span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Excluir"
+                    className="excluir"
+                    onClick={() => {
+                      if (window.confirm(`Excluir o lembrete de "${l.nome}"?`)) void crm.fazer((r) => r.excluirLembrete(l.id));
+                    }}
+                  >
+                    <IconeLixeira />
+                    <span className="so-leitor">Excluir</span>
+                  </button>
+                </div>
+                <button type="button" className="abrir" onClick={() => aoAbrir(l)}>
+                  Abrir<span className="so-leitor"> conversa</span>
+                </button>
               </div>
-              <div className={vencidos ? 'erro' : 'ajuda'}>{formatarVencimento(l.venceEm, crm.agora)}</div>
-              {l.rascunho && <div className="balao">{l.rascunho}</div>}
-              <div className="botoes">
-                <button type="button" className="primario pequeno" onClick={() => aoAbrir(l)}>
-                  Abrir conversa
-                </button>
-                <button type="button" className="pequeno" onClick={() => aoConcluir(l)}>
-                  Concluir
-                </button>
-                <button type="button" className="pequeno" aria-expanded={adiando === l.id} onClick={() => setAdiando(adiando === l.id ? null : l.id)}>
-                  Adiar
-                </button>
-                <button
-                  type="button"
-                  className="pequeno perigo"
-                  onClick={() => {
-                    if (window.confirm(`Excluir o lembrete de "${l.nome}"?`)) void crm.fazer((r) => r.excluirLembrete(l.id));
-                  }}
-                >
-                  Excluir
-                </button>
-              </div>
+              {l.rascunho && <div className="rascunho" title={l.rascunho}>{l.rascunho}</div>}
               {adiando === l.id && (
                 <div className="botoes adiar-opcoes" role="group" aria-label={`Adiar ${l.nome}`}>
                   {PRAZOS_RAPIDOS.map((p) => (
@@ -142,55 +150,15 @@ function AtualizarDoCrm({ crm }: { crm: CrmPainel }) {
 }
 
 export function Lembretes({ crm }: { crm: CrmPainel }) {
-  const [msg, setMsg] = useState<string | null>(null);
+  const acoes = useAcoesLembrete(crm);
+  const { msg, desfazer } = acoes;
   const [abertos, setAbertos] = useState<ReadonlySet<string>>(new Set());
-  const [desfazer, setDesfazer] = useState<{ texto: string; antes: Lembrete } | null>(null);
   if (!crm.dados) return <div className="carregando">Carregando…</div>;
   const g = agruparLembretes(crm.dados.lembretes, crm.agora);
 
-  async function concluir(l: Lembrete) {
-    const antes = { ...l };
-    await crm.fazer((r) => r.atualizarLembrete(l.id, { status: 'concluido' }));
-    setDesfazer({ texto: `Concluído: ${l.nome}`, antes });
-  }
-
-  async function adiar(l: Lembrete, prazo: PrazoRapido) {
-    const antes = { ...l };
-    await crm.fazer((r) => r.adiarLembrete(l.id, prazoRapido(prazo, new Date()), new Date()));
-    // Lembrete do CRM que continua pendente = o CRM não aceitou a data nova: não dizer que adiou.
-    if (ehLembreteCrm(l.id) && (await crm.repo.listarLembretes()).some((x) => x.id === l.id && x.status !== 'concluido')) {
-      setMsg('Não consegui adiar no CRM. O lembrete continua como estava.');
-      return;
-    }
-    setDesfazer({ texto: `Adiado (${PRAZOS_RAPIDOS.find((p) => p.id === prazo)?.rotulo}): ${l.nome}`, antes });
-  }
-
-  async function desfazerAgora() {
-    if (!desfazer) return;
-    const { antes } = desfazer;
-    setDesfazer(null);
-    if (!(await crm.fazer((r) => r.restaurarLembrete(antes)))) setMsg('Não consegui desfazer no CRM. Confira a data do lembrete lá.');
-  }
-
   async function abrir(l: Lembrete) {
-    setMsg(null);
     setAbertos((a) => new Set(a).add(l.id));
-    try {
-      const tel = l.telefone ?? telefoneDoNomeExibido(l.nome) ?? undefined;
-      const nomeDica = (l as { nomeDica?: string }).nomeDica ?? l.nome;
-      let abriu = false;
-      if (ehLembreteCrm(l.id) && tel) {
-        const porTelefone = await abrirConversaPorTelefone(tel, nomeDica, false);
-        if (porTelefone && porTelefone.via === 'busca') {
-          setMsg(textoDaAbertura(porTelefone, nomeDica));
-          abriu = true;
-        }
-      }
-      if (!abriu) await abrirConversaNoWhatsApp(crm.repo, { nome: nomeDica, telefone: tel, rascunho: l.rascunho, lembreteId: l.id });
-      setMsg(`Abrindo a conversa de ${nomeDica} no WhatsApp Web. O rascunho (se houver) será colado na caixa: confira e aperte Enter.`);
-    } catch {
-      setMsg('Não consegui falar com a aba do WhatsApp Web. Abra web.whatsapp.com e recarregue a aba (F5).');
-    }
+    await acoes.abrir(l);
   }
 
   const total = g.vencidos.length + g.hoje.length + g.proximos.length;
@@ -198,15 +166,15 @@ export function Lembretes({ crm }: { crm: CrmPainel }) {
     <section>
       <p className="ajuda">Avisos de follow-up. Na hora marcada o Chrome mostra uma notificação; clique nela para abrir a conversa. Nada é enviado sozinho.</p>
       <AtualizarDoCrm crm={crm} />
-      {msg && <p className="info">{msg}</p>}
+      {msg && <p className={msg.tipo === 'erro' ? 'erro' : 'info'} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</p>}
       {total === 0 && <div className="cartao">Nenhum lembrete. No WhatsApp Web, use o botão de relógio no cabeçalho de uma conversa.</div>}
-      <Secao titulo="Vencidos" itens={g.vencidos} vencidos abertos={abertos} crm={crm} aoAbrir={abrir} aoConcluir={concluir} aoAdiar={adiar} />
-      <Secao titulo="Hoje" itens={g.hoje} abertos={abertos} crm={crm} aoAbrir={abrir} aoConcluir={concluir} aoAdiar={adiar} />
-      <Secao titulo="Próximos" itens={g.proximos} crm={crm} aoAbrir={abrir} aoConcluir={concluir} aoAdiar={adiar} />
+      <Secao titulo="Vencidos" itens={g.vencidos} vencidos abertos={abertos} crm={crm} aoAbrir={abrir} aoConcluir={(l) => void acoes.concluir(l)} aoAdiar={(l, p) => void acoes.adiar(l, p)} />
+      <Secao titulo="Hoje" itens={g.hoje} abertos={abertos} crm={crm} aoAbrir={abrir} aoConcluir={(l) => void acoes.concluir(l)} aoAdiar={(l, p) => void acoes.adiar(l, p)} />
+      <Secao titulo="Próximos" itens={g.proximos} crm={crm} aoAbrir={abrir} aoConcluir={(l) => void acoes.concluir(l)} aoAdiar={(l, p) => void acoes.adiar(l, p)} />
       {desfazer && (
         <div className="funil-desfazer" role="status">
           <span>{desfazer.texto}</span>
-          <button type="button" className="pequeno" onClick={() => void desfazerAgora()}>
+          <button type="button" className="pequeno" onClick={() => void acoes.desfazerAgora()}>
             Desfazer
           </button>
         </div>

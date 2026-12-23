@@ -17,6 +17,10 @@ import type { CrmPainel } from './crm';
 import { CampoBusca } from './CampoBusca';
 import { EscolherBloqueio } from './EscolherBloqueio';
 import { useVersaoEquipe, type EquipeDoPainel } from './equipe';
+import { partesDoNome } from '../shared/nome-exibido';
+import { IconeBloquear } from './icones';
+import { corEtq } from './cor-etiqueta';
+import { Nome } from './Nome';
 import { Repetidos } from './Repetidos';
 import { SeloOptOut } from './SeloOptOut';
 
@@ -77,7 +81,7 @@ function GerenciarEtiquetas({ crm }: { crm: CrmPainel }) {
         {g.itens.map((e) => (
           <li key={e.id}>
             <div className="lista-topo">
-              <span className="etq" style={{ background: e.cor }}>
+              <span className="etq" style={corEtq(e.cor)}>
                 {e.nome}
               </span>
               <span className="botoes" style={{ marginTop: 0 }}>
@@ -289,7 +293,7 @@ export function Clientes({ crm, faseInicial, db = null, equipe = null, aoMudar }
               <li key={n.chave} data-bloqueado={n.chave}>
                 <div className="lista-topo">
                   <span>
-                    <b>{n.nome}</b> <span className="etq" style={{ background: '#6b1f1f' }}>{seloDoBloqueio(n)}</span>
+                    <b>{n.nome}</b> <span className="etq" style={corEtq('#6b1f1f')}>{seloDoBloqueio(n)}</span>
                     <br />
                     <small>Prazo: {rotuloDoPrazo(n, new Date())} · {motivoDoBloqueio(n)}</small>
                     <br />
@@ -314,7 +318,7 @@ export function Clientes({ crm, faseInicial, db = null, equipe = null, aoMudar }
       ) : (
         <ul className="lista" style={{ maxHeight: 'none' }}>
           {linhas.slice(0, limite).map((c) => {
-            const inicial = (c.nome.trim().charAt(0) || '?').toUpperCase();
+            const inicial = (partesDoNome(c.nome).principal.trim().charAt(0) || '?').toUpperCase();
             const chaveBloqueio = chaveContato(c.nome);
             const bloqueio = bloqueioPorChave.get(chaveBloqueio);
             return (
@@ -322,7 +326,7 @@ export function Clientes({ crm, faseInicial, db = null, equipe = null, aoMudar }
                 <div className="cliente-topo">
                   <div className="cliente-identificacao">
                     <span className="cliente-avatar" aria-hidden="true">{inicial}</span>
-                    <b title={c.nome}>{c.nome}</b>
+                    <Nome nome={c.nome} />
                   </div>
                   <button type="button" className="btn-abrir-conversa" onClick={() => void abrir(c.nome, c.telefone)}>
                     Abrir
@@ -332,14 +336,14 @@ export function Clientes({ crm, faseInicial, db = null, equipe = null, aoMudar }
                   <div className="cliente-resumo">
                     {(bloqueio || c.fase || c.etiquetas.length > 0 || c.precisaResposta) && (
                       <div className="cliente-etiquetas">
-                        {bloqueio && <span className="etq" data-selo-bloqueio style={{ background: '#6b1f1f' }}>{seloDoBloqueio(bloqueio)}</span>}
+                        {bloqueio && <span className="etq" data-selo-bloqueio style={corEtq('#6b1f1f')}>{seloDoBloqueio(bloqueio)}</span>}
                         {c.fase && (
-                          <span className="etq etq-fase" style={{ background: corDaFase(c.fase) }}>
+                          <span className="etq etq-fase" style={corEtq(corDaFase(c.fase))}>
                             {rotuloDaFase(c.fase)}
                           </span>
                         )}
                         {c.etiquetas.map((e) => (
-                          <span key={e.id} className="etq" style={{ background: e.cor }}>
+                          <span key={e.id} className="etq" style={corEtq(e.cor)}>
                             {e.nome}
                           </span>
                         ))}
@@ -352,12 +356,12 @@ export function Clientes({ crm, faseInicial, db = null, equipe = null, aoMudar }
                     )}
                     <div className="suave cliente-meta">
                       <span className="meta-interacao">
-                        Última interação: {c.ultimaInteracaoTexto || 'ainda não vista na lista'}
+                        {c.ultimaInteracaoTexto ? `Última interação: ${c.ultimaInteracaoTexto}` : 'Sem conversa lida'}
                       </span>
                       {c.telefone && <span className="meta-telefone">{' · '}{c.telefone}</span>}
                       {c.proximoLembrete && (
                         <span className={`meta-lembrete ${c.proximoLembrete.venceEm <= crm.agora.getTime() ? 'vencido' : ''}`}>
-                          {' · '}Próximo lembrete: {formatarVencimento(c.proximoLembrete.venceEm, crm.agora)}
+                          {c.proximoLembrete.venceEm <= crm.agora.getTime() ? 'Lembrete vencido' : 'Lembrete'}: {formatarVencimento(c.proximoLembrete.venceEm, crm.agora)}
                         </span>
                       )}
                       {c.notas > 0 && (
@@ -373,8 +377,9 @@ export function Clientes({ crm, faseInicial, db = null, equipe = null, aoMudar }
                         Desbloquear
                       </button>
                     ) : (
-                      <button type="button" className="mini" data-bloquear onClick={() => setEscolhendo({ chave: chaveBloqueio, nome: c.nome })}>
-                        Bloquear envios
+                      <button type="button" className="mini so-icone" data-bloquear title="Bloquear envios" onClick={() => setEscolhendo({ chave: chaveBloqueio, nome: c.nome })}>
+                        <IconeBloquear />
+                        <span className="so-leitor">Bloquear envios</span>
                       </button>
                     ))}
                 </div>

@@ -1,6 +1,7 @@
 // E2E 0.7.91: aba Clientes com "Bloquear envios" (lista negra), selo, filtro "Bloqueados" e "Desbloquear". Extensão real, dados fictícios.
 // Uso: PLAYWRIGHT_PATH=... SAIDA_E2E=/pasta node dev/e2e/lista-negra.mjs   (o dist/ precisa estar construído)
 
+import { irPara } from './navegar.mjs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -30,7 +31,7 @@ p.on('pageerror', (e) => erros.push(e.message));
 p.on('dialog', (d) => void d.accept());
 await p.goto(`chrome-extension://${id}/sidepanel.html`);
 await p.addStyleTag({ content: '.painel-bloqueio-overlay{display:none!important}' });
-await p.getByRole('button', { name: /Clientes/ }).first().click();
+await irPara(p, 'clientes');
 await p.waitForSelector('li.cliente-item', { timeout: 15000 });
 await p.locator('li.cliente-item', { hasText: 'Ana Cliente' }).getByRole('button', { name: 'Bloquear envios' }).click();
 await p.screenshot({ path: `${SAIDA}/clientes-escolha.png` });

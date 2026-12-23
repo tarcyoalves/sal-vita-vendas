@@ -12,7 +12,7 @@ import { abrirBanco, registrarDecisao, registrarEnvioDoTexto, salvarConfigFollow
 import { CONFIG_FOLLOWUP_PADRAO, type Followup } from '../src/shared/followup';
 import { hashDoTextoDoDono } from '../src/shared/resultado-texto';
 import { novoRegistro } from '../src/shared/reativacao';
-import { ABAS, LINHAS_DE_ABAS } from '../src/sidepanel/abas';
+import { ABAS, AREAS } from '../src/sidepanel/abas';
 import { Hoje } from '../src/sidepanel/Hoje';
 import { EditorDeTextos } from '../src/sidepanel/MensagemCobranca';
 import { ProvedorResultadosTexto } from '../src/sidepanel/ResultadosTexto';
@@ -52,13 +52,14 @@ describe('aba Hoje', () => {
     await pausa();
   }
 
-  it('mostra os cinco cartões com números, e "nenhum erro" quando está tudo certo', async () => {
+  it('mostra os cinco cartões com números e nenhum bloco de atenção quando está tudo certo', async () => {
     await montar();
-    const titulos = [...el.querySelectorAll('[data-cartao] h3')].map((h) => h.textContent);
+    const titulos = [...el.querySelectorAll('[data-cartao] .linha-titulo')].map((h) => h.textContent);
     expect(titulos).toEqual(['Sai hoje sozinho', 'Precisa de você', 'A IA agendou', 'Para julgar', 'Histórico sumindo']);
-    expect(el.textContent).toMatch(/Hoje saem até 0 \(teto 30, já saíram 0\)/);
-    expect(el.textContent).toContain('Modo: Desligado (nada sai sozinho)');
-    expect(el.textContent).toContain('Nenhum erro nem pausa ativa');
+    const sai = el.querySelector('[data-cartao="sai"] button')?.getAttribute('title') ?? '';
+    expect(sai).toMatch(/Hoje saem até 0 \(teto 30, já saíram 0\)/);
+    expect(sai).toContain('Modo: Desligado (nada sai sozinho)');
+    expect(el.querySelector('.hoje-alertas')).toBeNull();
   });
 
   it('conta o que está gravado e cada cartão leva à aba certa', async () => {
@@ -73,7 +74,7 @@ describe('aba Hoje', () => {
     expect(num('julgar')).toBe('1');
     expect(el.querySelector('[data-cartao="precisa"] .ajuda')?.textContent).toBe('Follow-up 1 · Reativação 1 · Revisar 1');
     for (const id of ['sai', 'precisa', 'agendou', 'julgar', 'sumindo']) {
-      await act(async () => botao('Abrir', el.querySelector(`[data-cartao="${id}"]`) as HTMLElement).click());
+      await act(async () => botao(/./, el.querySelector(`[data-cartao="${id}"]`) as HTMLElement).click());
     }
     expect(destinos).toEqual(['automaticos', 'followup', 'reativacao', 'automaticos', 'reativacao']);
     await act(async () => botao(/^Reativação \(/, el.querySelector('[data-cartao="precisa"]') as HTMLElement).click());
@@ -98,8 +99,8 @@ describe('aba Hoje', () => {
 });
 
 describe('barra de abas', () => {
-  it('as três linhas têm os 14 rótulos', () => {
-    expect(LINHAS_DE_ABAS.flatMap((l) => l.ids).map((id) => ABAS.find((a) => a.id === id)?.rotulo)).toEqual(['Lembretes', 'Acompanhar', 'Clientes', 'Transportes', 'Hoje', 'Funil', '1. Varredura', '2. Prévia', '3. Envio', 'Follow-up', 'Reativação', 'Automáticos', 'Pedir à IA', 'Dados']);
+  it('as áreas têm os 14 rótulos', () => {
+    expect(AREAS.flatMap((a) => [...a.abas]).map((id) => ABAS.find((a) => a.id === id)?.rotulo)).toEqual(['Hoje', 'Funil', 'Lembretes', 'Clientes', 'Acompanhar', 'Transportes', '1. Varredura', '2. Prévia', '3. Envio', 'Pedir à IA', 'Follow-up', 'Reativação', 'Automáticos', 'Dados']);
   });
 });
 

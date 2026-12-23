@@ -2,6 +2,7 @@
 // (dev/falso-whatsapp-fiel.html) com o painel "Dados do contato" (número dentro de span com filhos e marcas invisíveis). Dados fictícios.
 // Confere: a varredura roda, depois abre só quem importa e não tem número (máximo 25), grava o número e mostra "Números: N achados, M ficaram para a próxima".
 
+import { irPara } from './navegar.mjs';
 import { readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -78,8 +79,8 @@ painel.on('pageerror', (e) => console.log('[painel pageerror]', e.message));
 await painel.setViewportSize({ width: 430, height: 900 });
 await painel.goto(`chrome-extension://${id}/sidepanel.html`);
 await painel.addStyleTag({ content: '.painel-bloqueio-overlay{display:none!important}' });
-await painel.getByRole('button', { name: '1. Varredura' }).waitFor({ timeout: 15000 });
-await painel.getByRole('button', { name: '1. Varredura' }).click();
+await painel.locator('nav.abas').waitFor({ timeout: 15000 });
+await irPara(painel, 'varredura');
 const wa = (await ctx.pages()).find((p) => p.url().startsWith('https://web.whatsapp.com')) ?? (await ctx.newPage());
 if (!wa.url().startsWith('https://web.whatsapp.com')) await wa.goto('https://web.whatsapp.com/');
 await wa.waitForSelector('[role=listitem]', { state: 'attached', timeout: 8000 });

@@ -1,5 +1,6 @@
 // E2E com a extensão REAL carregada no Chrome, o content script real, e um WhatsApp falso (dev/harness.html servido em https://web.whatsapp.com/).
 
+import { irPara } from './navegar.mjs';
 import { readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -56,8 +57,8 @@ painel.on('pageerror', (e) => console.log('[painel pageerror]', e.message));
 painel.on('console', (m) => { if (m.type() === 'error') console.log('[painel erro]', m.text().slice(0, 200)); });
 await painel.goto(`chrome-extension://${id}/sidepanel.html`);
 await painel.addStyleTag({ content: '.painel-bloqueio-overlay{display:none!important}' }); // sem CRM falso rodando: só esconde o aviso de login (não muda nada do que é testado)
-await painel.getByRole('button', { name: '1. Varredura' }).waitFor({ timeout: 15000 });
-await painel.getByRole('button', { name: '1. Varredura' }).click();
+await painel.locator('nav.abas').waitFor({ timeout: 15000 });
+await irPara(painel, 'varredura');
 
 async function varrer() {
   await painel.getByRole('button', { name: /Varrer todas as conversas/ }).click().catch(() => undefined);
@@ -87,14 +88,14 @@ const guardado = await painel.evaluate(async () => {
 console.log('IndexedDB:', JSON.stringify(guardado));
 
 // aba Hoje: a lista nova
-await painel.getByRole('button', { name: 'Hoje' }).first().click();
+await irPara(painel, 'hoje');
 await painel.waitForSelector('[data-sumiu-whatsapp]', { timeout: 15000 });
 await painel.locator('[data-sumiu-whatsapp] button', { hasText: 'Ver' }).click();
 console.log('--- lista "Falei e sumiu do WhatsApp" ---\n' + (await painel.locator('[data-sumiu-whatsapp]').innerText()));
 await painel.locator('[data-sumiu-whatsapp]').screenshot({ path: `${SAIDA}/lista-sumiu.png` });
 
 // Prévia: filtro novo + faixa de dias
-await painel.getByRole('button', { name: '2. Prévia' }).click();
+await irPara(painel, 'previa');
 await painel.waitForTimeout(500);
 const temFiltro = await painel.getByText('Conversa que saiu do WhatsApp Web').count();
 console.log('filtro novo presente na Prévia (sem abrir "Mais filtros"):', temFiltro);

@@ -6,6 +6,8 @@
 // (no máximo 1 listagem completa a cada 10 min) e o botão "Atualizar do CRM" confere sempre. Cada cartão mostra o responsável; dá para transferir e ver o
 // histórico; o gestor (admin/gerente) escolhe "Meus", "Todos" ou um atendente. Nenhuma chamada ao CRM acontece sozinha: só por ação do usuário.
 
+import { corEtq } from './cor-etiqueta';
+import { Nome } from './Nome';
 import { motivoDoCrm } from '../shared/aviso-crm';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { aoMarcarNaoEnviar, lerEstadoFunil, listarNaoEnviar, salvarEstadoFunil, type Banco } from '../shared/banco';
@@ -229,7 +231,7 @@ function CartaoDoFunil({ c, arrastavel, dep, gestor, aoAbrir, aoMover, aoComecar
       onDragStart={arrastavel && c.origem === 'local' ? (ev) => aoComecarArrasto(c, ev) : undefined}
     >
       <div className="funil-cartao-topo">
-        <b className="funil-nome" title={c.nome}>{c.nome}</b>
+        <Nome className="funil-nome" nome={c.nome} />
         {c.local && <span className="funil-local">{c.local}</span>}
       </div>
       <div className="suave funil-meta">
@@ -240,7 +242,7 @@ function CartaoDoFunil({ c, arrastavel, dep, gestor, aoAbrir, aoMover, aoComecar
       {(c.etiquetas.length > 0 || c.lembreteVencido || c.envio || c.pendente) && (
         <div className="funil-selos">
           {c.etiquetas.map((e) => (
-            <span key={e.id} className="etq" style={{ background: e.cor }}>{e.nome}</span>
+            <span key={e.id} className="etq" style={corEtq(e.cor)}>{e.nome}</span>
           ))}
           {c.maisEtiquetas > 0 && <span className="funil-mais" title="Há mais etiquetas neste contato">+{c.maisEtiquetas}</span>}
           {c.lembreteVencido && <span className="funil-selo funil-selo-alerta">Lembrete vencido</span>}

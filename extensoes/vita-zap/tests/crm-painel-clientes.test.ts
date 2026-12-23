@@ -77,8 +77,8 @@ describe('aba Clientes', () => {
     expect(ana).toContain('Negociando');
     expect(ana).toContain('Quente');
     expect(ana).toContain('Última interação: há 1 dia');
-    expect(ana).toContain('Próximo lembrete');
-    expect(itens[0].textContent).toContain('Próximo lembrete: ');
+    expect(ana).toContain('Lembrete');
+    expect(itens[0].textContent).toMatch(/Lembrete( vencido)?: /);
   });
 
   it('a busca filtra a lista', async () => {

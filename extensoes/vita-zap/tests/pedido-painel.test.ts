@@ -52,7 +52,9 @@ const crm = {
 } as unknown as CrmPainel;
 
 const PLANO: PlanoPedido = { periodoDias: 30, quemFalouPorUltimo: 'eu', respondeu: false, assunto: 'perguntei sobre estoque', termosNomeContato: [] };
-const contato = (nome: string): ContatoVarrido => ({ chave: nome.toLowerCase(), nome, rotuloData: '10/11/2026', ultimaConversa: '2026-11-10', revisarData: null, soNumero: false, pareceGrupo: false, temConversa: true, ultimaDeMim: true, duplicado: false, varridoEm: new Date().toISOString() });
+// Data relativa: com data fixa o contato saía do período de 30 dias do plano e o teste vencia sozinho.
+const HA_10_DIAS = new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
+const contato = (nome: string): ContatoVarrido => ({ chave: nome.toLowerCase(), nome, rotuloData: HA_10_DIAS.split('-').reverse().join('/'), ultimaConversa: HA_10_DIAS, revisarData: null, soNumero: false, pareceGrupo: false, temConversa: true, ultimaDeMim: true, duplicado: false, varridoEm: new Date().toISOString() });
 const dados = (contatos: ContatoVarrido[] = []): DadosLocais => ({ contatos, campanhas: [], envios: [], naoEnviar: [] });
 
 const item = (nome: string, extra: Partial<ItemPedido> = {}): ItemPedido => ({

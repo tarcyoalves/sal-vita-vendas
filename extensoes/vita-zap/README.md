@@ -700,6 +700,14 @@ Junta o que ficou melhor nas duas 0.7.97 (a deste repositório e a feita por out
 - **No WhatsApp:** as abas viram pílulas nas cores dos chips do próprio WhatsApp, respeitando o tema claro e o escuro.
 - **Leitura:** fundo neutro, cartões mais arredondados, cores de aviso com mais contraste e contorno de foco visível no teclado. O tema escuro continua.
 
+### 3.32 Painel objetivo (v0.8.0)
+
+- **Agora** (topo da aba Hoje): um cliente por vez, na ordem lembrete vencido, cliente esperando resposta, negociação parada. Botões: Abrir conversa, Concluir, Adiar (ou Lembrar depois) e Pular. Nada é enviado; "Pular" vale só enquanto o painel está aberto. Regras em `src/shared/fila-do-dia.ts`.
+- **Navegação em 7 áreas** com ícone (Hoje, Funil, Lembretes, Clientes, Campanha, Automação, Dados). As 14 abas continuam: aparecem embaixo da área aberta. Lembretes mostra o número de vencidos.
+- **Menos leitura**: cada explicação ocupa uma linha e cada aviso, duas; um clique abre o texto, e o botão "?" do topo abre todos (a escolha fica guardada). Mensagens de erro nunca são cortadas.
+- **Nome curto**: o nome do cliente aparece em destaque e o resto (cidade, documento) em segundo plano. O nome completo continua sendo a identidade do contato e aparece ao passar o mouse.
+- **Dados** em grupos que abrem e fecham; os controles são os mesmos.
+- **Correções**: "Última conversa" agora é a mesma em Hoje, Clientes e Funil; concluir um lembrete do CRM avisa que ele continua aberto no CRM; a numeração dobrada da fila em Automáticos saiu; o aviso de lembrete não mostra mais documento, telefone e e-mail do cliente.
 
 ## 4. Política de proteção (embutida)
 

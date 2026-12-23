@@ -132,7 +132,7 @@ describe('sem permissão nova no manifest', () => {
     const m = JSON.parse(readFileSync(join(__dirname, '..', 'public', 'manifest.json'), 'utf8')) as { permissions: string[]; version: string };
     // 0.7.69: 'downloads' veio com o backup automático em arquivo; o aviso do histórico em si não usa permissão nenhuma além das antigas.
     expect(m.permissions.sort()).toEqual(['alarms', 'downloads', 'notifications', 'scripting', 'sidePanel', 'storage']);
-    expect(m.version).toMatch(/^0\.7\.\d+$/); // a versão sobe a cada lote; o que este teste guarda são as permissões
+    expect(m.version).toMatch(/^0\.\d+\.\d+$/); // a versão sobe a cada lote; o que este teste guarda são as permissões
   });
 
   it('o service worker liga o alarme e o clique do aviso', () => {

@@ -274,14 +274,14 @@ describe('bloco Frete: cache de 30 min com o serviço de verdade', () => {
 });
 
 describe('bloco Frete no topo do App', () => {
-  it('fica logo depois do cabeçalho "Vita Zap", antes das abas, e não esconde nada do topo', async () => {
+  it('fica no cabeçalho "Vita Zap", antes das abas, e não esconde nada do topo', async () => {
     (globalThis as unknown as { indexedDB: IDBFactory }).indexedDB = new IDBFactory();
     await act(async () => raiz.render(createElement(App)));
     await pausa(150);
     const topo = q('header.topo')!;
     expect(topo.textContent).toContain('Vita Zap');
-    expect(topo.textContent).toContain('CRM · você aperta o Enter');
-    expect(topo.nextElementSibling).toBe(q('[data-testid="frete"]'));
+    expect(topo.querySelector('.topo-marca')?.getAttribute('title')).toContain('você aperta o Enter');
+    expect(topo.contains(q('[data-testid="frete"]'))).toBe(true); // 0.8.0: a calculadora mora na linha do cabeçalho
     expect(q('[data-testid="frete-alternar"]')!.compareDocumentPosition(q('nav.abas')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

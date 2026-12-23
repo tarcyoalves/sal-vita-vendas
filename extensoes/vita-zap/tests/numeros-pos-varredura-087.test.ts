@@ -223,7 +223,10 @@ describe('aba Varredura: busca de números depois da varredura', () => {
       );
     });
   }
-  const varrer = () => act(async () => botao('Varrer conversas')!.click());
+  const varrer = async () => {
+    await esperarAte(() => botao('Varrer conversas')?.disabled === false); // máquina ocupada: o botão pode demorar a aparecer
+    await act(async () => botao('Varrer conversas')!.click());
+  };
 
   beforeEach(() => {
     localStorage.clear();

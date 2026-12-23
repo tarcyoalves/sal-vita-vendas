@@ -202,7 +202,7 @@ export function Automaticos({ db, crm, ativa, ir }: Props) {
           "Fila" é a lista de quem vai receber mensagem. "Teto" é o máximo de mensagens por dia (você muda na aba Dados, em "Teto diário"); ele vale para tudo junto. Ordem de prioridade, sempre a mesma:
         </p>
         </ComoFunciona>
-        <ol className="ajuda" style={{ margin: '4px 0 4px 18px', padding: 0 }}>
+        <ol className="lista-simples">
           {ORDEM_DA_FILA.map((g) => (
             <li key={g}>
               {ROTULO_GRUPO[g]}: {fila.porGrupo[g]} na fila, {fila.hojePorGrupo[g]} saem hoje

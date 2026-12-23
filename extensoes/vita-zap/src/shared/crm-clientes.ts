@@ -1,6 +1,7 @@
 // Lista "Clientes" do painel lateral: contatos com fase, etiquetas, última interação e próximo
 // lembrete; busca e ordenação por "mais tempo sem contato". Lógica pura.
 
+import { hojeNoFuso } from './datas';
 import { acharNoIndice, criarIndice } from './crm-contatos';
 import { instanteNoFuso } from './crm-lembretes';
 import { ehContatoCliente, idadeDaUltima } from './crm-regras';
@@ -117,7 +118,8 @@ export function montarClientes(dados: DadosCrm, agora: Date, op: OpcoesClientes 
     if (op.fase && contato?.fase !== op.fase) continue;
     if (op.etiquetaId && !contato?.etiquetas.includes(op.etiquetaId)) continue;
 
-    const idade = conversa ? idadeDaUltima(conversa, agora) : null;
+    // 0.8.0: sem a linha da lista à vista, vale a data que o contato já guarda (antes a tela dizia "nunca vista" enquanto o Funil mostrava a data).
+    const idade = conversa ? idadeDaUltima(conversa, agora) : contato?.ultimoContatoEm != null ? idadeDaUltima({ dataMsg: hojeNoFuso(new Date(contato.ultimoContatoEm)), hora: null, desdeEm: contato.ultimoContatoEm }, agora) : null;
     const linha: LinhaCliente = {
       id: contato?.id ?? conversa?.chave ?? '',
       temContato: contato != null,

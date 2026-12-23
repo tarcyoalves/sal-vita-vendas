@@ -10,7 +10,7 @@ import { FILTROS_PADRAO } from '../src/shared/filtros';
 import type { Followup } from '../src/shared/followup';
 import { resumirHoje, type EntradaHoje } from '../src/shared/hoje';
 import { CONFIG_REATIVACAO_PADRAO, novoRegistro, type Reativacao } from '../src/shared/reativacao';
-import { ABAS, LINHAS_DE_ABAS } from '../src/sidepanel/abas';
+import { ABAS, AREAS } from '../src/sidepanel/abas';
 
 const AGORA = new Date('2026-11-18T15:00:00Z');
 const f = (chave: string, estado: Followup['estado'], extra: Partial<Followup> = {}): Followup => ({ id: `o:${chave}`, campanhaId: 'o', chave, nome: chave, primeiroNome: chave, mensagemCampanha: 'x', enviadoEm: AGORA.toISOString(), estado, motivo: null, verificadoEm: null, cobrancas: [], cobrancaModelo: null, cobrancaOrigem: null, atualizadoEm: AGORA.toISOString(), ...extra });
@@ -146,15 +146,15 @@ describe('erros e pausas', () => {
 });
 
 describe('barra de abas (a 400 px sem cortar e sem remover função)', () => {
-  it('toda aba aparece em exatamente uma linha; a Hoje é a primeira das campanhas', () => {
-    const ids = LINHAS_DE_ABAS.flatMap((l) => l.ids);
+  it('toda aba aparece em exatamente uma área; a Hoje é a primeira', () => {
+    const ids = AREAS.flatMap((a) => [...a.abas]);
     expect([...ids].sort()).toEqual(ABAS.map((a) => a.id).sort());
     expect(new Set(ids).size).toBe(ids.length);
-    expect(LINHAS_DE_ABAS[1].ids[0]).toBe('hoje');
+    expect(ids[0]).toBe('hoje');
   });
-  it('nenhuma linha passa de 5 abas (cabe em 400 px com o texto inteiro)', () => {
-    for (const l of LINHAS_DE_ABAS) expect(l.ids.length).toBeLessThanOrEqual(5);
-    expect(LINHAS_DE_ABAS).toHaveLength(3);
+  it('são 7 áreas e nenhuma passa de 4 abas (cabe em 400 px com o texto inteiro)', () => {
+    for (const a of AREAS) expect(a.abas.length).toBeLessThanOrEqual(4);
+    expect(AREAS).toHaveLength(7);
   });
   it('as abas que já existiam continuam todas lá', () => {
     for (const id of ['lembretes', 'acompanhar', 'clientes', 'varredura', 'previa', 'execucao', 'followup', 'reativacao', 'automaticos', 'pedir', 'dados']) expect(ABAS.map((a) => a.id)).toContain(id);

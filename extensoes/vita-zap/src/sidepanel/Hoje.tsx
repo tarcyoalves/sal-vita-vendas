@@ -10,7 +10,11 @@ import type { Fase } from '../shared/crm-tipos';
 import type { CrmPainel } from './crm';
 import { NaFase } from './NaFase';
 import { SumiuDoWhatsapp } from './SumiuDoWhatsapp';
+import { Agora } from './Agora';
+import { IconeSeta } from './icones';
+import { assinarTrava, donoDaTrava, ROTULO_DONO } from './trava-whatsapp';
 import { Triagem } from './Triagem';
+import type { TriagemMontada } from './triagem-motor';
 import { linhaDeHoje } from '../shared/atividade';
 import { hojeNoFuso } from '../shared/datas';
 import { lerAtividade } from '../shared/zap-extras';
@@ -70,6 +74,10 @@ export function Hoje({ db, ativa, logadoNoCrm, ir, crm, verFase, abrirFunil }: P
   const [resumo, setResumo] = useState<ResumoHoje | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const versaoEquipe = useVersaoEquipe();
+  // 0.8.0: a triagem que a seção já montou alimenta a fila "Agora" (nada é calculado duas vezes).
+  const [triagem, setTriagem] = useState<TriagemMontada | null>(null);
+  const [dono, setDono] = useState(donoDaTrava());
+  useEffect(() => assinarTrava(() => setDono(donoDaTrava())), []);
   // 0.7.86: a linha que o dono vê no painel dele (transparência com o atendente). Só leitura local.
   const [linhaAtividade, setLinhaAtividade] = useState<string | null>(null);
 
@@ -99,19 +107,15 @@ export function Hoje({ db, ativa, logadoNoCrm, ir, crm, verFase, abrirFunil }: P
   if (!resumo) return <p className="carregando">Carregando…</p>;
 
   return (
-    <>
-    <div className="vz-titulo">
-      <h2>Hoje</h2>
-      <time>{new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'America/Fortaleza' })}</time>
-    </div>
     <section aria-label="Hoje">
+      {crm && <Agora crm={crm} itens={triagem?.resultado.itens ?? []} ocupado={dono ? ROTULO_DONO[dono] : null} />}
       {resumo.alertas.length > 0 && (
         <div className="cartao hoje-alertas" aria-label="Avisos">
           <h3>Atenção ({resumo.alertas.length})</h3>
           <ul className="lista">
             {resumo.alertas.map((a) => (
               <li key={a.id} className={`hoje-alerta hoje-alerta-${a.tipo}`}>
-                <span className="aviso" role="alert">{a.texto}</span>
+                <span className="alerta-texto" role="alert">{a.texto}</span>
                 <div className="botoes">
                   <button type="button" className="pequeno" onClick={() => ir(a.destino)}>{a.id === 'crm-login' ? 'Entrar no CRM' : 'Abrir'}</button>
                 </div>
@@ -120,22 +124,27 @@ export function Hoje({ db, ativa, logadoNoCrm, ir, crm, verFase, abrirFunil }: P
           </ul>
         </div>
       )}
-      {crm && <Triagem db={db} crm={crm} ativa={ativa} />}
-      {resumo.cartoes.map((c) => (
-        <div key={c.id} className="cartao hoje-cartao" aria-label={c.titulo} data-cartao={c.id}>
-          <div className="hoje-topo">
-            <h3>{c.titulo}</h3>
-            <button type="button" className="hoje-numero" aria-label={`${c.numero} em ${c.titulo}: abrir`} title="Abrir" onClick={() => ir(c.destino)}>{c.numero}</button>
+      {crm && <Triagem db={db} crm={crm} ativa={ativa} aoMontar={setTriagem} />}
+      <div className="cartao automacao" aria-label="Automação">
+        <h3>Automação</h3>
+        {resumo.cartoes.map((c) => (
+          <div key={c.id} className="linha-cartao" aria-label={c.titulo} data-cartao={c.id} data-zero={c.numero === 0 ? '' : undefined}>
+            <button type="button" className="linha-acao" title={c.detalhe} onClick={() => ir(c.destino)}>
+              <span className="linha-titulo">{c.titulo}</span>
+              <span className="hoje-numero">{c.numero}</span>
+              <IconeSeta />
+            </button>
+            {c.numero > 0 && <p className="ajuda">{c.detalhe}</p>}
+            {c.numero > 0 && c.extras && (
+              <div className="botoes">
+                {c.extras.map((x) => (
+                  <button key={x.rotulo} type="button" className="pequeno" onClick={() => ir(x.destino)}>{x.rotulo}</button>
+                ))}
+              </div>
+            )}
           </div>
-          <p className="ajuda">{c.detalhe}</p>
-          <div className="botoes">
-            <button type="button" className="pequeno primario" onClick={() => ir(c.destino)}>Abrir</button>
-            {c.extras?.map((x) => (
-              <button key={x.rotulo} type="button" className="pequeno" onClick={() => ir(x.destino)}>{x.rotulo}</button>
-            ))}
-          </div>
-        </div>
-      ))}
+        ))}
+      </div>
       {linhaAtividade && (
         <p className="ajuda" data-atividade-hoje title="O dono vê estes números no painel do CRM. Contam as mensagens que você mandou em conversas individuais, os lembretes que agendou, os leads que criou e as fases que mudou.">
           {linhaAtividade}
@@ -148,8 +157,6 @@ export function Hoje({ db, ativa, logadoNoCrm, ir, crm, verFase, abrirFunil }: P
           <NaFase crm={crm} fase="orcamento" titulo="Orçamento" mostrarVazio={false} verTodos={(f) => verFase?.(f)} />
         </>
       )}
-      {resumo.alertas.length === 0 && <p className="info">Nenhum erro nem pausa ativa: CRM e IA responderam na última tentativa.</p>}
     </section>
-    </>
   );
 }
